@@ -1,0 +1,57 @@
+{
+  "name": "ZMF Bokeh (hybrid earpads, burst mesh)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 255.0,
+      "gain_db": -8.4,
+      "q": 0.6
+    },
+    {
+      "hz": 7983.0,
+      "gain_db": 11.4,
+      "q": 0.18
+    },
+    {
+      "hz": 5473.0,
+      "gain_db": -11.3,
+      "q": 0.74
+    },
+    {
+      "hz": 150.0,
+      "gain_db": 4.4,
+      "q": 0.84
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 9280.0,
+      "gain_db": 2.2,
+      "q": 2.37
+    },
+    {
+      "hz": 3579.0,
+      "gain_db": -3.2,
+      "q": 2.96
+    },
+    {
+      "hz": 4619.0,
+      "gain_db": 3.4,
+      "q": 5.8
+    },
+    {
+      "hz": 2472.0,
+      "gain_db": 2.9,
+      "q": 4.71
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

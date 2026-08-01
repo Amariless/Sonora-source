@@ -1,0 +1,57 @@
+{
+  "name": "JLab Audio JBuds Air Executive",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 726.0,
+      "gain_db": 7.0,
+      "q": 0.59
+    },
+    {
+      "hz": 196.0,
+      "gain_db": -5.4,
+      "q": 0.64
+    },
+    {
+      "hz": 2263.0,
+      "gain_db": 7.8,
+      "q": 1.52
+    },
+    {
+      "hz": 7084.0,
+      "gain_db": -6.9,
+      "q": 0.34
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 5195.0,
+      "gain_db": 3.4,
+      "q": 3.69
+    },
+    {
+      "hz": 3762.0,
+      "gain_db": -2.9,
+      "q": 4.54
+    },
+    {
+      "hz": 6500.0,
+      "gain_db": -2.3,
+      "q": 6.0
+    },
+    {
+      "hz": 2857.0,
+      "gain_db": 1.0,
+      "q": 4.51
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

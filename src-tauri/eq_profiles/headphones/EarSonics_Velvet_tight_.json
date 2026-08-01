@@ -1,0 +1,57 @@
+{
+  "name": "EarSonics Velvet (tight)",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 1314.0,
+      "gain_db": -5.9,
+      "q": 1.07
+    },
+    {
+      "hz": 3430.0,
+      "gain_db": 5.1,
+      "q": 0.64
+    },
+    {
+      "hz": 212.0,
+      "gain_db": 3.8,
+      "q": 2.03
+    },
+    {
+      "hz": 549.0,
+      "gain_db": -2.7,
+      "q": 1.11
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 5615.0,
+      "gain_db": 2.6,
+      "q": 6.0
+    },
+    {
+      "hz": 3323.0,
+      "gain_db": -1.7,
+      "q": 4.89
+    },
+    {
+      "hz": 2334.0,
+      "gain_db": 1.1,
+      "q": 3.91
+    },
+    {
+      "hz": 95.0,
+      "gain_db": -0.5,
+      "q": 2.26
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Meze 99 Neo (99 Classics earpads)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 798.0,
+      "gain_db": -2.4,
+      "q": 0.65
+    },
+    {
+      "hz": 6259.0,
+      "gain_db": 4.8,
+      "q": 3.58
+    },
+    {
+      "hz": 377.0,
+      "gain_db": 4.7,
+      "q": 1.95
+    },
+    {
+      "hz": 120.0,
+      "gain_db": -1.9,
+      "q": 0.42
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 3092.0,
+      "gain_db": -2.2,
+      "q": 4.43
+    },
+    {
+      "hz": 1957.0,
+      "gain_db": 1.1,
+      "q": 3.24
+    },
+    {
+      "hz": 8590.0,
+      "gain_db": -1.6,
+      "q": 4.95
+    },
+    {
+      "hz": 42.0,
+      "gain_db": 0.5,
+      "q": 3.9
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

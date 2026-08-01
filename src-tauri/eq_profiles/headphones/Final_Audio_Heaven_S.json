@@ -1,0 +1,57 @@
+{
+  "name": "Final Audio Heaven S",
+  "preamp_db": -5.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.7,
+      "q": 0.7
+    },
+    {
+      "hz": 169.0,
+      "gain_db": -2.3,
+      "q": 0.56
+    },
+    {
+      "hz": 4652.0,
+      "gain_db": 5.6,
+      "q": 3.06
+    },
+    {
+      "hz": 1764.0,
+      "gain_db": 2.3,
+      "q": 1.8
+    },
+    {
+      "hz": 6507.0,
+      "gain_db": -6.8,
+      "q": 5.43
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 9408.0,
+      "gain_db": -4.4,
+      "q": 2.94
+    },
+    {
+      "hz": 808.0,
+      "gain_db": 0.9,
+      "q": 2.06
+    },
+    {
+      "hz": 3031.0,
+      "gain_db": -2.4,
+      "q": 4.49
+    },
+    {
+      "hz": 3813.0,
+      "gain_db": 1.3,
+      "q": 4.04
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

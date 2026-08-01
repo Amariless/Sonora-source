@@ -1,0 +1,57 @@
+{
+  "name": "DUNU Falcon Pro (Reference filter)",
+  "preamp_db": -3.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 171.0,
+      "gain_db": -5.0,
+      "q": 0.31
+    },
+    {
+      "hz": 3613.0,
+      "gain_db": 3.3,
+      "q": 0.49
+    },
+    {
+      "hz": 835.0,
+      "gain_db": 2.9,
+      "q": 0.8
+    },
+    {
+      "hz": 4848.0,
+      "gain_db": -2.8,
+      "q": 3.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 39.0,
+      "gain_db": -0.3,
+      "q": 1.95
+    },
+    {
+      "hz": 79.0,
+      "gain_db": 0.3,
+      "q": 1.64
+    },
+    {
+      "hz": 168.0,
+      "gain_db": -0.2,
+      "q": 1.48
+    },
+    {
+      "hz": 9690.0,
+      "gain_db": -1.5,
+      "q": 5.93
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

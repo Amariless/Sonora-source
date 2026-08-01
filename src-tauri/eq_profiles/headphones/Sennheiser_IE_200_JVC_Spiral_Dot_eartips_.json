@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser IE 200 (JVC Spiral Dot++ eartips)",
+  "preamp_db": -7.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 4031.0,
+      "gain_db": 6.9,
+      "q": 1.7
+    },
+    {
+      "hz": 185.0,
+      "gain_db": -2.7,
+      "q": 0.85
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 2.5,
+      "q": 0.95
+    },
+    {
+      "hz": 1448.0,
+      "gain_db": -1.0,
+      "q": 2.65
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.4,
+      "q": 0.7
+    },
+    {
+      "hz": 5516.0,
+      "gain_db": 2.1,
+      "q": 3.94
+    },
+    {
+      "hz": 774.0,
+      "gain_db": 0.4,
+      "q": 1.82
+    },
+    {
+      "hz": 6951.0,
+      "gain_db": -1.9,
+      "q": 5.96
+    },
+    {
+      "hz": 699.0,
+      "gain_db": 0.1,
+      "q": 2.33
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

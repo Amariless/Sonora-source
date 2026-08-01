@@ -1,0 +1,341 @@
+import { api, type SyncedLyrics } from "../lib/invoke";
+import { coverImageSrc } from "../lib/cover-src";
+import { store, jumpToQueueIndex, getFullQueueView, getInterpolatedPositionSecs, setKnownPosition, peekNextQueueTrack } from "../lib/store";
+import { loadLyricsForTrack, buildLyricsDisplayLines, type LyricsMode, type LyricsDisplayLine } from "../lib/lyrics-loader";
+import { playTrackNow } from "../lib/playback";
+import { icon } from "../lib/icons";
+import {
+  getSidePanelFieldOrder,
+  getSidePanelVisible,
+  saveSidePanelVisible,
+  getSidePanelWidth,
+  saveSidePanelWidth,
+} from "../lib/side-panel-config";
+import { openCoverLightbox } from "./cover-lightbox";
+
+export function createSidePanel(): HTMLElement {
+  const el = document.createElement("aside");
+  el.className = "side-panel";
+  el.innerHTML = `
+    <div class="side-panel__resize-handle" id="sp-resize" title="Arrastrar para cambiar el ancho"></div>
+    <button class="side-panel__toggle" id="sp-toggle" title="Mostrar/ocultar panel">
+      ${icon("panelRight", 14)}
+    </button>
+    <div class="side-panel__info">
+      <img class="side-panel__cover" id="sp-cover" alt="" />
+      <div class="side-panel__title" id="sp-title">Nada reproduciéndose</div>
+      <div class="side-panel__artist" id="sp-artist"></div>
+      <div class="side-panel__extra" id="sp-extra"></div>
+    </div>
+    <div class="side-panel__tabs">
+      <button class="side-panel__tab is-active" id="sp-tab-lyrics">${icon("music", 13)} Letra</button>
+      <button class="side-panel__tab" id="sp-tab-queue">${icon("listVideo", 13)} A continuación</button>
+    </div>
+    <div class="side-panel__body" id="sp-body"></div>
+  `;
+
+  // Punto 10: ancho arrastrable, como una ventana o un panel de Photoshop.
+  document.documentElement.style.setProperty("--side-panel-width", `${getSidePanelWidth()}px`);
+  const resizeHandle = el.querySelector<HTMLDivElement>("#sp-resize")!;
+  let dragging = false;
+  resizeHandle.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    resizeHandle.classList.add("is-dragging");
+    resizeHandle.setPointerCapture(e.pointerId);
+  });
+  resizeHandle.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    // El panel está pegado al borde derecho de la ventana, así que su
+    // ancho es simplemente la distancia entre el mouse y ese borde.
+    const width = window.innerWidth - e.clientX;
+    document.documentElement.style.setProperty(
+      "--side-panel-width",
+      `${Math.min(480, Math.max(240, width))}px`
+    );
+  });
+  const endDrag = (e: PointerEvent) => {
+    if (!dragging) return;
+    dragging = false;
+    resizeHandle.classList.remove("is-dragging");
+    const width = window.innerWidth - e.clientX;
+    saveSidePanelWidth(width);
+  };
+  resizeHandle.addEventListener("pointerup", endDrag);
+  resizeHandle.addEventListener("pointercancel", endDrag);
+
+  // Punto 3: el toggle vive en el panel mismo (no en la barra de título,
+  // que también se usa en modo compacto donde este botón no pinta nada).
+  // Cuando está cerrado, el panel queda como una franja angosta pegada al
+  // borde derecho con este mismo botón para volver a abrirlo.
+  const toggleBtn = el.querySelector<HTMLButtonElement>("#sp-toggle")!;
+  const applyVisible = (visible: boolean) => {
+    document.body.classList.toggle("side-panel-hidden", !visible);
+    toggleBtn.innerHTML = icon(visible ? "panelRight" : "panelLeft", 14);
+    toggleBtn.title = visible ? "Ocultar panel" : "Mostrar panel";
+  };
+  applyVisible(getSidePanelVisible());
+  toggleBtn.addEventListener("click", () => {
+    const next = !getSidePanelVisible();
+    saveSidePanelVisible(next);
+    applyVisible(next);
+  });
+
+  const cover = el.querySelector<HTMLImageElement>("#sp-cover")!;
+  cover.classList.add("side-panel__cover--clickable");
+  cover.addEventListener("click", () => {
+    if (cover.src) openCoverLightbox(cover.src);
+  });
+  const title = el.querySelector<HTMLDivElement>("#sp-title")!;
+  title.classList.add("side-panel__title--clickable");
+  title.addEventListener("click", () => {
+    const track = store.get().currentTrack;
+    if (track) window.dispatchEvent(new CustomEvent("sonora:navigate-to-track", { detail: track }));
+  });
+  const artist = el.querySelector<HTMLDivElement>("#sp-artist")!;
+  artist.classList.add("side-panel__artist--clickable");
+  artist.addEventListener("click", () => {
+    const artistName = store.get().currentTrack?.artist;
+    if (artistName) window.dispatchEvent(new CustomEvent("sonora:navigate-artist", { detail: artistName }));
+  });
+  const extra = el.querySelector<HTMLDivElement>("#sp-extra")!;
+  const tabLyrics = el.querySelector<HTMLButtonElement>("#sp-tab-lyrics")!;
+  const tabQueue = el.querySelector<HTMLButtonElement>("#sp-tab-queue")!;
+  const body = el.querySelector<HTMLDivElement>("#sp-body")!;
+  // Punto 3: "wheel" (no "scroll") porque nuestro propio scrollIntoView
+  // también dispara un evento "scroll" nativo — solo la rueda del mouse (o
+  // el trackpad) es una señal inequívoca de que es el usuario, no nosotros.
+  body.addEventListener("wheel", () => {
+    lastManualScrollAtMs = performance.now();
+  });
+
+  let activeTab: "lyrics" | "queue" = "lyrics";
+  let currentLyrics: SyncedLyrics | null = null;
+  let lyricsMode: LyricsMode = "none";
+  let lastActiveLyricIdx = -1;
+  let lyricsDisplayLines: LyricsDisplayLine[] = [];
+  let lastTrackPath: string | null = null;
+  let isLoadingLyrics = false;
+  // Punto 3: mientras el usuario está scrolleando la letra a mano, el
+  // auto-scroll hacia la línea activa se pausa — si no, cada vez que
+  // avanza la canción (cada ~500ms) el scrollIntoView de abajo le pisaba
+  // el lugar donde estaba mirando, y se sentía como si no se pudiera
+  // scrollear en absoluto.
+  let lastManualScrollAtMs = 0;
+  const MANUAL_SCROLL_PAUSE_MS = 4000;
+
+  function renderInfo() {
+    const track = store.get().currentTrack;
+    if (!track) {
+      title.textContent = "Nada reproduciéndose";
+      artist.textContent = "";
+      extra.textContent = "";
+      extra.style.display = "none";
+      cover.style.visibility = "hidden";
+      return;
+    }
+    title.textContent = track.title ?? track.path.split(/[\\/]/).pop() ?? "";
+    artist.textContent = track.artist ?? "";
+    cover.src = coverImageSrc(track);
+    cover.style.visibility = track.cover_cache_path ? "visible" : "hidden";
+
+    const fieldOrder = getSidePanelFieldOrder();
+    const parts: string[] = [];
+    for (const field of fieldOrder) {
+      if (field === "album" && track.album) parts.push(`<span class="np-extra__link" data-nav="album">${track.album}</span>`);
+      else if (field === "year" && track.year) parts.push(String(track.year));
+      else if (field === "genre" && track.genre)
+        parts.push(`<span class="np-extra__link" data-nav="genre">${track.genre}</span>`);
+      else if (field === "quality") {
+        const q = [
+          track.sample_rate ? `${(track.sample_rate / 1000).toFixed(1)}kHz` : null,
+          track.bit_depth ? `${track.bit_depth}bit` : null,
+          track.bitrate_kbps ? `${track.bitrate_kbps}kbps` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        if (q) parts.push(q);
+      }
+    }
+    extra.innerHTML = parts.join(" · ");
+    extra.style.display = parts.length > 0 ? "block" : "none";
+    extra.querySelectorAll<HTMLSpanElement>("[data-nav]").forEach((span) => {
+      span.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const current = store.get().currentTrack;
+        if (!current) return;
+        if (span.dataset.nav === "album" && current.album) {
+          window.dispatchEvent(new CustomEvent("sonora:navigate-album", { detail: current.album }));
+        } else if (span.dataset.nav === "genre" && current.genre) {
+          window.dispatchEvent(new CustomEvent("sonora:navigate-genre", { detail: current.genre }));
+        }
+      });
+    });
+  }
+
+  function renderQueueTab() {
+    const queueView = getFullQueueView();
+    if (queueView.length === 0) {
+      body.innerHTML = `<div class="side-panel__empty">No hay nada en cola.</div>`;
+      return;
+    }
+    body.innerHTML = queueView
+      .map(({ rawIndex, track, isCurrent, isPast }) => {
+        const cover = coverImageSrc(track);
+        const classes = ["side-panel__queue-item"];
+        if (isCurrent) classes.push("is-current");
+        if (isPast) classes.push("is-past");
+        return `
+        <button class="${classes.join(" ")}" data-raw-index="${rawIndex}">
+          <img class="side-panel__queue-item-cover" src="${cover}" style="visibility:${cover ? "visible" : "hidden"};" alt="" />
+          <span class="side-panel__queue-item-text">
+            <span class="side-panel__queue-item-title">${track.title ?? track.path.split(/[\\/]/).pop() ?? ""}</span>
+            <span class="side-panel__queue-item-artist">${track.artist ?? ""}</span>
+          </span>
+        </button>`;
+      })
+      .join("");
+    body.querySelectorAll<HTMLButtonElement>(".side-panel__queue-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rawIndex = Number(btn.dataset.rawIndex);
+        const track = jumpToQueueIndex(rawIndex);
+        if (track) playTrackNow(track);
+      });
+    });
+  }
+
+  function renderLyricsTab() {
+    if (isLoadingLyrics) {
+      body.innerHTML = `<div class="side-panel__empty">Buscando letra…</div>`;
+      return;
+    }
+    if (!currentLyrics || currentLyrics.lines.length === 0) {
+      body.innerHTML = `<div class="side-panel__empty">Sin letra disponible.</div>`;
+      return;
+    }
+    lyricsDisplayLines =
+      lyricsMode === "synced"
+        ? buildLyricsDisplayLines(currentLyrics.lines, store.get().currentTrack?.duration_secs)
+        : currentLyrics.lines.map((line): LyricsDisplayLine => ({ kind: "line", line, startMs: line.start_ms }));
+    body.innerHTML =
+      `<div class="side-panel__lyrics">` +
+      lyricsDisplayLines
+        .map((dl) =>
+          dl.kind === "gap"
+            ? `<div class="side-panel__lyric-line side-panel__lyric-line--gap"><span class="side-panel__gap-wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span></div>`
+            : `<div class="side-panel__lyric-line${lyricsMode === "synced" ? " side-panel__lyric-line--clickable" : ""}">${dl.line.text}</div>`
+        )
+        .join("") +
+      `</div>`;
+    lastActiveLyricIdx = -1;
+
+    // Punto 3: clic en una línea (sincronizada) salta ahí en la canción —
+    // no tiene sentido en modo "percent" (sin timestamps reales por línea).
+    // `lineEls` no incluye los marcadores de instrumental (no tienen la
+    // clase --clickable), así que se cuenta aparte para no desalinearse
+    // con las posiciones de `lyricsDisplayLines` (que sí los incluye).
+    if (lyricsMode === "synced") {
+      const lineEls = body.querySelectorAll<HTMLDivElement>(".side-panel__lyric-line--clickable");
+      let lineElIdx = 0;
+      lyricsDisplayLines.forEach((dl) => {
+        if (dl.kind !== "line") return;
+        const lineEl = lineEls[lineElIdx++];
+        lineEl?.addEventListener("click", async () => {
+          const secs = dl.startMs / 1000;
+          setKnownPosition(secs);
+          await api.seekTo(secs);
+        });
+      });
+    }
+  }
+
+  function renderBody() {
+    if (activeTab === "lyrics") renderLyricsTab();
+    else renderQueueTab();
+  }
+
+  function setActiveTab(tab: "lyrics" | "queue") {
+    activeTab = tab;
+    tabLyrics.classList.toggle("is-active", tab === "lyrics");
+    tabQueue.classList.toggle("is-active", tab === "queue");
+    renderBody();
+    if (tab === "queue") {
+      body.querySelector(".side-panel__queue-item.is-current")?.scrollIntoView({ block: "center" });
+    }
+  }
+  tabLyrics.addEventListener("click", () => setActiveTab("lyrics"));
+  tabQueue.addEventListener("click", () => setActiveTab("queue"));
+
+  async function loadLyrics() {
+    const track = store.get().currentTrack;
+    lastTrackPath = track?.path ?? null;
+    currentLyrics = null;
+    lyricsMode = "none";
+    isLoadingLyrics = !!track;
+    if (activeTab === "lyrics") renderLyricsTab();
+    if (!track) return;
+    // Punto 1: loadLyricsForTrack cachea por ruta y dedupea pedidos en
+    // vuelo — si el modo cine ya está buscando esta misma canción, acá se
+    // reusa esa búsqueda en vez de disparar otra en paralelo a LRCLIB.
+    const result = await loadLyricsForTrack(track);
+    // La canción pudo haber cambiado de nuevo mientras esperábamos la
+    // respuesta — si ya no es la actual, descartamos este resultado
+    // (mismo problema que ya se resolvió en el modo cine, punto 39).
+    if (store.get().currentTrack?.path !== lastTrackPath) return;
+    isLoadingLyrics = false;
+    currentLyrics = result.lyrics;
+    lyricsMode = result.mode;
+    if (activeTab === "lyrics") renderLyricsTab();
+
+    // Punto 5: mientras suena esta canción, ya vamos buscando la letra de
+    // la que sigue en la cola (si se sabe cuál es) — loadLyricsForTrack
+    // cachea por ruta, así que cuando de verdad se llegue a esa canción ya
+    // está resuelta, en vez de recién arrancar la búsqueda en ese momento.
+    void loadLyricsForTrack(peekNextQueueTrack());
+  }
+
+  // Resalta la línea activa y hace scroll suave hacia ella. No necesita la
+  // precisión por cuadro del modo cine (esto es un panel de referencia, no
+  // el foco de la pantalla), así que alcanza con actualizarlo cada vez que
+  // el store avisa una posición nueva (~500ms, ver player-bar.ts).
+  function updateActiveLyricLine() {
+    if (activeTab !== "lyrics" || lyricsMode !== "synced" || !currentLyrics) return;
+    const positionMs = getInterpolatedPositionSecs() * 1000;
+    const activeIdx = lyricsDisplayLines.reduce((acc, dl, i) => (dl.startMs <= positionMs ? i : acc), 0);
+    if (activeIdx === lastActiveLyricIdx) return;
+    lastActiveLyricIdx = activeIdx;
+    const lines = body.querySelectorAll<HTMLDivElement>(".side-panel__lyric-line");
+    lines.forEach((lineEl, i) => lineEl.classList.toggle("is-active", i === activeIdx));
+    // Si el usuario scrolleó a mano hace poco, no le pisamos el lugar
+    // donde está mirando.
+    if (performance.now() - lastManualScrollAtMs < MANUAL_SCROLL_PAUSE_MS) return;
+    lines[activeIdx]?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+
+  store.subscribe((s) => {
+    renderInfo();
+    // Punto 2: la ondita del marcador de instrumental solo se anima
+    // mientras la canción efectivamente suena en ese tramo.
+    body.classList.toggle("is-playing", s.isPlaying);
+    if (s.currentTrack?.path !== lastTrackPath) {
+      void loadLyrics();
+      if (activeTab === "queue") renderQueueTab();
+    } else {
+      updateActiveLyricLine();
+      if (activeTab === "queue") renderQueueTab();
+    }
+  });
+
+  // Punto 3 (ronda G): si se edita la metadata (o la letra a mano) de la
+  // canción que está sonando AHORA, hay que volver a buscar la letra —
+  // sin esto quedaba pegada a lo que se había cacheado con los datos
+  // viejos (ver invalidateLyricsCache en lyrics-loader.ts).
+  window.addEventListener("sonora:track-metadata-updated", (e) => {
+    const updated = (e as CustomEvent<{ path: string }>).detail;
+    if (updated?.path === store.get().currentTrack?.path) void loadLyrics();
+  });
+
+  renderInfo();
+  void loadLyrics();
+
+  return el;
+}

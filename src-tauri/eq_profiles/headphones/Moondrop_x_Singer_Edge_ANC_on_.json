@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop x Singer Edge (ANC on)",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 277.0,
+      "gain_db": -5.0,
+      "q": 1.69
+    },
+    {
+      "hz": 739.0,
+      "gain_db": 5.6,
+      "q": 1.37
+    },
+    {
+      "hz": 1515.0,
+      "gain_db": -5.5,
+      "q": 0.73
+    },
+    {
+      "hz": 8252.0,
+      "gain_db": 4.3,
+      "q": 0.28
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 81.0,
+      "gain_db": 2.2,
+      "q": 1.29
+    },
+    {
+      "hz": 37.0,
+      "gain_db": -2.0,
+      "q": 1.78
+    },
+    {
+      "hz": 5401.0,
+      "gain_db": -2.6,
+      "q": 2.92
+    },
+    {
+      "hz": 4087.0,
+      "gain_db": 4.0,
+      "q": 4.9
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

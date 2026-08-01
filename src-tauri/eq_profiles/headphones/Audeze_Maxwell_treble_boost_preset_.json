@@ -1,0 +1,57 @@
+{
+  "name": "Audeze Maxwell (treble boost preset)",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 8405.0,
+      "gain_db": 4.2,
+      "q": 3.54
+    },
+    {
+      "hz": 3137.0,
+      "gain_db": -2.8,
+      "q": 2.44
+    },
+    {
+      "hz": 170.0,
+      "gain_db": -1.7,
+      "q": 1.8
+    },
+    {
+      "hz": 644.0,
+      "gain_db": 1.4,
+      "q": 1.72
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 57.0,
+      "gain_db": 3.5,
+      "q": 4.14
+    },
+    {
+      "hz": 41.0,
+      "gain_db": -2.4,
+      "q": 2.95
+    },
+    {
+      "hz": 6025.0,
+      "gain_db": -2.0,
+      "q": 6.0
+    },
+    {
+      "hz": 7785.0,
+      "gain_db": 3.1,
+      "q": 5.47
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

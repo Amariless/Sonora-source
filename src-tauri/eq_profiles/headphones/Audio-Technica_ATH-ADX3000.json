@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-ADX3000",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 3780.0,
+      "gain_db": -9.4,
+      "q": 5.43
+    },
+    {
+      "hz": 2912.0,
+      "gain_db": 4.0,
+      "q": 2.35
+    },
+    {
+      "hz": 124.0,
+      "gain_db": -1.7,
+      "q": 0.99
+    },
+    {
+      "hz": 618.0,
+      "gain_db": 1.8,
+      "q": 2.07
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 9570.0,
+      "gain_db": -3.9,
+      "q": 1.98
+    },
+    {
+      "hz": 5279.0,
+      "gain_db": 2.7,
+      "q": 6.0
+    },
+    {
+      "hz": 54.0,
+      "gain_db": 0.5,
+      "q": 4.59
+    },
+    {
+      "hz": 6802.0,
+      "gain_db": 1.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

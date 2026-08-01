@@ -1,0 +1,57 @@
+{
+  "name": "Razer Barracuda Pro",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 526.0,
+      "gain_db": 3.5,
+      "q": 0.64
+    },
+    {
+      "hz": 1565.0,
+      "gain_db": -4.0,
+      "q": 0.93
+    },
+    {
+      "hz": 3974.0,
+      "gain_db": 6.5,
+      "q": 2.03
+    },
+    {
+      "hz": 6512.0,
+      "gain_db": -5.4,
+      "q": 1.16
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 143.0,
+      "gain_db": -0.9,
+      "q": 1.63
+    },
+    {
+      "hz": 82.0,
+      "gain_db": 1.4,
+      "q": 2.73
+    },
+    {
+      "hz": 28.0,
+      "gain_db": -0.9,
+      "q": 2.55
+    },
+    {
+      "hz": 295.0,
+      "gain_db": 0.5,
+      "q": 2.43
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

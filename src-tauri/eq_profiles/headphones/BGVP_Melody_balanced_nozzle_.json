@@ -1,0 +1,57 @@
+{
+  "name": "BGVP Melody (balanced nozzle)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 158.0,
+      "gain_db": -4.0,
+      "q": 0.63
+    },
+    {
+      "hz": 934.0,
+      "gain_db": 3.5,
+      "q": 0.45
+    },
+    {
+      "hz": 304.0,
+      "gain_db": -1.6,
+      "q": 0.95
+    },
+    {
+      "hz": 4931.0,
+      "gain_db": -4.9,
+      "q": 4.92
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 9261.0,
+      "gain_db": 5.2,
+      "q": 2.15
+    },
+    {
+      "hz": 2880.0,
+      "gain_db": -1.4,
+      "q": 3.67
+    },
+    {
+      "hz": 5367.0,
+      "gain_db": -2.2,
+      "q": 5.99
+    },
+    {
+      "hz": 6293.0,
+      "gain_db": 1.8,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

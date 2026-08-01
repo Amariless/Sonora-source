@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser Momentum 2.0 (wireless)",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 411.0,
+      "gain_db": 4.4,
+      "q": 1.09
+    },
+    {
+      "hz": 2853.0,
+      "gain_db": -5.5,
+      "q": 0.75
+    },
+    {
+      "hz": 4260.0,
+      "gain_db": 7.2,
+      "q": 1.94
+    },
+    {
+      "hz": 51.0,
+      "gain_db": -6.2,
+      "q": 0.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 6261.0,
+      "gain_db": 2.5,
+      "q": 5.85
+    },
+    {
+      "hz": 5245.0,
+      "gain_db": -1.8,
+      "q": 6.0
+    },
+    {
+      "hz": 8558.0,
+      "gain_db": -1.5,
+      "q": 5.98
+    },
+    {
+      "hz": 1083.0,
+      "gain_db": -0.5,
+      "q": 3.32
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

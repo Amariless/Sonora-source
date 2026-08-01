@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Darksaber",
+  "preamp_db": -2.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.7,
+      "q": 0.7
+    },
+    {
+      "hz": 1384.0,
+      "gain_db": -1.8,
+      "q": 2.05
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 2.3,
+      "q": 1.22
+    },
+    {
+      "hz": 760.0,
+      "gain_db": 0.6,
+      "q": 1.2
+    },
+    {
+      "hz": 6741.0,
+      "gain_db": 2.2,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.6,
+      "q": 0.7
+    },
+    {
+      "hz": 5815.0,
+      "gain_db": 2.0,
+      "q": 2.13
+    },
+    {
+      "hz": 167.0,
+      "gain_db": -0.4,
+      "q": 2.46
+    },
+    {
+      "hz": 2754.0,
+      "gain_db": 0.8,
+      "q": 5.59
+    },
+    {
+      "hz": 5761.0,
+      "gain_db": -3.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

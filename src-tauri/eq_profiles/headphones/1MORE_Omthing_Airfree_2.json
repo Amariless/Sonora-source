@@ -1,0 +1,57 @@
+{
+  "name": "1MORE Omthing Airfree 2",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 14.3,
+      "q": 0.7
+    },
+    {
+      "hz": 60.0,
+      "gain_db": -14.2,
+      "q": 0.33
+    },
+    {
+      "hz": 4136.0,
+      "gain_db": 5.5,
+      "q": 1.64
+    },
+    {
+      "hz": 1872.0,
+      "gain_db": 4.7,
+      "q": 1.73
+    },
+    {
+      "hz": 5992.0,
+      "gain_db": 4.4,
+      "q": 3.84
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.7,
+      "q": 0.7
+    },
+    {
+      "hz": 548.0,
+      "gain_db": -0.9,
+      "q": 1.8
+    },
+    {
+      "hz": 254.0,
+      "gain_db": 0.7,
+      "q": 1.46
+    },
+    {
+      "hz": 6692.0,
+      "gain_db": 1.6,
+      "q": 5.99
+    },
+    {
+      "hz": 129.0,
+      "gain_db": -0.3,
+      "q": 1.74
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

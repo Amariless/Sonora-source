@@ -1,0 +1,57 @@
+{
+  "name": "KZ Vader Balanced (off-off-off-on)",
+  "preamp_db": -4.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 71.0,
+      "gain_db": -4.6,
+      "q": 0.4
+    },
+    {
+      "hz": 216.0,
+      "gain_db": 2.6,
+      "q": 0.81
+    },
+    {
+      "hz": 5891.0,
+      "gain_db": 2.5,
+      "q": 4.01
+    },
+    {
+      "hz": 1481.0,
+      "gain_db": -1.2,
+      "q": 2.36
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 9378.0,
+      "gain_db": -2.3,
+      "q": 1.4
+    },
+    {
+      "hz": 4371.0,
+      "gain_db": 1.0,
+      "q": 2.78
+    },
+    {
+      "hz": 6682.0,
+      "gain_db": 2.5,
+      "q": 5.97
+    },
+    {
+      "hz": 801.0,
+      "gain_db": 0.5,
+      "q": 2.47
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

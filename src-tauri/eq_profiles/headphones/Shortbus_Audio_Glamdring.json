@@ -1,0 +1,57 @@
+{
+  "name": "Shortbus Audio Glamdring",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 3109.0,
+      "gain_db": 5.8,
+      "q": 1.37
+    },
+    {
+      "hz": 155.0,
+      "gain_db": -4.0,
+      "q": 0.64
+    },
+    {
+      "hz": 3958.0,
+      "gain_db": 2.0,
+      "q": 4.32
+    },
+    {
+      "hz": 8253.0,
+      "gain_db": -3.0,
+      "q": 4.58
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 784.0,
+      "gain_db": 0.8,
+      "q": 1.68
+    },
+    {
+      "hz": 1234.0,
+      "gain_db": -0.6,
+      "q": 2.12
+    },
+    {
+      "hz": 43.0,
+      "gain_db": -0.5,
+      "q": 1.87
+    },
+    {
+      "hz": 8459.0,
+      "gain_db": 2.2,
+      "q": 5.82
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

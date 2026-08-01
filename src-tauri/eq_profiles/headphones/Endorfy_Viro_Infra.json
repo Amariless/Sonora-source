@@ -1,0 +1,57 @@
+{
+  "name": "Endorfy Viro Infra",
+  "preamp_db": -5.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 88.0,
+      "gain_db": -6.6,
+      "q": 0.25
+    },
+    {
+      "hz": 399.0,
+      "gain_db": 7.4,
+      "q": 1.31
+    },
+    {
+      "hz": 9092.0,
+      "gain_db": -5.3,
+      "q": 2.55
+    },
+    {
+      "hz": 4300.0,
+      "gain_db": 5.2,
+      "q": 2.95
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 55.0,
+      "gain_db": -0.9,
+      "q": 1.66
+    },
+    {
+      "hz": 90.0,
+      "gain_db": 1.4,
+      "q": 2.87
+    },
+    {
+      "hz": 2182.0,
+      "gain_db": 1.8,
+      "q": 3.99
+    },
+    {
+      "hz": 846.0,
+      "gain_db": -0.6,
+      "q": 2.77
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

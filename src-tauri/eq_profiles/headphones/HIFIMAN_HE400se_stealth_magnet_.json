@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN HE400se (stealth magnet)",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 142.0,
+      "gain_db": -1.7,
+      "q": 0.18
+    },
+    {
+      "hz": 1919.0,
+      "gain_db": 6.2,
+      "q": 1.84
+    },
+    {
+      "hz": 4294.0,
+      "gain_db": -4.0,
+      "q": 0.58
+    },
+    {
+      "hz": 5241.0,
+      "gain_db": 6.1,
+      "q": 1.99
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 124.0,
+      "gain_db": 0.9,
+      "q": 2.47
+    },
+    {
+      "hz": 59.0,
+      "gain_db": -0.6,
+      "q": 1.92
+    },
+    {
+      "hz": 262.0,
+      "gain_db": -0.6,
+      "q": 3.15
+    },
+    {
+      "hz": 31.0,
+      "gain_db": 0.2,
+      "q": 1.41
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

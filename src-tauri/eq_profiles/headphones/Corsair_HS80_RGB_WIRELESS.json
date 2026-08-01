@@ -1,0 +1,57 @@
+{
+  "name": "Corsair HS80 RGB WIRELESS",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.4,
+      "q": 0.7
+    },
+    {
+      "hz": 135.0,
+      "gain_db": -6.0,
+      "q": 0.32
+    },
+    {
+      "hz": 3485.0,
+      "gain_db": 5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 627.0,
+      "gain_db": 3.2,
+      "q": 2.0
+    },
+    {
+      "hz": 1057.0,
+      "gain_db": -3.0,
+      "q": 2.44
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 5744.0,
+      "gain_db": -4.1,
+      "q": 5.9
+    },
+    {
+      "hz": 4111.0,
+      "gain_db": 1.4,
+      "q": 2.19
+    },
+    {
+      "hz": 2892.0,
+      "gain_db": -1.6,
+      "q": 5.76
+    },
+    {
+      "hz": 69.0,
+      "gain_db": -0.5,
+      "q": 2.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

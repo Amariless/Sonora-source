@@ -1,0 +1,57 @@
+{
+  "name": "ZMF Verite (ZMF Universe perforated suede earpads)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.2,
+      "q": 0.7
+    },
+    {
+      "hz": 734.0,
+      "gain_db": -3.4,
+      "q": 0.18
+    },
+    {
+      "hz": 6006.0,
+      "gain_db": 8.3,
+      "q": 0.71
+    },
+    {
+      "hz": 5663.0,
+      "gain_db": -12.5,
+      "q": 4.83
+    },
+    {
+      "hz": 1487.0,
+      "gain_db": 3.2,
+      "q": 2.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 2724.0,
+      "gain_db": -3.8,
+      "q": 4.08
+    },
+    {
+      "hz": 3902.0,
+      "gain_db": 2.6,
+      "q": 3.78
+    },
+    {
+      "hz": 621.0,
+      "gain_db": 0.7,
+      "q": 2.56
+    },
+    {
+      "hz": 1946.0,
+      "gain_db": 1.1,
+      "q": 4.65
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

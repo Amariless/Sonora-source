@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Ultrasonic (ANC on, reference)",
+  "preamp_db": -4.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.5,
+      "q": 0.7
+    },
+    {
+      "hz": 777.0,
+      "gain_db": -1.4,
+      "q": 1.91
+    },
+    {
+      "hz": 2218.0,
+      "gain_db": 1.8,
+      "q": 3.23
+    },
+    {
+      "hz": 3601.0,
+      "gain_db": -0.8,
+      "q": 1.96
+    },
+    {
+      "hz": 5379.0,
+      "gain_db": 2.5,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.6,
+      "q": 0.7
+    },
+    {
+      "hz": 141.0,
+      "gain_db": -0.8,
+      "q": 0.76
+    },
+    {
+      "hz": 218.0,
+      "gain_db": 0.4,
+      "q": 2.62
+    },
+    {
+      "hz": 417.0,
+      "gain_db": 0.4,
+      "q": 2.44
+    },
+    {
+      "hz": 69.0,
+      "gain_db": -0.3,
+      "q": 2.21
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

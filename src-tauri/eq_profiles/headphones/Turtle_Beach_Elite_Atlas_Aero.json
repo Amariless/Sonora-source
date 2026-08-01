@@ -1,0 +1,57 @@
+{
+  "name": "Turtle Beach Elite Atlas Aero",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.4,
+      "q": 0.7
+    },
+    {
+      "hz": 330.0,
+      "gain_db": 13.2,
+      "q": 1.05
+    },
+    {
+      "hz": 344.0,
+      "gain_db": -7.9,
+      "q": 0.4
+    },
+    {
+      "hz": 7621.0,
+      "gain_db": -8.2,
+      "q": 1.12
+    },
+    {
+      "hz": 5818.0,
+      "gain_db": 8.3,
+      "q": 0.98
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 0.9,
+      "q": 1.83
+    },
+    {
+      "hz": 115.0,
+      "gain_db": -0.6,
+      "q": 1.69
+    },
+    {
+      "hz": 2735.0,
+      "gain_db": -2.4,
+      "q": 6.0
+    },
+    {
+      "hz": 2297.0,
+      "gain_db": 2.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

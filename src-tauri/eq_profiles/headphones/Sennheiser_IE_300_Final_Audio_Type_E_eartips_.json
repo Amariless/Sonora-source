@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser IE 300 (Final Audio Type E eartips)",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 2235.0,
+      "gain_db": 5.7,
+      "q": 1.01
+    },
+    {
+      "hz": 182.0,
+      "gain_db": -4.8,
+      "q": 0.81
+    },
+    {
+      "hz": 3420.0,
+      "gain_db": 2.6,
+      "q": 2.85
+    },
+    {
+      "hz": 61.0,
+      "gain_db": 0.9,
+      "q": 1.37
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 843.0,
+      "gain_db": 1.4,
+      "q": 1.14
+    },
+    {
+      "hz": 1475.0,
+      "gain_db": -1.0,
+      "q": 2.49
+    },
+    {
+      "hz": 390.0,
+      "gain_db": -0.7,
+      "q": 1.86
+    },
+    {
+      "hz": 9022.0,
+      "gain_db": -3.1,
+      "q": 1.87
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

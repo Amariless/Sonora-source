@@ -1,0 +1,57 @@
+{
+  "name": "AfterShokz Trekz Air",
+  "preamp_db": -6.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.2,
+      "q": 0.7
+    },
+    {
+      "hz": 266.0,
+      "gain_db": -6.0,
+      "q": 1.22
+    },
+    {
+      "hz": 4667.0,
+      "gain_db": -11.3,
+      "q": 2.66
+    },
+    {
+      "hz": 1634.0,
+      "gain_db": 7.2,
+      "q": 2.64
+    },
+    {
+      "hz": 113.0,
+      "gain_db": 4.8,
+      "q": 2.32
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 420.0,
+      "gain_db": -1.5,
+      "q": 3.18
+    },
+    {
+      "hz": 511.0,
+      "gain_db": 2.7,
+      "q": 5.61
+    },
+    {
+      "hz": 5507.0,
+      "gain_db": 1.8,
+      "q": 6.0
+    },
+    {
+      "hz": 700.0,
+      "gain_db": 1.7,
+      "q": 5.77
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

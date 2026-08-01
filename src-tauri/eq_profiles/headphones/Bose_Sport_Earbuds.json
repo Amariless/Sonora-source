@@ -1,0 +1,57 @@
+{
+  "name": "Bose Sport Earbuds",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2090.0,
+      "gain_db": -5.2,
+      "q": 1.8
+    },
+    {
+      "hz": 5355.0,
+      "gain_db": 6.5,
+      "q": 1.8
+    },
+    {
+      "hz": 9583.0,
+      "gain_db": -5.0,
+      "q": 2.38
+    },
+    {
+      "hz": 74.0,
+      "gain_db": -3.5,
+      "q": 1.13
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.3,
+      "q": 0.7
+    },
+    {
+      "hz": 777.0,
+      "gain_db": 1.2,
+      "q": 3.64
+    },
+    {
+      "hz": 377.0,
+      "gain_db": 0.6,
+      "q": 1.27
+    },
+    {
+      "hz": 1619.0,
+      "gain_db": -1.2,
+      "q": 4.88
+    },
+    {
+      "hz": 1264.0,
+      "gain_db": 1.0,
+      "q": 4.88
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

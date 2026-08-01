@@ -1,0 +1,57 @@
+{
+  "name": "Bowers & Wilkins Pi7 S2 (ANC Off)",
+  "preamp_db": -6.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 179.0,
+      "gain_db": -4.9,
+      "q": 1.03
+    },
+    {
+      "hz": 5572.0,
+      "gain_db": 7.6,
+      "q": 1.57
+    },
+    {
+      "hz": 710.0,
+      "gain_db": 2.5,
+      "q": 1.01
+    },
+    {
+      "hz": 3312.0,
+      "gain_db": -3.9,
+      "q": 1.83
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 83.0,
+      "gain_db": 1.1,
+      "q": 1.47
+    },
+    {
+      "hz": 114.0,
+      "gain_db": -1.9,
+      "q": 3.2
+    },
+    {
+      "hz": 7270.0,
+      "gain_db": 2.9,
+      "q": 4.86
+    },
+    {
+      "hz": 95.0,
+      "gain_db": 0.5,
+      "q": 2.63
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

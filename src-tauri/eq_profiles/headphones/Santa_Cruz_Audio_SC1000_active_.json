@@ -1,0 +1,57 @@
+{
+  "name": "Santa Cruz Audio SC1000 (active)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.1,
+      "q": 0.7
+    },
+    {
+      "hz": 303.0,
+      "gain_db": -1.2,
+      "q": 0.3
+    },
+    {
+      "hz": 6623.0,
+      "gain_db": 5.7,
+      "q": 3.37
+    },
+    {
+      "hz": 3056.0,
+      "gain_db": -3.2,
+      "q": 3.4
+    },
+    {
+      "hz": 48.0,
+      "gain_db": 0.3,
+      "q": 1.96
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 4829.0,
+      "gain_db": -2.6,
+      "q": 6.0
+    },
+    {
+      "hz": 2020.0,
+      "gain_db": 0.9,
+      "q": 3.52
+    },
+    {
+      "hz": 1073.0,
+      "gain_db": -0.5,
+      "q": 2.32
+    },
+    {
+      "hz": 5670.0,
+      "gain_db": 0.6,
+      "q": 4.85
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

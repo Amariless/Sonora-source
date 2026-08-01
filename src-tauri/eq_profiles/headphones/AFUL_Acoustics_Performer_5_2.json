@@ -1,0 +1,57 @@
+{
+  "name": "AFUL Acoustics Performer 5+2",
+  "preamp_db": -4.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2968.0,
+      "gain_db": 4.9,
+      "q": 1.25
+    },
+    {
+      "hz": 168.0,
+      "gain_db": -2.6,
+      "q": 1.04
+    },
+    {
+      "hz": 1627.0,
+      "gain_db": -2.0,
+      "q": 1.81
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 1.2,
+      "q": 1.35
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.1,
+      "q": 0.7
+    },
+    {
+      "hz": 809.0,
+      "gain_db": 0.7,
+      "q": 1.94
+    },
+    {
+      "hz": 5713.0,
+      "gain_db": 1.4,
+      "q": 5.4
+    },
+    {
+      "hz": 8921.0,
+      "gain_db": 1.8,
+      "q": 4.25
+    },
+    {
+      "hz": 1202.0,
+      "gain_db": -0.6,
+      "q": 3.63
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

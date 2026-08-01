@@ -1,0 +1,57 @@
+{
+  "name": "Bose Ultra Open Earbuds",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 4064.0,
+      "gain_db": -15.2,
+      "q": 0.9
+    },
+    {
+      "hz": 3294.0,
+      "gain_db": 4.8,
+      "q": 3.92
+    },
+    {
+      "hz": 118.0,
+      "gain_db": 3.7,
+      "q": 1.6
+    },
+    {
+      "hz": 2632.0,
+      "gain_db": 7.1,
+      "q": 0.64
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 6065.0,
+      "gain_db": -3.0,
+      "q": 5.9
+    },
+    {
+      "hz": 226.0,
+      "gain_db": 1.3,
+      "q": 3.95
+    },
+    {
+      "hz": 175.0,
+      "gain_db": -1.2,
+      "q": 4.58
+    },
+    {
+      "hz": 4931.0,
+      "gain_db": 1.4,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

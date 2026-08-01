@@ -1,0 +1,57 @@
+{
+  "name": "iHarmonix iHX Pro ev-Series",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 8677.0,
+      "gain_db": 6.4,
+      "q": 1.6
+    },
+    {
+      "hz": 2452.0,
+      "gain_db": -6.4,
+      "q": 2.36
+    },
+    {
+      "hz": 751.0,
+      "gain_db": 2.3,
+      "q": 0.82
+    },
+    {
+      "hz": 163.0,
+      "gain_db": -2.2,
+      "q": 0.89
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.9,
+      "q": 0.7
+    },
+    {
+      "hz": 4976.0,
+      "gain_db": -5.3,
+      "q": 4.51
+    },
+    {
+      "hz": 6262.0,
+      "gain_db": 3.6,
+      "q": 5.18
+    },
+    {
+      "hz": 8803.0,
+      "gain_db": -2.3,
+      "q": 1.84
+    },
+    {
+      "hz": 3638.0,
+      "gain_db": 1.9,
+      "q": 4.15
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop x Crinacle DUSK (Bass+ DSP)",
+  "preamp_db": -2.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 195.0,
+      "gain_db": -2.0,
+      "q": 0.5
+    },
+    {
+      "hz": 5892.0,
+      "gain_db": 2.3,
+      "q": 1.05
+    },
+    {
+      "hz": 74.0,
+      "gain_db": 2.1,
+      "q": 0.74
+    },
+    {
+      "hz": 1999.0,
+      "gain_db": 0.9,
+      "q": 1.67
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.3,
+      "q": 0.7
+    },
+    {
+      "hz": 9391.0,
+      "gain_db": 3.1,
+      "q": 1.87
+    },
+    {
+      "hz": 869.0,
+      "gain_db": 0.4,
+      "q": 2.93
+    },
+    {
+      "hz": 481.0,
+      "gain_db": -0.3,
+      "q": 1.96
+    },
+    {
+      "hz": 275.0,
+      "gain_db": 0.3,
+      "q": 2.08
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

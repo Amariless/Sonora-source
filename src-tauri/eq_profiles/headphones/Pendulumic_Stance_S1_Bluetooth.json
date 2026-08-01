@@ -1,0 +1,57 @@
+{
+  "name": "Pendulumic Stance S1 Bluetooth",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 105.0,
+      "gain_db": -5.7,
+      "q": 0.4
+    },
+    {
+      "hz": 6029.0,
+      "gain_db": 6.3,
+      "q": 2.09
+    },
+    {
+      "hz": 38.0,
+      "gain_db": 5.2,
+      "q": 0.79
+    },
+    {
+      "hz": 2444.0,
+      "gain_db": 4.9,
+      "q": 3.58
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 1306.0,
+      "gain_db": -2.4,
+      "q": 3.68
+    },
+    {
+      "hz": 622.0,
+      "gain_db": 1.9,
+      "q": 3.48
+    },
+    {
+      "hz": 357.0,
+      "gain_db": -0.8,
+      "q": 1.75
+    },
+    {
+      "hz": 162.0,
+      "gain_db": 0.5,
+      "q": 1.86
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

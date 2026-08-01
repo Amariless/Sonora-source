@@ -1,0 +1,57 @@
+{
+  "name": "Redmi Buds 6 Pro (Transparency)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.1,
+      "q": 0.7
+    },
+    {
+      "hz": 1109.0,
+      "gain_db": -2.0,
+      "q": 0.21
+    },
+    {
+      "hz": 6254.0,
+      "gain_db": 6.9,
+      "q": 1.31
+    },
+    {
+      "hz": 64.0,
+      "gain_db": -5.9,
+      "q": 0.83
+    },
+    {
+      "hz": 3410.0,
+      "gain_db": 3.8,
+      "q": 3.73
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 9274.0,
+      "gain_db": -1.9,
+      "q": 1.93
+    },
+    {
+      "hz": 1320.0,
+      "gain_db": 1.7,
+      "q": 2.36
+    },
+    {
+      "hz": 878.0,
+      "gain_db": -1.1,
+      "q": 2.55
+    },
+    {
+      "hz": 2262.0,
+      "gain_db": -1.6,
+      "q": 4.67
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Spider PowerForce",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 75.0,
+      "gain_db": -10.5,
+      "q": 0.42
+    },
+    {
+      "hz": 6313.0,
+      "gain_db": 6.2,
+      "q": 0.91
+    },
+    {
+      "hz": 1464.0,
+      "gain_db": 2.0,
+      "q": 1.24
+    },
+    {
+      "hz": 4945.0,
+      "gain_db": -6.1,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 275.0,
+      "gain_db": 2.8,
+      "q": 3.83
+    },
+    {
+      "hz": 187.0,
+      "gain_db": -1.6,
+      "q": 2.03
+    },
+    {
+      "hz": 3222.0,
+      "gain_db": -2.3,
+      "q": 3.82
+    },
+    {
+      "hz": 3904.0,
+      "gain_db": 2.3,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

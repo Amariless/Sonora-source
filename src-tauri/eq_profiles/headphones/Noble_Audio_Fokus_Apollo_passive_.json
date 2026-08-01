@@ -1,0 +1,57 @@
+{
+  "name": "Noble Audio Fokus Apollo (passive)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -6.9,
+      "q": 0.7
+    },
+    {
+      "hz": 122.0,
+      "gain_db": -9.5,
+      "q": 1.27
+    },
+    {
+      "hz": 2499.0,
+      "gain_db": 6.3,
+      "q": 1.39
+    },
+    {
+      "hz": 3266.0,
+      "gain_db": -5.7,
+      "q": 4.2
+    },
+    {
+      "hz": 1532.0,
+      "gain_db": 3.4,
+      "q": 1.74
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 5970.0,
+      "gain_db": -4.3,
+      "q": 6.0
+    },
+    {
+      "hz": 4498.0,
+      "gain_db": 3.4,
+      "q": 5.64
+    },
+    {
+      "hz": 319.0,
+      "gain_db": 1.1,
+      "q": 2.5
+    },
+    {
+      "hz": 546.0,
+      "gain_db": -0.7,
+      "q": 2.04
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

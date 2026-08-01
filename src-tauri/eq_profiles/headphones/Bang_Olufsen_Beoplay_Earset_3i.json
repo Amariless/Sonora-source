@@ -1,0 +1,57 @@
+{
+  "name": "Bang & Olufsen Beoplay Earset 3i",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 2796.0,
+      "gain_db": 4.9,
+      "q": 1.75
+    },
+    {
+      "hz": 258.0,
+      "gain_db": -2.6,
+      "q": 1.12
+    },
+    {
+      "hz": 1210.0,
+      "gain_db": -2.4,
+      "q": 0.75
+    },
+    {
+      "hz": 2409.0,
+      "gain_db": 1.2,
+      "q": 1.46
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 5597.0,
+      "gain_db": -3.2,
+      "q": 4.44
+    },
+    {
+      "hz": 86.0,
+      "gain_db": 1.9,
+      "q": 3.23
+    },
+    {
+      "hz": 134.0,
+      "gain_db": -0.7,
+      "q": 1.99
+    },
+    {
+      "hz": 4043.0,
+      "gain_db": 0.9,
+      "q": 3.16
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

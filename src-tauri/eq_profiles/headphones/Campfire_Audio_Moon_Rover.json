@@ -1,0 +1,57 @@
+{
+  "name": "Campfire Audio Moon Rover",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 3175.0,
+      "gain_db": 6.5,
+      "q": 1.29
+    },
+    {
+      "hz": 181.0,
+      "gain_db": -4.6,
+      "q": 0.75
+    },
+    {
+      "hz": 2168.0,
+      "gain_db": -3.6,
+      "q": 2.48
+    },
+    {
+      "hz": 4808.0,
+      "gain_db": 3.2,
+      "q": 2.87
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.9,
+      "q": 0.7
+    },
+    {
+      "hz": 836.0,
+      "gain_db": 1.5,
+      "q": 1.58
+    },
+    {
+      "hz": 6403.0,
+      "gain_db": 3.2,
+      "q": 6.0
+    },
+    {
+      "hz": 356.0,
+      "gain_db": -0.6,
+      "q": 1.8
+    },
+    {
+      "hz": 1511.0,
+      "gain_db": -0.7,
+      "q": 2.31
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

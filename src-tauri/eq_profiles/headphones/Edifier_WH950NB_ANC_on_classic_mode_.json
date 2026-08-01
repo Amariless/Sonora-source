@@ -1,0 +1,57 @@
+{
+  "name": "Edifier WH950NB (ANC on, classic mode)",
+  "preamp_db": -4.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 208.0,
+      "gain_db": -3.8,
+      "q": 1.18
+    },
+    {
+      "hz": 1566.0,
+      "gain_db": 2.7,
+      "q": 1.29
+    },
+    {
+      "hz": 4911.0,
+      "gain_db": -6.5,
+      "q": 2.52
+    },
+    {
+      "hz": 7942.0,
+      "gain_db": 4.3,
+      "q": 0.95
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 2950.0,
+      "gain_db": -3.6,
+      "q": 5.47
+    },
+    {
+      "hz": 39.0,
+      "gain_db": -2.1,
+      "q": 3.18
+    },
+    {
+      "hz": 59.0,
+      "gain_db": 1.5,
+      "q": 2.45
+    },
+    {
+      "hz": 2248.0,
+      "gain_db": 1.5,
+      "q": 3.75
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

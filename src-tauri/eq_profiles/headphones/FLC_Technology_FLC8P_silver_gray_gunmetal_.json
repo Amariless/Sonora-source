@@ -1,0 +1,57 @@
+{
+  "name": "FLC Technology FLC8P (silver, gray, gunmetal)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 190.0,
+      "gain_db": -2.5,
+      "q": 1.08
+    },
+    {
+      "hz": 4936.0,
+      "gain_db": 6.1,
+      "q": 3.17
+    },
+    {
+      "hz": 2402.0,
+      "gain_db": 6.5,
+      "q": 1.96
+    },
+    {
+      "hz": 1639.0,
+      "gain_db": -6.8,
+      "q": 2.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 767.0,
+      "gain_db": 0.8,
+      "q": 2.2
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 0.5,
+      "q": 1.96
+    },
+    {
+      "hz": 8640.0,
+      "gain_db": 1.9,
+      "q": 4.42
+    },
+    {
+      "hz": 6929.0,
+      "gain_db": -2.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

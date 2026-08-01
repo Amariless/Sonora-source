@@ -1,0 +1,57 @@
+{
+  "name": "INTUAURA SplendorII",
+  "preamp_db": -4.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 14.5,
+      "q": 0.7
+    },
+    {
+      "hz": 880.0,
+      "gain_db": 3.5,
+      "q": 0.28
+    },
+    {
+      "hz": 45.0,
+      "gain_db": -13.3,
+      "q": 0.29
+    },
+    {
+      "hz": 2394.0,
+      "gain_db": -3.9,
+      "q": 2.16
+    },
+    {
+      "hz": 5040.0,
+      "gain_db": -3.8,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 3756.0,
+      "gain_db": 1.0,
+      "q": 4.27
+    },
+    {
+      "hz": 1241.0,
+      "gain_db": -0.7,
+      "q": 2.94
+    },
+    {
+      "hz": 773.0,
+      "gain_db": 0.5,
+      "q": 2.26
+    },
+    {
+      "hz": 7418.0,
+      "gain_db": -0.6,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Vivo TWS 4 (ANC on, Default)",
+  "preamp_db": -3.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 16.8,
+      "q": 0.7
+    },
+    {
+      "hz": 40.0,
+      "gain_db": -17.4,
+      "q": 0.33
+    },
+    {
+      "hz": 382.0,
+      "gain_db": 2.5,
+      "q": 0.37
+    },
+    {
+      "hz": 4250.0,
+      "gain_db": 3.9,
+      "q": 3.59
+    },
+    {
+      "hz": 5566.0,
+      "gain_db": -1.6,
+      "q": 5.72
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 470.0,
+      "gain_db": -0.6,
+      "q": 2.34
+    },
+    {
+      "hz": 218.0,
+      "gain_db": 0.5,
+      "q": 1.96
+    },
+    {
+      "hz": 113.0,
+      "gain_db": -0.3,
+      "q": 1.68
+    },
+    {
+      "hz": 766.0,
+      "gain_db": 0.5,
+      "q": 2.5
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

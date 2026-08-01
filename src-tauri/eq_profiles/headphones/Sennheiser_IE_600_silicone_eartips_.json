@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser IE 600 (silicone eartips)",
+  "preamp_db": -5.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 3708.0,
+      "gain_db": 4.8,
+      "q": 2.57
+    },
+    {
+      "hz": 193.0,
+      "gain_db": -2.3,
+      "q": 2.08
+    },
+    {
+      "hz": 5600.0,
+      "gain_db": 3.6,
+      "q": 4.48
+    },
+    {
+      "hz": 732.0,
+      "gain_db": 1.4,
+      "q": 2.54
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.7,
+      "q": 0.7
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 1.2,
+      "q": 2.04
+    },
+    {
+      "hz": 1794.0,
+      "gain_db": -1.1,
+      "q": 1.77
+    },
+    {
+      "hz": 284.0,
+      "gain_db": -0.3,
+      "q": 2.64
+    },
+    {
+      "hz": 2915.0,
+      "gain_db": 1.4,
+      "q": 4.1
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "SOL REPUBLIC Tracks",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 241.0,
+      "gain_db": -8.9,
+      "q": 0.18
+    },
+    {
+      "hz": 9051.0,
+      "gain_db": 5.9,
+      "q": 1.45
+    },
+    {
+      "hz": 433.0,
+      "gain_db": 14.0,
+      "q": 1.39
+    },
+    {
+      "hz": 2403.0,
+      "gain_db": 5.0,
+      "q": 0.8
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 211.0,
+      "gain_db": -1.4,
+      "q": 2.85
+    },
+    {
+      "hz": 104.0,
+      "gain_db": 1.5,
+      "q": 2.23
+    },
+    {
+      "hz": 45.0,
+      "gain_db": -0.7,
+      "q": 1.63
+    },
+    {
+      "hz": 946.0,
+      "gain_db": -0.5,
+      "q": 2.5
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

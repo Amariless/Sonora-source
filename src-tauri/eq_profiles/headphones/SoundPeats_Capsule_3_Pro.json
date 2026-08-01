@@ -1,0 +1,57 @@
+{
+  "name": "SoundPeats Capsule 3 Pro",
+  "preamp_db": -5.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 261.0,
+      "gain_db": 3.3,
+      "q": 0.94
+    },
+    {
+      "hz": 79.0,
+      "gain_db": -3.0,
+      "q": 0.36
+    },
+    {
+      "hz": 1923.0,
+      "gain_db": -1.7,
+      "q": 0.84
+    },
+    {
+      "hz": 857.0,
+      "gain_db": 1.5,
+      "q": 1.39
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.9,
+      "q": 0.7
+    },
+    {
+      "hz": 8845.0,
+      "gain_db": 1.9,
+      "q": 1.98
+    },
+    {
+      "hz": 4800.0,
+      "gain_db": -2.0,
+      "q": 4.25
+    },
+    {
+      "hz": 6899.0,
+      "gain_db": -2.0,
+      "q": 5.84
+    },
+    {
+      "hz": 3817.0,
+      "gain_db": 0.5,
+      "q": 4.1
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

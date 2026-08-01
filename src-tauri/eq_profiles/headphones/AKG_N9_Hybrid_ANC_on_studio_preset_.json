@@ -1,0 +1,57 @@
+{
+  "name": "AKG N9 Hybrid (ANC on, studio preset)",
+  "preamp_db": -1.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 2090.0,
+      "gain_db": 1.3,
+      "q": 0.58
+    },
+    {
+      "hz": 92.0,
+      "gain_db": -3.0,
+      "q": 2.08
+    },
+    {
+      "hz": 2952.0,
+      "gain_db": -3.3,
+      "q": 3.43
+    },
+    {
+      "hz": 593.0,
+      "gain_db": 1.0,
+      "q": 0.83
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6534.0,
+      "gain_db": -1.3,
+      "q": 3.13
+    },
+    {
+      "hz": 4074.0,
+      "gain_db": 1.7,
+      "q": 5.63
+    },
+    {
+      "hz": 5324.0,
+      "gain_db": 1.1,
+      "q": 5.71
+    },
+    {
+      "hz": 53.0,
+      "gain_db": 0.7,
+      "q": 4.31
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

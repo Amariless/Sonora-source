@@ -1,0 +1,57 @@
+{
+  "name": "DUNU Falcon Ultra (gold nozzle)",
+  "preamp_db": -5.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 155.0,
+      "gain_db": -3.7,
+      "q": 0.88
+    },
+    {
+      "hz": 5834.0,
+      "gain_db": 5.2,
+      "q": 1.84
+    },
+    {
+      "hz": 2883.0,
+      "gain_db": 3.2,
+      "q": 1.95
+    },
+    {
+      "hz": 1731.0,
+      "gain_db": -2.5,
+      "q": 2.41
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 733.0,
+      "gain_db": 1.4,
+      "q": 1.31
+    },
+    {
+      "hz": 1288.0,
+      "gain_db": -0.9,
+      "q": 2.83
+    },
+    {
+      "hz": 283.0,
+      "gain_db": -0.5,
+      "q": 1.91
+    },
+    {
+      "hz": 47.0,
+      "gain_db": -0.2,
+      "q": 1.68
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

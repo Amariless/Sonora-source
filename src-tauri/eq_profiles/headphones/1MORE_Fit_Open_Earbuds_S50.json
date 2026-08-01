@@ -1,0 +1,57 @@
+{
+  "name": "1MORE Fit Open Earbuds S50",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.6,
+      "q": 0.7
+    },
+    {
+      "hz": 2289.0,
+      "gain_db": -4.0,
+      "q": 0.76
+    },
+    {
+      "hz": 199.0,
+      "gain_db": 5.3,
+      "q": 0.6
+    },
+    {
+      "hz": 729.0,
+      "gain_db": -4.0,
+      "q": 0.95
+    },
+    {
+      "hz": 9405.0,
+      "gain_db": -6.2,
+      "q": 3.8
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 4507.0,
+      "gain_db": -4.8,
+      "q": 3.97
+    },
+    {
+      "hz": 3349.0,
+      "gain_db": 4.3,
+      "q": 4.46
+    },
+    {
+      "hz": 6140.0,
+      "gain_db": 2.8,
+      "q": 6.0
+    },
+    {
+      "hz": 2503.0,
+      "gain_db": -2.0,
+      "q": 5.65
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

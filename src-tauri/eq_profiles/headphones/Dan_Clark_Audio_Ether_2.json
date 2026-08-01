@@ -1,0 +1,57 @@
+{
+  "name": "Dan Clark Audio Ether 2",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 162.0,
+      "gain_db": -4.3,
+      "q": 0.92
+    },
+    {
+      "hz": 35.0,
+      "gain_db": 2.3,
+      "q": 0.65
+    },
+    {
+      "hz": 8644.0,
+      "gain_db": 6.6,
+      "q": 1.27
+    },
+    {
+      "hz": 5705.0,
+      "gain_db": -3.9,
+      "q": 3.32
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1122.0,
+      "gain_db": 1.4,
+      "q": 0.99
+    },
+    {
+      "hz": 3319.0,
+      "gain_db": -2.3,
+      "q": 2.2
+    },
+    {
+      "hz": 3986.0,
+      "gain_db": 3.0,
+      "q": 5.36
+    },
+    {
+      "hz": 2456.0,
+      "gain_db": -1.0,
+      "q": 3.86
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "NAD RP18 Bass Light Version",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 165.0,
+      "gain_db": 5.7,
+      "q": 0.99
+    },
+    {
+      "hz": 796.0,
+      "gain_db": -4.1,
+      "q": 0.74
+    },
+    {
+      "hz": 3188.0,
+      "gain_db": -4.1,
+      "q": 2.03
+    },
+    {
+      "hz": 328.0,
+      "gain_db": -1.8,
+      "q": 1.91
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 6496.0,
+      "gain_db": 3.8,
+      "q": 1.96
+    },
+    {
+      "hz": 4884.0,
+      "gain_db": -4.4,
+      "q": 3.38
+    },
+    {
+      "hz": 9573.0,
+      "gain_db": 3.0,
+      "q": 3.03
+    },
+    {
+      "hz": 3857.0,
+      "gain_db": 1.0,
+      "q": 3.69
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

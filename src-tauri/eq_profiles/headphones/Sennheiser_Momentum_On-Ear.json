@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser Momentum On-Ear",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 187.0,
+      "gain_db": -4.1,
+      "q": 0.49
+    },
+    {
+      "hz": 382.0,
+      "gain_db": 5.1,
+      "q": 0.99
+    },
+    {
+      "hz": 1636.0,
+      "gain_db": -3.3,
+      "q": 2.39
+    },
+    {
+      "hz": 4063.0,
+      "gain_db": 5.4,
+      "q": 3.24
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 7636.0,
+      "gain_db": -1.1,
+      "q": 4.58
+    },
+    {
+      "hz": 54.0,
+      "gain_db": -0.3,
+      "q": 1.59
+    },
+    {
+      "hz": 97.0,
+      "gain_db": 0.3,
+      "q": 2.1
+    },
+    {
+      "hz": 2713.0,
+      "gain_db": 0.6,
+      "q": 4.46
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

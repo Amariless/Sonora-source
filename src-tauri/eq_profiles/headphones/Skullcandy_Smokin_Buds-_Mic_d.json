@@ -1,0 +1,57 @@
+{
+  "name": "Skullcandy Smokin Buds- Mic'd",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.5,
+      "q": 0.7
+    },
+    {
+      "hz": 147.0,
+      "gain_db": -4.1,
+      "q": 0.44
+    },
+    {
+      "hz": 3491.0,
+      "gain_db": 5.1,
+      "q": 2.25
+    },
+    {
+      "hz": 1199.0,
+      "gain_db": 4.8,
+      "q": 3.51
+    },
+    {
+      "hz": 42.0,
+      "gain_db": 1.1,
+      "q": 2.43
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 5561.0,
+      "gain_db": -3.6,
+      "q": 5.59
+    },
+    {
+      "hz": 4346.0,
+      "gain_db": 1.2,
+      "q": 4.97
+    },
+    {
+      "hz": 1703.0,
+      "gain_db": -1.1,
+      "q": 3.91
+    },
+    {
+      "hz": 1490.0,
+      "gain_db": 1.0,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

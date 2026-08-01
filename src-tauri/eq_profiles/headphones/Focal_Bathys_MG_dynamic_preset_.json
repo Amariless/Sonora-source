@@ -1,0 +1,57 @@
+{
+  "name": "Focal Bathys MG (dynamic preset)",
+  "preamp_db": -4.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 313.0,
+      "gain_db": -2.9,
+      "q": 0.89
+    },
+    {
+      "hz": 1647.0,
+      "gain_db": 3.1,
+      "q": 2.26
+    },
+    {
+      "hz": 4958.0,
+      "gain_db": 3.9,
+      "q": 1.87
+    },
+    {
+      "hz": 537.0,
+      "gain_db": -1.1,
+      "q": 1.55
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.6,
+      "q": 0.7
+    },
+    {
+      "hz": 2941.0,
+      "gain_db": -2.4,
+      "q": 4.94
+    },
+    {
+      "hz": 7513.0,
+      "gain_db": 3.9,
+      "q": 4.7
+    },
+    {
+      "hz": 65.0,
+      "gain_db": -0.7,
+      "q": 1.58
+    },
+    {
+      "hz": 138.0,
+      "gain_db": 0.3,
+      "q": 1.55
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

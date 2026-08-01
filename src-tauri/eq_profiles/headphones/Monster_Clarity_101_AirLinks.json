@@ -1,0 +1,57 @@
+{
+  "name": "Monster Clarity 101 AirLinks",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 287.0,
+      "gain_db": -5.6,
+      "q": 0.9
+    },
+    {
+      "hz": 4109.0,
+      "gain_db": 6.9,
+      "q": 1.27
+    },
+    {
+      "hz": 94.0,
+      "gain_db": 2.9,
+      "q": 1.12
+    },
+    {
+      "hz": 38.0,
+      "gain_db": -4.8,
+      "q": 1.71
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 855.0,
+      "gain_db": 2.5,
+      "q": 2.97
+    },
+    {
+      "hz": 501.0,
+      "gain_db": -1.6,
+      "q": 3.4
+    },
+    {
+      "hz": 7029.0,
+      "gain_db": -1.5,
+      "q": 1.29
+    },
+    {
+      "hz": 5743.0,
+      "gain_db": 3.9,
+      "q": 4.8
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

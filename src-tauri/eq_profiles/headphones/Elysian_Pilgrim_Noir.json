@@ -1,0 +1,57 @@
+{
+  "name": "Elysian Pilgrim Noir",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 229.0,
+      "gain_db": -2.6,
+      "q": 0.28
+    },
+    {
+      "hz": 2835.0,
+      "gain_db": 4.8,
+      "q": 1.72
+    },
+    {
+      "hz": 5759.0,
+      "gain_db": 3.0,
+      "q": 2.39
+    },
+    {
+      "hz": 69.0,
+      "gain_db": 3.2,
+      "q": 0.8
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 1573.0,
+      "gain_db": -1.3,
+      "q": 2.34
+    },
+    {
+      "hz": 814.0,
+      "gain_db": 0.8,
+      "q": 1.86
+    },
+    {
+      "hz": 2084.0,
+      "gain_db": 1.4,
+      "q": 4.01
+    },
+    {
+      "hz": 1245.0,
+      "gain_db": -0.8,
+      "q": 3.87
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

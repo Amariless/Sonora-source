@@ -1,0 +1,57 @@
+{
+  "name": "Kinera Celest Gumiho",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 4968.0,
+      "gain_db": 7.9,
+      "q": 1.28
+    },
+    {
+      "hz": 156.0,
+      "gain_db": -3.0,
+      "q": 1.11
+    },
+    {
+      "hz": 8542.0,
+      "gain_db": -4.9,
+      "q": 1.14
+    },
+    {
+      "hz": 1734.0,
+      "gain_db": -5.1,
+      "q": 2.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 710.0,
+      "gain_db": 1.7,
+      "q": 1.3
+    },
+    {
+      "hz": 1226.0,
+      "gain_db": -1.1,
+      "q": 2.75
+    },
+    {
+      "hz": 266.0,
+      "gain_db": -0.6,
+      "q": 2.13
+    },
+    {
+      "hz": 3384.0,
+      "gain_db": -0.8,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

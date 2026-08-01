@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic Amiron 300 (eq off, ANC Max)",
+  "preamp_db": -3.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 3304.0,
+      "gain_db": 3.3,
+      "q": 1.85
+    },
+    {
+      "hz": 93.0,
+      "gain_db": -2.9,
+      "q": 1.35
+    },
+    {
+      "hz": 9483.0,
+      "gain_db": 2.3,
+      "q": 3.89
+    },
+    {
+      "hz": 413.0,
+      "gain_db": -1.4,
+      "q": 2.44
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 203.0,
+      "gain_db": 0.9,
+      "q": 2.95
+    },
+    {
+      "hz": 5524.0,
+      "gain_db": -2.2,
+      "q": 5.88
+    },
+    {
+      "hz": 43.0,
+      "gain_db": -0.6,
+      "q": 2.66
+    },
+    {
+      "hz": 4368.0,
+      "gain_db": 1.1,
+      "q": 4.51
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

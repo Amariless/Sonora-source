@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser IE 600 (Spinfit eartips)",
+  "preamp_db": -4.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 3599.0,
+      "gain_db": 4.7,
+      "q": 2.22
+    },
+    {
+      "hz": 783.0,
+      "gain_db": 2.1,
+      "q": 1.08
+    },
+    {
+      "hz": 195.0,
+      "gain_db": -1.7,
+      "q": 1.51
+    },
+    {
+      "hz": 1707.0,
+      "gain_db": -1.3,
+      "q": 1.09
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 70.0,
+      "gain_db": 1.7,
+      "q": 2.14
+    },
+    {
+      "hz": 138.0,
+      "gain_db": -0.6,
+      "q": 2.3
+    },
+    {
+      "hz": 5852.0,
+      "gain_db": 3.3,
+      "q": 5.85
+    },
+    {
+      "hz": 9595.0,
+      "gain_db": -4.7,
+      "q": 1.71
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

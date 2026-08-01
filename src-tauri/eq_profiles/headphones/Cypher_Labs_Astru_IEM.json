@@ -1,0 +1,57 @@
+{
+  "name": "Cypher Labs Astru IEM",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 204.0,
+      "gain_db": -3.0,
+      "q": 0.52
+    },
+    {
+      "hz": 823.0,
+      "gain_db": 2.0,
+      "q": 1.24
+    },
+    {
+      "hz": 23.0,
+      "gain_db": 1.1,
+      "q": 3.4
+    },
+    {
+      "hz": 39.0,
+      "gain_db": 1.8,
+      "q": 1.85
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.7,
+      "q": 0.7
+    },
+    {
+      "hz": 5673.0,
+      "gain_db": 3.5,
+      "q": 1.79
+    },
+    {
+      "hz": 4181.0,
+      "gain_db": -3.6,
+      "q": 5.97
+    },
+    {
+      "hz": 2064.0,
+      "gain_db": -1.0,
+      "q": 4.91
+    },
+    {
+      "hz": 5538.0,
+      "gain_db": -3.4,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

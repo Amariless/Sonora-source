@@ -1,0 +1,57 @@
+{
+  "name": "SteelSeries Arctis 7 Wireless 2017",
+  "preamp_db": -5.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 99.0,
+      "gain_db": -5.1,
+      "q": 0.3
+    },
+    {
+      "hz": 1201.0,
+      "gain_db": 4.0,
+      "q": 0.4
+    },
+    {
+      "hz": 2112.0,
+      "gain_db": -3.7,
+      "q": 1.41
+    },
+    {
+      "hz": 42.0,
+      "gain_db": 3.1,
+      "q": 1.52
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.6,
+      "q": 0.7
+    },
+    {
+      "hz": 4337.0,
+      "gain_db": 4.3,
+      "q": 4.4
+    },
+    {
+      "hz": 3250.0,
+      "gain_db": -1.3,
+      "q": 3.03
+    },
+    {
+      "hz": 8748.0,
+      "gain_db": -1.5,
+      "q": 4.03
+    },
+    {
+      "hz": 5606.0,
+      "gain_db": -2.5,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

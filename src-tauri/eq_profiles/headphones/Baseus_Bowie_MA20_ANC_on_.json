@@ -1,0 +1,57 @@
+{
+  "name": "Baseus Bowie MA20 (ANC on)",
+  "preamp_db": -4.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 86.0,
+      "gain_db": -6.0,
+      "q": 0.53
+    },
+    {
+      "hz": 857.0,
+      "gain_db": 2.2,
+      "q": 1.03
+    },
+    {
+      "hz": 220.0,
+      "gain_db": 3.7,
+      "q": 1.38
+    },
+    {
+      "hz": 404.0,
+      "gain_db": -0.8,
+      "q": 1.77
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 2588.0,
+      "gain_db": -1.7,
+      "q": 3.83
+    },
+    {
+      "hz": 5072.0,
+      "gain_db": -1.7,
+      "q": 4.19
+    },
+    {
+      "hz": 8772.0,
+      "gain_db": 1.4,
+      "q": 4.31
+    },
+    {
+      "hz": 1808.0,
+      "gain_db": 0.8,
+      "q": 2.5
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

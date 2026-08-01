@@ -1,0 +1,57 @@
+{
+  "name": "Shokz OpenRun Pro 2 Bone Conduction",
+  "preamp_db": -6.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1692.0,
+      "gain_db": -11.5,
+      "q": 0.21
+    },
+    {
+      "hz": 3671.0,
+      "gain_db": 8.8,
+      "q": 1.84
+    },
+    {
+      "hz": 139.0,
+      "gain_db": 5.8,
+      "q": 1.09
+    },
+    {
+      "hz": 6694.0,
+      "gain_db": 11.6,
+      "q": 0.5
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 8414.0,
+      "gain_db": -1.5,
+      "q": 1.75
+    },
+    {
+      "hz": 764.0,
+      "gain_db": 0.7,
+      "q": 3.49
+    },
+    {
+      "hz": 5142.0,
+      "gain_db": 0.6,
+      "q": 4.03
+    },
+    {
+      "hz": 949.0,
+      "gain_db": -0.6,
+      "q": 5.27
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "ThieAudio Voyager 3 (on-off)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 212.0,
+      "gain_db": -6.6,
+      "q": 0.6
+    },
+    {
+      "hz": 3163.0,
+      "gain_db": 6.7,
+      "q": 0.57
+    },
+    {
+      "hz": 5916.0,
+      "gain_db": 4.4,
+      "q": 2.27
+    },
+    {
+      "hz": 8399.0,
+      "gain_db": -6.0,
+      "q": 1.2
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 1343.0,
+      "gain_db": -0.6,
+      "q": 2.92
+    },
+    {
+      "hz": 1933.0,
+      "gain_db": 0.9,
+      "q": 4.34
+    },
+    {
+      "hz": 70.0,
+      "gain_db": 0.4,
+      "q": 1.99
+    },
+    {
+      "hz": 151.0,
+      "gain_db": -0.7,
+      "q": 4.85
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

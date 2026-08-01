@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN Arya Organic",
+  "preamp_db": -5.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 1875.0,
+      "gain_db": 5.4,
+      "q": 2.04
+    },
+    {
+      "hz": 84.0,
+      "gain_db": -2.8,
+      "q": 0.56
+    },
+    {
+      "hz": 2901.0,
+      "gain_db": -4.3,
+      "q": 3.17
+    },
+    {
+      "hz": 4627.0,
+      "gain_db": -3.6,
+      "q": 4.41
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 213.0,
+      "gain_db": 1.8,
+      "q": 4.48
+    },
+    {
+      "hz": 169.0,
+      "gain_db": -1.4,
+      "q": 3.19
+    },
+    {
+      "hz": 501.0,
+      "gain_db": -1.0,
+      "q": 3.52
+    },
+    {
+      "hz": 224.0,
+      "gain_db": 0.5,
+      "q": 3.12
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

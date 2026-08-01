@@ -1,0 +1,57 @@
+{
+  "name": "Vision Ears PH\u00f6NIX",
+  "preamp_db": -3.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 179.0,
+      "gain_db": -4.6,
+      "q": 0.6
+    },
+    {
+      "hz": 1834.0,
+      "gain_db": 2.2,
+      "q": 1.37
+    },
+    {
+      "hz": 5760.0,
+      "gain_db": 2.9,
+      "q": 1.51
+    },
+    {
+      "hz": 804.0,
+      "gain_db": 2.3,
+      "q": 1.16
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 8801.0,
+      "gain_db": 1.4,
+      "q": 2.47
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 0.2,
+      "q": 1.88
+    },
+    {
+      "hz": 3215.0,
+      "gain_db": 0.4,
+      "q": 6.0
+    },
+    {
+      "hz": 110.0,
+      "gain_db": -0.2,
+      "q": 2.49
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

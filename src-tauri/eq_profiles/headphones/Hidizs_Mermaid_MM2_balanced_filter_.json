@@ -1,0 +1,57 @@
+{
+  "name": "Hidizs Mermaid MM2 (balanced filter)",
+  "preamp_db": -3.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 163.0,
+      "gain_db": -2.9,
+      "q": 0.79
+    },
+    {
+      "hz": 3437.0,
+      "gain_db": 4.1,
+      "q": 1.32
+    },
+    {
+      "hz": 725.0,
+      "gain_db": 1.7,
+      "q": 1.07
+    },
+    {
+      "hz": 1822.0,
+      "gain_db": -1.7,
+      "q": 1.44
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 6131.0,
+      "gain_db": 1.7,
+      "q": 4.2
+    },
+    {
+      "hz": 4801.0,
+      "gain_db": -0.7,
+      "q": 6.0
+    },
+    {
+      "hz": 39.0,
+      "gain_db": -0.2,
+      "q": 2.14
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 0.1,
+      "q": 2.18
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Samsung Galaxy Buds FE (ANC on, balanced)",
+  "preamp_db": -1.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 844.0,
+      "gain_db": 1.8,
+      "q": 2.0
+    },
+    {
+      "hz": 2999.0,
+      "gain_db": 1.4,
+      "q": 1.51
+    },
+    {
+      "hz": 6027.0,
+      "gain_db": -3.2,
+      "q": 2.67
+    },
+    {
+      "hz": 393.0,
+      "gain_db": -1.0,
+      "q": 1.41
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 81.0,
+      "gain_db": 1.4,
+      "q": 1.23
+    },
+    {
+      "hz": 36.0,
+      "gain_db": -1.1,
+      "q": 1.22
+    },
+    {
+      "hz": 222.0,
+      "gain_db": -0.2,
+      "q": 2.3
+    },
+    {
+      "hz": 7066.0,
+      "gain_db": 0.8,
+      "q": 5.94
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

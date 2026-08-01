@@ -1,0 +1,57 @@
+{
+  "name": "Beats Powerbeats3 Wireless",
+  "preamp_db": -4.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 3769.0,
+      "gain_db": 4.9,
+      "q": 1.87
+    },
+    {
+      "hz": 1386.0,
+      "gain_db": -3.1,
+      "q": 1.09
+    },
+    {
+      "hz": 500.0,
+      "gain_db": 2.9,
+      "q": 1.21
+    },
+    {
+      "hz": 153.0,
+      "gain_db": -2.2,
+      "q": 1.28
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 6217.0,
+      "gain_db": 3.2,
+      "q": 5.88
+    },
+    {
+      "hz": 5198.0,
+      "gain_db": -2.1,
+      "q": 6.0
+    },
+    {
+      "hz": 8129.0,
+      "gain_db": -1.6,
+      "q": 4.52
+    },
+    {
+      "hz": 2533.0,
+      "gain_db": -0.6,
+      "q": 4.38
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

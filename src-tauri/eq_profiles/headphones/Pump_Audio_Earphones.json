@@ -1,0 +1,57 @@
+{
+  "name": "Pump Audio Earphones",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -8.1,
+      "q": 0.7
+    },
+    {
+      "hz": 172.0,
+      "gain_db": -6.4,
+      "q": 0.88
+    },
+    {
+      "hz": 1338.0,
+      "gain_db": 3.7,
+      "q": 0.58
+    },
+    {
+      "hz": 8437.0,
+      "gain_db": 6.9,
+      "q": 2.17
+    },
+    {
+      "hz": 325.0,
+      "gain_db": -1.9,
+      "q": 1.22
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.5,
+      "q": 0.7
+    },
+    {
+      "hz": 5130.0,
+      "gain_db": -8.4,
+      "q": 5.67
+    },
+    {
+      "hz": 3811.0,
+      "gain_db": 2.5,
+      "q": 3.07
+    },
+    {
+      "hz": 6663.0,
+      "gain_db": 2.7,
+      "q": 4.59
+    },
+    {
+      "hz": 8478.0,
+      "gain_db": -3.0,
+      "q": 5.81
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

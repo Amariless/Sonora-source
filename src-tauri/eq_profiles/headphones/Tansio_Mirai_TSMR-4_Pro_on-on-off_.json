@@ -1,0 +1,57 @@
+{
+  "name": "Tansio Mirai TSMR-4 Pro (on-on-off)",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 184.0,
+      "gain_db": -4.0,
+      "q": 0.81
+    },
+    {
+      "hz": 918.0,
+      "gain_db": 4.4,
+      "q": 0.77
+    },
+    {
+      "hz": 4594.0,
+      "gain_db": -2.4,
+      "q": 4.09
+    },
+    {
+      "hz": 351.0,
+      "gain_db": -0.9,
+      "q": 1.29
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2813.0,
+      "gain_db": 1.3,
+      "q": 3.31
+    },
+    {
+      "hz": 2074.0,
+      "gain_db": -1.2,
+      "q": 3.19
+    },
+    {
+      "hz": 6248.0,
+      "gain_db": 1.4,
+      "q": 6.0
+    },
+    {
+      "hz": 7212.0,
+      "gain_db": -2.0,
+      "q": 5.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

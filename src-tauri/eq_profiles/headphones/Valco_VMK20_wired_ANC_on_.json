@@ -1,0 +1,57 @@
+{
+  "name": "Valco VMK20 (wired, ANC on)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 193.0,
+      "gain_db": -6.8,
+      "q": 0.59
+    },
+    {
+      "hz": 1688.0,
+      "gain_db": 6.2,
+      "q": 0.81
+    },
+    {
+      "hz": 317.0,
+      "gain_db": -1.9,
+      "q": 0.93
+    },
+    {
+      "hz": 4216.0,
+      "gain_db": 5.1,
+      "q": 2.39
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 37.0,
+      "gain_db": -1.4,
+      "q": 3.18
+    },
+    {
+      "hz": 8606.0,
+      "gain_db": -2.0,
+      "q": 4.31
+    },
+    {
+      "hz": 77.0,
+      "gain_db": 0.4,
+      "q": 1.8
+    },
+    {
+      "hz": 5825.0,
+      "gain_db": -1.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

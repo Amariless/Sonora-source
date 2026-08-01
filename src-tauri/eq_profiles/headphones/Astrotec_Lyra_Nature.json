@@ -1,0 +1,57 @@
+{
+  "name": "Astrotec Lyra Nature",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.1,
+      "q": 0.7
+    },
+    {
+      "hz": 728.0,
+      "gain_db": -4.4,
+      "q": 0.52
+    },
+    {
+      "hz": 6361.0,
+      "gain_db": 3.8,
+      "q": 0.18
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 0.9,
+      "q": 2.83
+    },
+    {
+      "hz": 1520.0,
+      "gain_db": -2.9,
+      "q": 2.33
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.8,
+      "q": 0.7
+    },
+    {
+      "hz": 5425.0,
+      "gain_db": -3.4,
+      "q": 3.51
+    },
+    {
+      "hz": 2925.0,
+      "gain_db": 1.7,
+      "q": 2.08
+    },
+    {
+      "hz": 1912.0,
+      "gain_db": -0.9,
+      "q": 3.54
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.1,
+      "q": 5.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "T+A Solitaire T (passive)",
+  "preamp_db": -1.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 2921.0,
+      "gain_db": -5.5,
+      "q": 3.6
+    },
+    {
+      "hz": 1239.0,
+      "gain_db": 1.1,
+      "q": 0.73
+    },
+    {
+      "hz": 5836.0,
+      "gain_db": -5.1,
+      "q": 6.0
+    },
+    {
+      "hz": 110.0,
+      "gain_db": -2.0,
+      "q": 3.1
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.7,
+      "q": 0.7
+    },
+    {
+      "hz": 8857.0,
+      "gain_db": 4.0,
+      "q": 1.44
+    },
+    {
+      "hz": 258.0,
+      "gain_db": -1.4,
+      "q": 1.91
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 1.5,
+      "q": 3.07
+    },
+    {
+      "hz": 6434.0,
+      "gain_db": -1.9,
+      "q": 5.07
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

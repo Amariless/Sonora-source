@@ -1,0 +1,57 @@
+{
+  "name": "Hisenior Cano Cristales",
+  "preamp_db": -2.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 145.0,
+      "gain_db": -2.6,
+      "q": 1.17
+    },
+    {
+      "hz": 2069.0,
+      "gain_db": 1.4,
+      "q": 0.65
+    },
+    {
+      "hz": 1033.0,
+      "gain_db": 0.9,
+      "q": 3.15
+    },
+    {
+      "hz": 511.0,
+      "gain_db": 0.4,
+      "q": 1.29
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 4647.0,
+      "gain_db": -2.6,
+      "q": 5.93
+    },
+    {
+      "hz": 3624.0,
+      "gain_db": 1.7,
+      "q": 4.55
+    },
+    {
+      "hz": 5502.0,
+      "gain_db": 2.0,
+      "q": 6.0
+    },
+    {
+      "hz": 2751.0,
+      "gain_db": -1.0,
+      "q": 4.42
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

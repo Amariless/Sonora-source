@@ -1,0 +1,57 @@
+{
+  "name": "BQEYZ Autumn (bass filter)",
+  "preamp_db": -4.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 164.0,
+      "gain_db": -4.0,
+      "q": 0.67
+    },
+    {
+      "hz": 8426.0,
+      "gain_db": 4.9,
+      "q": 1.77
+    },
+    {
+      "hz": 791.0,
+      "gain_db": 2.4,
+      "q": 1.54
+    },
+    {
+      "hz": 3136.0,
+      "gain_db": 3.2,
+      "q": 3.92
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 4945.0,
+      "gain_db": -3.4,
+      "q": 5.41
+    },
+    {
+      "hz": 6213.0,
+      "gain_db": 2.6,
+      "q": 5.53
+    },
+    {
+      "hz": 8227.0,
+      "gain_db": -1.6,
+      "q": 3.22
+    },
+    {
+      "hz": 1824.0,
+      "gain_db": -0.9,
+      "q": 3.78
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "NiceHCK F1 (silver filter)",
+  "preamp_db": -5.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 168.0,
+      "gain_db": -3.2,
+      "q": 0.97
+    },
+    {
+      "hz": 3336.0,
+      "gain_db": 5.4,
+      "q": 1.47
+    },
+    {
+      "hz": 1866.0,
+      "gain_db": -3.0,
+      "q": 1.87
+    },
+    {
+      "hz": 6209.0,
+      "gain_db": 3.2,
+      "q": 4.07
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 748.0,
+      "gain_db": 1.1,
+      "q": 1.43
+    },
+    {
+      "hz": 1254.0,
+      "gain_db": -0.9,
+      "q": 3.2
+    },
+    {
+      "hz": 299.0,
+      "gain_db": -0.4,
+      "q": 2.15
+    },
+    {
+      "hz": 59.0,
+      "gain_db": 0.2,
+      "q": 1.89
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

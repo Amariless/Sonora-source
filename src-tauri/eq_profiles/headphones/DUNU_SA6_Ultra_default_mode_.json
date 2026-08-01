@@ -1,0 +1,57 @@
+{
+  "name": "DUNU SA6 Ultra (default mode)",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1297.0,
+      "gain_db": -3.2,
+      "q": 1.03
+    },
+    {
+      "hz": 2773.0,
+      "gain_db": 4.4,
+      "q": 1.09
+    },
+    {
+      "hz": 161.0,
+      "gain_db": -1.9,
+      "q": 1.05
+    },
+    {
+      "hz": 5516.0,
+      "gain_db": 4.8,
+      "q": 4.02
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 8749.0,
+      "gain_db": 1.7,
+      "q": 3.93
+    },
+    {
+      "hz": 6882.0,
+      "gain_db": -1.8,
+      "q": 6.0
+    },
+    {
+      "hz": 7937.0,
+      "gain_db": 0.6,
+      "q": 3.37
+    },
+    {
+      "hz": 6158.0,
+      "gain_db": 0.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

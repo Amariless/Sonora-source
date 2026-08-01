@@ -1,0 +1,57 @@
+{
+  "name": "TaoTronics SoundLiberty 92",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 8.8,
+      "q": 0.7
+    },
+    {
+      "hz": 74.0,
+      "gain_db": -6.8,
+      "q": 0.33
+    },
+    {
+      "hz": 3521.0,
+      "gain_db": 12.3,
+      "q": 0.53
+    },
+    {
+      "hz": 1973.0,
+      "gain_db": -10.1,
+      "q": 0.56
+    },
+    {
+      "hz": 49.0,
+      "gain_db": 3.9,
+      "q": 1.15
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.3,
+      "q": 0.7
+    },
+    {
+      "hz": 831.0,
+      "gain_db": 0.9,
+      "q": 4.95
+    },
+    {
+      "hz": 1065.0,
+      "gain_db": -0.6,
+      "q": 3.98
+    },
+    {
+      "hz": 3170.0,
+      "gain_db": 1.3,
+      "q": 6.0
+    },
+    {
+      "hz": 2694.0,
+      "gain_db": -0.9,
+      "q": 4.31
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Noble Audio Fokus Mystique (double flange)",
+  "preamp_db": -3.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -8.5,
+      "q": 0.7
+    },
+    {
+      "hz": 762.0,
+      "gain_db": 3.8,
+      "q": 0.8
+    },
+    {
+      "hz": 176.0,
+      "gain_db": -4.4,
+      "q": 0.74
+    },
+    {
+      "hz": 3404.0,
+      "gain_db": 2.4,
+      "q": 1.2
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 3.1,
+      "q": 0.88
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 7352.0,
+      "gain_db": -2.8,
+      "q": 2.76
+    },
+    {
+      "hz": 6075.0,
+      "gain_db": 3.4,
+      "q": 4.6
+    },
+    {
+      "hz": 9591.0,
+      "gain_db": -1.5,
+      "q": 2.61
+    },
+    {
+      "hz": 1628.0,
+      "gain_db": 0.2,
+      "q": 3.05
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

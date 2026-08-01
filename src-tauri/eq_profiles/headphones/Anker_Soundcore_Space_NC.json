@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Space NC",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -8.9,
+      "q": 0.7
+    },
+    {
+      "hz": 449.0,
+      "gain_db": 4.1,
+      "q": 0.61
+    },
+    {
+      "hz": 149.0,
+      "gain_db": -4.7,
+      "q": 1.18
+    },
+    {
+      "hz": 2984.0,
+      "gain_db": -6.1,
+      "q": 1.11
+    },
+    {
+      "hz": 4619.0,
+      "gain_db": 8.6,
+      "q": 2.1
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 49.0,
+      "gain_db": 0.8,
+      "q": 2.17
+    },
+    {
+      "hz": 7586.0,
+      "gain_db": 1.8,
+      "q": 6.0
+    },
+    {
+      "hz": 1291.0,
+      "gain_db": -1.2,
+      "q": 3.94
+    },
+    {
+      "hz": 934.0,
+      "gain_db": 0.7,
+      "q": 2.75
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

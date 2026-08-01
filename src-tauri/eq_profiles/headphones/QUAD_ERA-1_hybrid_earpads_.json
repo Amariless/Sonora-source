@@ -1,0 +1,57 @@
+{
+  "name": "QUAD ERA-1 (hybrid earpads)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 2207.0,
+      "gain_db": 5.6,
+      "q": 1.99
+    },
+    {
+      "hz": 1046.0,
+      "gain_db": -3.7,
+      "q": 1.68
+    },
+    {
+      "hz": 116.0,
+      "gain_db": -2.9,
+      "q": 0.31
+    },
+    {
+      "hz": 4192.0,
+      "gain_db": 5.5,
+      "q": 3.52
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6209.0,
+      "gain_db": -2.9,
+      "q": 6.0
+    },
+    {
+      "hz": 7278.0,
+      "gain_db": 1.8,
+      "q": 5.45
+    },
+    {
+      "hz": 4695.0,
+      "gain_db": 1.4,
+      "q": 5.91
+    },
+    {
+      "hz": 3197.0,
+      "gain_db": -0.7,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

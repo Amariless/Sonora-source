@@ -1,0 +1,57 @@
+{
+  "name": "Phonak PFE 121 (green filter)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 213.0,
+      "gain_db": -6.2,
+      "q": 0.5
+    },
+    {
+      "hz": 4658.0,
+      "gain_db": 5.3,
+      "q": 1.78
+    },
+    {
+      "hz": 2236.0,
+      "gain_db": 5.8,
+      "q": 1.91
+    },
+    {
+      "hz": 6632.0,
+      "gain_db": 4.3,
+      "q": 3.06
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 3191.0,
+      "gain_db": -1.5,
+      "q": 5.97
+    },
+    {
+      "hz": 2664.0,
+      "gain_db": 0.8,
+      "q": 6.0
+    },
+    {
+      "hz": 3972.0,
+      "gain_db": 1.2,
+      "q": 6.0
+    },
+    {
+      "hz": 4541.0,
+      "gain_db": -0.6,
+      "q": 5.67
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

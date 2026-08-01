@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser HD 650 (balanced)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.5,
+      "q": 0.7
+    },
+    {
+      "hz": 141.0,
+      "gain_db": -2.5,
+      "q": 0.55
+    },
+    {
+      "hz": 2053.0,
+      "gain_db": 2.1,
+      "q": 1.41
+    },
+    {
+      "hz": 530.0,
+      "gain_db": 1.2,
+      "q": 1.07
+    },
+    {
+      "hz": 3305.0,
+      "gain_db": -4.0,
+      "q": 3.83
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 5353.0,
+      "gain_db": 2.6,
+      "q": 5.93
+    },
+    {
+      "hz": 6342.0,
+      "gain_db": -2.5,
+      "q": 6.0
+    },
+    {
+      "hz": 47.0,
+      "gain_db": 0.5,
+      "q": 4.55
+    },
+    {
+      "hz": 7467.0,
+      "gain_db": 1.5,
+      "q": 5.92
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

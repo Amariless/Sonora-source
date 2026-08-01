@@ -1,0 +1,57 @@
+{
+  "name": "Dan Clark Audio Ether C (1 black filter)",
+  "preamp_db": -5.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 934.0,
+      "gain_db": -2.7,
+      "q": 2.88
+    },
+    {
+      "hz": 276.0,
+      "gain_db": -2.1,
+      "q": 2.97
+    },
+    {
+      "hz": 3436.0,
+      "gain_db": -4.5,
+      "q": 4.06
+    },
+    {
+      "hz": 6664.0,
+      "gain_db": 3.8,
+      "q": 1.1
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 8590.0,
+      "gain_db": -2.2,
+      "q": 2.86
+    },
+    {
+      "hz": 2051.0,
+      "gain_db": 1.5,
+      "q": 3.96
+    },
+    {
+      "hz": 157.0,
+      "gain_db": 2.1,
+      "q": 5.95
+    },
+    {
+      "hz": 198.0,
+      "gain_db": -0.6,
+      "q": 2.79
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

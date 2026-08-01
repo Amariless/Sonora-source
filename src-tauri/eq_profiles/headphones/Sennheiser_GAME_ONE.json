@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser GAME ONE",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 163.0,
+      "gain_db": -2.0,
+      "q": 0.63
+    },
+    {
+      "hz": 4078.0,
+      "gain_db": 4.5,
+      "q": 4.08
+    },
+    {
+      "hz": 7720.0,
+      "gain_db": -2.0,
+      "q": 2.78
+    },
+    {
+      "hz": 410.0,
+      "gain_db": 0.8,
+      "q": 1.08
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 2584.0,
+      "gain_db": -1.8,
+      "q": 3.27
+    },
+    {
+      "hz": 1789.0,
+      "gain_db": 1.3,
+      "q": 3.01
+    },
+    {
+      "hz": 1252.0,
+      "gain_db": -0.4,
+      "q": 2.83
+    },
+    {
+      "hz": 51.0,
+      "gain_db": 0.5,
+      "q": 3.89
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

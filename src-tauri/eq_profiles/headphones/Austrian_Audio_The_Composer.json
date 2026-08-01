@@ -1,0 +1,57 @@
+{
+  "name": "Austrian Audio The Composer",
+  "preamp_db": -4.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 2064.0,
+      "gain_db": 5.7,
+      "q": 2.8
+    },
+    {
+      "hz": 203.0,
+      "gain_db": -3.3,
+      "q": 0.76
+    },
+    {
+      "hz": 2731.0,
+      "gain_db": -6.0,
+      "q": 1.09
+    },
+    {
+      "hz": 1251.0,
+      "gain_db": 3.6,
+      "q": 0.55
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 5741.0,
+      "gain_db": -5.4,
+      "q": 5.52
+    },
+    {
+      "hz": 4277.0,
+      "gain_db": 2.1,
+      "q": 3.68
+    },
+    {
+      "hz": 7347.0,
+      "gain_db": 2.4,
+      "q": 4.41
+    },
+    {
+      "hz": 56.0,
+      "gain_db": 0.5,
+      "q": 2.76
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

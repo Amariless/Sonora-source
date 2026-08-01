@@ -1,0 +1,57 @@
+{
+  "name": "Hisenior Mega 5 EST Bass+",
+  "preamp_db": -3.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 167.0,
+      "gain_db": -3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 4740.0,
+      "gain_db": 3.1,
+      "q": 1.8
+    },
+    {
+      "hz": 2100.0,
+      "gain_db": 3.1,
+      "q": 1.39
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 1.6,
+      "q": 1.22
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 908.0,
+      "gain_db": 1.1,
+      "q": 2.52
+    },
+    {
+      "hz": 6814.0,
+      "gain_db": 1.9,
+      "q": 5.9
+    },
+    {
+      "hz": 1297.0,
+      "gain_db": -0.5,
+      "q": 2.34
+    },
+    {
+      "hz": 417.0,
+      "gain_db": -0.2,
+      "q": 1.71
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

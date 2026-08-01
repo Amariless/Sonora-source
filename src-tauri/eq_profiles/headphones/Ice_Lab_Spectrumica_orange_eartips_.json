@@ -1,0 +1,57 @@
+{
+  "name": "Ice Lab Spectrumica (orange eartips)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 173.0,
+      "gain_db": -5.1,
+      "q": 0.57
+    },
+    {
+      "hz": 3830.0,
+      "gain_db": 7.0,
+      "q": 1.38
+    },
+    {
+      "hz": 909.0,
+      "gain_db": 1.6,
+      "q": 0.64
+    },
+    {
+      "hz": 4415.0,
+      "gain_db": -4.5,
+      "q": 5.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 5721.0,
+      "gain_db": 2.8,
+      "q": 6.0
+    },
+    {
+      "hz": 9489.0,
+      "gain_db": -3.6,
+      "q": 5.42
+    },
+    {
+      "hz": 37.0,
+      "gain_db": -0.2,
+      "q": 2.03
+    },
+    {
+      "hz": 5914.0,
+      "gain_db": 0.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

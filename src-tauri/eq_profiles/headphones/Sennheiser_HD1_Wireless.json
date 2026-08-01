@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser HD1 Wireless",
+  "preamp_db": -5.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 1564.0,
+      "gain_db": -6.4,
+      "q": 1.21
+    },
+    {
+      "hz": 6902.0,
+      "gain_db": 5.8,
+      "q": 2.52
+    },
+    {
+      "hz": 390.0,
+      "gain_db": 3.3,
+      "q": 1.89
+    },
+    {
+      "hz": 170.0,
+      "gain_db": -2.1,
+      "q": 0.99
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 3842.0,
+      "gain_db": 4.8,
+      "q": 3.95
+    },
+    {
+      "hz": 4979.0,
+      "gain_db": -3.7,
+      "q": 5.94
+    },
+    {
+      "hz": 854.0,
+      "gain_db": -0.8,
+      "q": 2.59
+    },
+    {
+      "hz": 2063.0,
+      "gain_db": -1.6,
+      "q": 4.68
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

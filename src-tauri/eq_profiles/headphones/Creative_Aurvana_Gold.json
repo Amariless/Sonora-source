@@ -1,0 +1,57 @@
+{
+  "name": "Creative Aurvana Gold",
+  "preamp_db": -6.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 275.0,
+      "gain_db": -6.4,
+      "q": 0.55
+    },
+    {
+      "hz": 1843.0,
+      "gain_db": 6.1,
+      "q": 0.57
+    },
+    {
+      "hz": 3576.0,
+      "gain_db": 3.3,
+      "q": 3.56
+    },
+    {
+      "hz": 1248.0,
+      "gain_db": -4.5,
+      "q": 2.72
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 5635.0,
+      "gain_db": -4.5,
+      "q": 5.45
+    },
+    {
+      "hz": 682.0,
+      "gain_db": 2.4,
+      "q": 3.84
+    },
+    {
+      "hz": 489.0,
+      "gain_db": -2.0,
+      "q": 3.44
+    },
+    {
+      "hz": 2609.0,
+      "gain_db": 0.7,
+      "q": 2.14
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Kiwi Ears Quartet (off-off)",
+  "preamp_db": -4.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 168.0,
+      "gain_db": -5.8,
+      "q": 0.67
+    },
+    {
+      "hz": 4773.0,
+      "gain_db": 2.8,
+      "q": 1.72
+    },
+    {
+      "hz": 2968.0,
+      "gain_db": 2.8,
+      "q": 3.15
+    },
+    {
+      "hz": 849.0,
+      "gain_db": 2.0,
+      "q": 0.27
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6190.0,
+      "gain_db": 3.1,
+      "q": 5.78
+    },
+    {
+      "hz": 5225.0,
+      "gain_db": -1.5,
+      "q": 6.0
+    },
+    {
+      "hz": 1772.0,
+      "gain_db": 0.7,
+      "q": 4.5
+    },
+    {
+      "hz": 7538.0,
+      "gain_db": -1.4,
+      "q": 5.99
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

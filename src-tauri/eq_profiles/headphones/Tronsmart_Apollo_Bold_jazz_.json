@@ -1,0 +1,57 @@
+{
+  "name": "Tronsmart Apollo Bold (jazz)",
+  "preamp_db": -4.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.6,
+      "q": 0.7
+    },
+    {
+      "hz": 882.0,
+      "gain_db": 5.3,
+      "q": 0.66
+    },
+    {
+      "hz": 78.0,
+      "gain_db": -6.2,
+      "q": 0.24
+    },
+    {
+      "hz": 5042.0,
+      "gain_db": -5.8,
+      "q": 2.06
+    },
+    {
+      "hz": 1954.0,
+      "gain_db": 2.8,
+      "q": 2.77
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 3180.0,
+      "gain_db": -1.9,
+      "q": 4.32
+    },
+    {
+      "hz": 6889.0,
+      "gain_db": 2.2,
+      "q": 6.0
+    },
+    {
+      "hz": 4142.0,
+      "gain_db": 0.9,
+      "q": 4.88
+    },
+    {
+      "hz": 2396.0,
+      "gain_db": 0.8,
+      "q": 5.36
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

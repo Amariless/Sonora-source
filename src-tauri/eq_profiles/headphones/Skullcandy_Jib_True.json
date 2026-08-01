@@ -1,0 +1,57 @@
+{
+  "name": "Skullcandy Jib True",
+  "preamp_db": -3.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 190.0,
+      "gain_db": -4.8,
+      "q": 0.78
+    },
+    {
+      "hz": 4829.0,
+      "gain_db": 3.7,
+      "q": 0.79
+    },
+    {
+      "hz": 701.0,
+      "gain_db": 3.5,
+      "q": 1.53
+    },
+    {
+      "hz": 31.0,
+      "gain_db": -2.8,
+      "q": 0.81
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.8,
+      "q": 0.7
+    },
+    {
+      "hz": 9667.0,
+      "gain_db": 2.6,
+      "q": 2.82
+    },
+    {
+      "hz": 1918.0,
+      "gain_db": 1.0,
+      "q": 2.92
+    },
+    {
+      "hz": 2731.0,
+      "gain_db": -0.9,
+      "q": 3.81
+    },
+    {
+      "hz": 1206.0,
+      "gain_db": -0.6,
+      "q": 3.6
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

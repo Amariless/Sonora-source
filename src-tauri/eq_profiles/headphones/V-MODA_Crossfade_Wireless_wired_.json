@@ -1,0 +1,57 @@
+{
+  "name": "V-MODA Crossfade Wireless (wired)",
+  "preamp_db": -7.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 10.0,
+      "q": 0.7
+    },
+    {
+      "hz": 76.0,
+      "gain_db": -11.1,
+      "q": 0.25
+    },
+    {
+      "hz": 433.0,
+      "gain_db": 11.0,
+      "q": 1.16
+    },
+    {
+      "hz": 5192.0,
+      "gain_db": 9.5,
+      "q": 1.63
+    },
+    {
+      "hz": 3553.0,
+      "gain_db": -10.1,
+      "q": 2.16
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1237.0,
+      "gain_db": -2.7,
+      "q": 2.58
+    },
+    {
+      "hz": 9451.0,
+      "gain_db": -2.1,
+      "q": 3.33
+    },
+    {
+      "hz": 648.0,
+      "gain_db": 1.8,
+      "q": 3.39
+    },
+    {
+      "hz": 47.0,
+      "gain_db": -0.7,
+      "q": 2.47
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

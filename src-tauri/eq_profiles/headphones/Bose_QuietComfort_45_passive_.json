@@ -1,0 +1,57 @@
+{
+  "name": "Bose QuietComfort 45 (passive)",
+  "preamp_db": -5.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 144.0,
+      "gain_db": -9.5,
+      "q": 0.85
+    },
+    {
+      "hz": 4435.0,
+      "gain_db": 3.0,
+      "q": 0.18
+    },
+    {
+      "hz": 970.0,
+      "gain_db": -6.6,
+      "q": 1.55
+    },
+    {
+      "hz": 333.0,
+      "gain_db": 5.0,
+      "q": 1.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 6147.0,
+      "gain_db": -9.1,
+      "q": 5.04
+    },
+    {
+      "hz": 2374.0,
+      "gain_db": 1.6,
+      "q": 2.58
+    },
+    {
+      "hz": 3676.0,
+      "gain_db": -3.2,
+      "q": 5.61
+    },
+    {
+      "hz": 6379.0,
+      "gain_db": 3.5,
+      "q": 1.4
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

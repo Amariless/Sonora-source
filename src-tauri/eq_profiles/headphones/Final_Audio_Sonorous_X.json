@@ -1,0 +1,57 @@
+{
+  "name": "Final Audio Sonorous X",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 191.0,
+      "gain_db": -4.5,
+      "q": 0.18
+    },
+    {
+      "hz": 2521.0,
+      "gain_db": 6.9,
+      "q": 1.14
+    },
+    {
+      "hz": 33.0,
+      "gain_db": 5.1,
+      "q": 0.98
+    },
+    {
+      "hz": 6306.0,
+      "gain_db": 4.4,
+      "q": 2.87
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 9651.0,
+      "gain_db": -2.3,
+      "q": 3.0
+    },
+    {
+      "hz": 359.0,
+      "gain_db": 0.7,
+      "q": 1.58
+    },
+    {
+      "hz": 807.0,
+      "gain_db": -1.1,
+      "q": 3.3
+    },
+    {
+      "hz": 57.0,
+      "gain_db": -1.6,
+      "q": 5.9
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

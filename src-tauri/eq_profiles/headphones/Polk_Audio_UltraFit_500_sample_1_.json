@@ -1,0 +1,57 @@
+{
+  "name": "Polk Audio UltraFit 500 (sample 1)",
+  "preamp_db": -7.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 517.0,
+      "gain_db": -8.1,
+      "q": 0.31
+    },
+    {
+      "hz": 2229.0,
+      "gain_db": 9.9,
+      "q": 0.73
+    },
+    {
+      "hz": 1120.0,
+      "gain_db": -3.9,
+      "q": 0.95
+    },
+    {
+      "hz": 9871.0,
+      "gain_db": 5.7,
+      "q": 0.62
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 5280.0,
+      "gain_db": -2.9,
+      "q": 6.0
+    },
+    {
+      "hz": 4494.0,
+      "gain_db": 1.5,
+      "q": 4.01
+    },
+    {
+      "hz": 58.0,
+      "gain_db": 1.2,
+      "q": 3.51
+    },
+    {
+      "hz": 92.0,
+      "gain_db": -0.6,
+      "q": 1.86
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

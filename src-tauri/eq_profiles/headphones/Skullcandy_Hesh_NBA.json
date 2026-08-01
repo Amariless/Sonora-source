@@ -1,0 +1,57 @@
+{
+  "name": "Skullcandy Hesh NBA",
+  "preamp_db": -6.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.2,
+      "q": 0.7
+    },
+    {
+      "hz": 4521.0,
+      "gain_db": 6.0,
+      "q": 0.79
+    },
+    {
+      "hz": 1376.0,
+      "gain_db": -9.0,
+      "q": 1.55
+    },
+    {
+      "hz": 176.0,
+      "gain_db": -4.4,
+      "q": 0.41
+    },
+    {
+      "hz": 2300.0,
+      "gain_db": 6.1,
+      "q": 2.4
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 2.2,
+      "q": 2.76
+    },
+    {
+      "hz": 96.0,
+      "gain_db": -2.0,
+      "q": 2.43
+    },
+    {
+      "hz": 593.0,
+      "gain_db": -1.6,
+      "q": 2.94
+    },
+    {
+      "hz": 295.0,
+      "gain_db": 1.1,
+      "q": 1.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

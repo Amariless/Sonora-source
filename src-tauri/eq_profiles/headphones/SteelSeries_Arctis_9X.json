@@ -1,0 +1,57 @@
+{
+  "name": "SteelSeries Arctis 9X",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.4,
+      "q": 0.7
+    },
+    {
+      "hz": 77.0,
+      "gain_db": -4.2,
+      "q": 0.52
+    },
+    {
+      "hz": 2255.0,
+      "gain_db": 3.1,
+      "q": 0.77
+    },
+    {
+      "hz": 43.0,
+      "gain_db": 2.5,
+      "q": 1.06
+    },
+    {
+      "hz": 7440.0,
+      "gain_db": -3.1,
+      "q": 1.18
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 426.0,
+      "gain_db": 0.9,
+      "q": 2.51
+    },
+    {
+      "hz": 9100.0,
+      "gain_db": 1.7,
+      "q": 2.89
+    },
+    {
+      "hz": 201.0,
+      "gain_db": -0.4,
+      "q": 2.05
+    },
+    {
+      "hz": 4616.0,
+      "gain_db": 1.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

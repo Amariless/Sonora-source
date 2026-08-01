@@ -1,0 +1,57 @@
+{
+  "name": "ZMF Verite Closed (ZMF Auteur leather earpads)",
+  "preamp_db": -5.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 97.0,
+      "gain_db": -5.6,
+      "q": 0.22
+    },
+    {
+      "hz": 7829.0,
+      "gain_db": 6.5,
+      "q": 0.35
+    },
+    {
+      "hz": 3716.0,
+      "gain_db": 1.9,
+      "q": 4.64
+    },
+    {
+      "hz": 5496.0,
+      "gain_db": -11.0,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.8,
+      "q": 0.7
+    },
+    {
+      "hz": 1844.0,
+      "gain_db": 2.6,
+      "q": 3.14
+    },
+    {
+      "hz": 2626.0,
+      "gain_db": -3.0,
+      "q": 4.57
+    },
+    {
+      "hz": 133.0,
+      "gain_db": -2.1,
+      "q": 3.2
+    },
+    {
+      "hz": 189.0,
+      "gain_db": 2.0,
+      "q": 3.02
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

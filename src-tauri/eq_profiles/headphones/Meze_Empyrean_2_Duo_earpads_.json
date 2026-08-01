@@ -1,0 +1,57 @@
+{
+  "name": "Meze Empyrean 2 (Duo earpads)",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.8,
+      "q": 0.7
+    },
+    {
+      "hz": 102.0,
+      "gain_db": -5.4,
+      "q": 0.36
+    },
+    {
+      "hz": 1607.0,
+      "gain_db": 5.3,
+      "q": 2.01
+    },
+    {
+      "hz": 434.0,
+      "gain_db": 3.1,
+      "q": 1.72
+    },
+    {
+      "hz": 266.0,
+      "gain_db": -1.9,
+      "q": 1.66
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 7967.0,
+      "gain_db": 3.9,
+      "q": 0.88
+    },
+    {
+      "hz": 5538.0,
+      "gain_db": -4.6,
+      "q": 4.06
+    },
+    {
+      "hz": 3292.0,
+      "gain_db": -2.8,
+      "q": 3.48
+    },
+    {
+      "hz": 2092.0,
+      "gain_db": 1.1,
+      "q": 5.35
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

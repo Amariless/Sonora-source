@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic DT 700 Pro X",
+  "preamp_db": -5.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 7810.0,
+      "gain_db": -8.5,
+      "q": 0.85
+    },
+    {
+      "hz": 277.0,
+      "gain_db": 5.8,
+      "q": 2.02
+    },
+    {
+      "hz": 3862.0,
+      "gain_db": 6.7,
+      "q": 2.0
+    },
+    {
+      "hz": 2031.0,
+      "gain_db": -2.5,
+      "q": 1.58
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 115.0,
+      "gain_db": -1.4,
+      "q": 1.13
+    },
+    {
+      "hz": 44.0,
+      "gain_db": 1.1,
+      "q": 1.98
+    },
+    {
+      "hz": 211.0,
+      "gain_db": 1.0,
+      "q": 3.77
+    },
+    {
+      "hz": 379.0,
+      "gain_db": 0.5,
+      "q": 4.51
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

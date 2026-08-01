@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN Arya Unveiled",
+  "preamp_db": -4.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 1950.0,
+      "gain_db": 3.0,
+      "q": 1.66
+    },
+    {
+      "hz": 131.0,
+      "gain_db": -1.5,
+      "q": 0.35
+    },
+    {
+      "hz": 5251.0,
+      "gain_db": -3.4,
+      "q": 5.16
+    },
+    {
+      "hz": 987.0,
+      "gain_db": -1.4,
+      "q": 2.84
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 3350.0,
+      "gain_db": -0.9,
+      "q": 6.0
+    },
+    {
+      "hz": 272.0,
+      "gain_db": -0.6,
+      "q": 3.56
+    },
+    {
+      "hz": 359.0,
+      "gain_db": 0.8,
+      "q": 6.0
+    },
+    {
+      "hz": 6409.0,
+      "gain_db": 0.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

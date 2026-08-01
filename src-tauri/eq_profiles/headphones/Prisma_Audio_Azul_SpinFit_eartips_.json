@@ -1,0 +1,57 @@
+{
+  "name": "Prisma Audio Azul (SpinFit eartips)",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.7,
+      "q": 0.7
+    },
+    {
+      "hz": 180.0,
+      "gain_db": -2.4,
+      "q": 0.42
+    },
+    {
+      "hz": 3852.0,
+      "gain_db": 3.0,
+      "q": 2.05
+    },
+    {
+      "hz": 749.0,
+      "gain_db": 1.8,
+      "q": 1.22
+    },
+    {
+      "hz": 1355.0,
+      "gain_db": -0.4,
+      "q": 1.99
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 5291.0,
+      "gain_db": 1.0,
+      "q": 3.53
+    },
+    {
+      "hz": 2492.0,
+      "gain_db": 0.4,
+      "q": 2.94
+    },
+    {
+      "hz": 6304.0,
+      "gain_db": -1.0,
+      "q": 6.0
+    },
+    {
+      "hz": 43.0,
+      "gain_db": -0.1,
+      "q": 1.7
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

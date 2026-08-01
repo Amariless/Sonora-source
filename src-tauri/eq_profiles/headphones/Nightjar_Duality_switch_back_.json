@@ -1,0 +1,57 @@
+{
+  "name": "Nightjar Duality (switch back)",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -12.4,
+      "q": 0.7
+    },
+    {
+      "hz": 210.0,
+      "gain_db": -2.5,
+      "q": 1.85
+    },
+    {
+      "hz": 828.0,
+      "gain_db": 2.8,
+      "q": 1.71
+    },
+    {
+      "hz": 5756.0,
+      "gain_db": 4.8,
+      "q": 3.03
+    },
+    {
+      "hz": 2289.0,
+      "gain_db": 2.2,
+      "q": 2.83
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -12.6,
+      "q": 0.7
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 3.2,
+      "q": 2.2
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.9,
+      "q": 0.81
+    },
+    {
+      "hz": 147.0,
+      "gain_db": -0.8,
+      "q": 2.57
+    },
+    {
+      "hz": 3615.0,
+      "gain_db": -2.2,
+      "q": 4.54
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Grado SR225i (comfy earpads)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.3,
+      "q": 0.7
+    },
+    {
+      "hz": 68.0,
+      "gain_db": -4.2,
+      "q": 0.51
+    },
+    {
+      "hz": 2162.0,
+      "gain_db": 2.5,
+      "q": 0.18
+    },
+    {
+      "hz": 2296.0,
+      "gain_db": -7.7,
+      "q": 1.55
+    },
+    {
+      "hz": 44.0,
+      "gain_db": 2.5,
+      "q": 1.95
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 3621.0,
+      "gain_db": -3.0,
+      "q": 5.9
+    },
+    {
+      "hz": 4492.0,
+      "gain_db": 2.2,
+      "q": 6.0
+    },
+    {
+      "hz": 2666.0,
+      "gain_db": 1.1,
+      "q": 5.01
+    },
+    {
+      "hz": 8476.0,
+      "gain_db": -1.1,
+      "q": 3.11
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

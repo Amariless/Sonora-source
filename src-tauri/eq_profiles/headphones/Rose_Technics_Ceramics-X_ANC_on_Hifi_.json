@@ -1,0 +1,57 @@
+{
+  "name": "Rose Technics Ceramics-X (ANC on, Hifi)",
+  "preamp_db": -7.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 4770.0,
+      "gain_db": 7.8,
+      "q": 1.19
+    },
+    {
+      "hz": 156.0,
+      "gain_db": -3.0,
+      "q": 0.62
+    },
+    {
+      "hz": 45.0,
+      "gain_db": 1.7,
+      "q": 0.93
+    },
+    {
+      "hz": 2569.0,
+      "gain_db": -3.8,
+      "q": 1.33
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6928.0,
+      "gain_db": 3.7,
+      "q": 4.16
+    },
+    {
+      "hz": 813.0,
+      "gain_db": 1.8,
+      "q": 2.07
+    },
+    {
+      "hz": 395.0,
+      "gain_db": -0.8,
+      "q": 1.96
+    },
+    {
+      "hz": 1310.0,
+      "gain_db": -1.2,
+      "q": 3.62
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Elysian Annihilator (2023)",
+  "preamp_db": -5.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.6,
+      "q": 0.7
+    },
+    {
+      "hz": 158.0,
+      "gain_db": -3.3,
+      "q": 1.15
+    },
+    {
+      "hz": 6012.0,
+      "gain_db": 4.6,
+      "q": 4.21
+    },
+    {
+      "hz": 2747.0,
+      "gain_db": 2.1,
+      "q": 2.39
+    },
+    {
+      "hz": 873.0,
+      "gain_db": 1.8,
+      "q": 1.33
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.1,
+      "q": 0.7
+    },
+    {
+      "hz": 6615.0,
+      "gain_db": 2.0,
+      "q": 5.95
+    },
+    {
+      "hz": 60.0,
+      "gain_db": 0.4,
+      "q": 2.05
+    },
+    {
+      "hz": 28.0,
+      "gain_db": -0.3,
+      "q": 2.08
+    },
+    {
+      "hz": 5138.0,
+      "gain_db": 0.7,
+      "q": 4.6
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Audeze Maxwell (footsteps preset)",
+  "preamp_db": -4.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 2977.0,
+      "gain_db": -8.7,
+      "q": 1.64
+    },
+    {
+      "hz": 7975.0,
+      "gain_db": 6.7,
+      "q": 1.69
+    },
+    {
+      "hz": 672.0,
+      "gain_db": 2.5,
+      "q": 0.63
+    },
+    {
+      "hz": 114.0,
+      "gain_db": -4.3,
+      "q": 1.89
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.8,
+      "q": 0.7
+    },
+    {
+      "hz": 57.0,
+      "gain_db": 2.9,
+      "q": 4.08
+    },
+    {
+      "hz": 41.0,
+      "gain_db": -1.9,
+      "q": 2.99
+    },
+    {
+      "hz": 81.0,
+      "gain_db": -0.8,
+      "q": 2.79
+    },
+    {
+      "hz": 61.0,
+      "gain_db": 0.8,
+      "q": 3.19
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

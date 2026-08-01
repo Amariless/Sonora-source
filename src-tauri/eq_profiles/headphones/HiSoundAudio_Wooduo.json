@@ -1,0 +1,57 @@
+{
+  "name": "HiSoundAudio Wooduo",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -7.2,
+      "q": 0.7
+    },
+    {
+      "hz": 190.0,
+      "gain_db": -7.3,
+      "q": 0.72
+    },
+    {
+      "hz": 1601.0,
+      "gain_db": 5.7,
+      "q": 0.62
+    },
+    {
+      "hz": 8917.0,
+      "gain_db": 5.2,
+      "q": 1.32
+    },
+    {
+      "hz": 5633.0,
+      "gain_db": -8.4,
+      "q": 4.37
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 59.0,
+      "gain_db": 0.5,
+      "q": 1.92
+    },
+    {
+      "hz": 2255.0,
+      "gain_db": 1.4,
+      "q": 2.95
+    },
+    {
+      "hz": 3377.0,
+      "gain_db": -1.6,
+      "q": 4.2
+    },
+    {
+      "hz": 1440.0,
+      "gain_db": -0.7,
+      "q": 2.56
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

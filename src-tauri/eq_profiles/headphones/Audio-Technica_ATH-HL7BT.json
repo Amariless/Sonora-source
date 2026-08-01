@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-HL7BT",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.9,
+      "q": 0.7
+    },
+    {
+      "hz": 155.0,
+      "gain_db": -4.1,
+      "q": 0.36
+    },
+    {
+      "hz": 2321.0,
+      "gain_db": 7.3,
+      "q": 1.68
+    },
+    {
+      "hz": 8256.0,
+      "gain_db": 3.1,
+      "q": 2.07
+    },
+    {
+      "hz": 1186.0,
+      "gain_db": -2.8,
+      "q": 2.07
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 4289.0,
+      "gain_db": -4.3,
+      "q": 5.18
+    },
+    {
+      "hz": 3068.0,
+      "gain_db": 2.7,
+      "q": 5.01
+    },
+    {
+      "hz": 6788.0,
+      "gain_db": 1.5,
+      "q": 5.5
+    },
+    {
+      "hz": 2405.0,
+      "gain_db": -1.1,
+      "q": 5.57
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Turtle Beach Stealth 700 Gen 2",
+  "preamp_db": -5.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 510.0,
+      "gain_db": 8.1,
+      "q": 0.39
+    },
+    {
+      "hz": 166.0,
+      "gain_db": -5.2,
+      "q": 0.74
+    },
+    {
+      "hz": 932.0,
+      "gain_db": -6.7,
+      "q": 1.14
+    },
+    {
+      "hz": 8726.0,
+      "gain_db": -8.6,
+      "q": 1.73
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.8,
+      "q": 0.7
+    },
+    {
+      "hz": 4709.0,
+      "gain_db": 2.5,
+      "q": 5.62
+    },
+    {
+      "hz": 5281.0,
+      "gain_db": -1.5,
+      "q": 3.59
+    },
+    {
+      "hz": 8896.0,
+      "gain_db": 4.1,
+      "q": 3.95
+    },
+    {
+      "hz": 3857.0,
+      "gain_db": 3.0,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

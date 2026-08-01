@@ -1,0 +1,57 @@
+{
+  "name": "ASUS ROG Delta S Core (fabric earpads)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.1,
+      "q": 0.7
+    },
+    {
+      "hz": 261.0,
+      "gain_db": -4.0,
+      "q": 0.41
+    },
+    {
+      "hz": 4271.0,
+      "gain_db": 7.1,
+      "q": 1.87
+    },
+    {
+      "hz": 1719.0,
+      "gain_db": 5.3,
+      "q": 1.12
+    },
+    {
+      "hz": 2698.0,
+      "gain_db": -6.0,
+      "q": 1.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 9616.0,
+      "gain_db": -1.0,
+      "q": 2.37
+    },
+    {
+      "hz": 65.0,
+      "gain_db": -0.7,
+      "q": 2.0
+    },
+    {
+      "hz": 120.0,
+      "gain_db": 1.1,
+      "q": 2.79
+    },
+    {
+      "hz": 207.0,
+      "gain_db": -0.7,
+      "q": 3.28
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

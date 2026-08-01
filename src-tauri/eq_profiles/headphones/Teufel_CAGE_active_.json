@@ -1,0 +1,57 @@
+{
+  "name": "Teufel CAGE (active)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 9.2,
+      "q": 0.7
+    },
+    {
+      "hz": 90.0,
+      "gain_db": -7.2,
+      "q": 0.2
+    },
+    {
+      "hz": 3084.0,
+      "gain_db": 6.4,
+      "q": 1.12
+    },
+    {
+      "hz": 926.0,
+      "gain_db": -3.3,
+      "q": 2.88
+    },
+    {
+      "hz": 413.0,
+      "gain_db": 4.8,
+      "q": 1.98
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.0,
+      "q": 0.7
+    },
+    {
+      "hz": 5757.0,
+      "gain_db": -4.0,
+      "q": 4.94
+    },
+    {
+      "hz": 1580.0,
+      "gain_db": 1.4,
+      "q": 3.77
+    },
+    {
+      "hz": 4221.0,
+      "gain_db": 2.4,
+      "q": 5.21
+    },
+    {
+      "hz": 97.0,
+      "gain_db": 1.2,
+      "q": 4.81
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

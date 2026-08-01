@@ -1,0 +1,57 @@
+{
+  "name": "Logitech G733 LIGHTSPEED",
+  "preamp_db": -3.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 126.0,
+      "gain_db": -2.2,
+      "q": 0.47
+    },
+    {
+      "hz": 2356.0,
+      "gain_db": -4.9,
+      "q": 1.22
+    },
+    {
+      "hz": 4107.0,
+      "gain_db": 4.4,
+      "q": 2.74
+    },
+    {
+      "hz": 1198.0,
+      "gain_db": 3.3,
+      "q": 0.71
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 6480.0,
+      "gain_db": 2.5,
+      "q": 6.0
+    },
+    {
+      "hz": 8045.0,
+      "gain_db": -1.2,
+      "q": 4.5
+    },
+    {
+      "hz": 1328.0,
+      "gain_db": 1.2,
+      "q": 4.43
+    },
+    {
+      "hz": 1023.0,
+      "gain_db": -1.2,
+      "q": 4.53
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "SteelSeries Arctis 3 2019 Edition",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.4,
+      "q": 0.7
+    },
+    {
+      "hz": 252.0,
+      "gain_db": -3.0,
+      "q": 0.92
+    },
+    {
+      "hz": 1356.0,
+      "gain_db": 3.5,
+      "q": 0.64
+    },
+    {
+      "hz": 8370.0,
+      "gain_db": -5.1,
+      "q": 2.36
+    },
+    {
+      "hz": 5734.0,
+      "gain_db": -4.4,
+      "q": 5.32
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 2380.0,
+      "gain_db": -1.5,
+      "q": 1.82
+    },
+    {
+      "hz": 3738.0,
+      "gain_db": 2.6,
+      "q": 3.25
+    },
+    {
+      "hz": 1365.0,
+      "gain_db": 1.7,
+      "q": 3.55
+    },
+    {
+      "hz": 985.0,
+      "gain_db": -1.1,
+      "q": 4.08
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

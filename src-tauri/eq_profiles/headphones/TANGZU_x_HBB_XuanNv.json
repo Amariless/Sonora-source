@@ -1,0 +1,57 @@
+{
+  "name": "TANGZU x HBB XuanNv",
+  "preamp_db": -4.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 6329.0,
+      "gain_db": 4.7,
+      "q": 1.2
+    },
+    {
+      "hz": 176.0,
+      "gain_db": -1.4,
+      "q": 1.41
+    },
+    {
+      "hz": 1449.0,
+      "gain_db": -1.4,
+      "q": 0.24
+    },
+    {
+      "hz": 591.0,
+      "gain_db": 1.8,
+      "q": 1.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 2392.0,
+      "gain_db": 1.0,
+      "q": 2.86
+    },
+    {
+      "hz": 3246.0,
+      "gain_db": -1.2,
+      "q": 3.47
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 0.5,
+      "q": 1.94
+    },
+    {
+      "hz": 32.0,
+      "gain_db": -0.5,
+      "q": 1.9
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

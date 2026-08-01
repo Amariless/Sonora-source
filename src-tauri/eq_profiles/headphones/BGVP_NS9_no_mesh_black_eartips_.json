@@ -1,0 +1,57 @@
+{
+  "name": "BGVP NS9 (no mesh, black eartips)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 2545.0,
+      "gain_db": 7.5,
+      "q": 0.68
+    },
+    {
+      "hz": 178.0,
+      "gain_db": -5.3,
+      "q": 0.79
+    },
+    {
+      "hz": 1429.0,
+      "gain_db": -6.8,
+      "q": 1.25
+    },
+    {
+      "hz": 818.0,
+      "gain_db": 2.5,
+      "q": 1.04
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -9.2,
+      "q": 0.7
+    },
+    {
+      "hz": 8977.0,
+      "gain_db": 4.6,
+      "q": 1.42
+    },
+    {
+      "hz": 6512.0,
+      "gain_db": -3.4,
+      "q": 6.0
+    },
+    {
+      "hz": 498.0,
+      "gain_db": 0.2,
+      "q": 4.05
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 0.4,
+      "q": 2.42
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

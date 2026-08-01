@@ -1,0 +1,57 @@
+{
+  "name": "Arpegear Hane (off-off-on-off)",
+  "preamp_db": -2.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 176.0,
+      "gain_db": -2.5,
+      "q": 0.68
+    },
+    {
+      "hz": 6562.0,
+      "gain_db": 2.8,
+      "q": 1.49
+    },
+    {
+      "hz": 3267.0,
+      "gain_db": 1.7,
+      "q": 2.52
+    },
+    {
+      "hz": 712.0,
+      "gain_db": 0.9,
+      "q": 2.05
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1470.0,
+      "gain_db": -0.9,
+      "q": 2.01
+    },
+    {
+      "hz": 8708.0,
+      "gain_db": 1.2,
+      "q": 5.51
+    },
+    {
+      "hz": 935.0,
+      "gain_db": 0.5,
+      "q": 3.54
+    },
+    {
+      "hz": 2505.0,
+      "gain_db": 0.4,
+      "q": 3.21
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

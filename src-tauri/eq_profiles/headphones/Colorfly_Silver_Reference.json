@@ -1,0 +1,57 @@
+{
+  "name": "Colorfly Silver Reference",
+  "preamp_db": -3.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 176.0,
+      "gain_db": -3.5,
+      "q": 0.66
+    },
+    {
+      "hz": 2385.0,
+      "gain_db": 2.1,
+      "q": 0.57
+    },
+    {
+      "hz": 583.0,
+      "gain_db": 0.4,
+      "q": 0.92
+    },
+    {
+      "hz": 6364.0,
+      "gain_db": 2.7,
+      "q": 5.35
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 1817.0,
+      "gain_db": 1.0,
+      "q": 4.14
+    },
+    {
+      "hz": 2468.0,
+      "gain_db": -1.2,
+      "q": 4.7
+    },
+    {
+      "hz": 3228.0,
+      "gain_db": 0.7,
+      "q": 5.72
+    },
+    {
+      "hz": 1257.0,
+      "gain_db": -0.5,
+      "q": 3.72
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "ELISE AUDIO x Kinera Dark Phoenix",
+  "preamp_db": -4.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 60.0,
+      "gain_db": -7.3,
+      "q": 0.28
+    },
+    {
+      "hz": 884.0,
+      "gain_db": 5.8,
+      "q": 0.47
+    },
+    {
+      "hz": 1455.0,
+      "gain_db": -9.0,
+      "q": 1.76
+    },
+    {
+      "hz": 6329.0,
+      "gain_db": 3.9,
+      "q": 3.74
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.0,
+      "q": 1.04
+    },
+    {
+      "hz": 3788.0,
+      "gain_db": -2.0,
+      "q": 3.91
+    },
+    {
+      "hz": 2504.0,
+      "gain_db": 1.4,
+      "q": 2.92
+    },
+    {
+      "hz": 1803.0,
+      "gain_db": -1.0,
+      "q": 5.07
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

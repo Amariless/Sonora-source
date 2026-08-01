@@ -1,0 +1,57 @@
+{
+  "name": "Oriveti OH700VB (bass switch off)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 1802.0,
+      "gain_db": -2.6,
+      "q": 0.18
+    },
+    {
+      "hz": 5668.0,
+      "gain_db": 7.9,
+      "q": 2.03
+    },
+    {
+      "hz": 102.0,
+      "gain_db": 3.8,
+      "q": 0.95
+    },
+    {
+      "hz": 2964.0,
+      "gain_db": 2.6,
+      "q": 1.24
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.9,
+      "q": 0.7
+    },
+    {
+      "hz": 8897.0,
+      "gain_db": 2.5,
+      "q": 1.65
+    },
+    {
+      "hz": 800.0,
+      "gain_db": 0.9,
+      "q": 1.6
+    },
+    {
+      "hz": 325.0,
+      "gain_db": -0.7,
+      "q": 2.02
+    },
+    {
+      "hz": 1295.0,
+      "gain_db": -0.9,
+      "q": 2.57
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

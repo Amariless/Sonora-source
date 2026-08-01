@@ -1,0 +1,57 @@
+{
+  "name": "Audeze LCD-2 (serial number 5312123)",
+  "preamp_db": -4.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 224.0,
+      "gain_db": -2.8,
+      "q": 0.36
+    },
+    {
+      "hz": 1925.0,
+      "gain_db": 4.3,
+      "q": 1.97
+    },
+    {
+      "hz": 9491.0,
+      "gain_db": 3.9,
+      "q": 2.76
+    },
+    {
+      "hz": 4284.0,
+      "gain_db": 3.4,
+      "q": 5.64
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.8,
+      "q": 0.7
+    },
+    {
+      "hz": 68.0,
+      "gain_db": -0.5,
+      "q": 1.94
+    },
+    {
+      "hz": 117.0,
+      "gain_db": 0.5,
+      "q": 2.03
+    },
+    {
+      "hz": 1136.0,
+      "gain_db": 1.0,
+      "q": 4.16
+    },
+    {
+      "hz": 842.0,
+      "gain_db": -0.8,
+      "q": 3.2
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

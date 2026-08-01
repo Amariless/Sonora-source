@@ -1,0 +1,57 @@
+{
+  "name": "FiiO FT3 (suede earpads)",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 151.0,
+      "gain_db": -3.5,
+      "q": 0.57
+    },
+    {
+      "hz": 600.0,
+      "gain_db": 4.3,
+      "q": 1.24
+    },
+    {
+      "hz": 3658.0,
+      "gain_db": 5.6,
+      "q": 3.45
+    },
+    {
+      "hz": 2769.0,
+      "gain_db": -1.9,
+      "q": 0.6
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 5450.0,
+      "gain_db": -2.6,
+      "q": 6.0
+    },
+    {
+      "hz": 6432.0,
+      "gain_db": 2.3,
+      "q": 6.0
+    },
+    {
+      "hz": 1239.0,
+      "gain_db": -0.8,
+      "q": 2.87
+    },
+    {
+      "hz": 1877.0,
+      "gain_db": 1.0,
+      "q": 4.05
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Bang & Olufsen Beoplay E8 2.0",
+  "preamp_db": -4.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 3073.0,
+      "gain_db": 5.6,
+      "q": 0.77
+    },
+    {
+      "hz": 7414.0,
+      "gain_db": -10.1,
+      "q": 0.93
+    },
+    {
+      "hz": 297.0,
+      "gain_db": -3.5,
+      "q": 1.89
+    },
+    {
+      "hz": 4872.0,
+      "gain_db": 4.1,
+      "q": 2.21
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.6,
+      "q": 0.7
+    },
+    {
+      "hz": 43.0,
+      "gain_db": -1.5,
+      "q": 2.41
+    },
+    {
+      "hz": 100.0,
+      "gain_db": 1.4,
+      "q": 2.11
+    },
+    {
+      "hz": 853.0,
+      "gain_db": 1.9,
+      "q": 2.46
+    },
+    {
+      "hz": 1311.0,
+      "gain_db": -1.6,
+      "q": 2.71
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

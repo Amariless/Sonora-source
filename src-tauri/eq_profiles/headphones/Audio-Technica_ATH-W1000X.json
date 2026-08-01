@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-W1000X",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 86.0,
+      "gain_db": -7.2,
+      "q": 0.5
+    },
+    {
+      "hz": 6735.0,
+      "gain_db": 6.4,
+      "q": 1.07
+    },
+    {
+      "hz": 1248.0,
+      "gain_db": -2.5,
+      "q": 1.42
+    },
+    {
+      "hz": 39.0,
+      "gain_db": 4.5,
+      "q": 0.89
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 442.0,
+      "gain_db": 2.6,
+      "q": 3.9
+    },
+    {
+      "hz": 230.0,
+      "gain_db": -1.1,
+      "q": 2.31
+    },
+    {
+      "hz": 644.0,
+      "gain_db": -0.8,
+      "q": 3.07
+    },
+    {
+      "hz": 120.0,
+      "gain_db": 0.4,
+      "q": 2.74
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "1MORE Triple Driver LTNG",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 10.4,
+      "q": 0.7
+    },
+    {
+      "hz": 49.0,
+      "gain_db": -9.0,
+      "q": 0.26
+    },
+    {
+      "hz": 772.0,
+      "gain_db": 3.0,
+      "q": 0.93
+    },
+    {
+      "hz": 6086.0,
+      "gain_db": 9.0,
+      "q": 1.26
+    },
+    {
+      "hz": 4677.0,
+      "gain_db": -7.9,
+      "q": 1.45
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2471.0,
+      "gain_db": -1.5,
+      "q": 3.81
+    },
+    {
+      "hz": 3452.0,
+      "gain_db": 1.6,
+      "q": 4.08
+    },
+    {
+      "hz": 8522.0,
+      "gain_db": 2.1,
+      "q": 4.85
+    },
+    {
+      "hz": 4203.0,
+      "gain_db": -0.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "TRN Kirin (transparency nozzle)",
+  "preamp_db": -5.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 129.0,
+      "gain_db": -2.7,
+      "q": 0.36
+    },
+    {
+      "hz": 2070.0,
+      "gain_db": -4.4,
+      "q": 3.54
+    },
+    {
+      "hz": 6918.0,
+      "gain_db": 5.1,
+      "q": 3.74
+    },
+    {
+      "hz": 612.0,
+      "gain_db": 2.1,
+      "q": 0.87
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.1,
+      "q": 0.7
+    },
+    {
+      "hz": 3282.0,
+      "gain_db": 4.3,
+      "q": 1.96
+    },
+    {
+      "hz": 4804.0,
+      "gain_db": -4.2,
+      "q": 5.38
+    },
+    {
+      "hz": 8667.0,
+      "gain_db": 2.7,
+      "q": 2.6
+    },
+    {
+      "hz": 2454.0,
+      "gain_db": -2.5,
+      "q": 2.36
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

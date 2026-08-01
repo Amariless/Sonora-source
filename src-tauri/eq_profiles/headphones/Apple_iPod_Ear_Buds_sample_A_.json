@@ -1,0 +1,57 @@
+{
+  "name": "Apple iPod Ear Buds (sample A)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 136.0,
+      "gain_db": 5.1,
+      "q": 1.23
+    },
+    {
+      "hz": 273.0,
+      "gain_db": -3.5,
+      "q": 1.07
+    },
+    {
+      "hz": 3136.0,
+      "gain_db": -7.0,
+      "q": 6.0
+    },
+    {
+      "hz": 6368.0,
+      "gain_db": -6.6,
+      "q": 3.66
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 2088.0,
+      "gain_db": 4.1,
+      "q": 3.65
+    },
+    {
+      "hz": 8940.0,
+      "gain_db": -1.4,
+      "q": 3.62
+    },
+    {
+      "hz": 4563.0,
+      "gain_db": 1.7,
+      "q": 5.29
+    },
+    {
+      "hz": 2819.0,
+      "gain_db": -2.2,
+      "q": 5.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

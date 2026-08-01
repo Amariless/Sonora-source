@@ -1,0 +1,57 @@
+{
+  "name": "Echobox Finder X1 (white filter)",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 2155.0,
+      "gain_db": 5.6,
+      "q": 1.52
+    },
+    {
+      "hz": 4844.0,
+      "gain_db": -4.4,
+      "q": 0.35
+    },
+    {
+      "hz": 183.0,
+      "gain_db": -2.8,
+      "q": 1.08
+    },
+    {
+      "hz": 843.0,
+      "gain_db": 4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 0.8,
+      "q": 1.81
+    },
+    {
+      "hz": 7449.0,
+      "gain_db": 1.8,
+      "q": 4.72
+    },
+    {
+      "hz": 118.0,
+      "gain_db": -0.5,
+      "q": 2.04
+    },
+    {
+      "hz": 6240.0,
+      "gain_db": -1.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

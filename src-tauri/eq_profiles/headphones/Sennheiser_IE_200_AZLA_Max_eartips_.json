@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser IE 200 (AZLA Max eartips)",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 5147.0,
+      "gain_db": 4.7,
+      "q": 3.67
+    },
+    {
+      "hz": 173.0,
+      "gain_db": -3.2,
+      "q": 0.81
+    },
+    {
+      "hz": 3523.0,
+      "gain_db": 4.8,
+      "q": 2.01
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 3.3,
+      "q": 0.61
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1415.0,
+      "gain_db": -1.2,
+      "q": 2.16
+    },
+    {
+      "hz": 810.0,
+      "gain_db": 0.7,
+      "q": 1.56
+    },
+    {
+      "hz": 2525.0,
+      "gain_db": 0.7,
+      "q": 3.24
+    },
+    {
+      "hz": 5817.0,
+      "gain_db": 1.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

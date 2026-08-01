@@ -1,0 +1,57 @@
+{
+  "name": "Creative Sound Blaster EVO ZxR",
+  "preamp_db": -7.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 14.4,
+      "q": 0.7
+    },
+    {
+      "hz": 63.0,
+      "gain_db": -13.7,
+      "q": 0.34
+    },
+    {
+      "hz": 2113.0,
+      "gain_db": 6.3,
+      "q": 0.2
+    },
+    {
+      "hz": 8508.0,
+      "gain_db": -7.0,
+      "q": 1.19
+    },
+    {
+      "hz": 322.0,
+      "gain_db": -5.9,
+      "q": 0.89
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.7,
+      "q": 0.7
+    },
+    {
+      "hz": 1081.0,
+      "gain_db": -2.3,
+      "q": 2.99
+    },
+    {
+      "hz": 758.0,
+      "gain_db": 2.0,
+      "q": 4.2
+    },
+    {
+      "hz": 1503.0,
+      "gain_db": 0.9,
+      "q": 3.68
+    },
+    {
+      "hz": 1990.0,
+      "gain_db": 0.3,
+      "q": 2.81
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

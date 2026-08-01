@@ -1,0 +1,57 @@
+{
+  "name": "Sash Tres Second Edition (closed cups, leather earpads)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 2383.0,
+      "gain_db": -10.0,
+      "q": 0.39
+    },
+    {
+      "hz": 5578.0,
+      "gain_db": -7.2,
+      "q": 5.98
+    },
+    {
+      "hz": 2490.0,
+      "gain_db": 7.0,
+      "q": 0.18
+    },
+    {
+      "hz": 30.0,
+      "gain_db": 8.3,
+      "q": 0.42
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.8,
+      "q": 0.7
+    },
+    {
+      "hz": 2972.0,
+      "gain_db": -2.0,
+      "q": 4.3
+    },
+    {
+      "hz": 2303.0,
+      "gain_db": 1.4,
+      "q": 2.93
+    },
+    {
+      "hz": 56.0,
+      "gain_db": 1.9,
+      "q": 4.55
+    },
+    {
+      "hz": 70.0,
+      "gain_db": -1.5,
+      "q": 4.01
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

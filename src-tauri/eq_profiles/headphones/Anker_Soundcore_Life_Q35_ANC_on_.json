@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Life Q35 (ANC on)",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -8.6,
+      "q": 0.7
+    },
+    {
+      "hz": 3704.0,
+      "gain_db": 7.6,
+      "q": 2.05
+    },
+    {
+      "hz": 2499.0,
+      "gain_db": -4.3,
+      "q": 1.5
+    },
+    {
+      "hz": 135.0,
+      "gain_db": -2.1,
+      "q": 2.82
+    },
+    {
+      "hz": 243.0,
+      "gain_db": 1.5,
+      "q": 1.36
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.2,
+      "q": 0.7
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 1.5,
+      "q": 2.68
+    },
+    {
+      "hz": 9157.0,
+      "gain_db": 2.8,
+      "q": 1.88
+    },
+    {
+      "hz": 919.0,
+      "gain_db": 2.2,
+      "q": 3.55
+    },
+    {
+      "hz": 1316.0,
+      "gain_db": -2.2,
+      "q": 4.92
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

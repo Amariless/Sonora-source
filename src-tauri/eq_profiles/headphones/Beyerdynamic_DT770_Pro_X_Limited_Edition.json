@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic DT770 Pro X Limited Edition",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.8,
+      "q": 0.7
+    },
+    {
+      "hz": 252.0,
+      "gain_db": 7.0,
+      "q": 1.56
+    },
+    {
+      "hz": 149.0,
+      "gain_db": -5.6,
+      "q": 2.15
+    },
+    {
+      "hz": 6247.0,
+      "gain_db": -8.8,
+      "q": 0.98
+    },
+    {
+      "hz": 3624.0,
+      "gain_db": 5.9,
+      "q": 1.68
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 1687.0,
+      "gain_db": 2.8,
+      "q": 2.66
+    },
+    {
+      "hz": 90.0,
+      "gain_db": 3.7,
+      "q": 5.19
+    },
+    {
+      "hz": 63.0,
+      "gain_db": -1.2,
+      "q": 1.75
+    },
+    {
+      "hz": 2381.0,
+      "gain_db": -2.4,
+      "q": 4.04
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

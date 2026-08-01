@@ -1,0 +1,57 @@
+{
+  "name": "Empire Ears Legend X SE",
+  "preamp_db": -4.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 177.0,
+      "gain_db": -4.0,
+      "q": 1.09
+    },
+    {
+      "hz": 738.0,
+      "gain_db": 3.7,
+      "q": 1.28
+    },
+    {
+      "hz": 5690.0,
+      "gain_db": 4.6,
+      "q": 1.85
+    },
+    {
+      "hz": 1821.0,
+      "gain_db": -2.3,
+      "q": 2.34
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 3391.0,
+      "gain_db": 1.6,
+      "q": 2.89
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 0.8,
+      "q": 1.71
+    },
+    {
+      "hz": 4440.0,
+      "gain_db": -1.6,
+      "q": 6.0
+    },
+    {
+      "hz": 114.0,
+      "gain_db": -0.6,
+      "q": 2.59
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

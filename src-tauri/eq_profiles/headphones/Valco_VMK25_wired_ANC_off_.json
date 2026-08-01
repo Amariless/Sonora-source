@@ -1,0 +1,57 @@
+{
+  "name": "Valco VMK25 (wired, ANC off)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 198.0,
+      "gain_db": -6.9,
+      "q": 0.97
+    },
+    {
+      "hz": 3721.0,
+      "gain_db": 6.0,
+      "q": 1.36
+    },
+    {
+      "hz": 1742.0,
+      "gain_db": 2.0,
+      "q": 2.23
+    },
+    {
+      "hz": 1184.0,
+      "gain_db": -2.4,
+      "q": 2.59
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 627.0,
+      "gain_db": 0.8,
+      "q": 2.55
+    },
+    {
+      "hz": 5277.0,
+      "gain_db": -2.3,
+      "q": 5.97
+    },
+    {
+      "hz": 5739.0,
+      "gain_db": 1.3,
+      "q": 6.0
+    },
+    {
+      "hz": 317.0,
+      "gain_db": -0.5,
+      "q": 3.79
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

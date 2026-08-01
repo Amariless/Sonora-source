@@ -1,0 +1,57 @@
+{
+  "name": "NF ACOUS RG15 x Assassin's Creed Mirage",
+  "preamp_db": -3.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 699.0,
+      "gain_db": 5.0,
+      "q": 0.52
+    },
+    {
+      "hz": 92.0,
+      "gain_db": -5.1,
+      "q": 0.2
+    },
+    {
+      "hz": 5660.0,
+      "gain_db": -4.1,
+      "q": 2.47
+    },
+    {
+      "hz": 2154.0,
+      "gain_db": 1.2,
+      "q": 3.17
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.0,
+      "q": 0.7
+    },
+    {
+      "hz": 4057.0,
+      "gain_db": 0.8,
+      "q": 4.52
+    },
+    {
+      "hz": 6446.0,
+      "gain_db": 1.0,
+      "q": 5.99
+    },
+    {
+      "hz": 35.0,
+      "gain_db": -0.1,
+      "q": 1.88
+    },
+    {
+      "hz": 1398.0,
+      "gain_db": -0.4,
+      "q": 4.67
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

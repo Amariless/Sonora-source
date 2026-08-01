@@ -1,0 +1,57 @@
+{
+  "name": "JLab Audio JBuds Air ANC",
+  "preamp_db": -3.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 434.0,
+      "gain_db": 5.6,
+      "q": 0.57
+    },
+    {
+      "hz": 145.0,
+      "gain_db": -5.5,
+      "q": 0.46
+    },
+    {
+      "hz": 4656.0,
+      "gain_db": -4.1,
+      "q": 1.63
+    },
+    {
+      "hz": 2150.0,
+      "gain_db": 2.9,
+      "q": 2.59
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6297.0,
+      "gain_db": 2.2,
+      "q": 6.0
+    },
+    {
+      "hz": 7545.0,
+      "gain_db": -1.2,
+      "q": 4.76
+    },
+    {
+      "hz": 42.0,
+      "gain_db": 0.5,
+      "q": 1.88
+    },
+    {
+      "hz": 70.0,
+      "gain_db": -0.7,
+      "q": 2.66
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

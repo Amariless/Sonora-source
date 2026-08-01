@@ -1,0 +1,57 @@
+{
+  "name": "California Headphone Company Silverado",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 158.0,
+      "gain_db": -6.7,
+      "q": 0.39
+    },
+    {
+      "hz": 3356.0,
+      "gain_db": 6.4,
+      "q": 1.16
+    },
+    {
+      "hz": 781.0,
+      "gain_db": 5.4,
+      "q": 1.25
+    },
+    {
+      "hz": 58.0,
+      "gain_db": 5.4,
+      "q": 1.43
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 7663.0,
+      "gain_db": -2.3,
+      "q": 1.49
+    },
+    {
+      "hz": 4816.0,
+      "gain_db": 3.3,
+      "q": 5.17
+    },
+    {
+      "hz": 1407.0,
+      "gain_db": -1.9,
+      "q": 3.97
+    },
+    {
+      "hz": 1154.0,
+      "gain_db": 1.7,
+      "q": 4.17
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

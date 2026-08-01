@@ -1,0 +1,57 @@
+{
+  "name": "Genesis Radon 800 (farbic earpads)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.3,
+      "q": 0.7
+    },
+    {
+      "hz": 124.0,
+      "gain_db": -6.0,
+      "q": 0.5
+    },
+    {
+      "hz": 3506.0,
+      "gain_db": 5.9,
+      "q": 1.5
+    },
+    {
+      "hz": 6883.0,
+      "gain_db": -4.4,
+      "q": 1.29
+    },
+    {
+      "hz": 4806.0,
+      "gain_db": 4.1,
+      "q": 2.38
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 57.0,
+      "gain_db": 1.4,
+      "q": 4.11
+    },
+    {
+      "hz": 73.0,
+      "gain_db": -1.4,
+      "q": 4.26
+    },
+    {
+      "hz": 469.0,
+      "gain_db": -0.6,
+      "q": 2.71
+    },
+    {
+      "hz": 1022.0,
+      "gain_db": 0.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN Edition X V2",
+  "preamp_db": -5.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 1757.0,
+      "gain_db": 7.2,
+      "q": 1.11
+    },
+    {
+      "hz": 372.0,
+      "gain_db": -2.7,
+      "q": 0.27
+    },
+    {
+      "hz": 70.0,
+      "gain_db": -2.1,
+      "q": 1.66
+    },
+    {
+      "hz": 3099.0,
+      "gain_db": -4.6,
+      "q": 2.42
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.6,
+      "q": 0.7
+    },
+    {
+      "hz": 395.0,
+      "gain_db": 2.1,
+      "q": 5.5
+    },
+    {
+      "hz": 523.0,
+      "gain_db": -1.8,
+      "q": 6.0
+    },
+    {
+      "hz": 266.0,
+      "gain_db": -0.9,
+      "q": 4.33
+    },
+    {
+      "hz": 34.0,
+      "gain_db": -0.3,
+      "q": 2.39
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

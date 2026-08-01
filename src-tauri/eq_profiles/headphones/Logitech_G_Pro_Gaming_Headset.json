@@ -1,0 +1,57 @@
+{
+  "name": "Logitech G Pro Gaming Headset",
+  "preamp_db": -3.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 172.0,
+      "gain_db": -5.9,
+      "q": 0.69
+    },
+    {
+      "hz": 345.0,
+      "gain_db": 5.3,
+      "q": 2.01
+    },
+    {
+      "hz": 1161.0,
+      "gain_db": 2.6,
+      "q": 0.58
+    },
+    {
+      "hz": 5444.0,
+      "gain_db": 2.7,
+      "q": 4.31
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 8453.0,
+      "gain_db": -1.8,
+      "q": 3.07
+    },
+    {
+      "hz": 3216.0,
+      "gain_db": 2.5,
+      "q": 6.0
+    },
+    {
+      "hz": 1493.0,
+      "gain_db": -1.8,
+      "q": 4.23
+    },
+    {
+      "hz": 1031.0,
+      "gain_db": 1.1,
+      "q": 2.6
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

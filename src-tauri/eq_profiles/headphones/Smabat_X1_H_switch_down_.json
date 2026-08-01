@@ -1,0 +1,57 @@
+{
+  "name": "Smabat X1 (H switch down)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.1,
+      "q": 0.7
+    },
+    {
+      "hz": 4428.0,
+      "gain_db": -5.5,
+      "q": 1.55
+    },
+    {
+      "hz": 6279.0,
+      "gain_db": 8.0,
+      "q": 2.1
+    },
+    {
+      "hz": 282.0,
+      "gain_db": -2.2,
+      "q": 1.06
+    },
+    {
+      "hz": 95.0,
+      "gain_db": 2.4,
+      "q": 1.9
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 1888.0,
+      "gain_db": 1.4,
+      "q": 2.51
+    },
+    {
+      "hz": 2623.0,
+      "gain_db": -1.5,
+      "q": 3.4
+    },
+    {
+      "hz": 880.0,
+      "gain_db": 0.9,
+      "q": 2.35
+    },
+    {
+      "hz": 496.0,
+      "gain_db": -0.4,
+      "q": 2.12
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

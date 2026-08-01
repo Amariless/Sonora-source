@@ -1,0 +1,57 @@
+{
+  "name": "Advanced Alpha (shallow earpads)",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 3011.0,
+      "gain_db": -8.6,
+      "q": 2.31
+    },
+    {
+      "hz": 1878.0,
+      "gain_db": 5.2,
+      "q": 1.99
+    },
+    {
+      "hz": 241.0,
+      "gain_db": -1.9,
+      "q": 1.13
+    },
+    {
+      "hz": 702.0,
+      "gain_db": 1.6,
+      "q": 1.45
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 7160.0,
+      "gain_db": 1.9,
+      "q": 5.16
+    },
+    {
+      "hz": 4329.0,
+      "gain_db": 2.5,
+      "q": 5.9
+    },
+    {
+      "hz": 5050.0,
+      "gain_db": -1.9,
+      "q": 6.0
+    },
+    {
+      "hz": 3580.0,
+      "gain_db": -1.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

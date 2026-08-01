@@ -1,0 +1,57 @@
+{
+  "name": "CMF by Nothing Buds Pro 2",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -7.7,
+      "q": 0.7
+    },
+    {
+      "hz": 4401.0,
+      "gain_db": 20.0,
+      "q": 0.64
+    },
+    {
+      "hz": 253.0,
+      "gain_db": -4.5,
+      "q": 0.28
+    },
+    {
+      "hz": 5570.0,
+      "gain_db": -17.1,
+      "q": 0.64
+    },
+    {
+      "hz": 560.0,
+      "gain_db": 4.7,
+      "q": 1.11
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 36.0,
+      "gain_db": 0.5,
+      "q": 2.75
+    },
+    {
+      "hz": 125.0,
+      "gain_db": -0.5,
+      "q": 2.93
+    },
+    {
+      "hz": 1801.0,
+      "gain_db": 0.5,
+      "q": 2.59
+    },
+    {
+      "hz": 2636.0,
+      "gain_db": -0.8,
+      "q": 4.43
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

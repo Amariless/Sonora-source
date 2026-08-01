@@ -1,0 +1,57 @@
+{
+  "name": "Skullcandy Indy Fuel",
+  "preamp_db": -4.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 219.0,
+      "gain_db": -3.8,
+      "q": 0.5
+    },
+    {
+      "hz": 3761.0,
+      "gain_db": 4.9,
+      "q": 0.93
+    },
+    {
+      "hz": 76.0,
+      "gain_db": 1.6,
+      "q": 1.2
+    },
+    {
+      "hz": 734.0,
+      "gain_db": 2.3,
+      "q": 2.88
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 1217.0,
+      "gain_db": -1.0,
+      "q": 2.18
+    },
+    {
+      "hz": 9755.0,
+      "gain_db": 0.9,
+      "q": 2.56
+    },
+    {
+      "hz": 878.0,
+      "gain_db": 0.8,
+      "q": 4.89
+    },
+    {
+      "hz": 2466.0,
+      "gain_db": 0.6,
+      "q": 4.06
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

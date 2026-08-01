@@ -1,0 +1,57 @@
+{
+  "name": "EarFun Air Pro 4 (ANC on)",
+  "preamp_db": -4.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 2122.0,
+      "gain_db": -2.3,
+      "q": 0.58
+    },
+    {
+      "hz": 5978.0,
+      "gain_db": 4.6,
+      "q": 2.23
+    },
+    {
+      "hz": 864.0,
+      "gain_db": 1.8,
+      "q": 0.71
+    },
+    {
+      "hz": 45.0,
+      "gain_db": -4.6,
+      "q": 0.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 208.0,
+      "gain_db": 0.4,
+      "q": 2.09
+    },
+    {
+      "hz": 109.0,
+      "gain_db": -0.2,
+      "q": 1.91
+    },
+    {
+      "hz": 55.0,
+      "gain_db": 0.2,
+      "q": 2.33
+    },
+    {
+      "hz": 32.0,
+      "gain_db": -0.2,
+      "q": 2.78
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

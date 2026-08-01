@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Meteor (wide bore eartips)",
+  "preamp_db": -3.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 185.0,
+      "gain_db": -1.9,
+      "q": 0.63
+    },
+    {
+      "hz": 7175.0,
+      "gain_db": 3.4,
+      "q": 0.64
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 3.1,
+      "q": 0.73
+    },
+    {
+      "hz": 1388.0,
+      "gain_db": -2.2,
+      "q": 2.06
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 3035.0,
+      "gain_db": -0.9,
+      "q": 3.61
+    },
+    {
+      "hz": 5020.0,
+      "gain_db": 0.7,
+      "q": 2.35
+    },
+    {
+      "hz": 7027.0,
+      "gain_db": -1.6,
+      "q": 5.95
+    },
+    {
+      "hz": 807.0,
+      "gain_db": 0.4,
+      "q": 2.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

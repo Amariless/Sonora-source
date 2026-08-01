@@ -1,0 +1,57 @@
+{
+  "name": "House of Marley Exodus Second Pair",
+  "preamp_db": -7.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.2,
+      "q": 0.7
+    },
+    {
+      "hz": 9495.0,
+      "gain_db": 5.8,
+      "q": 3.36
+    },
+    {
+      "hz": 2098.0,
+      "gain_db": 4.9,
+      "q": 1.77
+    },
+    {
+      "hz": 257.0,
+      "gain_db": -1.6,
+      "q": 0.18
+    },
+    {
+      "hz": 3293.0,
+      "gain_db": -4.4,
+      "q": 4.44
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6601.0,
+      "gain_db": -4.0,
+      "q": 5.71
+    },
+    {
+      "hz": 4585.0,
+      "gain_db": 2.6,
+      "q": 5.53
+    },
+    {
+      "hz": 932.0,
+      "gain_db": -1.6,
+      "q": 2.63
+    },
+    {
+      "hz": 567.0,
+      "gain_db": 1.8,
+      "q": 2.92
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

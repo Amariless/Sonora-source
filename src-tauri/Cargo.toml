@@ -1,0 +1,112 @@
+[package]
+name = "sonora"
+version = "0.1.0"
+description = "Sonora — reproductor de música de escritorio"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "sonora_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+# Punto 22 (novena ronda): usado por build.rs para validar/combinar los
+# JSON de eq_profiles/headphones/ en un único bundle embebido en el binario.
+serde_json = "1"
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png", "image-ico", "devtools"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-global-shortcut = "2"
+# Punto 3: evita que la app quede duplicada corriendo en segundo plano (una
+# instancia vieja no cerrada del todo + una nueva abierta encima) — la
+# segunda instancia le avisa a la primera y se cierra sola sin llegar a
+# arrancar de verdad.
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# --- Audio: decodificación, salida y DSP ---
+symphonia = { version = "0.5", features = ["all"] }   # decodificación (mp3, flac, ogg, wav, aac, alac...)
+cpal = "0.15"                                          # salida de audio multiplataforma (WASAPI/ALSA/PulseAudio)
+rubato = "0.15"                                        # resampleo de alta calidad cuando el dispositivo no soporta el sample rate nativo
+rtrb = "0.3"                                            # ring buffer lock-free entre el hilo de decodificación y el callback de audio
+# "Cortar canción": no hay encoder MP3/FLAC en el proyecto (serían varias
+# dependencias más, algunas con bindings a C) — el corte se guarda como
+# WAV nuevo (PCM sin pérdida), sin tocar el archivo original.
+hound = "3"
+
+# --- Metadata (portada, letra embebida, tags) ---
+lofty = "0.21"
+
+# --- Base de datos / indexado de librería ---
+rusqlite = { version = "0.31", features = ["bundled"] }
+
+# --- Playlists y temas empaquetados en zip (.mbp, .wsz, .wmz) ---
+quick-xml = { version = "0.36", features = ["serialize"] }
+zip = "2"
+
+# --- Utilidades ---
+walkdir = "2"
+sha2 = "0.10"         # hash rápido de archivos para el indexado incremental
+uuid = { version = "1", features = ["v4"] }
+chrono = "0.4"
+anyhow = "1"
+thiserror = "1"
+log = "0.4"
+env_logger = "0.11"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# Punto 23: para regenerar icons/*.png + icon.ico en varias resoluciones a
+# partir de la imagen que el usuario elige como ícono de la app.
+image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "bmp"] }
+
+[target.'cfg(windows)'.dependencies]
+# Punto extra 1/2 (SMTC): subido de 0.58 a 0.61 para que coincida EXACTO con
+# la versión que usa Tauri 2.9.1 internamente — tauri::WebviewWindow::hwnd()
+# devuelve un windows::Win32::Foundation::HWND de SU propia versión del
+# crate, y como cargo no unifica versiones incompatibles del mismo crate
+# (0.58 vs 0.61 son mayores distintos en el esquema 0.x), pasarle ese HWND
+# a una función nuestra que espera el HWND de una versión distinta hubiera
+# sido un error de tipos al compilar. Nada en el proyecto usaba `windows::`
+# todavía (las features de WASAPI habían quedado reservadas, cpal las
+# maneja internamente), así que subir la versión no rompe nada existente.
+windows = { version = "0.61", features = [
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_System_Com",
+    "Win32_Devices_FunctionDiscovery",
+    # --- Detección nativa de cambio de dispositivo de audio (punto 8,
+    # décima ronda) --- para leer el nombre del dispositivo predeterminado
+    # sin pasar por el enumerador COM cacheado de cpal (ver device_manager.rs).
+    "Win32_Devices_Properties",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
+    # --- SMTC (System Media Transport Controls) ---
+    "Win32_Foundation",           # HWND
+    "Win32_System_WinRT",         # ISystemMediaTransportControlsInterop
+    "Media",                      # SystemMediaTransportControls y afines
+    "Storage",                    # StorageFile (portada desde disco)
+    "Storage_Streams",            # RandomAccessStreamReference (portada)
+    # --- Thumbnail toolbar (ITaskbarList3, botones sobre la vista previa
+    # de la barra de tareas) ---
+    "Win32_UI_Shell",              # ITaskbarList3, THUMBBUTTON, SetWindowSubclass
+    "Win32_UI_WindowsAndMessaging", # HICON, CreateIconFromResourceEx, WM_COMMAND
+    # --- Punto 121: SetThreadExecutionState, para que el modo visualizador
+    # pueda avisarle a Windows que no active el protector de pantalla / no
+    # apague la pantalla mientras está abierto ---
+    "Win32_System_Power",
+    # --- Punto 3 (ronda H, continuación): pantalla completa manual vía
+    # Win32 puro (ver native_fullscreen.rs) — MonitorFromWindow/
+    # GetMonitorInfoW para el rectángulo REAL del monitor (incluye el área
+    # de la barra de tareas), evitando el bug de franja negra del
+    # setFullscreen() de tao/Tauri al venir de una ventana maximizada.
+    "Win32_Graphics_Gdi",
+] }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

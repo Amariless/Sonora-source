@@ -1,0 +1,57 @@
+{
+  "name": "SymphonyEars Hexad",
+  "preamp_db": -4.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 85.0,
+      "gain_db": -4.0,
+      "q": 0.26
+    },
+    {
+      "hz": 2997.0,
+      "gain_db": 4.3,
+      "q": 1.37
+    },
+    {
+      "hz": 596.0,
+      "gain_db": 1.9,
+      "q": 0.56
+    },
+    {
+      "hz": 1511.0,
+      "gain_db": -2.5,
+      "q": 1.2
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 5608.0,
+      "gain_db": 3.3,
+      "q": 4.98
+    },
+    {
+      "hz": 6899.0,
+      "gain_db": -3.0,
+      "q": 5.94
+    },
+    {
+      "hz": 4270.0,
+      "gain_db": -2.4,
+      "q": 5.49
+    },
+    {
+      "hz": 3322.0,
+      "gain_db": 0.7,
+      "q": 4.34
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

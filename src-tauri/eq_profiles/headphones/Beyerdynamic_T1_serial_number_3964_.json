@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic T1 (serial number 3964)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.2,
+      "q": 0.7
+    },
+    {
+      "hz": 91.0,
+      "gain_db": -2.9,
+      "q": 0.34
+    },
+    {
+      "hz": 8367.0,
+      "gain_db": -2.9,
+      "q": 1.05
+    },
+    {
+      "hz": 1637.0,
+      "gain_db": 3.2,
+      "q": 1.63
+    },
+    {
+      "hz": 688.0,
+      "gain_db": 1.7,
+      "q": 2.01
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 5115.0,
+      "gain_db": 3.2,
+      "q": 5.95
+    },
+    {
+      "hz": 6242.0,
+      "gain_db": -3.5,
+      "q": 6.0
+    },
+    {
+      "hz": 7148.0,
+      "gain_db": 1.9,
+      "q": 5.98
+    },
+    {
+      "hz": 2919.0,
+      "gain_db": -1.4,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

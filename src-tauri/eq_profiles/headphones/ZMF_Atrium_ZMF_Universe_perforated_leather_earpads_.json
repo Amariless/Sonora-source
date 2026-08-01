@@ -1,0 +1,57 @@
+{
+  "name": "ZMF Atrium (ZMF Universe perforated leather earpads)",
+  "preamp_db": -6.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 12.3,
+      "q": 0.7
+    },
+    {
+      "hz": 57.0,
+      "gain_db": -9.7,
+      "q": 0.34
+    },
+    {
+      "hz": 7997.0,
+      "gain_db": 7.3,
+      "q": 1.21
+    },
+    {
+      "hz": 1175.0,
+      "gain_db": 2.3,
+      "q": 2.48
+    },
+    {
+      "hz": 5453.0,
+      "gain_db": -10.9,
+      "q": 4.77
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.0,
+      "q": 0.7
+    },
+    {
+      "hz": 2906.0,
+      "gain_db": -3.4,
+      "q": 3.7
+    },
+    {
+      "hz": 3872.0,
+      "gain_db": 3.1,
+      "q": 6.0
+    },
+    {
+      "hz": 407.0,
+      "gain_db": -0.5,
+      "q": 1.12
+    },
+    {
+      "hz": 678.0,
+      "gain_db": 0.9,
+      "q": 2.07
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

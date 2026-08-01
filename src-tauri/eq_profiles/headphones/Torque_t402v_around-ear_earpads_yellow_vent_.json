@@ -1,0 +1,57 @@
+{
+  "name": "Torque t402v (around-ear earpads, yellow vent)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 208.0,
+      "gain_db": -15.0,
+      "q": 0.64
+    },
+    {
+      "hz": 632.0,
+      "gain_db": 10.2,
+      "q": 0.94
+    },
+    {
+      "hz": 4287.0,
+      "gain_db": 6.0,
+      "q": 1.55
+    },
+    {
+      "hz": 1907.0,
+      "gain_db": 5.0,
+      "q": 2.2
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1199.0,
+      "gain_db": -3.0,
+      "q": 6.0
+    },
+    {
+      "hz": 971.0,
+      "gain_db": 2.0,
+      "q": 5.08
+    },
+    {
+      "hz": 6335.0,
+      "gain_db": -3.4,
+      "q": 6.0
+    },
+    {
+      "hz": 7704.0,
+      "gain_db": 1.0,
+      "q": 1.19
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

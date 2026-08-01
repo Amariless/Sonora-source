@@ -1,0 +1,203 @@
+//! Integración con las System Media Transport Controls (SMTC) de Windows.
+//!
+//! Esto es lo mismo que usa Windows para mostrar los controles de
+//! reproducción al pasar el mouse sobre el ícono de la app en la barra de
+//! tareas (extra 1), y es TAMBIÉN lo que lee KDE Connect en su modo
+//! "multimedia" cuando el equipo remoto es Windows (extra 2) — implementar
+//! esto resuelve los dos pedidos del usuario de una sola vez, porque ambos
+//! consumen la misma API del sistema operativo.
+//!
+//! Solo tiene sentido en Windows. En otras plataformas todas las funciones
+//! de acá son no-ops con la misma firma, así que el resto del código
+//! (comandos de Tauri, frontend) las puede llamar siempre sin `#[cfg(...)]`
+//! esparcido por todos lados.
+//!
+//! NOTA PARA EL USER: este es el código Rust más especulativo de todo el
+//! proyecto hasta ahora — es una integración WinRT (no Win32 plano), y
+//! aunque verifiqué cada firma contra el código fuente real del crate
+//! `windows` 0.61.3 (lo descargué y grepeé, no lo adiviné de memoria), hay
+//! more superficie de error que en el resto de los cambios. Si falla al
+//! compilar, pegame el error completo — es más probable que el resto de
+//! las rondas anteriores, pero ya validé lo esencial contra el código
+//! fuente real.
+
+#[cfg(windows)]
+mod win {
+    use std::sync::Mutex;
+    use tauri::{AppHandle, Emitter};
+    use windows::core::HSTRING;
+    use windows::Foundation::TypedEventHandler;
+    use windows::Media::{
+        MediaPlaybackStatus, MediaPlaybackType, PlaybackPositionChangeRequestedEventArgs,
+        SystemMediaTransportControls, SystemMediaTransportControlsButton,
+        SystemMediaTransportControlsButtonPressedEventArgs, SystemMediaTransportControlsTimelineProperties,
+    };
+    use windows::Storage::Streams::RandomAccessStreamReference;
+    use windows::Storage::StorageFile;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
+
+    // SystemMediaTransportControls está marcado Send+Sync en los bindings
+    // generados (es un objeto WinRT "ágil"), así que guardarlo detrás de un
+    // Mutex en un estático es seguro.
+    static SMTC: Mutex<Option<SystemMediaTransportControls>> = Mutex::new(None);
+
+    /// Se llama una sola vez al arrancar la app, después de que la ventana
+    /// principal ya existe (necesitamos su HWND para bindear los controles
+    /// a ESTA ventana en particular — así es como funciona SMTC para apps
+    /// de escritorio que no son UWP).
+    pub fn init(app_handle: AppHandle, hwnd: HWND) -> anyhow::Result<()> {
+        // Patrón estándar para conseguir SMTC desde una app Win32: la
+        // "fábrica de activación" de la clase SystemMediaTransportControls,
+        // convertida a la interfaz de interop, que sí tiene un método para
+        // pedir la instancia bindeada a un HWND puntual.
+        let interop: ISystemMediaTransportControlsInterop =
+            windows::core::factory::<SystemMediaTransportControls, ISystemMediaTransportControlsInterop>()?;
+        let smtc: SystemMediaTransportControls = unsafe { interop.GetForWindow(hwnd)? };
+
+        smtc.SetIsEnabled(true)?;
+        smtc.SetIsPlayEnabled(true)?;
+        smtc.SetIsPauseEnabled(true)?;
+        smtc.SetIsNextEnabled(true)?;
+        smtc.SetIsPreviousEnabled(true)?;
+
+        // Botones de play/pausa/siguiente/anterior: reusamos EXACTAMENTE el
+        // mismo evento "media-key" que ya emiten las teclas multimedia
+        // globales (ver lib.rs) — el frontend ya lo escucha en
+        // player-bar.ts, no hace falta nada nuevo de ese lado.
+        let app_for_buttons = app_handle.clone();
+        smtc.ButtonPressed(&TypedEventHandler::new(
+            move |_sender, args: windows::core::Ref<'_, SystemMediaTransportControlsButtonPressedEventArgs>| {
+                let Some(args) = args.as_ref() else { return Ok(()) };
+                let action = match args.Button() {
+                    Ok(SystemMediaTransportControlsButton::Play) => Some("play-pause"),
+                    Ok(SystemMediaTransportControlsButton::Pause) => Some("play-pause"),
+                    Ok(SystemMediaTransportControlsButton::Next) => Some("next"),
+                    Ok(SystemMediaTransportControlsButton::Previous) => Some("prev"),
+                    _ => None,
+                };
+                if let Some(action) = action {
+                    let _ = app_for_buttons.emit("media-key", action);
+                }
+                Ok(())
+            },
+        ))?;
+
+        // Extra 2 (KDE Connect): "moverse en la barra de progreso" pide
+        // scrubbing real, no solo play/pausa/siguiente/anterior. Este
+        // evento se dispara cuando el control remoto (KDE Connect, o el
+        // widget de medios de Windows) pide saltar a una posición puntual.
+        let app_for_seek = app_handle.clone();
+        smtc.PlaybackPositionChangeRequested(&TypedEventHandler::new(
+            move |_sender, args: windows::core::Ref<'_, PlaybackPositionChangeRequestedEventArgs>| {
+                let Some(args) = args.as_ref() else { return Ok(()) };
+                if let Ok(requested) = args.RequestedPlaybackPosition() {
+                    // TimeSpan.Duration viene en unidades de 100 nanosegundos.
+                    let secs = requested.Duration as f64 / 10_000_000.0;
+                    let _ = app_for_seek.emit("smtc-seek", secs);
+                }
+                Ok(())
+            },
+        ))?;
+
+        *SMTC.lock().unwrap() = Some(smtc);
+        Ok(())
+    }
+
+    /// Actualiza título/artista/álbum/portada mostrados en la vista previa
+    /// de la barra de tareas y en el widget de medios de Windows/KDE Connect.
+    pub fn update_metadata(title: &str, artist: &str, album: &str, cover_path: Option<&str>) -> anyhow::Result<()> {
+        let guard = SMTC.lock().unwrap();
+        let Some(smtc) = guard.as_ref() else { return Ok(()) };
+
+        let updater = smtc.DisplayUpdater()?;
+        updater.SetType(MediaPlaybackType::Music)?;
+        let music_props = updater.MusicProperties()?;
+        music_props.SetTitle(&HSTRING::from(title))?;
+        music_props.SetArtist(&HSTRING::from(artist))?;
+        music_props.SetAlbumTitle(&HSTRING::from(album))?;
+
+        match cover_path {
+            Some(path) => {
+                // GetFileFromPathAsync es async en WinRT; la esperamos de
+                // forma bloqueante con .get() — esto ya corre en un hilo de
+                // comando de Tauri, no en el hilo de UI, así que bloquear acá
+                // no cuelga la app.
+                match StorageFile::GetFileFromPathAsync(&HSTRING::from(path)).and_then(|op| op.get()) {
+                    Ok(file) => match RandomAccessStreamReference::CreateFromFile(&file) {
+                        Ok(stream_ref) => {
+                            if let Err(e) = updater.SetThumbnail(&stream_ref) {
+                                log::warn!("SMTC SetThumbnail falló para '{path}': {e}");
+                            }
+                        }
+                        Err(e) => {
+                            log::warn!("SMTC CreateFromFile falló para '{path}': {e}");
+                            let _ = updater.SetThumbnail(None::<&RandomAccessStreamReference>);
+                        }
+                    },
+                    Err(e) => {
+                        // Portada no legible (ruta vieja, archivo movido,
+                        // etc.) — no es motivo para fallar toda la
+                        // actualización de metadata, solo se deja sin
+                        // portada.
+                        log::warn!("SMTC GetFileFromPathAsync falló para '{path}': {e}");
+                        let _ = updater.SetThumbnail(None::<&RandomAccessStreamReference>);
+                    }
+                }
+            }
+            None => {
+                let _ = updater.SetThumbnail(None::<&RandomAccessStreamReference>);
+            }
+        }
+
+        updater.Update()?;
+        Ok(())
+    }
+
+    pub fn set_playing(playing: bool) -> anyhow::Result<()> {
+        let guard = SMTC.lock().unwrap();
+        let Some(smtc) = guard.as_ref() else { return Ok(()) };
+        smtc.SetPlaybackStatus(if playing {
+            MediaPlaybackStatus::Playing
+        } else {
+            MediaPlaybackStatus::Paused
+        })?;
+        Ok(())
+    }
+
+    pub fn update_timeline(position_secs: f64, duration_secs: f64) -> anyhow::Result<()> {
+        let guard = SMTC.lock().unwrap();
+        let Some(smtc) = guard.as_ref() else { return Ok(()) };
+
+        let to_timespan = |secs: f64| windows::Foundation::TimeSpan {
+            Duration: (secs.max(0.0) * 10_000_000.0) as i64,
+        };
+        let props = SystemMediaTransportControlsTimelineProperties::new()?;
+        props.SetStartTime(to_timespan(0.0))?;
+        props.SetMinSeekTime(to_timespan(0.0))?;
+        props.SetPosition(to_timespan(position_secs))?;
+        props.SetMaxSeekTime(to_timespan(duration_secs))?;
+        props.SetEndTime(to_timespan(duration_secs))?;
+        smtc.UpdateTimelineProperties(&props)?;
+        Ok(())
+    }
+}
+
+#[cfg(windows)]
+pub use win::*;
+
+// --- No-op en plataformas que no son Windows (Linux/macOS) ---
+#[cfg(not(windows))]
+pub mod noop {
+    pub fn set_playing(_playing: bool) -> anyhow::Result<()> {
+        Ok(())
+    }
+    pub fn update_metadata(_title: &str, _artist: &str, _album: &str, _cover_path: Option<&str>) -> anyhow::Result<()> {
+        Ok(())
+    }
+    pub fn update_timeline(_position_secs: f64, _duration_secs: f64) -> anyhow::Result<()> {
+        Ok(())
+    }
+}
+#[cfg(not(windows))]
+pub use noop::*;

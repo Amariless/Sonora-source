@@ -1,0 +1,57 @@
+{
+  "name": "Cambridge Audio Melomania 1+",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 185.0,
+      "gain_db": -5.3,
+      "q": 0.69
+    },
+    {
+      "hz": 5532.0,
+      "gain_db": 4.6,
+      "q": 4.13
+    },
+    {
+      "hz": 734.0,
+      "gain_db": 3.7,
+      "q": 1.54
+    },
+    {
+      "hz": 4034.0,
+      "gain_db": 5.9,
+      "q": 2.1
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1896.0,
+      "gain_db": 1.0,
+      "q": 2.84
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 0.5,
+      "q": 1.78
+    },
+    {
+      "hz": 115.0,
+      "gain_db": -0.4,
+      "q": 2.44
+    },
+    {
+      "hz": 1171.0,
+      "gain_db": -0.5,
+      "q": 3.16
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

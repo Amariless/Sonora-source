@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic DT 48 (loose)",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 1620.0,
+      "gain_db": -5.8,
+      "q": 1.08
+    },
+    {
+      "hz": 5331.0,
+      "gain_db": 7.2,
+      "q": 1.75
+    },
+    {
+      "hz": 232.0,
+      "gain_db": -5.7,
+      "q": 1.45
+    },
+    {
+      "hz": 657.0,
+      "gain_db": 6.2,
+      "q": 1.37
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -10.8,
+      "q": 0.7
+    },
+    {
+      "hz": 6704.0,
+      "gain_db": 2.2,
+      "q": 1.45
+    },
+    {
+      "hz": 92.0,
+      "gain_db": 2.2,
+      "q": 3.73
+    },
+    {
+      "hz": 5402.0,
+      "gain_db": -1.6,
+      "q": 5.46
+    },
+    {
+      "hz": 9395.0,
+      "gain_db": 2.1,
+      "q": 3.32
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

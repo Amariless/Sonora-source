@@ -1,0 +1,57 @@
+{
+  "name": "Baseus AeQur GH02 (active)",
+  "preamp_db": -2.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 687.0,
+      "gain_db": 1.7,
+      "q": 0.94
+    },
+    {
+      "hz": 56.0,
+      "gain_db": -3.9,
+      "q": 0.59
+    },
+    {
+      "hz": 195.0,
+      "gain_db": -2.0,
+      "q": 1.9
+    },
+    {
+      "hz": 113.0,
+      "gain_db": 5.0,
+      "q": 3.1
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.8,
+      "q": 0.7
+    },
+    {
+      "hz": 2443.0,
+      "gain_db": -2.9,
+      "q": 2.92
+    },
+    {
+      "hz": 1503.0,
+      "gain_db": 1.2,
+      "q": 4.38
+    },
+    {
+      "hz": 3363.0,
+      "gain_db": 1.8,
+      "q": 5.7
+    },
+    {
+      "hz": 9900.0,
+      "gain_db": 0.4,
+      "q": 3.56
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

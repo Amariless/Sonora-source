@@ -1,0 +1,57 @@
+{
+  "name": "LZ Hi-Fi Audio A6 (blue nozzle)",
+  "preamp_db": -4.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 554.0,
+      "gain_db": 3.6,
+      "q": 0.76
+    },
+    {
+      "hz": 1794.0,
+      "gain_db": -8.0,
+      "q": 2.23
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 4.0,
+      "q": 0.88
+    },
+    {
+      "hz": 5292.0,
+      "gain_db": 3.8,
+      "q": 5.08
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.6,
+      "q": 0.7
+    },
+    {
+      "hz": 8358.0,
+      "gain_db": -4.5,
+      "q": 1.33
+    },
+    {
+      "hz": 5837.0,
+      "gain_db": 3.7,
+      "q": 1.65
+    },
+    {
+      "hz": 3520.0,
+      "gain_db": -3.7,
+      "q": 5.23
+    },
+    {
+      "hz": 2709.0,
+      "gain_db": 2.1,
+      "q": 4.33
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

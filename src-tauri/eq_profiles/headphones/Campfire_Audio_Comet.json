@@ -1,0 +1,57 @@
+{
+  "name": "Campfire Audio Comet",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 220.0,
+      "gain_db": -3.4,
+      "q": 0.49
+    },
+    {
+      "hz": 4919.0,
+      "gain_db": 6.2,
+      "q": 2.82
+    },
+    {
+      "hz": 2162.0,
+      "gain_db": 3.7,
+      "q": 1.25
+    },
+    {
+      "hz": 3186.0,
+      "gain_db": -4.1,
+      "q": 4.31
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 8572.0,
+      "gain_db": -2.9,
+      "q": 2.16
+    },
+    {
+      "hz": 798.0,
+      "gain_db": 0.5,
+      "q": 2.25
+    },
+    {
+      "hz": 332.0,
+      "gain_db": -0.5,
+      "q": 1.95
+    },
+    {
+      "hz": 220.0,
+      "gain_db": 0.4,
+      "q": 2.17
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

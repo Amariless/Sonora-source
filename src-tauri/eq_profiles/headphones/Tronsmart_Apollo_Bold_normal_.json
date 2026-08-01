@@ -1,0 +1,57 @@
+{
+  "name": "Tronsmart Apollo Bold (normal)",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -7.6,
+      "q": 0.7
+    },
+    {
+      "hz": 1193.0,
+      "gain_db": 4.2,
+      "q": 0.25
+    },
+    {
+      "hz": 165.0,
+      "gain_db": -3.7,
+      "q": 0.77
+    },
+    {
+      "hz": 6558.0,
+      "gain_db": -7.6,
+      "q": 0.91
+    },
+    {
+      "hz": 275.0,
+      "gain_db": 1.6,
+      "q": 2.04
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 931.0,
+      "gain_db": 1.8,
+      "q": 2.24
+    },
+    {
+      "hz": 1702.0,
+      "gain_db": -1.4,
+      "q": 2.1
+    },
+    {
+      "hz": 580.0,
+      "gain_db": -1.0,
+      "q": 2.55
+    },
+    {
+      "hz": 4212.0,
+      "gain_db": 1.7,
+      "q": 4.45
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

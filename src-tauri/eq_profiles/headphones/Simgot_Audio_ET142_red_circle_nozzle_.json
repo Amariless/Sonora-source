@@ -1,0 +1,57 @@
+{
+  "name": "Simgot Audio ET142 (red circle nozzle)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 3410.0,
+      "gain_db": 6.0,
+      "q": 0.76
+    },
+    {
+      "hz": 1694.0,
+      "gain_db": -7.4,
+      "q": 1.55
+    },
+    {
+      "hz": 181.0,
+      "gain_db": -3.2,
+      "q": 1.17
+    },
+    {
+      "hz": 2792.0,
+      "gain_db": 2.2,
+      "q": 2.31
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 0.7,
+      "q": 2.13
+    },
+    {
+      "hz": 5826.0,
+      "gain_db": 2.0,
+      "q": 4.93
+    },
+    {
+      "hz": 673.0,
+      "gain_db": 0.5,
+      "q": 1.99
+    },
+    {
+      "hz": 4758.0,
+      "gain_db": -1.1,
+      "q": 4.93
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

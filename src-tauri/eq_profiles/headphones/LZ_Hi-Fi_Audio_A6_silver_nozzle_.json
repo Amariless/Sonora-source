@@ -1,0 +1,57 @@
+{
+  "name": "LZ Hi-Fi Audio A6 (silver nozzle)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 4913.0,
+      "gain_db": 7.0,
+      "q": 2.79
+    },
+    {
+      "hz": 1524.0,
+      "gain_db": -6.6,
+      "q": 1.71
+    },
+    {
+      "hz": 571.0,
+      "gain_db": 2.0,
+      "q": 1.14
+    },
+    {
+      "hz": 2427.0,
+      "gain_db": 3.8,
+      "q": 3.16
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -11.5,
+      "q": 0.7
+    },
+    {
+      "hz": 69.0,
+      "gain_db": 2.3,
+      "q": 1.75
+    },
+    {
+      "hz": 20.0,
+      "gain_db": -2.4,
+      "q": 1.22
+    },
+    {
+      "hz": 5869.0,
+      "gain_db": 3.4,
+      "q": 4.43
+    },
+    {
+      "hz": 5082.0,
+      "gain_db": -0.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

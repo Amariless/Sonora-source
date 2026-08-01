@@ -1,0 +1,57 @@
+{
+  "name": "Razer Nari Ultimate",
+  "preamp_db": -3.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 140.0,
+      "gain_db": -8.1,
+      "q": 0.4
+    },
+    {
+      "hz": 807.0,
+      "gain_db": 4.2,
+      "q": 0.32
+    },
+    {
+      "hz": 6714.0,
+      "gain_db": 3.3,
+      "q": 1.31
+    },
+    {
+      "hz": 2418.0,
+      "gain_db": -2.0,
+      "q": 2.39
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 3987.0,
+      "gain_db": -2.6,
+      "q": 6.0
+    },
+    {
+      "hz": 4581.0,
+      "gain_db": 2.0,
+      "q": 5.88
+    },
+    {
+      "hz": 868.0,
+      "gain_db": -1.1,
+      "q": 4.79
+    },
+    {
+      "hz": 1441.0,
+      "gain_db": 0.9,
+      "q": 5.31
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

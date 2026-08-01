@@ -1,0 +1,57 @@
+{
+  "name": "Elysian Diva 2023 (blue switch)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -10.9,
+      "q": 0.7
+    },
+    {
+      "hz": 6145.0,
+      "gain_db": 6.0,
+      "q": 2.91
+    },
+    {
+      "hz": 188.0,
+      "gain_db": -2.4,
+      "q": 0.87
+    },
+    {
+      "hz": 68.0,
+      "gain_db": 5.9,
+      "q": 0.62
+    },
+    {
+      "hz": 1333.0,
+      "gain_db": -1.9,
+      "q": 3.28
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 3629.0,
+      "gain_db": 1.5,
+      "q": 1.46
+    },
+    {
+      "hz": 4403.0,
+      "gain_db": -2.4,
+      "q": 4.65
+    },
+    {
+      "hz": 2288.0,
+      "gain_db": 1.1,
+      "q": 4.4
+    },
+    {
+      "hz": 1656.0,
+      "gain_db": -0.7,
+      "q": 4.37
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

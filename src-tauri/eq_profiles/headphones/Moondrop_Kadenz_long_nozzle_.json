@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Kadenz (long nozzle)",
+  "preamp_db": -3.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 8259.0,
+      "gain_db": 3.2,
+      "q": 0.76
+    },
+    {
+      "hz": 171.0,
+      "gain_db": -2.5,
+      "q": 0.68
+    },
+    {
+      "hz": 774.0,
+      "gain_db": 1.4,
+      "q": 1.38
+    },
+    {
+      "hz": 1451.0,
+      "gain_db": -0.8,
+      "q": 1.95
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 5790.0,
+      "gain_db": 0.8,
+      "q": 4.98
+    },
+    {
+      "hz": 7005.0,
+      "gain_db": -1.0,
+      "q": 6.0
+    },
+    {
+      "hz": 8257.0,
+      "gain_db": 0.6,
+      "q": 5.76
+    },
+    {
+      "hz": 3956.0,
+      "gain_db": -0.3,
+      "q": 4.05
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

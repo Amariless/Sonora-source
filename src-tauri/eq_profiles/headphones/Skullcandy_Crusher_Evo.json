@@ -1,0 +1,57 @@
+{
+  "name": "Skullcandy Crusher Evo",
+  "preamp_db": -5.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 2043.0,
+      "gain_db": 5.0,
+      "q": 1.09
+    },
+    {
+      "hz": 8750.0,
+      "gain_db": -8.4,
+      "q": 1.54
+    },
+    {
+      "hz": 164.0,
+      "gain_db": -3.3,
+      "q": 0.87
+    },
+    {
+      "hz": 507.0,
+      "gain_db": 3.3,
+      "q": 1.67
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 5544.0,
+      "gain_db": 2.9,
+      "q": 0.88
+    },
+    {
+      "hz": 3166.0,
+      "gain_db": -4.4,
+      "q": 5.6
+    },
+    {
+      "hz": 6255.0,
+      "gain_db": -4.5,
+      "q": 5.72
+    },
+    {
+      "hz": 3355.0,
+      "gain_db": 0.3,
+      "q": 3.14
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Unique Melody MEST mk3",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.6,
+      "q": 0.7
+    },
+    {
+      "hz": 3466.0,
+      "gain_db": 6.7,
+      "q": 1.79
+    },
+    {
+      "hz": 861.0,
+      "gain_db": -2.1,
+      "q": 0.99
+    },
+    {
+      "hz": 187.0,
+      "gain_db": -1.4,
+      "q": 0.91
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 3.3,
+      "q": 0.76
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 9338.0,
+      "gain_db": -0.9,
+      "q": 2.32
+    },
+    {
+      "hz": 6429.0,
+      "gain_db": -2.3,
+      "q": 3.95
+    },
+    {
+      "hz": 2129.0,
+      "gain_db": 1.5,
+      "q": 4.29
+    },
+    {
+      "hz": 4578.0,
+      "gain_db": 1.7,
+      "q": 4.2
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

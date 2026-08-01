@@ -1,0 +1,57 @@
+{
+  "name": "Hidizs MP145 Golden Titanium Edition (silver nozzle)",
+  "preamp_db": -4.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.3,
+      "q": 0.7
+    },
+    {
+      "hz": 169.0,
+      "gain_db": -3.2,
+      "q": 0.87
+    },
+    {
+      "hz": 6268.0,
+      "gain_db": 4.4,
+      "q": 3.1
+    },
+    {
+      "hz": 3479.0,
+      "gain_db": 3.6,
+      "q": 2.75
+    },
+    {
+      "hz": 696.0,
+      "gain_db": 1.6,
+      "q": 1.95
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.4,
+      "q": 0.7
+    },
+    {
+      "hz": 9223.0,
+      "gain_db": 2.9,
+      "q": 1.71
+    },
+    {
+      "hz": 1730.0,
+      "gain_db": -1.3,
+      "q": 1.61
+    },
+    {
+      "hz": 2806.0,
+      "gain_db": 0.9,
+      "q": 4.61
+    },
+    {
+      "hz": 946.0,
+      "gain_db": 0.7,
+      "q": 3.39
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

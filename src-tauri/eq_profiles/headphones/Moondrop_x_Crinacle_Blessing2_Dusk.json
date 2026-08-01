@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop x Crinacle Blessing2 Dusk",
+  "preamp_db": -1.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 2234.0,
+      "gain_db": 1.7,
+      "q": 2.4
+    },
+    {
+      "hz": 154.0,
+      "gain_db": -1.0,
+      "q": 1.29
+    },
+    {
+      "hz": 4305.0,
+      "gain_db": 1.1,
+      "q": 2.46
+    },
+    {
+      "hz": 9442.0,
+      "gain_db": 1.2,
+      "q": 3.34
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 0.4,
+      "q": 1.71
+    },
+    {
+      "hz": 471.0,
+      "gain_db": -0.4,
+      "q": 1.64
+    },
+    {
+      "hz": 1277.0,
+      "gain_db": -0.5,
+      "q": 3.3
+    },
+    {
+      "hz": 867.0,
+      "gain_db": 0.4,
+      "q": 2.6
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

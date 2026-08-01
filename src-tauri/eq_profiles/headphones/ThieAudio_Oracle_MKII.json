@@ -1,0 +1,57 @@
+{
+  "name": "ThieAudio Oracle MKII",
+  "preamp_db": -2.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 183.0,
+      "gain_db": -1.3,
+      "q": 0.73
+    },
+    {
+      "hz": 2116.0,
+      "gain_db": 2.7,
+      "q": 1.74
+    },
+    {
+      "hz": 4367.0,
+      "gain_db": 2.4,
+      "q": 2.7
+    },
+    {
+      "hz": 3071.0,
+      "gain_db": -1.5,
+      "q": 4.2
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.2,
+      "q": 0.7
+    },
+    {
+      "hz": 5926.0,
+      "gain_db": 1.0,
+      "q": 2.6
+    },
+    {
+      "hz": 856.0,
+      "gain_db": 0.4,
+      "q": 2.59
+    },
+    {
+      "hz": 34.0,
+      "gain_db": -0.2,
+      "q": 2.12
+    },
+    {
+      "hz": 81.0,
+      "gain_db": 0.4,
+      "q": 4.84
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

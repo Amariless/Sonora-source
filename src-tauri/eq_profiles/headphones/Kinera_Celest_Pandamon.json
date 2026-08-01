@@ -1,0 +1,57 @@
+{
+  "name": "Kinera Celest Pandamon",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 166.0,
+      "gain_db": -3.0,
+      "q": 0.79
+    },
+    {
+      "hz": 6211.0,
+      "gain_db": 6.2,
+      "q": 1.81
+    },
+    {
+      "hz": 2048.0,
+      "gain_db": -3.2,
+      "q": 2.08
+    },
+    {
+      "hz": 3286.0,
+      "gain_db": 2.1,
+      "q": 3.23
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 862.0,
+      "gain_db": 1.5,
+      "q": 1.96
+    },
+    {
+      "hz": 8579.0,
+      "gain_db": -1.6,
+      "q": 1.9
+    },
+    {
+      "hz": 1382.0,
+      "gain_db": -0.7,
+      "q": 2.7
+    },
+    {
+      "hz": 320.0,
+      "gain_db": -0.4,
+      "q": 2.33
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

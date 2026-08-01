@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser Momentum True Wireless 2",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 10.9,
+      "q": 0.7
+    },
+    {
+      "hz": 3008.0,
+      "gain_db": 8.2,
+      "q": 1.55
+    },
+    {
+      "hz": 9578.0,
+      "gain_db": -8.6,
+      "q": 0.31
+    },
+    {
+      "hz": 54.0,
+      "gain_db": -9.3,
+      "q": 0.31
+    },
+    {
+      "hz": 4913.0,
+      "gain_db": 10.7,
+      "q": 1.77
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 793.0,
+      "gain_db": 2.5,
+      "q": 1.91
+    },
+    {
+      "hz": 1278.0,
+      "gain_db": -2.1,
+      "q": 2.01
+    },
+    {
+      "hz": 264.0,
+      "gain_db": -0.7,
+      "q": 1.35
+    },
+    {
+      "hz": 587.0,
+      "gain_db": 0.7,
+      "q": 1.32
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

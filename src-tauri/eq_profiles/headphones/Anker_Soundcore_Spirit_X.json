@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Spirit X",
+  "preamp_db": -3.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.7,
+      "q": 0.7
+    },
+    {
+      "hz": 273.0,
+      "gain_db": 3.2,
+      "q": 1.73
+    },
+    {
+      "hz": 155.0,
+      "gain_db": -2.0,
+      "q": 1.77
+    },
+    {
+      "hz": 746.0,
+      "gain_db": 2.2,
+      "q": 1.83
+    },
+    {
+      "hz": 5786.0,
+      "gain_db": -3.8,
+      "q": 3.6
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 2199.0,
+      "gain_db": 1.6,
+      "q": 2.62
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 0.5,
+      "q": 2.01
+    },
+    {
+      "hz": 1364.0,
+      "gain_db": -0.9,
+      "q": 2.57
+    },
+    {
+      "hz": 7735.0,
+      "gain_db": -1.5,
+      "q": 4.41
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Monster Turbine Pro",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 712.0,
+      "gain_db": 2.7,
+      "q": 0.93
+    },
+    {
+      "hz": 167.0,
+      "gain_db": -2.7,
+      "q": 1.15
+    },
+    {
+      "hz": 4720.0,
+      "gain_db": -6.1,
+      "q": 3.46
+    },
+    {
+      "hz": 1602.0,
+      "gain_db": 1.7,
+      "q": 1.79
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.1,
+      "q": 0.7
+    },
+    {
+      "hz": 2918.0,
+      "gain_db": -1.5,
+      "q": 3.91
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 0.5,
+      "q": 1.65
+    },
+    {
+      "hz": 2162.0,
+      "gain_db": 0.7,
+      "q": 3.85
+    },
+    {
+      "hz": 114.0,
+      "gain_db": -0.4,
+      "q": 2.42
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

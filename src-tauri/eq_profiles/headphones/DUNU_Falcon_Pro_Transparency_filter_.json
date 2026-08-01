@@ -1,0 +1,57 @@
+{
+  "name": "DUNU Falcon Pro (Transparency filter)",
+  "preamp_db": -5.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 98.0,
+      "gain_db": -3.9,
+      "q": 0.27
+    },
+    {
+      "hz": 999.0,
+      "gain_db": 3.1,
+      "q": 0.66
+    },
+    {
+      "hz": 264.0,
+      "gain_db": -1.2,
+      "q": 0.53
+    },
+    {
+      "hz": 3502.0,
+      "gain_db": 1.8,
+      "q": 2.37
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 8430.0,
+      "gain_db": 1.4,
+      "q": 4.92
+    },
+    {
+      "hz": 5255.0,
+      "gain_db": -1.9,
+      "q": 5.49
+    },
+    {
+      "hz": 6394.0,
+      "gain_db": 1.1,
+      "q": 6.0
+    },
+    {
+      "hz": 2337.0,
+      "gain_db": -0.3,
+      "q": 4.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

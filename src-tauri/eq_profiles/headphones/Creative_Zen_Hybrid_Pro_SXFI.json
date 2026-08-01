@@ -1,0 +1,57 @@
+{
+  "name": "Creative Zen Hybrid Pro SXFI",
+  "preamp_db": -5.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 11.1,
+      "q": 0.7
+    },
+    {
+      "hz": 49.0,
+      "gain_db": -14.5,
+      "q": 0.44
+    },
+    {
+      "hz": 4034.0,
+      "gain_db": 6.2,
+      "q": 1.59
+    },
+    {
+      "hz": 868.0,
+      "gain_db": 10.4,
+      "q": 1.12
+    },
+    {
+      "hz": 1397.0,
+      "gain_db": -7.7,
+      "q": 0.81
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 8510.0,
+      "gain_db": -3.1,
+      "q": 1.72
+    },
+    {
+      "hz": 321.0,
+      "gain_db": 1.8,
+      "q": 2.68
+    },
+    {
+      "hz": 200.0,
+      "gain_db": -1.4,
+      "q": 2.95
+    },
+    {
+      "hz": 6547.0,
+      "gain_db": 2.8,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

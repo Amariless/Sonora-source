@@ -1,0 +1,57 @@
+{
+  "name": "SMS Audio Over Ear ANC",
+  "preamp_db": -5.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 16.8,
+      "q": 0.7
+    },
+    {
+      "hz": 1564.0,
+      "gain_db": -17.4,
+      "q": 1.08
+    },
+    {
+      "hz": 779.0,
+      "gain_db": 8.5,
+      "q": 0.35
+    },
+    {
+      "hz": 8413.0,
+      "gain_db": 3.8,
+      "q": 1.27
+    },
+    {
+      "hz": 41.0,
+      "gain_db": -20.0,
+      "q": 0.5
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 4597.0,
+      "gain_db": 3.3,
+      "q": 5.77
+    },
+    {
+      "hz": 31.0,
+      "gain_db": -1.0,
+      "q": 4.11
+    },
+    {
+      "hz": 5644.0,
+      "gain_db": -2.7,
+      "q": 6.0
+    },
+    {
+      "hz": 78.0,
+      "gain_db": -0.5,
+      "q": 2.48
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

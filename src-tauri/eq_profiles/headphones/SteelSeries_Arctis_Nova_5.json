@@ -1,0 +1,57 @@
+{
+  "name": "SteelSeries Arctis Nova 5",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 139.0,
+      "gain_db": -6.6,
+      "q": 0.77
+    },
+    {
+      "hz": 452.0,
+      "gain_db": 6.4,
+      "q": 1.17
+    },
+    {
+      "hz": 4320.0,
+      "gain_db": 5.2,
+      "q": 3.73
+    },
+    {
+      "hz": 212.0,
+      "gain_db": -1.9,
+      "q": 1.19
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 9164.0,
+      "gain_db": -6.5,
+      "q": 2.07
+    },
+    {
+      "hz": 6263.0,
+      "gain_db": -4.9,
+      "q": 5.86
+    },
+    {
+      "hz": 4910.0,
+      "gain_db": 2.2,
+      "q": 3.07
+    },
+    {
+      "hz": 54.0,
+      "gain_db": 1.9,
+      "q": 5.15
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

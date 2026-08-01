@@ -1,0 +1,57 @@
+{
+  "name": "HZSOUND Heart Mirror",
+  "preamp_db": -5.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 157.0,
+      "gain_db": -2.3,
+      "q": 0.69
+    },
+    {
+      "hz": 3054.0,
+      "gain_db": 4.0,
+      "q": 2.17
+    },
+    {
+      "hz": 9666.0,
+      "gain_db": -4.7,
+      "q": 4.56
+    },
+    {
+      "hz": 1876.0,
+      "gain_db": -2.6,
+      "q": 2.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 774.0,
+      "gain_db": 1.6,
+      "q": 1.72
+    },
+    {
+      "hz": 6144.0,
+      "gain_db": 3.6,
+      "q": 5.26
+    },
+    {
+      "hz": 4786.0,
+      "gain_db": -2.7,
+      "q": 5.06
+    },
+    {
+      "hz": 315.0,
+      "gain_db": -0.6,
+      "q": 1.56
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

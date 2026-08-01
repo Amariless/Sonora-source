@@ -1,0 +1,57 @@
+{
+  "name": "AKG N9 Hybrid (passive)",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 139.0,
+      "gain_db": -12.3,
+      "q": 0.91
+    },
+    {
+      "hz": 457.0,
+      "gain_db": 5.5,
+      "q": 0.89
+    },
+    {
+      "hz": 4069.0,
+      "gain_db": 4.3,
+      "q": 3.62
+    },
+    {
+      "hz": 1958.0,
+      "gain_db": 4.8,
+      "q": 1.18
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 2.0,
+      "q": 3.38
+    },
+    {
+      "hz": 6343.0,
+      "gain_db": -1.6,
+      "q": 2.69
+    },
+    {
+      "hz": 93.0,
+      "gain_db": -1.2,
+      "q": 2.7
+    },
+    {
+      "hz": 5130.0,
+      "gain_db": 1.2,
+      "q": 4.89
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

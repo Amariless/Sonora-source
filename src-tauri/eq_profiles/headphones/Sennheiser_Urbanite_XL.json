@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser Urbanite XL",
+  "preamp_db": -4.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.0,
+      "q": 0.7
+    },
+    {
+      "hz": 83.0,
+      "gain_db": -7.8,
+      "q": 0.31
+    },
+    {
+      "hz": 7429.0,
+      "gain_db": 4.0,
+      "q": 1.67
+    },
+    {
+      "hz": 4022.0,
+      "gain_db": 2.9,
+      "q": 5.98
+    },
+    {
+      "hz": 1753.0,
+      "gain_db": 1.8,
+      "q": 0.43
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 5163.0,
+      "gain_db": -3.0,
+      "q": 6.0
+    },
+    {
+      "hz": 337.0,
+      "gain_db": -1.0,
+      "q": 3.67
+    },
+    {
+      "hz": 57.0,
+      "gain_db": -0.3,
+      "q": 1.49
+    },
+    {
+      "hz": 6040.0,
+      "gain_db": 1.8,
+      "q": 5.68
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

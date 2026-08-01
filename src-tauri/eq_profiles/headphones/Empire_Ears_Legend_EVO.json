@@ -1,0 +1,57 @@
+{
+  "name": "Empire Ears Legend EVO",
+  "preamp_db": -3.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 177.0,
+      "gain_db": -4.9,
+      "q": 1.46
+    },
+    {
+      "hz": 824.0,
+      "gain_db": 4.0,
+      "q": 1.24
+    },
+    {
+      "hz": 3143.0,
+      "gain_db": 2.5,
+      "q": 1.73
+    },
+    {
+      "hz": 1855.0,
+      "gain_db": -2.4,
+      "q": 2.21
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 5939.0,
+      "gain_db": 3.3,
+      "q": 2.04
+    },
+    {
+      "hz": 4789.0,
+      "gain_db": -4.9,
+      "q": 5.92
+    },
+    {
+      "hz": 439.0,
+      "gain_db": -5.9,
+      "q": 6.0
+    },
+    {
+      "hz": 392.0,
+      "gain_db": 3.7,
+      "q": 3.3
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

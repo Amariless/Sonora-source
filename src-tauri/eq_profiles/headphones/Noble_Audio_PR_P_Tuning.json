@@ -1,0 +1,57 @@
+{
+  "name": "Noble Audio PR P Tuning",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.2,
+      "q": 0.7
+    },
+    {
+      "hz": 3878.0,
+      "gain_db": 7.1,
+      "q": 1.89
+    },
+    {
+      "hz": 5665.0,
+      "gain_db": -8.8,
+      "q": 0.86
+    },
+    {
+      "hz": 210.0,
+      "gain_db": -1.4,
+      "q": 0.77
+    },
+    {
+      "hz": 2195.0,
+      "gain_db": 3.6,
+      "q": 0.75
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 9652.0,
+      "gain_db": 1.3,
+      "q": 3.82
+    },
+    {
+      "hz": 754.0,
+      "gain_db": 0.6,
+      "q": 2.27
+    },
+    {
+      "hz": 1237.0,
+      "gain_db": -0.5,
+      "q": 2.77
+    },
+    {
+      "hz": 6875.0,
+      "gain_db": 1.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

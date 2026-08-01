@@ -1,0 +1,57 @@
+{
+  "name": "Creative Aurvana Live! 2",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 5626.0,
+      "gain_db": 4.9,
+      "q": 2.65
+    },
+    {
+      "hz": 186.0,
+      "gain_db": -6.1,
+      "q": 0.74
+    },
+    {
+      "hz": 2031.0,
+      "gain_db": 6.6,
+      "q": 0.79
+    },
+    {
+      "hz": 971.0,
+      "gain_db": -3.3,
+      "q": 1.33
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.4,
+      "q": 0.7
+    },
+    {
+      "hz": 414.0,
+      "gain_db": 1.3,
+      "q": 3.76
+    },
+    {
+      "hz": 286.0,
+      "gain_db": -0.7,
+      "q": 2.53
+    },
+    {
+      "hz": 54.0,
+      "gain_db": -0.3,
+      "q": 1.65
+    },
+    {
+      "hz": 3479.0,
+      "gain_db": 1.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

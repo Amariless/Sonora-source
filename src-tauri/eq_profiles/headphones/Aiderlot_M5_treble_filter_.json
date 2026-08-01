@@ -1,0 +1,57 @@
+{
+  "name": "Aiderlot M5 (treble filter)",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 1820.0,
+      "gain_db": -7.9,
+      "q": 1.59
+    },
+    {
+      "hz": 149.0,
+      "gain_db": -1.5,
+      "q": 0.18
+    },
+    {
+      "hz": 2606.0,
+      "gain_db": 3.8,
+      "q": 0.78
+    },
+    {
+      "hz": 695.0,
+      "gain_db": 2.0,
+      "q": 1.03
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 3472.0,
+      "gain_db": -1.9,
+      "q": 6.0
+    },
+    {
+      "hz": 2911.0,
+      "gain_db": 1.5,
+      "q": 4.98
+    },
+    {
+      "hz": 6036.0,
+      "gain_db": -2.1,
+      "q": 6.0
+    },
+    {
+      "hz": 7044.0,
+      "gain_db": 2.7,
+      "q": 5.78
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

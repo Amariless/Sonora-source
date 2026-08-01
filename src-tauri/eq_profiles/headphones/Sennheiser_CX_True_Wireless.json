@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser CX True Wireless",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 3058.0,
+      "gain_db": 7.2,
+      "q": 0.93
+    },
+    {
+      "hz": 170.0,
+      "gain_db": -4.9,
+      "q": 0.69
+    },
+    {
+      "hz": 5292.0,
+      "gain_db": 4.9,
+      "q": 2.85
+    },
+    {
+      "hz": 8919.0,
+      "gain_db": -6.8,
+      "q": 0.85
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 824.0,
+      "gain_db": 2.1,
+      "q": 2.13
+    },
+    {
+      "hz": 1238.0,
+      "gain_db": -2.2,
+      "q": 2.41
+    },
+    {
+      "hz": 674.0,
+      "gain_db": 0.6,
+      "q": 1.7
+    },
+    {
+      "hz": 338.0,
+      "gain_db": -0.7,
+      "q": 1.74
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

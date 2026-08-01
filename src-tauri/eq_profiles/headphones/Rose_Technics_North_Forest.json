@@ -1,0 +1,57 @@
+{
+  "name": "Rose Technics North Forest",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 747.0,
+      "gain_db": -5.0,
+      "q": 1.43
+    },
+    {
+      "hz": 369.0,
+      "gain_db": 4.9,
+      "q": 2.74
+    },
+    {
+      "hz": 124.0,
+      "gain_db": 3.4,
+      "q": 1.08
+    },
+    {
+      "hz": 6244.0,
+      "gain_db": -6.4,
+      "q": 3.19
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 1892.0,
+      "gain_db": 3.2,
+      "q": 2.3
+    },
+    {
+      "hz": 3729.0,
+      "gain_db": -2.8,
+      "q": 3.11
+    },
+    {
+      "hz": 1118.0,
+      "gain_db": -1.5,
+      "q": 3.03
+    },
+    {
+      "hz": 4893.0,
+      "gain_db": 2.1,
+      "q": 5.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

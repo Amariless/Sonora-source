@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Nekocake (ANC on)",
+  "preamp_db": -5.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 527.0,
+      "gain_db": -3.4,
+      "q": 0.84
+    },
+    {
+      "hz": 5573.0,
+      "gain_db": 3.1,
+      "q": 0.52
+    },
+    {
+      "hz": 1829.0,
+      "gain_db": 1.0,
+      "q": 0.95
+    },
+    {
+      "hz": 5810.0,
+      "gain_db": -4.4,
+      "q": 5.35
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 9685.0,
+      "gain_db": -3.3,
+      "q": 5.72
+    },
+    {
+      "hz": 121.0,
+      "gain_db": -0.4,
+      "q": 1.59
+    },
+    {
+      "hz": 7101.0,
+      "gain_db": -1.2,
+      "q": 4.42
+    },
+    {
+      "hz": 198.0,
+      "gain_db": 0.4,
+      "q": 2.48
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

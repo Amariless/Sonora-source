@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser IE 900 (Final Audio Type E eartips)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 2718.0,
+      "gain_db": 6.2,
+      "q": 2.06
+    },
+    {
+      "hz": 195.0,
+      "gain_db": -2.8,
+      "q": 0.99
+    },
+    {
+      "hz": 1437.0,
+      "gain_db": -1.8,
+      "q": 2.52
+    },
+    {
+      "hz": 3877.0,
+      "gain_db": 4.4,
+      "q": 3.54
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 68.0,
+      "gain_db": 0.8,
+      "q": 1.64
+    },
+    {
+      "hz": 124.0,
+      "gain_db": -0.5,
+      "q": 2.38
+    },
+    {
+      "hz": 25.0,
+      "gain_db": -0.8,
+      "q": 3.49
+    },
+    {
+      "hz": 736.0,
+      "gain_db": 0.3,
+      "q": 2.22
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Beats Studio3 Wireless",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.2,
+      "q": 0.7
+    },
+    {
+      "hz": 348.0,
+      "gain_db": -5.1,
+      "q": 0.76
+    },
+    {
+      "hz": 586.0,
+      "gain_db": 5.3,
+      "q": 2.41
+    },
+    {
+      "hz": 2829.0,
+      "gain_db": 2.5,
+      "q": 0.45
+    },
+    {
+      "hz": 64.0,
+      "gain_db": -7.1,
+      "q": 0.85
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 9368.0,
+      "gain_db": -2.5,
+      "q": 2.46
+    },
+    {
+      "hz": 4808.0,
+      "gain_db": 5.1,
+      "q": 3.12
+    },
+    {
+      "hz": 3264.0,
+      "gain_db": -5.5,
+      "q": 3.05
+    },
+    {
+      "hz": 2301.0,
+      "gain_db": 2.5,
+      "q": 2.71
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN Ananda Nano",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 3294.0,
+      "gain_db": -4.0,
+      "q": 0.89
+    },
+    {
+      "hz": 1910.0,
+      "gain_db": 5.1,
+      "q": 1.31
+    },
+    {
+      "hz": 330.0,
+      "gain_db": -1.2,
+      "q": 1.71
+    },
+    {
+      "hz": 84.0,
+      "gain_db": -1.9,
+      "q": 1.26
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.8,
+      "q": 0.7
+    },
+    {
+      "hz": 9323.0,
+      "gain_db": 3.2,
+      "q": 1.56
+    },
+    {
+      "hz": 165.0,
+      "gain_db": 1.0,
+      "q": 4.88
+    },
+    {
+      "hz": 721.0,
+      "gain_db": 1.3,
+      "q": 5.44
+    },
+    {
+      "hz": 990.0,
+      "gain_db": -0.8,
+      "q": 3.76
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

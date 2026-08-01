@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic Xelento Wireless",
+  "preamp_db": -4.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 3434.0,
+      "gain_db": 2.8,
+      "q": 0.83
+    },
+    {
+      "hz": 180.0,
+      "gain_db": -3.4,
+      "q": 0.87
+    },
+    {
+      "hz": 4850.0,
+      "gain_db": -5.7,
+      "q": 4.52
+    },
+    {
+      "hz": 779.0,
+      "gain_db": 2.1,
+      "q": 0.98
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 7633.0,
+      "gain_db": -3.0,
+      "q": 5.44
+    },
+    {
+      "hz": 6320.0,
+      "gain_db": 1.1,
+      "q": 6.0
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 0.4,
+      "q": 2.06
+    },
+    {
+      "hz": 35.0,
+      "gain_db": -0.3,
+      "q": 1.92
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "KZ Carol Pro (ANC off)",
+  "preamp_db": -2.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 106.0,
+      "gain_db": -5.1,
+      "q": 0.88
+    },
+    {
+      "hz": 1785.0,
+      "gain_db": 2.7,
+      "q": 2.2
+    },
+    {
+      "hz": 897.0,
+      "gain_db": 1.4,
+      "q": 1.8
+    },
+    {
+      "hz": 197.0,
+      "gain_db": 3.1,
+      "q": 4.96
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 6610.0,
+      "gain_db": 3.3,
+      "q": 5.83
+    },
+    {
+      "hz": 5253.0,
+      "gain_db": -1.7,
+      "q": 4.74
+    },
+    {
+      "hz": 43.0,
+      "gain_db": -0.4,
+      "q": 1.95
+    },
+    {
+      "hz": 2938.0,
+      "gain_db": -1.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

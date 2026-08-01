@@ -1,0 +1,57 @@
+{
+  "name": "HiSoundAudio Crystal",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.6,
+      "q": 0.7
+    },
+    {
+      "hz": 179.0,
+      "gain_db": -3.6,
+      "q": 0.54
+    },
+    {
+      "hz": 733.0,
+      "gain_db": 2.2,
+      "q": 1.49
+    },
+    {
+      "hz": 2526.0,
+      "gain_db": 4.0,
+      "q": 4.2
+    },
+    {
+      "hz": 6335.0,
+      "gain_db": -4.1,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 9132.0,
+      "gain_db": 3.3,
+      "q": 2.25
+    },
+    {
+      "hz": 4365.0,
+      "gain_db": 2.9,
+      "q": 3.34
+    },
+    {
+      "hz": 3417.0,
+      "gain_db": -2.0,
+      "q": 4.32
+    },
+    {
+      "hz": 1627.0,
+      "gain_db": -0.9,
+      "q": 3.24
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

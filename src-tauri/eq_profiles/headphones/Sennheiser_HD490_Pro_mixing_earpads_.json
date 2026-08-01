@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser HD490 Pro (mixing earpads)",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1117.0,
+      "gain_db": -2.6,
+      "q": 0.87
+    },
+    {
+      "hz": 9316.0,
+      "gain_db": 3.4,
+      "q": 2.33
+    },
+    {
+      "hz": 5379.0,
+      "gain_db": 2.4,
+      "q": 3.7
+    },
+    {
+      "hz": 3457.0,
+      "gain_db": 2.5,
+      "q": 3.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 239.0,
+      "gain_db": -0.6,
+      "q": 1.94
+    },
+    {
+      "hz": 77.0,
+      "gain_db": -0.5,
+      "q": 2.6
+    },
+    {
+      "hz": 121.0,
+      "gain_db": 0.3,
+      "q": 1.67
+    },
+    {
+      "hz": 1912.0,
+      "gain_db": 0.6,
+      "q": 5.27
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

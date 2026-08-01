@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop MOCA (ANC off, standard EQ)",
+  "preamp_db": -3.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.6,
+      "q": 0.7
+    },
+    {
+      "hz": 123.0,
+      "gain_db": -1.9,
+      "q": 0.99
+    },
+    {
+      "hz": 443.0,
+      "gain_db": -0.8,
+      "q": 1.38
+    },
+    {
+      "hz": 8623.0,
+      "gain_db": 2.2,
+      "q": 3.79
+    },
+    {
+      "hz": 6550.0,
+      "gain_db": 1.7,
+      "q": 1.64
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 1522.0,
+      "gain_db": -0.8,
+      "q": 1.31
+    },
+    {
+      "hz": 8956.0,
+      "gain_db": -1.7,
+      "q": 4.21
+    },
+    {
+      "hz": 945.0,
+      "gain_db": 0.6,
+      "q": 2.79
+    },
+    {
+      "hz": 3873.0,
+      "gain_db": 0.4,
+      "q": 2.69
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Binary Acoustics x Gizaudio Chopin",
+  "preamp_db": -2.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 111.0,
+      "gain_db": -2.5,
+      "q": 0.84
+    },
+    {
+      "hz": 730.0,
+      "gain_db": 1.0,
+      "q": 1.31
+    },
+    {
+      "hz": 3451.0,
+      "gain_db": 1.5,
+      "q": 2.56
+    },
+    {
+      "hz": 5982.0,
+      "gain_db": 2.5,
+      "q": 5.2
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.0,
+      "q": 0.7
+    },
+    {
+      "hz": 9307.0,
+      "gain_db": 2.8,
+      "q": 2.27
+    },
+    {
+      "hz": 2091.0,
+      "gain_db": 0.7,
+      "q": 3.23
+    },
+    {
+      "hz": 287.0,
+      "gain_db": 0.4,
+      "q": 2.15
+    },
+    {
+      "hz": 43.0,
+      "gain_db": -0.3,
+      "q": 1.87
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

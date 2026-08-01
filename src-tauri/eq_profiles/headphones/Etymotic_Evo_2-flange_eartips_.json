@@ -1,0 +1,57 @@
+{
+  "name": "Etymotic Evo (2-flange eartips)",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 6152.0,
+      "gain_db": 5.6,
+      "q": 2.45
+    },
+    {
+      "hz": 202.0,
+      "gain_db": -2.0,
+      "q": 1.1
+    },
+    {
+      "hz": 1627.0,
+      "gain_db": -2.7,
+      "q": 2.12
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 1.6,
+      "q": 1.18
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 3311.0,
+      "gain_db": 1.7,
+      "q": 3.32
+    },
+    {
+      "hz": 747.0,
+      "gain_db": 0.7,
+      "q": 2.0
+    },
+    {
+      "hz": 2230.0,
+      "gain_db": -0.8,
+      "q": 3.82
+    },
+    {
+      "hz": 4570.0,
+      "gain_db": -0.9,
+      "q": 4.48
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

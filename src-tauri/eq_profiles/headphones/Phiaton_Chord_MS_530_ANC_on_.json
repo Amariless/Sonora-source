@@ -1,0 +1,57 @@
+{
+  "name": "Phiaton Chord MS 530 (ANC on)",
+  "preamp_db": -7.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 1060.0,
+      "gain_db": -7.7,
+      "q": 0.85
+    },
+    {
+      "hz": 190.0,
+      "gain_db": -1.9,
+      "q": 0.18
+    },
+    {
+      "hz": 9945.0,
+      "gain_db": 5.5,
+      "q": 0.34
+    },
+    {
+      "hz": 4315.0,
+      "gain_db": 3.1,
+      "q": 1.06
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 56.0,
+      "gain_db": -0.7,
+      "q": 1.29
+    },
+    {
+      "hz": 31.0,
+      "gain_db": 1.0,
+      "q": 3.59
+    },
+    {
+      "hz": 150.0,
+      "gain_db": 0.6,
+      "q": 2.08
+    },
+    {
+      "hz": 2287.0,
+      "gain_db": 0.5,
+      "q": 3.92
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

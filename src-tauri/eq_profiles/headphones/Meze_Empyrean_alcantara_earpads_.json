@@ -1,0 +1,57 @@
+{
+  "name": "Meze Empyrean (alcantara earpads)",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 150.0,
+      "gain_db": -4.3,
+      "q": 0.43
+    },
+    {
+      "hz": 6866.0,
+      "gain_db": 3.6,
+      "q": 0.94
+    },
+    {
+      "hz": 1683.0,
+      "gain_db": 3.9,
+      "q": 1.54
+    },
+    {
+      "hz": 780.0,
+      "gain_db": -1.4,
+      "q": 1.65
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.6,
+      "q": 0.7
+    },
+    {
+      "hz": 9232.0,
+      "gain_db": 3.2,
+      "q": 2.08
+    },
+    {
+      "hz": 2835.0,
+      "gain_db": -1.5,
+      "q": 4.35
+    },
+    {
+      "hz": 2161.0,
+      "gain_db": 0.8,
+      "q": 3.97
+    },
+    {
+      "hz": 4280.0,
+      "gain_db": 0.9,
+      "q": 4.35
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

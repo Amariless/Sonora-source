@@ -1,0 +1,57 @@
+{
+  "name": "Bose SoundLink Around-Ear II",
+  "preamp_db": -2.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 2828.0,
+      "gain_db": -3.8,
+      "q": 1.16
+    },
+    {
+      "hz": 7521.0,
+      "gain_db": 2.0,
+      "q": 0.35
+    },
+    {
+      "hz": 847.0,
+      "gain_db": 1.5,
+      "q": 1.2
+    },
+    {
+      "hz": 205.0,
+      "gain_db": -1.2,
+      "q": 2.73
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 8709.0,
+      "gain_db": 2.2,
+      "q": 1.95
+    },
+    {
+      "hz": 68.0,
+      "gain_db": 0.5,
+      "q": 1.68
+    },
+    {
+      "hz": 6030.0,
+      "gain_db": -2.8,
+      "q": 5.98
+    },
+    {
+      "hz": 5048.0,
+      "gain_db": 2.4,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

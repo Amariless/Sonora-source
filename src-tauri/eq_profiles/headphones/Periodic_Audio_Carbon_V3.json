@@ -1,0 +1,57 @@
+{
+  "name": "Periodic Audio Carbon V3",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 6496.0,
+      "gain_db": 20.0,
+      "q": 0.57
+    },
+    {
+      "hz": 184.0,
+      "gain_db": -4.2,
+      "q": 1.06
+    },
+    {
+      "hz": 820.0,
+      "gain_db": 3.3,
+      "q": 1.0
+    },
+    {
+      "hz": 4970.0,
+      "gain_db": -18.6,
+      "q": 0.66
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 1.1,
+      "q": 1.68
+    },
+    {
+      "hz": 3337.0,
+      "gain_db": 1.9,
+      "q": 3.97
+    },
+    {
+      "hz": 2415.0,
+      "gain_db": -1.7,
+      "q": 3.47
+    },
+    {
+      "hz": 118.0,
+      "gain_db": -0.7,
+      "q": 2.4
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

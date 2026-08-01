@@ -1,0 +1,57 @@
+{
+  "name": "Modhouse Audio T60RP Argon (Xenon suede earpads, baffle upgrade)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 130.0,
+      "gain_db": -7.4,
+      "q": 1.07
+    },
+    {
+      "hz": 2018.0,
+      "gain_db": 6.4,
+      "q": 1.62
+    },
+    {
+      "hz": 907.0,
+      "gain_db": -4.0,
+      "q": 2.71
+    },
+    {
+      "hz": 5759.0,
+      "gain_db": 4.6,
+      "q": 4.17
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.6,
+      "q": 0.7
+    },
+    {
+      "hz": 3871.0,
+      "gain_db": 3.6,
+      "q": 4.4
+    },
+    {
+      "hz": 340.0,
+      "gain_db": 1.7,
+      "q": 2.13
+    },
+    {
+      "hz": 2978.0,
+      "gain_db": -2.1,
+      "q": 4.58
+    },
+    {
+      "hz": 211.0,
+      "gain_db": -1.4,
+      "q": 3.01
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

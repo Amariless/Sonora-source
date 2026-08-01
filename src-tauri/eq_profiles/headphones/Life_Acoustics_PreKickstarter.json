@@ -1,0 +1,57 @@
+{
+  "name": "Life Acoustics PreKickstarter",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 220.0,
+      "gain_db": -4.7,
+      "q": 0.42
+    },
+    {
+      "hz": 5660.0,
+      "gain_db": 5.9,
+      "q": 2.23
+    },
+    {
+      "hz": 3156.0,
+      "gain_db": 4.7,
+      "q": 0.66
+    },
+    {
+      "hz": 5190.0,
+      "gain_db": -3.0,
+      "q": 1.72
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 9709.0,
+      "gain_db": -2.7,
+      "q": 1.91
+    },
+    {
+      "hz": 1834.0,
+      "gain_db": 0.7,
+      "q": 3.52
+    },
+    {
+      "hz": 1193.0,
+      "gain_db": -0.5,
+      "q": 3.54
+    },
+    {
+      "hz": 2307.0,
+      "gain_db": -0.6,
+      "q": 5.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

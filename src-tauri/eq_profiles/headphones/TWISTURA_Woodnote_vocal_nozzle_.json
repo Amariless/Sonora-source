@@ -1,0 +1,57 @@
+{
+  "name": "TWISTURA Woodnote (vocal nozzle)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6777.0,
+      "gain_db": 5.9,
+      "q": 1.2
+    },
+    {
+      "hz": 168.0,
+      "gain_db": -2.8,
+      "q": 0.69
+    },
+    {
+      "hz": 2685.0,
+      "gain_db": -3.8,
+      "q": 1.45
+    },
+    {
+      "hz": 734.0,
+      "gain_db": 2.1,
+      "q": 1.1
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 6052.0,
+      "gain_db": 1.4,
+      "q": 5.7
+    },
+    {
+      "hz": 4568.0,
+      "gain_db": -1.0,
+      "q": 4.74
+    },
+    {
+      "hz": 3487.0,
+      "gain_db": 0.6,
+      "q": 4.66
+    },
+    {
+      "hz": 7077.0,
+      "gain_db": -0.4,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

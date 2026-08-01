@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Golden Ages (monitor eq)",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 555.0,
+      "gain_db": -2.4,
+      "q": 0.49
+    },
+    {
+      "hz": 52.0,
+      "gain_db": 4.5,
+      "q": 0.42
+    },
+    {
+      "hz": 7457.0,
+      "gain_db": 2.7,
+      "q": 1.41
+    },
+    {
+      "hz": 4363.0,
+      "gain_db": 2.0,
+      "q": 3.38
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 9808.0,
+      "gain_db": -4.1,
+      "q": 4.51
+    },
+    {
+      "hz": 2362.0,
+      "gain_db": 0.6,
+      "q": 2.51
+    },
+    {
+      "hz": 1344.0,
+      "gain_db": -0.7,
+      "q": 2.3
+    },
+    {
+      "hz": 1020.0,
+      "gain_db": 0.6,
+      "q": 3.24
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

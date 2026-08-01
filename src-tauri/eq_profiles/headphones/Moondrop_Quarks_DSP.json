@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Quarks DSP",
+  "preamp_db": -1.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 3468.0,
+      "gain_db": 3.2,
+      "q": 1.12
+    },
+    {
+      "hz": 101.0,
+      "gain_db": -1.2,
+      "q": 1.74
+    },
+    {
+      "hz": 826.0,
+      "gain_db": 2.2,
+      "q": 1.27
+    },
+    {
+      "hz": 2513.0,
+      "gain_db": -1.6,
+      "q": 0.23
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6594.0,
+      "gain_db": -1.2,
+      "q": 5.21
+    },
+    {
+      "hz": 198.0,
+      "gain_db": 0.5,
+      "q": 2.89
+    },
+    {
+      "hz": 314.0,
+      "gain_db": -0.3,
+      "q": 2.17
+    },
+    {
+      "hz": 5157.0,
+      "gain_db": 0.7,
+      "q": 5.16
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,83 @@
+/*
+  Sistema de temas de Sonora.
+
+  Dirección de diseño: equipo de audio analógico — la calidez ambarina de
+  la aguja de un VU-metro, el trazo verde/teal de un osciloscopio, paneles
+  oscuros tipo rack de estudio. Los números (bitrate, tiempos, ganancias de
+  EQ) se muestran en una monoespaciada tipo display LCD, para que se sientan
+  como lecturas de instrumento en vez de texto de interfaz genérico.
+
+  Todo color/tipografía/radio se referencia por variable CSS — es lo que
+  permite que un tema (nativo o importado de .wsz/.wmz) se aplique
+  reescribiendo únicamente estas variables en :root, sin tocar el resto del
+  CSS.
+*/
+
+:root {
+  /* --- Color --- */
+  --color-bg: #16171a;
+  --color-surface: #1e1f23;
+  --color-surface-elevated: #26272c;
+  --color-text-primary: #edeae3;
+  --color-text-secondary: #9a9a9f;
+  --color-accent: #e8a33d;         /* aguja VU / ámbar cálido */
+  --color-accent-secondary: #3fa9a0; /* traza de osciloscopio */
+  --color-border: #33343a;
+  --color-danger: #d9534f;
+
+  /* Barra de título: por defecto sigue a --color-surface, pero un tema
+     puede sobreescribir --color-titlebar-bg de forma independiente
+     (punto 16 — customización de la barra de título por tema). */
+  --color-titlebar-bg: #1e1f23;
+  --titlebar-height: 34px;
+
+  --color-accent-glow: rgba(232, 163, 61, 0.35);
+  --color-accent-secondary-glow: rgba(63, 169, 160, 0.35);
+
+  /* --- Tipografía --- */
+  --font-display: "Space Grotesk", "Inter", sans-serif;
+  --font-body: "Inter", -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* --- Layout --- */
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-lg: 16px;
+  --sidebar-width: 220px;
+  --side-panel-width: 300px;
+  --player-bar-height: 88px;
+  --row-padding: 9px;
+  --cover-size: 52px;
+  --group-thumb-size: 44px;
+  --seek-bar-thickness: 5px;
+  /* Punto 11: cuánto se difuminan los bordes izquierdo/derecho de cada fila
+     de canción (ver .track-row en global.css) — configurable en
+     Configuración → Apariencia. */
+  --track-row-fade-px: 16px;
+
+  /* --- Movimiento --- */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-medium: 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-medium: 0ms;
+  }
+}
+
+/* Tema claro alternativo (nativo, incluido de fábrica) */
+:root[data-theme="sonora-light"] {
+  --color-bg: #f5f3ef;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-text-primary: #1a1a1a;
+  --color-text-secondary: #5c5c5c;
+  --color-accent: #c97a2b;
+  --color-accent-secondary: #2e8b84;
+  --color-border: #e2dfd8;
+  --color-accent-glow: rgba(201, 122, 43, 0.25);
+  --color-accent-secondary-glow: rgba(46, 139, 132, 0.25);
+}

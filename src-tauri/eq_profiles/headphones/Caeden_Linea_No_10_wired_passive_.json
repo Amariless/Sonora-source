@@ -1,0 +1,57 @@
+{
+  "name": "Caeden Linea No 10 (wired, passive)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 122.0,
+      "gain_db": -5.4,
+      "q": 0.42
+    },
+    {
+      "hz": 2849.0,
+      "gain_db": 3.1,
+      "q": 0.18
+    },
+    {
+      "hz": 1235.0,
+      "gain_db": -4.8,
+      "q": 1.18
+    },
+    {
+      "hz": 3097.0,
+      "gain_db": 4.1,
+      "q": 2.05
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 4742.0,
+      "gain_db": -1.9,
+      "q": 6.0
+    },
+    {
+      "hz": 3921.0,
+      "gain_db": 1.4,
+      "q": 6.0
+    },
+    {
+      "hz": 94.0,
+      "gain_db": 0.2,
+      "q": 2.45
+    },
+    {
+      "hz": 6575.0,
+      "gain_db": -0.8,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

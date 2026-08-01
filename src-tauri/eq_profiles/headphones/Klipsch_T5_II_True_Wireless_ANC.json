@@ -1,0 +1,57 @@
+{
+  "name": "Klipsch T5 II True Wireless ANC",
+  "preamp_db": -4.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 155.0,
+      "gain_db": -4.2,
+      "q": 0.53
+    },
+    {
+      "hz": 724.0,
+      "gain_db": 4.8,
+      "q": 1.08
+    },
+    {
+      "hz": 4720.0,
+      "gain_db": -4.6,
+      "q": 3.9
+    },
+    {
+      "hz": 6607.0,
+      "gain_db": 4.5,
+      "q": 4.23
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.7,
+      "q": 0.7
+    },
+    {
+      "hz": 1971.0,
+      "gain_db": 1.1,
+      "q": 3.19
+    },
+    {
+      "hz": 2757.0,
+      "gain_db": -0.9,
+      "q": 4.24
+    },
+    {
+      "hz": 1217.0,
+      "gain_db": -0.6,
+      "q": 3.26
+    },
+    {
+      "hz": 9222.0,
+      "gain_db": 0.8,
+      "q": 2.84
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

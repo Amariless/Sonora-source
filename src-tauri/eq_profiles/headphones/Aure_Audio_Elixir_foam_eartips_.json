@@ -1,0 +1,57 @@
+{
+  "name": "Aure Audio Elixir (foam eartips)",
+  "preamp_db": -3.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 646.0,
+      "gain_db": 2.1,
+      "q": 1.18
+    },
+    {
+      "hz": 153.0,
+      "gain_db": -2.2,
+      "q": 0.8
+    },
+    {
+      "hz": 1189.0,
+      "gain_db": -2.6,
+      "q": 1.89
+    },
+    {
+      "hz": 444.0,
+      "gain_db": 0.8,
+      "q": 0.98
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 6231.0,
+      "gain_db": 3.6,
+      "q": 5.42
+    },
+    {
+      "hz": 2682.0,
+      "gain_db": -3.0,
+      "q": 5.58
+    },
+    {
+      "hz": 3414.0,
+      "gain_db": 2.8,
+      "q": 5.36
+    },
+    {
+      "hz": 4135.0,
+      "gain_db": -2.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

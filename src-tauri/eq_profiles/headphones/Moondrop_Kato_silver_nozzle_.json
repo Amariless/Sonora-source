@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Kato (silver nozzle)",
+  "preamp_db": -2.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 5347.0,
+      "gain_db": 2.6,
+      "q": 0.8
+    },
+    {
+      "hz": 166.0,
+      "gain_db": -3.1,
+      "q": 0.67
+    },
+    {
+      "hz": 711.0,
+      "gain_db": 1.7,
+      "q": 1.64
+    },
+    {
+      "hz": 68.0,
+      "gain_db": 0.5,
+      "q": 1.51
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 1455.0,
+      "gain_db": -0.8,
+      "q": 2.05
+    },
+    {
+      "hz": 3092.0,
+      "gain_db": 0.6,
+      "q": 2.85
+    },
+    {
+      "hz": 4492.0,
+      "gain_db": -0.5,
+      "q": 3.4
+    },
+    {
+      "hz": 949.0,
+      "gain_db": 0.6,
+      "q": 3.87
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

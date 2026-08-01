@@ -1,0 +1,57 @@
+{
+  "name": "Custom Art FIBAE 7 Unlimited",
+  "preamp_db": -3.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 191.0,
+      "gain_db": -4.1,
+      "q": 0.55
+    },
+    {
+      "hz": 2868.0,
+      "gain_db": 2.2,
+      "q": 2.15
+    },
+    {
+      "hz": 7289.0,
+      "gain_db": 2.4,
+      "q": 0.65
+    },
+    {
+      "hz": 1058.0,
+      "gain_db": 1.1,
+      "q": 0.3
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.0,
+      "q": 0.7
+    },
+    {
+      "hz": 9228.0,
+      "gain_db": 3.3,
+      "q": 1.78
+    },
+    {
+      "hz": 5157.0,
+      "gain_db": -2.2,
+      "q": 6.0
+    },
+    {
+      "hz": 4539.0,
+      "gain_db": 1.9,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.2,
+      "q": 3.13
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

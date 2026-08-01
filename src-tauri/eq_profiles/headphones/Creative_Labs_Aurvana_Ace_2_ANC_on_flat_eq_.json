@@ -1,0 +1,57 @@
+{
+  "name": "Creative Labs Aurvana Ace 2 (ANC on, flat eq)",
+  "preamp_db": -4.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 196.0,
+      "gain_db": -3.3,
+      "q": 0.73
+    },
+    {
+      "hz": 1756.0,
+      "gain_db": 4.2,
+      "q": 0.95
+    },
+    {
+      "hz": 72.0,
+      "gain_db": 2.0,
+      "q": 1.44
+    },
+    {
+      "hz": 30.0,
+      "gain_db": -1.6,
+      "q": 1.63
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 3871.0,
+      "gain_db": 2.3,
+      "q": 3.82
+    },
+    {
+      "hz": 4877.0,
+      "gain_db": -2.5,
+      "q": 6.0
+    },
+    {
+      "hz": 1158.0,
+      "gain_db": -1.0,
+      "q": 6.0
+    },
+    {
+      "hz": 2770.0,
+      "gain_db": -0.8,
+      "q": 4.02
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

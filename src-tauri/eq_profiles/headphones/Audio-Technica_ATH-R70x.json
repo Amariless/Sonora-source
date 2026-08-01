@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-R70x",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.9,
+      "q": 0.7
+    },
+    {
+      "hz": 100.0,
+      "gain_db": -3.6,
+      "q": 0.56
+    },
+    {
+      "hz": 5294.0,
+      "gain_db": 7.8,
+      "q": 1.23
+    },
+    {
+      "hz": 6207.0,
+      "gain_db": -3.4,
+      "q": 0.19
+    },
+    {
+      "hz": 840.0,
+      "gain_db": 1.6,
+      "q": 0.54
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.6,
+      "q": 0.7
+    },
+    {
+      "hz": 39.0,
+      "gain_db": 0.8,
+      "q": 3.97
+    },
+    {
+      "hz": 58.0,
+      "gain_db": -0.4,
+      "q": 1.98
+    },
+    {
+      "hz": 4504.0,
+      "gain_db": 1.3,
+      "q": 6.0
+    },
+    {
+      "hz": 5224.0,
+      "gain_db": -1.0,
+      "q": 3.76
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

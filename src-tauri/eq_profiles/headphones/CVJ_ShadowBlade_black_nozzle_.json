@@ -1,0 +1,57 @@
+{
+  "name": "CVJ ShadowBlade (black nozzle)",
+  "preamp_db": -5.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 149.0,
+      "gain_db": -7.5,
+      "q": 0.48
+    },
+    {
+      "hz": 2550.0,
+      "gain_db": 5.0,
+      "q": 1.21
+    },
+    {
+      "hz": 6484.0,
+      "gain_db": 5.2,
+      "q": 2.09
+    },
+    {
+      "hz": 842.0,
+      "gain_db": 2.2,
+      "q": 0.94
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 45.0,
+      "gain_db": -0.6,
+      "q": 1.8
+    },
+    {
+      "hz": 8295.0,
+      "gain_db": 2.3,
+      "q": 5.18
+    },
+    {
+      "hz": 82.0,
+      "gain_db": 1.4,
+      "q": 6.0
+    },
+    {
+      "hz": 4443.0,
+      "gain_db": -1.0,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

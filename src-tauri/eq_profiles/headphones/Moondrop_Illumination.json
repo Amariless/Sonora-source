@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Illumination",
+  "preamp_db": -4.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 193.0,
+      "gain_db": -3.1,
+      "q": 0.44
+    },
+    {
+      "hz": 792.0,
+      "gain_db": 2.5,
+      "q": 0.8
+    },
+    {
+      "hz": 8950.0,
+      "gain_db": 3.2,
+      "q": 5.49
+    },
+    {
+      "hz": 6434.0,
+      "gain_db": 2.3,
+      "q": 5.02
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 3362.0,
+      "gain_db": 1.1,
+      "q": 3.94
+    },
+    {
+      "hz": 4878.0,
+      "gain_db": -1.2,
+      "q": 4.32
+    },
+    {
+      "hz": 9025.0,
+      "gain_db": -1.8,
+      "q": 5.99
+    },
+    {
+      "hz": 1432.0,
+      "gain_db": -0.2,
+      "q": 4.07
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

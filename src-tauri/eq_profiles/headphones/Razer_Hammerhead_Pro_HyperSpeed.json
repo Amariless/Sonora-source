@@ -1,0 +1,57 @@
+{
+  "name": "Razer Hammerhead Pro HyperSpeed",
+  "preamp_db": -3.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 508.0,
+      "gain_db": 3.4,
+      "q": 2.26
+    },
+    {
+      "hz": 3271.0,
+      "gain_db": 3.6,
+      "q": 3.31
+    },
+    {
+      "hz": 1520.0,
+      "gain_db": -2.2,
+      "q": 1.73
+    },
+    {
+      "hz": 133.0,
+      "gain_db": -1.5,
+      "q": 1.69
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 6955.0,
+      "gain_db": -3.1,
+      "q": 4.88
+    },
+    {
+      "hz": 5116.0,
+      "gain_db": -1.6,
+      "q": 6.0
+    },
+    {
+      "hz": 51.0,
+      "gain_db": 0.4,
+      "q": 1.85
+    },
+    {
+      "hz": 9181.0,
+      "gain_db": -1.4,
+      "q": 3.95
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

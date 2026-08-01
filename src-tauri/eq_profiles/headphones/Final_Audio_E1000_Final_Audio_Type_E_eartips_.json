@@ -1,0 +1,57 @@
+{
+  "name": "Final Audio E1000 (Final Audio Type E eartips)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.5,
+      "q": 0.7
+    },
+    {
+      "hz": 175.0,
+      "gain_db": -3.8,
+      "q": 0.49
+    },
+    {
+      "hz": 1702.0,
+      "gain_db": 5.4,
+      "q": 1.46
+    },
+    {
+      "hz": 6064.0,
+      "gain_db": -6.2,
+      "q": 3.94
+    },
+    {
+      "hz": 2486.0,
+      "gain_db": 3.2,
+      "q": 3.03
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 816.0,
+      "gain_db": 0.7,
+      "q": 2.33
+    },
+    {
+      "hz": 1260.0,
+      "gain_db": -1.4,
+      "q": 4.19
+    },
+    {
+      "hz": 1506.0,
+      "gain_db": 1.1,
+      "q": 6.0
+    },
+    {
+      "hz": 4121.0,
+      "gain_db": 0.5,
+      "q": 3.87
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

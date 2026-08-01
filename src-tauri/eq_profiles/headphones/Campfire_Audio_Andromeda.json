@@ -1,0 +1,57 @@
+{
+  "name": "Campfire Audio Andromeda",
+  "preamp_db": -5.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 158.0,
+      "gain_db": -4.2,
+      "q": 1.04
+    },
+    {
+      "hz": 3410.0,
+      "gain_db": 5.3,
+      "q": 2.31
+    },
+    {
+      "hz": 255.0,
+      "gain_db": -1.6,
+      "q": 2.32
+    },
+    {
+      "hz": 2568.0,
+      "gain_db": 2.8,
+      "q": 3.09
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.8,
+      "q": 0.7
+    },
+    {
+      "hz": 9457.0,
+      "gain_db": -2.9,
+      "q": 3.58
+    },
+    {
+      "hz": 705.0,
+      "gain_db": 0.5,
+      "q": 1.33
+    },
+    {
+      "hz": 6409.0,
+      "gain_db": -2.8,
+      "q": 6.0
+    },
+    {
+      "hz": 67.0,
+      "gain_db": -0.6,
+      "q": 2.35
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

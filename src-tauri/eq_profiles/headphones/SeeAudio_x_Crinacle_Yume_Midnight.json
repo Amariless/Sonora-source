@@ -1,0 +1,57 @@
+{
+  "name": "SeeAudio x Crinacle Yume Midnight",
+  "preamp_db": -5.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 190.0,
+      "gain_db": -3.0,
+      "q": 0.75
+    },
+    {
+      "hz": 5699.0,
+      "gain_db": 4.8,
+      "q": 3.19
+    },
+    {
+      "hz": 3067.0,
+      "gain_db": 2.8,
+      "q": 1.24
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 3.8,
+      "q": 0.74
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.9,
+      "q": 0.7
+    },
+    {
+      "hz": 825.0,
+      "gain_db": 0.8,
+      "q": 1.84
+    },
+    {
+      "hz": 1308.0,
+      "gain_db": -1.0,
+      "q": 2.44
+    },
+    {
+      "hz": 9294.0,
+      "gain_db": 1.8,
+      "q": 3.58
+    },
+    {
+      "hz": 2138.0,
+      "gain_db": 0.6,
+      "q": 5.99
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

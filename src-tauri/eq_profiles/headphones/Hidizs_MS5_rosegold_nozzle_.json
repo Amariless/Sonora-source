@@ -1,0 +1,57 @@
+{
+  "name": "Hidizs MS5 (rosegold nozzle)",
+  "preamp_db": -4.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 2163.0,
+      "gain_db": 4.8,
+      "q": 1.22
+    },
+    {
+      "hz": 168.0,
+      "gain_db": -4.4,
+      "q": 0.87
+    },
+    {
+      "hz": 53.0,
+      "gain_db": 0.8,
+      "q": 1.02
+    },
+    {
+      "hz": 3911.0,
+      "gain_db": 3.1,
+      "q": 4.05
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.5,
+      "q": 0.7
+    },
+    {
+      "hz": 688.0,
+      "gain_db": 0.8,
+      "q": 1.13
+    },
+    {
+      "hz": 6991.0,
+      "gain_db": -2.4,
+      "q": 4.57
+    },
+    {
+      "hz": 294.0,
+      "gain_db": -0.5,
+      "q": 2.26
+    },
+    {
+      "hz": 1262.0,
+      "gain_db": -0.6,
+      "q": 2.68
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

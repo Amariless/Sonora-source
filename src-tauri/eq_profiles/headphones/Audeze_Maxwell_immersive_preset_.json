@@ -1,0 +1,57 @@
+{
+  "name": "Audeze Maxwell (immersive preset)",
+  "preamp_db": -2.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 35.0,
+      "gain_db": -4.4,
+      "q": 1.71
+    },
+    {
+      "hz": 629.0,
+      "gain_db": 1.9,
+      "q": 1.74
+    },
+    {
+      "hz": 141.0,
+      "gain_db": -1.6,
+      "q": 0.67
+    },
+    {
+      "hz": 8073.0,
+      "gain_db": 3.1,
+      "q": 3.81
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.5,
+      "q": 0.7
+    },
+    {
+      "hz": 3025.0,
+      "gain_db": -3.2,
+      "q": 4.73
+    },
+    {
+      "hz": 58.0,
+      "gain_db": 1.9,
+      "q": 5.31
+    },
+    {
+      "hz": 76.0,
+      "gain_db": -0.8,
+      "q": 3.78
+    },
+    {
+      "hz": 45.0,
+      "gain_db": -0.9,
+      "q": 4.69
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

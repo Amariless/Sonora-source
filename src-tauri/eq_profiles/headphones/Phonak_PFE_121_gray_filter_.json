@@ -1,0 +1,57 @@
+{
+  "name": "Phonak PFE 121 (gray filter)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 154.0,
+      "gain_db": -2.3,
+      "q": 0.53
+    },
+    {
+      "hz": 6233.0,
+      "gain_db": 4.4,
+      "q": 3.25
+    },
+    {
+      "hz": 1440.0,
+      "gain_db": -1.4,
+      "q": 2.22
+    },
+    {
+      "hz": 4011.0,
+      "gain_db": 2.2,
+      "q": 2.87
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.6,
+      "q": 0.7
+    },
+    {
+      "hz": 692.0,
+      "gain_db": 0.8,
+      "q": 2.4
+    },
+    {
+      "hz": 311.0,
+      "gain_db": -0.3,
+      "q": 1.92
+    },
+    {
+      "hz": 7149.0,
+      "gain_db": 0.7,
+      "q": 4.3
+    },
+    {
+      "hz": 1127.0,
+      "gain_db": -0.4,
+      "q": 4.43
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

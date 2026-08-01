@@ -1,0 +1,57 @@
+{
+  "name": "64 Audio Nio (m15 Apex module)",
+  "preamp_db": -4.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 169.0,
+      "gain_db": -4.1,
+      "q": 0.75
+    },
+    {
+      "hz": 3875.0,
+      "gain_db": 7.1,
+      "q": 0.8
+    },
+    {
+      "hz": 4774.0,
+      "gain_db": -7.2,
+      "q": 2.31
+    },
+    {
+      "hz": 5836.0,
+      "gain_db": 1.7,
+      "q": 4.34
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 9326.0,
+      "gain_db": 1.5,
+      "q": 3.0
+    },
+    {
+      "hz": 835.0,
+      "gain_db": 0.7,
+      "q": 1.94
+    },
+    {
+      "hz": 1326.0,
+      "gain_db": -1.0,
+      "q": 2.48
+    },
+    {
+      "hz": 968.0,
+      "gain_db": 0.2,
+      "q": 1.45
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

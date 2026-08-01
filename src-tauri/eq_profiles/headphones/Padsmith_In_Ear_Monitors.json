@@ -1,0 +1,57 @@
+{
+  "name": "Padsmith In Ear Monitors",
+  "preamp_db": -5.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 10.0,
+      "q": 0.7
+    },
+    {
+      "hz": 48.0,
+      "gain_db": -9.7,
+      "q": 0.34
+    },
+    {
+      "hz": 5943.0,
+      "gain_db": 5.2,
+      "q": 1.83
+    },
+    {
+      "hz": 623.0,
+      "gain_db": 1.3,
+      "q": 1.02
+    },
+    {
+      "hz": 1573.0,
+      "gain_db": -1.8,
+      "q": 3.03
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 3205.0,
+      "gain_db": 1.5,
+      "q": 1.58
+    },
+    {
+      "hz": 8635.0,
+      "gain_db": 1.5,
+      "q": 2.38
+    },
+    {
+      "hz": 4574.0,
+      "gain_db": -1.3,
+      "q": 4.53
+    },
+    {
+      "hz": 2066.0,
+      "gain_db": -1.0,
+      "q": 3.76
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

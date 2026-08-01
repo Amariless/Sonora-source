@@ -1,0 +1,57 @@
+{
+  "name": "Cypherus Audio Campfred",
+  "preamp_db": -6.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 8.8,
+      "q": 0.7
+    },
+    {
+      "hz": 1282.0,
+      "gain_db": -6.3,
+      "q": 0.84
+    },
+    {
+      "hz": 5653.0,
+      "gain_db": 5.8,
+      "q": 0.18
+    },
+    {
+      "hz": 84.0,
+      "gain_db": -6.0,
+      "q": 0.38
+    },
+    {
+      "hz": 1945.0,
+      "gain_db": -6.0,
+      "q": 3.38
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 5062.0,
+      "gain_db": -6.5,
+      "q": 5.34
+    },
+    {
+      "hz": 3238.0,
+      "gain_db": 3.2,
+      "q": 1.99
+    },
+    {
+      "hz": 434.0,
+      "gain_db": -0.9,
+      "q": 2.49
+    },
+    {
+      "hz": 2352.0,
+      "gain_db": -2.5,
+      "q": 5.12
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

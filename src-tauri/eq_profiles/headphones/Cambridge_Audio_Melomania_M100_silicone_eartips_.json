@@ -1,0 +1,57 @@
+{
+  "name": "Cambridge Audio Melomania M100 (silicone eartips)",
+  "preamp_db": -3.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 137.0,
+      "gain_db": -1.8,
+      "q": 1.2
+    },
+    {
+      "hz": 2078.0,
+      "gain_db": 2.6,
+      "q": 2.64
+    },
+    {
+      "hz": 8655.0,
+      "gain_db": 3.0,
+      "q": 1.04
+    },
+    {
+      "hz": 4958.0,
+      "gain_db": -4.1,
+      "q": 4.55
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 9362.0,
+      "gain_db": 2.5,
+      "q": 1.86
+    },
+    {
+      "hz": 611.0,
+      "gain_db": -0.8,
+      "q": 3.24
+    },
+    {
+      "hz": 880.0,
+      "gain_db": 0.7,
+      "q": 3.47
+    },
+    {
+      "hz": 3573.0,
+      "gain_db": -0.5,
+      "q": 3.5
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Joyodio Shine (on-on-off-off)",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 7026.0,
+      "gain_db": 8.1,
+      "q": 1.03
+    },
+    {
+      "hz": 2569.0,
+      "gain_db": -3.2,
+      "q": 0.35
+    },
+    {
+      "hz": 182.0,
+      "gain_db": -2.4,
+      "q": 1.1
+    },
+    {
+      "hz": 763.0,
+      "gain_db": 3.0,
+      "q": 1.45
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 0.6,
+      "q": 1.84
+    },
+    {
+      "hz": 30.0,
+      "gain_db": -0.5,
+      "q": 1.7
+    },
+    {
+      "hz": 1956.0,
+      "gain_db": 1.1,
+      "q": 3.96
+    },
+    {
+      "hz": 1402.0,
+      "gain_db": -0.8,
+      "q": 3.4
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

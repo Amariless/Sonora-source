@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Aria Snow Edition",
+  "preamp_db": -4.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 165.0,
+      "gain_db": -3.3,
+      "q": 0.56
+    },
+    {
+      "hz": 6442.0,
+      "gain_db": 4.1,
+      "q": 2.4
+    },
+    {
+      "hz": 828.0,
+      "gain_db": 2.4,
+      "q": 0.72
+    },
+    {
+      "hz": 1377.0,
+      "gain_db": -1.8,
+      "q": 2.34
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 8739.0,
+      "gain_db": 2.3,
+      "q": 4.37
+    },
+    {
+      "hz": 4087.0,
+      "gain_db": -1.2,
+      "q": 3.72
+    },
+    {
+      "hz": 2789.0,
+      "gain_db": 0.6,
+      "q": 2.48
+    },
+    {
+      "hz": 43.0,
+      "gain_db": -0.2,
+      "q": 1.85
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

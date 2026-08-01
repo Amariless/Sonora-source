@@ -1,0 +1,57 @@
+{
+  "name": "Ultimate Ears Reference Remastered",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 8.0,
+      "q": 0.7
+    },
+    {
+      "hz": 124.0,
+      "gain_db": -4.9,
+      "q": 0.23
+    },
+    {
+      "hz": 3093.0,
+      "gain_db": 4.2,
+      "q": 0.92
+    },
+    {
+      "hz": 8952.0,
+      "gain_db": 6.4,
+      "q": 1.99
+    },
+    {
+      "hz": 6293.0,
+      "gain_db": -3.7,
+      "q": 2.72
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1410.0,
+      "gain_db": -1.1,
+      "q": 3.21
+    },
+    {
+      "hz": 928.0,
+      "gain_db": 0.7,
+      "q": 2.87
+    },
+    {
+      "hz": 2137.0,
+      "gain_db": 0.9,
+      "q": 3.58
+    },
+    {
+      "hz": 2855.0,
+      "gain_db": -0.7,
+      "q": 5.42
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

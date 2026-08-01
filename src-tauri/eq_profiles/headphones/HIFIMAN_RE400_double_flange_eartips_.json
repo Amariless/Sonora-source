@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN RE400 (double flange eartips)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.1,
+      "q": 0.7
+    },
+    {
+      "hz": 3624.0,
+      "gain_db": 5.7,
+      "q": 1.85
+    },
+    {
+      "hz": 183.0,
+      "gain_db": -2.0,
+      "q": 0.64
+    },
+    {
+      "hz": 2150.0,
+      "gain_db": -4.4,
+      "q": 1.8
+    },
+    {
+      "hz": 9951.0,
+      "gain_db": 4.2,
+      "q": 1.66
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 840.0,
+      "gain_db": 0.8,
+      "q": 2.12
+    },
+    {
+      "hz": 5721.0,
+      "gain_db": -2.2,
+      "q": 6.0
+    },
+    {
+      "hz": 6630.0,
+      "gain_db": 2.2,
+      "q": 6.0
+    },
+    {
+      "hz": 1314.0,
+      "gain_db": -0.5,
+      "q": 2.47
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

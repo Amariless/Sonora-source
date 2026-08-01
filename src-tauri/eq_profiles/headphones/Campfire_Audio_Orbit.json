@@ -1,0 +1,57 @@
+{
+  "name": "Campfire Audio Orbit",
+  "preamp_db": -6.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 190.0,
+      "gain_db": -6.4,
+      "q": 0.66
+    },
+    {
+      "hz": 1880.0,
+      "gain_db": 6.6,
+      "q": 1.21
+    },
+    {
+      "hz": 447.0,
+      "gain_db": -2.5,
+      "q": 0.91
+    },
+    {
+      "hz": 3474.0,
+      "gain_db": 5.0,
+      "q": 2.8
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.0,
+      "q": 0.7
+    },
+    {
+      "hz": 5819.0,
+      "gain_db": -4.4,
+      "q": 1.46
+    },
+    {
+      "hz": 4510.0,
+      "gain_db": 3.7,
+      "q": 3.02
+    },
+    {
+      "hz": 9485.0,
+      "gain_db": -2.7,
+      "q": 3.15
+    },
+    {
+      "hz": 2671.0,
+      "gain_db": 1.2,
+      "q": 3.99
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

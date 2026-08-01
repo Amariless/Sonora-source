@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser HD 25 Aluminum",
+  "preamp_db": -7.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 165.0,
+      "gain_db": -7.0,
+      "q": 0.78
+    },
+    {
+      "hz": 373.0,
+      "gain_db": 5.4,
+      "q": 0.72
+    },
+    {
+      "hz": 5706.0,
+      "gain_db": 10.4,
+      "q": 1.47
+    },
+    {
+      "hz": 5554.0,
+      "gain_db": -3.6,
+      "q": 0.27
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 3796.0,
+      "gain_db": -2.1,
+      "q": 4.56
+    },
+    {
+      "hz": 4610.0,
+      "gain_db": 2.1,
+      "q": 6.0
+    },
+    {
+      "hz": 50.0,
+      "gain_db": -0.6,
+      "q": 1.52
+    },
+    {
+      "hz": 84.0,
+      "gain_db": 1.5,
+      "q": 4.73
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

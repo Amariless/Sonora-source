@@ -1,0 +1,57 @@
+{
+  "name": "Bang & Olufsen Beoplay Earset Wireless",
+  "preamp_db": -7.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.6,
+      "q": 0.7
+    },
+    {
+      "hz": 2544.0,
+      "gain_db": 9.9,
+      "q": 1.61
+    },
+    {
+      "hz": 6098.0,
+      "gain_db": -8.3,
+      "q": 0.38
+    },
+    {
+      "hz": 88.0,
+      "gain_db": -8.2,
+      "q": 0.88
+    },
+    {
+      "hz": 948.0,
+      "gain_db": 5.4,
+      "q": 0.73
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 270.0,
+      "gain_db": -0.9,
+      "q": 2.59
+    },
+    {
+      "hz": 42.0,
+      "gain_db": 1.2,
+      "q": 4.43
+    },
+    {
+      "hz": 6528.0,
+      "gain_db": 2.5,
+      "q": 5.25
+    },
+    {
+      "hz": 5275.0,
+      "gain_db": -2.0,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

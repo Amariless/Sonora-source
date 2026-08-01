@@ -1,0 +1,57 @@
+{
+  "name": "HarmonicDyne Black Hole",
+  "preamp_db": -4.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 157.0,
+      "gain_db": -6.1,
+      "q": 0.66
+    },
+    {
+      "hz": 1067.0,
+      "gain_db": 4.4,
+      "q": 0.36
+    },
+    {
+      "hz": 1943.0,
+      "gain_db": -4.7,
+      "q": 2.12
+    },
+    {
+      "hz": 57.0,
+      "gain_db": 1.9,
+      "q": 1.28
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 5598.0,
+      "gain_db": -5.4,
+      "q": 5.78
+    },
+    {
+      "hz": 3594.0,
+      "gain_db": 3.4,
+      "q": 4.74
+    },
+    {
+      "hz": 2537.0,
+      "gain_db": -1.3,
+      "q": 4.72
+    },
+    {
+      "hz": 1277.0,
+      "gain_db": 1.0,
+      "q": 5.18
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

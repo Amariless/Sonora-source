@@ -1,0 +1,57 @@
+{
+  "name": "ZMF Verite Closed (ZMF Eikon suede earpads)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 216.0,
+      "gain_db": -3.0,
+      "q": 0.18
+    },
+    {
+      "hz": 3784.0,
+      "gain_db": 5.6,
+      "q": 3.4
+    },
+    {
+      "hz": 1537.0,
+      "gain_db": 3.7,
+      "q": 1.38
+    },
+    {
+      "hz": 893.0,
+      "gain_db": -0.4,
+      "q": 1.55
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 5406.0,
+      "gain_db": -8.0,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.5,
+      "q": 0.82
+    },
+    {
+      "hz": 178.0,
+      "gain_db": 2.2,
+      "q": 3.6
+    },
+    {
+      "hz": 122.0,
+      "gain_db": -0.8,
+      "q": 1.89
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

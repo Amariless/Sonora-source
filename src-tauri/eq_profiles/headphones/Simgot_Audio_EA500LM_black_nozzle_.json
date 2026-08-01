@@ -1,0 +1,57 @@
+{
+  "name": "Simgot Audio EA500LM (black nozzle)",
+  "preamp_db": -2.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 687.0,
+      "gain_db": 2.9,
+      "q": 0.79
+    },
+    {
+      "hz": 162.0,
+      "gain_db": -1.2,
+      "q": 1.23
+    },
+    {
+      "hz": 2673.0,
+      "gain_db": -2.1,
+      "q": 3.13
+    },
+    {
+      "hz": 5807.0,
+      "gain_db": -2.9,
+      "q": 1.75
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.0,
+      "q": 0.7
+    },
+    {
+      "hz": 9656.0,
+      "gain_db": 2.3,
+      "q": 1.83
+    },
+    {
+      "hz": 6446.0,
+      "gain_db": 1.1,
+      "q": 2.62
+    },
+    {
+      "hz": 5316.0,
+      "gain_db": -1.2,
+      "q": 5.06
+    },
+    {
+      "hz": 4152.0,
+      "gain_db": 0.9,
+      "q": 4.34
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

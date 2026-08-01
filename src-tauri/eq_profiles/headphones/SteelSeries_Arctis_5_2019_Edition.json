@@ -1,0 +1,57 @@
+{
+  "name": "SteelSeries Arctis 5 2019 Edition",
+  "preamp_db": -4.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 151.0,
+      "gain_db": -4.8,
+      "q": 0.31
+    },
+    {
+      "hz": 41.0,
+      "gain_db": 3.6,
+      "q": 0.95
+    },
+    {
+      "hz": 1530.0,
+      "gain_db": 3.5,
+      "q": 0.57
+    },
+    {
+      "hz": 460.0,
+      "gain_db": 2.4,
+      "q": 1.58
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 4731.0,
+      "gain_db": 3.8,
+      "q": 4.31
+    },
+    {
+      "hz": 3383.0,
+      "gain_db": -2.2,
+      "q": 4.11
+    },
+    {
+      "hz": 1465.0,
+      "gain_db": 2.1,
+      "q": 5.52
+    },
+    {
+      "hz": 1745.0,
+      "gain_db": -1.7,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

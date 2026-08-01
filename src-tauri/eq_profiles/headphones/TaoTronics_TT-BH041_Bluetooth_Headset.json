@@ -1,0 +1,57 @@
+{
+  "name": "TaoTronics TT-BH041 Bluetooth Headset",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 921.0,
+      "gain_db": -12.3,
+      "q": 0.99
+    },
+    {
+      "hz": 4692.0,
+      "gain_db": 5.9,
+      "q": 0.22
+    },
+    {
+      "hz": 223.0,
+      "gain_db": -2.2,
+      "q": 1.14
+    },
+    {
+      "hz": 99.0,
+      "gain_db": 2.6,
+      "q": 1.22
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6560.0,
+      "gain_db": -5.3,
+      "q": 3.71
+    },
+    {
+      "hz": 6023.0,
+      "gain_db": 1.8,
+      "q": 0.56
+    },
+    {
+      "hz": 2931.0,
+      "gain_db": -0.8,
+      "q": 3.59
+    },
+    {
+      "hz": 1864.0,
+      "gain_db": -0.8,
+      "q": 2.65
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

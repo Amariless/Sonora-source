@@ -1,0 +1,57 @@
+{
+  "name": "Huawei Free Buds Pro 4 (default eq)",
+  "preamp_db": -1.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 74.0,
+      "gain_db": 4.9,
+      "q": 0.93
+    },
+    {
+      "hz": 311.0,
+      "gain_db": -1.8,
+      "q": 0.63
+    },
+    {
+      "hz": 868.0,
+      "gain_db": 2.0,
+      "q": 1.92
+    },
+    {
+      "hz": 137.0,
+      "gain_db": 1.6,
+      "q": 1.6
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.5,
+      "q": 0.7
+    },
+    {
+      "hz": 9214.0,
+      "gain_db": 3.8,
+      "q": 2.14
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.3,
+      "q": 3.92
+    },
+    {
+      "hz": 2718.0,
+      "gain_db": -0.4,
+      "q": 4.09
+    },
+    {
+      "hz": 9288.0,
+      "gain_db": -0.6,
+      "q": 5.92
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "FiiO FD7 (treble nozzle)",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 104.0,
+      "gain_db": -4.6,
+      "q": 0.19
+    },
+    {
+      "hz": 4432.0,
+      "gain_db": 6.7,
+      "q": 0.88
+    },
+    {
+      "hz": 599.0,
+      "gain_db": 2.2,
+      "q": 0.77
+    },
+    {
+      "hz": 5155.0,
+      "gain_db": -7.4,
+      "q": 2.69
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 2112.0,
+      "gain_db": -0.8,
+      "q": 1.5
+    },
+    {
+      "hz": 3092.0,
+      "gain_db": 1.1,
+      "q": 3.72
+    },
+    {
+      "hz": 7410.0,
+      "gain_db": -1.9,
+      "q": 5.85
+    },
+    {
+      "hz": 975.0,
+      "gain_db": 0.6,
+      "q": 3.56
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

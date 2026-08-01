@@ -1,0 +1,57 @@
+{
+  "name": "Meze 109 Pro (ZMF Acoustic Titan Mesh)",
+  "preamp_db": -4.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 133.0,
+      "gain_db": -3.6,
+      "q": 0.36
+    },
+    {
+      "hz": 1792.0,
+      "gain_db": 5.1,
+      "q": 2.29
+    },
+    {
+      "hz": 9329.0,
+      "gain_db": 2.4,
+      "q": 2.12
+    },
+    {
+      "hz": 4292.0,
+      "gain_db": 3.6,
+      "q": 5.28
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2856.0,
+      "gain_db": -2.8,
+      "q": 5.56
+    },
+    {
+      "hz": 562.0,
+      "gain_db": 0.6,
+      "q": 1.61
+    },
+    {
+      "hz": 831.0,
+      "gain_db": -1.0,
+      "q": 2.59
+    },
+    {
+      "hz": 3416.0,
+      "gain_db": 2.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "7th Acoustics Stargazer",
+  "preamp_db": -2.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 624.0,
+      "gain_db": 1.6,
+      "q": 0.86
+    },
+    {
+      "hz": 1541.0,
+      "gain_db": -2.2,
+      "q": 1.36
+    },
+    {
+      "hz": 183.0,
+      "gain_db": -0.9,
+      "q": 1.77
+    },
+    {
+      "hz": 3348.0,
+      "gain_db": 2.8,
+      "q": 4.41
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 4995.0,
+      "gain_db": 2.8,
+      "q": 5.8
+    },
+    {
+      "hz": 68.0,
+      "gain_db": 0.7,
+      "q": 1.77
+    },
+    {
+      "hz": 30.0,
+      "gain_db": -0.7,
+      "q": 1.67
+    },
+    {
+      "hz": 6361.0,
+      "gain_db": -0.8,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

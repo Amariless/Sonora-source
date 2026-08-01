@@ -1,0 +1,57 @@
+{
+  "name": "Queen of Audio Adonix New",
+  "preamp_db": -5.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 191.0,
+      "gain_db": -4.4,
+      "q": 0.95
+    },
+    {
+      "hz": 3842.0,
+      "gain_db": 5.0,
+      "q": 2.99
+    },
+    {
+      "hz": 2042.0,
+      "gain_db": 3.3,
+      "q": 1.67
+    },
+    {
+      "hz": 836.0,
+      "gain_db": 1.4,
+      "q": 1.23
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 8777.0,
+      "gain_db": -3.2,
+      "q": 1.34
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 1.2,
+      "q": 2.27
+    },
+    {
+      "hz": 6368.0,
+      "gain_db": 3.3,
+      "q": 5.77
+    },
+    {
+      "hz": 122.0,
+      "gain_db": -0.6,
+      "q": 2.66
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

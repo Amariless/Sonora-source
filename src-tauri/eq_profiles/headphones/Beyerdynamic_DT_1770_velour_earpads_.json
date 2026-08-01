@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic DT 1770 (velour earpads)",
+  "preamp_db": -4.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 6591.0,
+      "gain_db": -6.6,
+      "q": 0.97
+    },
+    {
+      "hz": 3840.0,
+      "gain_db": 7.1,
+      "q": 1.54
+    },
+    {
+      "hz": 229.0,
+      "gain_db": 6.8,
+      "q": 2.02
+    },
+    {
+      "hz": 93.0,
+      "gain_db": -3.7,
+      "q": 0.25
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 9354.0,
+      "gain_db": -0.8,
+      "q": 1.86
+    },
+    {
+      "hz": 1979.0,
+      "gain_db": 2.2,
+      "q": 5.97
+    },
+    {
+      "hz": 2583.0,
+      "gain_db": -0.8,
+      "q": 3.64
+    },
+    {
+      "hz": 926.0,
+      "gain_db": -0.2,
+      "q": 1.96
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

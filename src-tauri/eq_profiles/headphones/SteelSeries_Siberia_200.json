@@ -1,0 +1,57 @@
+{
+  "name": "SteelSeries Siberia 200",
+  "preamp_db": -4.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 113.0,
+      "gain_db": -3.0,
+      "q": 0.25
+    },
+    {
+      "hz": 768.0,
+      "gain_db": 5.5,
+      "q": 1.49
+    },
+    {
+      "hz": 8088.0,
+      "gain_db": -3.9,
+      "q": 1.7
+    },
+    {
+      "hz": 4375.0,
+      "gain_db": 5.1,
+      "q": 3.44
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2556.0,
+      "gain_db": -2.4,
+      "q": 3.68
+    },
+    {
+      "hz": 1583.0,
+      "gain_db": 2.0,
+      "q": 3.73
+    },
+    {
+      "hz": 56.0,
+      "gain_db": -0.7,
+      "q": 1.21
+    },
+    {
+      "hz": 130.0,
+      "gain_db": 0.6,
+      "q": 1.42
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

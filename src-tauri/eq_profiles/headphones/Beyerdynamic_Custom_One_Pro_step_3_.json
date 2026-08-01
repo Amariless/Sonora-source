@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic Custom One Pro (step 3)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 7049.0,
+      "gain_db": 5.8,
+      "q": 1.04
+    },
+    {
+      "hz": 225.0,
+      "gain_db": -3.3,
+      "q": 1.06
+    },
+    {
+      "hz": 1040.0,
+      "gain_db": -1.5,
+      "q": 0.26
+    },
+    {
+      "hz": 4485.0,
+      "gain_db": 4.3,
+      "q": 2.35
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 96.0,
+      "gain_db": 4.6,
+      "q": 4.17
+    },
+    {
+      "hz": 52.0,
+      "gain_db": -1.6,
+      "q": 1.9
+    },
+    {
+      "hz": 134.0,
+      "gain_db": -2.4,
+      "q": 4.53
+    },
+    {
+      "hz": 8941.0,
+      "gain_db": -2.5,
+      "q": 3.72
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

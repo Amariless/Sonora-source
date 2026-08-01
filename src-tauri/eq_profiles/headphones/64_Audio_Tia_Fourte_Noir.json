@@ -1,0 +1,57 @@
+{
+  "name": "64 Audio Tia Fourte Noir",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 631.0,
+      "gain_db": -4.2,
+      "q": 0.43
+    },
+    {
+      "hz": 1167.0,
+      "gain_db": 9.4,
+      "q": 1.55
+    },
+    {
+      "hz": 3830.0,
+      "gain_db": 5.9,
+      "q": 1.47
+    },
+    {
+      "hz": 7614.0,
+      "gain_db": -4.6,
+      "q": 1.07
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.7,
+      "q": 0.7
+    },
+    {
+      "hz": 9974.0,
+      "gain_db": 4.2,
+      "q": 1.62
+    },
+    {
+      "hz": 156.0,
+      "gain_db": -1.0,
+      "q": 1.25
+    },
+    {
+      "hz": 342.0,
+      "gain_db": 1.0,
+      "q": 2.5
+    },
+    {
+      "hz": 70.0,
+      "gain_db": 0.9,
+      "q": 1.93
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

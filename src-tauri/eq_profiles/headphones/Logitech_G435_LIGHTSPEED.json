@@ -1,0 +1,57 @@
+{
+  "name": "Logitech G435 LIGHTSPEED",
+  "preamp_db": -7.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 10.1,
+      "q": 0.7
+    },
+    {
+      "hz": 60.0,
+      "gain_db": -8.8,
+      "q": 0.53
+    },
+    {
+      "hz": 686.0,
+      "gain_db": 4.4,
+      "q": 2.14
+    },
+    {
+      "hz": 2988.0,
+      "gain_db": -8.7,
+      "q": 2.04
+    },
+    {
+      "hz": 3994.0,
+      "gain_db": 5.9,
+      "q": 1.27
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 307.0,
+      "gain_db": -0.6,
+      "q": 1.97
+    },
+    {
+      "hz": 1718.0,
+      "gain_db": 1.2,
+      "q": 3.52
+    },
+    {
+      "hz": 2176.0,
+      "gain_db": -1.1,
+      "q": 6.0
+    },
+    {
+      "hz": 161.0,
+      "gain_db": 0.5,
+      "q": 2.91
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Music Hall Audio DeBe",
+  "preamp_db": -7.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.7,
+      "q": 0.7
+    },
+    {
+      "hz": 158.0,
+      "gain_db": -6.5,
+      "q": 0.25
+    },
+    {
+      "hz": 8392.0,
+      "gain_db": 6.2,
+      "q": 1.42
+    },
+    {
+      "hz": 2637.0,
+      "gain_db": 7.1,
+      "q": 1.14
+    },
+    {
+      "hz": 1273.0,
+      "gain_db": -4.1,
+      "q": 2.38
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 512.0,
+      "gain_db": -1.5,
+      "q": 1.09
+    },
+    {
+      "hz": 645.0,
+      "gain_db": 3.4,
+      "q": 3.46
+    },
+    {
+      "hz": 5001.0,
+      "gain_db": -6.4,
+      "q": 6.0
+    },
+    {
+      "hz": 4195.0,
+      "gain_db": 3.3,
+      "q": 5.01
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

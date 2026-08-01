@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Starfield 2",
+  "preamp_db": -2.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 790.0,
+      "gain_db": 3.0,
+      "q": 0.75
+    },
+    {
+      "hz": 165.0,
+      "gain_db": -2.6,
+      "q": 0.67
+    },
+    {
+      "hz": 4518.0,
+      "gain_db": -2.5,
+      "q": 2.98
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 0.4,
+      "q": 2.52
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 6298.0,
+      "gain_db": 1.6,
+      "q": 6.0
+    },
+    {
+      "hz": 2859.0,
+      "gain_db": -0.6,
+      "q": 3.61
+    },
+    {
+      "hz": 2005.0,
+      "gain_db": 0.7,
+      "q": 3.35
+    },
+    {
+      "hz": 1310.0,
+      "gain_db": -0.3,
+      "q": 3.37
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-ANC70",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1243.0,
+      "gain_db": -7.5,
+      "q": 1.76
+    },
+    {
+      "hz": 627.0,
+      "gain_db": 4.6,
+      "q": 1.64
+    },
+    {
+      "hz": 3089.0,
+      "gain_db": -5.6,
+      "q": 2.48
+    },
+    {
+      "hz": 4680.0,
+      "gain_db": 6.6,
+      "q": 2.53
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 122.0,
+      "gain_db": -0.4,
+      "q": 1.03
+    },
+    {
+      "hz": 7920.0,
+      "gain_db": 4.4,
+      "q": 3.69
+    },
+    {
+      "hz": 53.0,
+      "gain_db": 0.4,
+      "q": 1.26
+    },
+    {
+      "hz": 197.0,
+      "gain_db": -0.9,
+      "q": 1.89
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

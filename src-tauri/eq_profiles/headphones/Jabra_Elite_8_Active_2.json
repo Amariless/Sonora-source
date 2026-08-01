@@ -1,0 +1,57 @@
+{
+  "name": "Jabra Elite 8 Active 2",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 443.0,
+      "gain_db": -2.3,
+      "q": 1.22
+    },
+    {
+      "hz": 4407.0,
+      "gain_db": 2.9,
+      "q": 3.45
+    },
+    {
+      "hz": 8749.0,
+      "gain_db": 5.2,
+      "q": 3.17
+    },
+    {
+      "hz": 844.0,
+      "gain_db": 1.2,
+      "q": 1.98
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 143.0,
+      "gain_db": -1.7,
+      "q": 3.0
+    },
+    {
+      "hz": 200.0,
+      "gain_db": 1.9,
+      "q": 4.38
+    },
+    {
+      "hz": 53.0,
+      "gain_db": -0.6,
+      "q": 1.88
+    },
+    {
+      "hz": 2198.0,
+      "gain_db": -0.5,
+      "q": 2.4
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

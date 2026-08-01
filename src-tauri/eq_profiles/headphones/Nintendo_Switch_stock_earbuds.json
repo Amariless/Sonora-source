@@ -1,0 +1,57 @@
+{
+  "name": "Nintendo Switch stock earbuds",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 10.0,
+      "q": 0.7
+    },
+    {
+      "hz": 92.0,
+      "gain_db": -8.9,
+      "q": 0.28
+    },
+    {
+      "hz": 2577.0,
+      "gain_db": 7.9,
+      "q": 0.48
+    },
+    {
+      "hz": 577.0,
+      "gain_db": 4.8,
+      "q": 1.65
+    },
+    {
+      "hz": 1543.0,
+      "gain_db": -9.1,
+      "q": 1.35
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.2,
+      "q": 0.7
+    },
+    {
+      "hz": 6369.0,
+      "gain_db": -3.3,
+      "q": 2.95
+    },
+    {
+      "hz": 9300.0,
+      "gain_db": 2.3,
+      "q": 3.16
+    },
+    {
+      "hz": 135.0,
+      "gain_db": 0.9,
+      "q": 2.05
+    },
+    {
+      "hz": 64.0,
+      "gain_db": -0.8,
+      "q": 1.69
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

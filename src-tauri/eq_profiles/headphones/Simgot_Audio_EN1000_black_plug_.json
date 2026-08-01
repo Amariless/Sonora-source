@@ -1,0 +1,57 @@
+{
+  "name": "Simgot Audio EN1000 (black plug)",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 84.0,
+      "gain_db": -2.8,
+      "q": 0.3
+    },
+    {
+      "hz": 684.0,
+      "gain_db": 2.3,
+      "q": 0.67
+    },
+    {
+      "hz": 1657.0,
+      "gain_db": -2.5,
+      "q": 1.1
+    },
+    {
+      "hz": 3313.0,
+      "gain_db": 2.8,
+      "q": 3.03
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 5094.0,
+      "gain_db": -3.3,
+      "q": 4.86
+    },
+    {
+      "hz": 6388.0,
+      "gain_db": 1.9,
+      "q": 5.96
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.2,
+      "q": 6.0
+    },
+    {
+      "hz": 3939.0,
+      "gain_db": 1.0,
+      "q": 5.42
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

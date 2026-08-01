@@ -1,0 +1,57 @@
+{
+  "name": "EarFun Free Pro 3 (ANC off, default EQ)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 680.0,
+      "gain_db": -1.6,
+      "q": 0.21
+    },
+    {
+      "hz": 4906.0,
+      "gain_db": 8.4,
+      "q": 0.67
+    },
+    {
+      "hz": 8222.0,
+      "gain_db": -6.9,
+      "q": 1.58
+    },
+    {
+      "hz": 73.0,
+      "gain_db": -4.3,
+      "q": 0.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 816.0,
+      "gain_db": 1.7,
+      "q": 2.07
+    },
+    {
+      "hz": 401.0,
+      "gain_db": -1.5,
+      "q": 1.94
+    },
+    {
+      "hz": 1483.0,
+      "gain_db": -1.1,
+      "q": 2.25
+    },
+    {
+      "hz": 223.0,
+      "gain_db": 0.8,
+      "q": 2.08
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

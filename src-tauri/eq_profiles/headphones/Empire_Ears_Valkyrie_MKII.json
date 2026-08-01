@@ -1,0 +1,57 @@
+{
+  "name": "Empire Ears Valkyrie MKII",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 689.0,
+      "gain_db": 5.0,
+      "q": 1.25
+    },
+    {
+      "hz": 177.0,
+      "gain_db": -3.0,
+      "q": 1.22
+    },
+    {
+      "hz": 4567.0,
+      "gain_db": -4.9,
+      "q": 4.62
+    },
+    {
+      "hz": 6013.0,
+      "gain_db": 4.1,
+      "q": 4.58
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 1762.0,
+      "gain_db": -1.9,
+      "q": 2.92
+    },
+    {
+      "hz": 2609.0,
+      "gain_db": 1.5,
+      "q": 2.81
+    },
+    {
+      "hz": 69.0,
+      "gain_db": 0.9,
+      "q": 1.7
+    },
+    {
+      "hz": 116.0,
+      "gain_db": -0.6,
+      "q": 2.54
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

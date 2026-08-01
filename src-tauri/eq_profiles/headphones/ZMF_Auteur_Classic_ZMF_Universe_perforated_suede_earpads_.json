@@ -1,0 +1,57 @@
+{
+  "name": "ZMF Auteur Classic (ZMF Universe perforated suede earpads)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.4,
+      "q": 0.7
+    },
+    {
+      "hz": 7784.0,
+      "gain_db": 6.7,
+      "q": 1.19
+    },
+    {
+      "hz": 5347.0,
+      "gain_db": -8.6,
+      "q": 4.29
+    },
+    {
+      "hz": 922.0,
+      "gain_db": -2.1,
+      "q": 2.49
+    },
+    {
+      "hz": 167.0,
+      "gain_db": -1.9,
+      "q": 0.34
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 1950.0,
+      "gain_db": 6.1,
+      "q": 3.17
+    },
+    {
+      "hz": 3030.0,
+      "gain_db": -5.5,
+      "q": 4.02
+    },
+    {
+      "hz": 1378.0,
+      "gain_db": -3.1,
+      "q": 3.73
+    },
+    {
+      "hz": 1670.0,
+      "gain_db": 2.5,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

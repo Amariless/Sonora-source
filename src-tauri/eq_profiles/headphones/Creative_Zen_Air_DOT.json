@@ -1,0 +1,57 @@
+{
+  "name": "Creative Zen Air DOT",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 166.0,
+      "gain_db": 4.4,
+      "q": 0.86
+    },
+    {
+      "hz": 1611.0,
+      "gain_db": -9.7,
+      "q": 1.11
+    },
+    {
+      "hz": 6552.0,
+      "gain_db": -4.9,
+      "q": 1.08
+    },
+    {
+      "hz": 434.0,
+      "gain_db": 4.7,
+      "q": 0.9
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 4323.0,
+      "gain_db": -0.3,
+      "q": 3.84
+    },
+    {
+      "hz": 2246.0,
+      "gain_db": -0.5,
+      "q": 4.92
+    },
+    {
+      "hz": 2660.0,
+      "gain_db": 0.8,
+      "q": 6.0
+    },
+    {
+      "hz": 6604.0,
+      "gain_db": -0.6,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

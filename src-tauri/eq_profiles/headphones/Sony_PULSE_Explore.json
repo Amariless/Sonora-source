@@ -1,0 +1,57 @@
+{
+  "name": "Sony PULSE Explore",
+  "preamp_db": -7.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 5815.0,
+      "gain_db": -5.5,
+      "q": 5.66
+    },
+    {
+      "hz": 161.0,
+      "gain_db": -1.6,
+      "q": 1.95
+    },
+    {
+      "hz": 528.0,
+      "gain_db": 1.7,
+      "q": 2.05
+    },
+    {
+      "hz": 3579.0,
+      "gain_db": -2.0,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 7.2,
+      "q": 0.7
+    },
+    {
+      "hz": 76.0,
+      "gain_db": 0.5,
+      "q": 2.14
+    },
+    {
+      "hz": 6435.0,
+      "gain_db": -3.1,
+      "q": 6.0
+    },
+    {
+      "hz": 2537.0,
+      "gain_db": 0.6,
+      "q": 3.76
+    },
+    {
+      "hz": 7835.0,
+      "gain_db": 2.3,
+      "q": 5.38
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

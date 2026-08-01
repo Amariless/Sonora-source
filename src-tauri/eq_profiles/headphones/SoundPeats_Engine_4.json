@@ -1,0 +1,57 @@
+{
+  "name": "SoundPeats Engine 4",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 5781.0,
+      "gain_db": 5.2,
+      "q": 3.61
+    },
+    {
+      "hz": 44.0,
+      "gain_db": -7.2,
+      "q": 0.52
+    },
+    {
+      "hz": 1671.0,
+      "gain_db": -1.5,
+      "q": 1.86
+    },
+    {
+      "hz": 4469.0,
+      "gain_db": 5.6,
+      "q": 3.33
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.6,
+      "q": 0.7
+    },
+    {
+      "hz": 528.0,
+      "gain_db": -0.9,
+      "q": 2.04
+    },
+    {
+      "hz": 9183.0,
+      "gain_db": 1.7,
+      "q": 2.3
+    },
+    {
+      "hz": 829.0,
+      "gain_db": 0.6,
+      "q": 2.66
+    },
+    {
+      "hz": 97.0,
+      "gain_db": -0.2,
+      "q": 3.27
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

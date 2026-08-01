@@ -1,0 +1,57 @@
+{
+  "name": "KEFINE Klean (ANC off, black nozzle)",
+  "preamp_db": -2.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 654.0,
+      "gain_db": 2.0,
+      "q": 1.1
+    },
+    {
+      "hz": 2078.0,
+      "gain_db": -1.9,
+      "q": 2.97
+    },
+    {
+      "hz": 184.0,
+      "gain_db": -1.1,
+      "q": 1.57
+    },
+    {
+      "hz": 5384.0,
+      "gain_db": -3.0,
+      "q": 5.3
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 3529.0,
+      "gain_db": 1.8,
+      "q": 3.13
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 0.6,
+      "q": 1.73
+    },
+    {
+      "hz": 122.0,
+      "gain_db": -0.5,
+      "q": 2.65
+    },
+    {
+      "hz": 2518.0,
+      "gain_db": -0.9,
+      "q": 4.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

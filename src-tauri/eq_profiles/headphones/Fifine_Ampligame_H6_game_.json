@@ -1,0 +1,57 @@
+{
+  "name": "Fifine Ampligame H6 (game)",
+  "preamp_db": -7.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 11.3,
+      "q": 0.7
+    },
+    {
+      "hz": 219.0,
+      "gain_db": -18.1,
+      "q": 0.7
+    },
+    {
+      "hz": 357.0,
+      "gain_db": 19.0,
+      "q": 0.78
+    },
+    {
+      "hz": 70.0,
+      "gain_db": -13.7,
+      "q": 0.5
+    },
+    {
+      "hz": 1380.0,
+      "gain_db": 5.4,
+      "q": 1.77
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 3303.0,
+      "gain_db": -5.9,
+      "q": 1.85
+    },
+    {
+      "hz": 9440.0,
+      "gain_db": 4.6,
+      "q": 1.03
+    },
+    {
+      "hz": 1956.0,
+      "gain_db": 3.0,
+      "q": 3.09
+    },
+    {
+      "hz": 44.0,
+      "gain_db": -2.1,
+      "q": 4.76
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

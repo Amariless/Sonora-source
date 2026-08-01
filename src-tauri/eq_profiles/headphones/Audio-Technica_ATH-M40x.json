@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-M40x",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.3,
+      "q": 0.7
+    },
+    {
+      "hz": 328.0,
+      "gain_db": 5.5,
+      "q": 1.61
+    },
+    {
+      "hz": 73.0,
+      "gain_db": -7.0,
+      "q": 0.31
+    },
+    {
+      "hz": 573.0,
+      "gain_db": 3.1,
+      "q": 1.52
+    },
+    {
+      "hz": 3994.0,
+      "gain_db": 1.6,
+      "q": 3.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.1,
+      "q": 0.7
+    },
+    {
+      "hz": 6015.0,
+      "gain_db": 3.2,
+      "q": 3.18
+    },
+    {
+      "hz": 7777.0,
+      "gain_db": -2.0,
+      "q": 1.69
+    },
+    {
+      "hz": 45.0,
+      "gain_db": -0.9,
+      "q": 3.74
+    },
+    {
+      "hz": 1336.0,
+      "gain_db": -1.1,
+      "q": 4.24
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

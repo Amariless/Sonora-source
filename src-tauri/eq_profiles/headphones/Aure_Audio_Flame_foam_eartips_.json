@@ -1,0 +1,57 @@
+{
+  "name": "Aure Audio Flame (foam eartips)",
+  "preamp_db": -3.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 584.0,
+      "gain_db": 3.0,
+      "q": 0.83
+    },
+    {
+      "hz": 1214.0,
+      "gain_db": -4.0,
+      "q": 1.53
+    },
+    {
+      "hz": 145.0,
+      "gain_db": -1.8,
+      "q": 0.75
+    },
+    {
+      "hz": 3247.0,
+      "gain_db": 2.2,
+      "q": 5.04
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 8170.0,
+      "gain_db": -1.3,
+      "q": 3.3
+    },
+    {
+      "hz": 5603.0,
+      "gain_db": 2.8,
+      "q": 6.0
+    },
+    {
+      "hz": 2479.0,
+      "gain_db": -1.0,
+      "q": 5.29
+    },
+    {
+      "hz": 6974.0,
+      "gain_db": -0.7,
+      "q": 4.27
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

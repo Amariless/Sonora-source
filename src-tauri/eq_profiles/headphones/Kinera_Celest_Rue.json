@@ -1,0 +1,57 @@
+{
+  "name": "Kinera Celest Rue",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 186.0,
+      "gain_db": -6.4,
+      "q": 0.6
+    },
+    {
+      "hz": 8955.0,
+      "gain_db": 6.0,
+      "q": 1.61
+    },
+    {
+      "hz": 3983.0,
+      "gain_db": 5.0,
+      "q": 1.71
+    },
+    {
+      "hz": 937.0,
+      "gain_db": 2.8,
+      "q": 0.82
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 0.5,
+      "q": 1.87
+    },
+    {
+      "hz": 117.0,
+      "gain_db": -0.4,
+      "q": 2.31
+    },
+    {
+      "hz": 9039.0,
+      "gain_db": -1.6,
+      "q": 5.9
+    },
+    {
+      "hz": 28.0,
+      "gain_db": -0.3,
+      "q": 1.9
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

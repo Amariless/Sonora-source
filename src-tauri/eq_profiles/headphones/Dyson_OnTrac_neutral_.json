@@ -1,0 +1,57 @@
+{
+  "name": "Dyson OnTrac (neutral)",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 269.0,
+      "gain_db": -2.3,
+      "q": 0.36
+    },
+    {
+      "hz": 8071.0,
+      "gain_db": 2.8,
+      "q": 1.0
+    },
+    {
+      "hz": 4405.0,
+      "gain_db": 2.9,
+      "q": 3.67
+    },
+    {
+      "hz": 832.0,
+      "gain_db": 1.6,
+      "q": 1.58
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 2852.0,
+      "gain_db": -2.0,
+      "q": 6.0
+    },
+    {
+      "hz": 6138.0,
+      "gain_db": 2.1,
+      "q": 6.0
+    },
+    {
+      "hz": 6847.0,
+      "gain_db": -1.7,
+      "q": 6.0
+    },
+    {
+      "hz": 52.0,
+      "gain_db": 0.4,
+      "q": 3.67
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

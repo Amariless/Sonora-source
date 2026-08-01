@@ -1,0 +1,57 @@
+{
+  "name": "Simgot Audio EA500 (Moondrop Kato steel nozzle)",
+  "preamp_db": -3.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 117.0,
+      "gain_db": -2.6,
+      "q": 0.21
+    },
+    {
+      "hz": 4240.0,
+      "gain_db": 2.1,
+      "q": 1.45
+    },
+    {
+      "hz": 673.0,
+      "gain_db": 2.6,
+      "q": 0.82
+    },
+    {
+      "hz": 153.0,
+      "gain_db": -1.0,
+      "q": 1.38
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.2,
+      "q": 0.7
+    },
+    {
+      "hz": 9309.0,
+      "gain_db": 2.0,
+      "q": 1.32
+    },
+    {
+      "hz": 1384.0,
+      "gain_db": -0.5,
+      "q": 2.76
+    },
+    {
+      "hz": 2196.0,
+      "gain_db": 0.3,
+      "q": 2.93
+    },
+    {
+      "hz": 989.0,
+      "gain_db": 0.3,
+      "q": 3.29
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Bowers & Wilkins C5 Series 2",
+  "preamp_db": -5.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -7.5,
+      "q": 0.7
+    },
+    {
+      "hz": 5430.0,
+      "gain_db": 10.0,
+      "q": 0.21
+    },
+    {
+      "hz": 195.0,
+      "gain_db": -5.9,
+      "q": 0.78
+    },
+    {
+      "hz": 713.0,
+      "gain_db": 1.0,
+      "q": 1.69
+    },
+    {
+      "hz": 4865.0,
+      "gain_db": -9.8,
+      "q": 0.67
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.6,
+      "q": 0.7
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 1.0,
+      "q": 1.75
+    },
+    {
+      "hz": 119.0,
+      "gain_db": -0.8,
+      "q": 2.28
+    },
+    {
+      "hz": 2293.0,
+      "gain_db": 1.2,
+      "q": 2.89
+    },
+    {
+      "hz": 3239.0,
+      "gain_db": -1.2,
+      "q": 3.78
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

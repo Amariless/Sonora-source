@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Liberty 4 NC",
+  "preamp_db": -2.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 579.0,
+      "gain_db": 2.4,
+      "q": 0.94
+    },
+    {
+      "hz": 105.0,
+      "gain_db": -2.1,
+      "q": 0.87
+    },
+    {
+      "hz": 5504.0,
+      "gain_db": -20.0,
+      "q": 0.77
+    },
+    {
+      "hz": 4778.0,
+      "gain_db": 17.4,
+      "q": 0.67
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.4,
+      "q": 0.7
+    },
+    {
+      "hz": 1229.0,
+      "gain_db": 0.3,
+      "q": 2.48
+    },
+    {
+      "hz": 45.0,
+      "gain_db": 0.3,
+      "q": 2.07
+    },
+    {
+      "hz": 258.0,
+      "gain_db": -0.1,
+      "q": 1.5
+    },
+    {
+      "hz": 71.0,
+      "gain_db": -0.3,
+      "q": 2.62
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

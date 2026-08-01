@@ -1,0 +1,57 @@
+{
+  "name": "AudioQuest NightHawk (Brainwavz HM5 hybrid earpads)",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 342.0,
+      "gain_db": -2.6,
+      "q": 0.45
+    },
+    {
+      "hz": 1187.0,
+      "gain_db": 5.0,
+      "q": 1.51
+    },
+    {
+      "hz": 5043.0,
+      "gain_db": -8.5,
+      "q": 3.92
+    },
+    {
+      "hz": 82.0,
+      "gain_db": 1.6,
+      "q": 1.24
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -9.1,
+      "q": 0.7
+    },
+    {
+      "hz": 9136.0,
+      "gain_db": 5.3,
+      "q": 1.48
+    },
+    {
+      "hz": 3113.0,
+      "gain_db": 2.3,
+      "q": 6.0
+    },
+    {
+      "hz": 3771.0,
+      "gain_db": -1.6,
+      "q": 5.74
+    },
+    {
+      "hz": 5932.0,
+      "gain_db": -2.0,
+      "q": 5.81
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

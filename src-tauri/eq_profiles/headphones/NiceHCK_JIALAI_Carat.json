@@ -1,0 +1,57 @@
+{
+  "name": "NiceHCK JIALAI Carat",
+  "preamp_db": -2.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 177.0,
+      "gain_db": -3.0,
+      "q": 1.03
+    },
+    {
+      "hz": 733.0,
+      "gain_db": 2.3,
+      "q": 1.17
+    },
+    {
+      "hz": 2469.0,
+      "gain_db": 1.7,
+      "q": 1.68
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 0.8,
+      "q": 1.28
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 8192.0,
+      "gain_db": 1.5,
+      "q": 4.11
+    },
+    {
+      "hz": 6135.0,
+      "gain_db": -1.0,
+      "q": 4.29
+    },
+    {
+      "hz": 4369.0,
+      "gain_db": 0.6,
+      "q": 3.62
+    },
+    {
+      "hz": 1355.0,
+      "gain_db": -0.3,
+      "q": 4.58
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Meizu Live (black filter)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.4,
+      "q": 0.7
+    },
+    {
+      "hz": 86.0,
+      "gain_db": -9.5,
+      "q": 0.27
+    },
+    {
+      "hz": 5729.0,
+      "gain_db": 6.7,
+      "q": 1.36
+    },
+    {
+      "hz": 2209.0,
+      "gain_db": 3.6,
+      "q": 2.9
+    },
+    {
+      "hz": 782.0,
+      "gain_db": 2.6,
+      "q": 1.28
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 3591.0,
+      "gain_db": -1.2,
+      "q": 4.26
+    },
+    {
+      "hz": 4467.0,
+      "gain_db": 1.7,
+      "q": 6.0
+    },
+    {
+      "hz": 5660.0,
+      "gain_db": -1.0,
+      "q": 5.45
+    },
+    {
+      "hz": 7590.0,
+      "gain_db": 1.0,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

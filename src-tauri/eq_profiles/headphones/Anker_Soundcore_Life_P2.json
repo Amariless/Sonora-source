@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Life P2",
+  "preamp_db": -3.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 122.0,
+      "gain_db": -3.7,
+      "q": 0.94
+    },
+    {
+      "hz": 647.0,
+      "gain_db": 2.6,
+      "q": 0.67
+    },
+    {
+      "hz": 2465.0,
+      "gain_db": 3.5,
+      "q": 1.92
+    },
+    {
+      "hz": 3831.0,
+      "gain_db": -3.3,
+      "q": 3.13
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -9.8,
+      "q": 0.7
+    },
+    {
+      "hz": 5896.0,
+      "gain_db": 2.7,
+      "q": 4.01
+    },
+    {
+      "hz": 1376.0,
+      "gain_db": -0.5,
+      "q": 3.47
+    },
+    {
+      "hz": 867.0,
+      "gain_db": 0.6,
+      "q": 4.6
+    },
+    {
+      "hz": 9989.0,
+      "gain_db": 0.8,
+      "q": 5.95
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

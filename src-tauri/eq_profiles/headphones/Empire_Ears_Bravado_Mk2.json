@@ -1,0 +1,57 @@
+{
+  "name": "Empire Ears Bravado Mk2",
+  "preamp_db": -4.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.9,
+      "q": 0.7
+    },
+    {
+      "hz": 743.0,
+      "gain_db": 4.3,
+      "q": 1.2
+    },
+    {
+      "hz": 180.0,
+      "gain_db": -3.1,
+      "q": 1.44
+    },
+    {
+      "hz": 3073.0,
+      "gain_db": 2.6,
+      "q": 1.9
+    },
+    {
+      "hz": 4428.0,
+      "gain_db": -4.0,
+      "q": 5.65
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 68.0,
+      "gain_db": 1.3,
+      "q": 1.83
+    },
+    {
+      "hz": 5800.0,
+      "gain_db": 2.5,
+      "q": 6.0
+    },
+    {
+      "hz": 128.0,
+      "gain_db": -0.8,
+      "q": 2.86
+    },
+    {
+      "hz": 1729.0,
+      "gain_db": -0.7,
+      "q": 2.88
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

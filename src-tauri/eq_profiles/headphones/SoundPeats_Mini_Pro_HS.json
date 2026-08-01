@@ -1,0 +1,57 @@
+{
+  "name": "SoundPeats Mini Pro HS",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.5,
+      "q": 0.7
+    },
+    {
+      "hz": 1931.0,
+      "gain_db": -5.1,
+      "q": 0.77
+    },
+    {
+      "hz": 6385.0,
+      "gain_db": 3.8,
+      "q": 0.34
+    },
+    {
+      "hz": 84.0,
+      "gain_db": -3.8,
+      "q": 1.01
+    },
+    {
+      "hz": 194.0,
+      "gain_db": 2.1,
+      "q": 1.31
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 5132.0,
+      "gain_db": 2.0,
+      "q": 4.99
+    },
+    {
+      "hz": 6044.0,
+      "gain_db": -2.9,
+      "q": 6.0
+    },
+    {
+      "hz": 3625.0,
+      "gain_db": -0.9,
+      "q": 4.11
+    },
+    {
+      "hz": 4693.0,
+      "gain_db": 0.8,
+      "q": 3.86
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

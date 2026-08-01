@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop SSR (Ostry 0S300 eartips)",
+  "preamp_db": -6.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 13.0,
+      "q": 0.7
+    },
+    {
+      "hz": 387.0,
+      "gain_db": 5.4,
+      "q": 0.21
+    },
+    {
+      "hz": 83.0,
+      "gain_db": -11.1,
+      "q": 0.21
+    },
+    {
+      "hz": 3945.0,
+      "gain_db": -8.9,
+      "q": 1.2
+    },
+    {
+      "hz": 5787.0,
+      "gain_db": 5.0,
+      "q": 0.5
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 7471.0,
+      "gain_db": -2.0,
+      "q": 5.93
+    },
+    {
+      "hz": 871.0,
+      "gain_db": 0.8,
+      "q": 2.39
+    },
+    {
+      "hz": 1348.0,
+      "gain_db": -1.0,
+      "q": 2.5
+    },
+    {
+      "hz": 2094.0,
+      "gain_db": 0.7,
+      "q": 3.3
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

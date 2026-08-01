@@ -1,0 +1,57 @@
+{
+  "name": "ZMF Verite (ZMF Auteur perforated hybrid earpads)",
+  "preamp_db": -7.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.4,
+      "q": 0.7
+    },
+    {
+      "hz": 123.0,
+      "gain_db": -5.0,
+      "q": 0.24
+    },
+    {
+      "hz": 9249.0,
+      "gain_db": 6.0,
+      "q": 0.71
+    },
+    {
+      "hz": 4092.0,
+      "gain_db": 5.9,
+      "q": 3.24
+    },
+    {
+      "hz": 5446.0,
+      "gain_db": -7.7,
+      "q": 5.78
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1567.0,
+      "gain_db": 1.6,
+      "q": 0.66
+    },
+    {
+      "hz": 873.0,
+      "gain_db": -2.0,
+      "q": 2.35
+    },
+    {
+      "hz": 2701.0,
+      "gain_db": -3.6,
+      "q": 5.13
+    },
+    {
+      "hz": 56.0,
+      "gain_db": -0.5,
+      "q": 2.37
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

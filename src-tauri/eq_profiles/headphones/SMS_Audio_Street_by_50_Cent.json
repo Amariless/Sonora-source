@@ -1,0 +1,57 @@
+{
+  "name": "SMS Audio Street by 50 Cent",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 9.4,
+      "q": 0.7
+    },
+    {
+      "hz": 124.0,
+      "gain_db": -7.9,
+      "q": 0.22
+    },
+    {
+      "hz": 771.0,
+      "gain_db": 8.5,
+      "q": 1.04
+    },
+    {
+      "hz": 64.0,
+      "gain_db": -4.8,
+      "q": 0.89
+    },
+    {
+      "hz": 4804.0,
+      "gain_db": 5.3,
+      "q": 3.36
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.0,
+      "q": 0.7
+    },
+    {
+      "hz": 2935.0,
+      "gain_db": -3.4,
+      "q": 2.55
+    },
+    {
+      "hz": 1510.0,
+      "gain_db": 3.9,
+      "q": 3.49
+    },
+    {
+      "hz": 7145.0,
+      "gain_db": 3.9,
+      "q": 4.25
+    },
+    {
+      "hz": 1095.0,
+      "gain_db": -1.2,
+      "q": 2.36
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

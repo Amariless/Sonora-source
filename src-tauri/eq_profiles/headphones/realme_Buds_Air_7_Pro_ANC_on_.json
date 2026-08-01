@@ -1,0 +1,57 @@
+{
+  "name": "realme Buds Air 7 Pro (ANC on)",
+  "preamp_db": -2.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.6,
+      "q": 0.7
+    },
+    {
+      "hz": 42.0,
+      "gain_db": -2.8,
+      "q": 1.1
+    },
+    {
+      "hz": 108.0,
+      "gain_db": 2.7,
+      "q": 0.98
+    },
+    {
+      "hz": 287.0,
+      "gain_db": -1.8,
+      "q": 0.54
+    },
+    {
+      "hz": 2434.0,
+      "gain_db": 2.3,
+      "q": 1.72
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 8333.0,
+      "gain_db": 2.6,
+      "q": 1.99
+    },
+    {
+      "hz": 1226.0,
+      "gain_db": -1.1,
+      "q": 3.17
+    },
+    {
+      "hz": 6217.0,
+      "gain_db": 1.6,
+      "q": 4.03
+    },
+    {
+      "hz": 646.0,
+      "gain_db": 0.5,
+      "q": 1.87
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

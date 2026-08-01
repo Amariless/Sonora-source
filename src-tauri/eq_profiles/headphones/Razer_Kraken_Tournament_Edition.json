@@ -1,0 +1,57 @@
+{
+  "name": "Razer Kraken Tournament Edition",
+  "preamp_db": -7.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.8,
+      "q": 0.7
+    },
+    {
+      "hz": 202.0,
+      "gain_db": -3.2,
+      "q": 0.53
+    },
+    {
+      "hz": 1940.0,
+      "gain_db": 7.2,
+      "q": 0.61
+    },
+    {
+      "hz": 85.0,
+      "gain_db": -8.0,
+      "q": 0.88
+    },
+    {
+      "hz": 505.0,
+      "gain_db": -4.9,
+      "q": 1.59
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 8443.0,
+      "gain_db": -4.4,
+      "q": 2.21
+    },
+    {
+      "hz": 4214.0,
+      "gain_db": 3.6,
+      "q": 2.52
+    },
+    {
+      "hz": 5591.0,
+      "gain_db": -2.6,
+      "q": 4.21
+    },
+    {
+      "hz": 2087.0,
+      "gain_db": -1.0,
+      "q": 2.69
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

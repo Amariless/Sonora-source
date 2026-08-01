@@ -1,0 +1,57 @@
+{
+  "name": "Etymotic ER4XR (3-flange eartips)",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 160.0,
+      "gain_db": -2.4,
+      "q": 0.6
+    },
+    {
+      "hz": 6280.0,
+      "gain_db": 5.2,
+      "q": 3.71
+    },
+    {
+      "hz": 1596.0,
+      "gain_db": -1.8,
+      "q": 1.81
+    },
+    {
+      "hz": 3498.0,
+      "gain_db": 2.0,
+      "q": 2.4
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 800.0,
+      "gain_db": 0.9,
+      "q": 1.65
+    },
+    {
+      "hz": 309.0,
+      "gain_db": -0.3,
+      "q": 1.49
+    },
+    {
+      "hz": 1249.0,
+      "gain_db": -0.7,
+      "q": 3.59
+    },
+    {
+      "hz": 152.0,
+      "gain_db": 0.2,
+      "q": 1.54
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

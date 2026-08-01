@@ -1,0 +1,57 @@
+{
+  "name": "MiM Audio Dark Magician (revised)",
+  "preamp_db": -4.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 204.0,
+      "gain_db": -2.8,
+      "q": 1.07
+    },
+    {
+      "hz": 6836.0,
+      "gain_db": 3.4,
+      "q": 1.28
+    },
+    {
+      "hz": 3445.0,
+      "gain_db": 4.0,
+      "q": 3.19
+    },
+    {
+      "hz": 5179.0,
+      "gain_db": -4.2,
+      "q": 4.36
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 2019.0,
+      "gain_db": -2.3,
+      "q": 2.22
+    },
+    {
+      "hz": 813.0,
+      "gain_db": 1.5,
+      "q": 1.64
+    },
+    {
+      "hz": 2816.0,
+      "gain_db": 1.4,
+      "q": 4.8
+    },
+    {
+      "hz": 372.0,
+      "gain_db": -0.5,
+      "q": 1.82
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

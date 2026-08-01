@@ -1,0 +1,57 @@
+{
+  "name": "SteelSeries GameBuds (ANC on)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.8,
+      "q": 0.7
+    },
+    {
+      "hz": 2712.0,
+      "gain_db": 4.1,
+      "q": 0.57
+    },
+    {
+      "hz": 446.0,
+      "gain_db": -2.6,
+      "q": 1.77
+    },
+    {
+      "hz": 82.0,
+      "gain_db": -3.3,
+      "q": 0.62
+    },
+    {
+      "hz": 6832.0,
+      "gain_db": -6.6,
+      "q": 2.11
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 7866.0,
+      "gain_db": 1.7,
+      "q": 5.05
+    },
+    {
+      "hz": 231.0,
+      "gain_db": 0.7,
+      "q": 3.24
+    },
+    {
+      "hz": 160.0,
+      "gain_db": -0.5,
+      "q": 2.64
+    },
+    {
+      "hz": 4897.0,
+      "gain_db": 0.6,
+      "q": 3.43
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

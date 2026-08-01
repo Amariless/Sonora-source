@@ -1,0 +1,57 @@
+{
+  "name": "FLC Technology FLC8D (gold filter)",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 5169.0,
+      "gain_db": 6.6,
+      "q": 2.81
+    },
+    {
+      "hz": 190.0,
+      "gain_db": -2.3,
+      "q": 1.5
+    },
+    {
+      "hz": 2285.0,
+      "gain_db": 3.6,
+      "q": 1.62
+    },
+    {
+      "hz": 1437.0,
+      "gain_db": -4.8,
+      "q": 2.61
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 1.1,
+      "q": 1.61
+    },
+    {
+      "hz": 641.0,
+      "gain_db": 0.9,
+      "q": 1.7
+    },
+    {
+      "hz": 123.0,
+      "gain_db": -0.7,
+      "q": 2.43
+    },
+    {
+      "hz": 314.0,
+      "gain_db": -0.5,
+      "q": 2.32
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

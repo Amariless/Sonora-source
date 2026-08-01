@@ -1,0 +1,57 @@
+{
+  "name": "Samsung Earphones Tuned by AKG (2019)",
+  "preamp_db": -3.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 95.0,
+      "gain_db": -4.7,
+      "q": 0.29
+    },
+    {
+      "hz": 791.0,
+      "gain_db": 4.1,
+      "q": 0.74
+    },
+    {
+      "hz": 4803.0,
+      "gain_db": 2.2,
+      "q": 3.5
+    },
+    {
+      "hz": 157.0,
+      "gain_db": -0.8,
+      "q": 2.03
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.0,
+      "q": 0.7
+    },
+    {
+      "hz": 6519.0,
+      "gain_db": 1.9,
+      "q": 5.85
+    },
+    {
+      "hz": 3414.0,
+      "gain_db": -1.0,
+      "q": 5.41
+    },
+    {
+      "hz": 2074.0,
+      "gain_db": 0.5,
+      "q": 3.22
+    },
+    {
+      "hz": 4310.0,
+      "gain_db": 0.7,
+      "q": 5.99
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

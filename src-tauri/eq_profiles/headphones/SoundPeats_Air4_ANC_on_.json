@@ -1,0 +1,57 @@
+{
+  "name": "SoundPeats Air4 (ANC on)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1275.0,
+      "gain_db": -6.5,
+      "q": 1.45
+    },
+    {
+      "hz": 2177.0,
+      "gain_db": 5.2,
+      "q": 1.73
+    },
+    {
+      "hz": 72.0,
+      "gain_db": -5.9,
+      "q": 1.28
+    },
+    {
+      "hz": 534.0,
+      "gain_db": 3.3,
+      "q": 1.31
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6768.0,
+      "gain_db": -4.5,
+      "q": 2.59
+    },
+    {
+      "hz": 3862.0,
+      "gain_db": 2.4,
+      "q": 3.88
+    },
+    {
+      "hz": 43.0,
+      "gain_db": 1.7,
+      "q": 4.96
+    },
+    {
+      "hz": 54.0,
+      "gain_db": -1.1,
+      "q": 3.91
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

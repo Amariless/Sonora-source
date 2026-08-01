@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-M50xBT",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 454.0,
+      "gain_db": 6.4,
+      "q": 1.2
+    },
+    {
+      "hz": 171.0,
+      "gain_db": -5.6,
+      "q": 0.79
+    },
+    {
+      "hz": 335.0,
+      "gain_db": 2.7,
+      "q": 1.83
+    },
+    {
+      "hz": 2685.0,
+      "gain_db": -3.0,
+      "q": 3.01
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 5938.0,
+      "gain_db": 5.0,
+      "q": 3.89
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.0,
+      "q": 1.68
+    },
+    {
+      "hz": 1454.0,
+      "gain_db": -1.9,
+      "q": 2.4
+    },
+    {
+      "hz": 3593.0,
+      "gain_db": 0.6,
+      "q": 2.93
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

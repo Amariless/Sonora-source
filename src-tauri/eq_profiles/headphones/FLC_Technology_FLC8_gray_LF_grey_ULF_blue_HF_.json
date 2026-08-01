@@ -1,0 +1,57 @@
+{
+  "name": "FLC Technology FLC8 (gray LF, grey ULF, blue HF)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 319.0,
+      "gain_db": -5.4,
+      "q": 0.18
+    },
+    {
+      "hz": 3429.0,
+      "gain_db": 6.4,
+      "q": 0.67
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 2.3,
+      "q": 1.37
+    },
+    {
+      "hz": 7401.0,
+      "gain_db": 3.8,
+      "q": 1.27
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1225.0,
+      "gain_db": -3.1,
+      "q": 2.05
+    },
+    {
+      "hz": 718.0,
+      "gain_db": 1.6,
+      "q": 1.0
+    },
+    {
+      "hz": 2045.0,
+      "gain_db": 2.4,
+      "q": 4.23
+    },
+    {
+      "hz": 206.0,
+      "gain_db": -1.0,
+      "q": 1.89
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

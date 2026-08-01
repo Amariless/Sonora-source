@@ -1,0 +1,57 @@
+{
+  "name": "AudioFly Adagio Club Life",
+  "preamp_db": -7.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.5,
+      "q": 0.7
+    },
+    {
+      "hz": 157.0,
+      "gain_db": -2.9,
+      "q": 0.42
+    },
+    {
+      "hz": 4794.0,
+      "gain_db": 6.1,
+      "q": 2.9
+    },
+    {
+      "hz": 1326.0,
+      "gain_db": -2.8,
+      "q": 2.38
+    },
+    {
+      "hz": 2196.0,
+      "gain_db": 3.7,
+      "q": 3.19
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 7.2,
+      "q": 0.7
+    },
+    {
+      "hz": 3225.0,
+      "gain_db": -3.0,
+      "q": 4.96
+    },
+    {
+      "hz": 6694.0,
+      "gain_db": -2.1,
+      "q": 5.88
+    },
+    {
+      "hz": 2582.0,
+      "gain_db": 1.2,
+      "q": 5.97
+    },
+    {
+      "hz": 4140.0,
+      "gain_db": 1.0,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

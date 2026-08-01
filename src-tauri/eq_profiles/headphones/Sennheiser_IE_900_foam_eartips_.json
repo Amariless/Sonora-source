@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser IE 900 (foam eartips)",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 4218.0,
+      "gain_db": 5.5,
+      "q": 2.9
+    },
+    {
+      "hz": 204.0,
+      "gain_db": -2.3,
+      "q": 1.13
+    },
+    {
+      "hz": 1408.0,
+      "gain_db": -2.7,
+      "q": 1.95
+    },
+    {
+      "hz": 2926.0,
+      "gain_db": 5.6,
+      "q": 2.3
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.6,
+      "q": 0.7
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 1.1,
+      "q": 1.62
+    },
+    {
+      "hz": 131.0,
+      "gain_db": -0.7,
+      "q": 2.23
+    },
+    {
+      "hz": 6173.0,
+      "gain_db": 1.7,
+      "q": 6.0
+    },
+    {
+      "hz": 349.0,
+      "gain_db": -0.2,
+      "q": 2.21
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

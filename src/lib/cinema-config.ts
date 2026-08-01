@@ -1,0 +1,96 @@
+// Configuración persistente del modo cine / visualizador. Antes estos
+// valores vivían como claves sueltas de localStorage leídas directo desde
+// cinema.ts, sin ninguna UI en Configuración para cambiarlas — quedaban
+// pegadas siempre en su default. Este módulo centraliza todo en un solo
+// objeto (mismo patrón que player-bar-config.ts) para que Configuración
+// pueda leerlas/escribirlas.
+
+export type CinemaWakeMode = "move" | "click";
+export type CinemaAutoSwitchMode = "manual" | "time" | "track";
+export type CinemaOpacityMode = "hideWithControls" | "semiAlways" | "opaqueAlways";
+export type CinemaTransportExtraId = "shuffle" | "repeat";
+export type CinemaTransportSide = "left" | "center" | "right";
+
+export interface CinemaSettings {
+  /** Segundos sin actividad antes de ocultar controles. 0 = nunca ocultar. */
+  autoHideSecs: number;
+  /** Qué gesto vuelve a mostrar los controles una vez ocultos. */
+  wakeMode: CinemaWakeMode;
+  /** Cómo cambia de visualizador solo: nunca / cada X tiempo / con cada canción. */
+  autoSwitchMode: CinemaAutoSwitchMode;
+  autoSwitchIntervalSecs: number;
+  /**
+   * A cuántas líneas de distancia de la activa la letra empieza a
+   * desaparecer del todo (opacity 0). 0 = nunca desaparecer, todas las
+   * líneas quedan tenues pero visibles.
+   */
+  lyricsFadeLines: number;
+  /**
+   * Punto 6: además del límite duro de arriba, cuanto más lejos esté una
+   * línea de la activa, más difuminada se ve (no solo más tenue) —
+   * apagable acá si se prefiere el look anterior (solo opacidad).
+   */
+  lyricsBlurEnabled: boolean;
+  /** Cuánto desenfoque (px) tiene la línea más lejana todavía visible. */
+  lyricsBlurMaxPx: number;
+  /** Escala de tamaño de la letra (Ctrl+Scroll en el visualizador, punto 16). */
+  lyricsFontScale: number;
+  /** Botones extra (aparte de anterior/pausa/siguiente) y su orden. */
+  transportExtras: CinemaTransportExtraId[];
+  /** De qué lado quedan agrupados los botones de transporte. */
+  transportSide: CinemaTransportSide;
+  /** Cómo se comportan los controles frente al auto-ocultado. */
+  opacityMode: CinemaOpacityMode;
+  /** Punto 121: evita que Windows dispare el protector de pantalla o apague
+   *  la pantalla mientras el modo cine está abierto. */
+  preventScreensaver: boolean;
+}
+
+export const CINEMA_EXTRA_LABELS: Record<CinemaTransportExtraId, string> = {
+  shuffle: "Aleatorio",
+  repeat: "Repetir",
+};
+
+export const DEFAULT_CINEMA_SETTINGS: CinemaSettings = {
+  autoHideSecs: 4,
+  wakeMode: "move",
+  autoSwitchMode: "manual",
+  autoSwitchIntervalSecs: 30,
+  lyricsFadeLines: 4,
+  lyricsBlurEnabled: true,
+  lyricsBlurMaxPx: 3,
+  lyricsFontScale: 1,
+  transportExtras: ["shuffle", "repeat"],
+  transportSide: "left",
+  opacityMode: "hideWithControls",
+  preventScreensaver: true,
+};
+
+const KEY = "sonora:cinemaSettings";
+
+export function getCinemaSettings(): CinemaSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    return { ...DEFAULT_CINEMA_SETTINGS, ...raw };
+  } catch {
+    return { ...DEFAULT_CINEMA_SETTINGS };
+  }
+}
+
+export function saveCinemaSettings(patch: Partial<CinemaSettings>): CinemaSettings {
+  const next = { ...getCinemaSettings(), ...patch };
+  localStorage.setItem(KEY, JSON.stringify(next));
+  return next;
+}
+
+// Punto 42: recordar el último visualizador (preset de Butterchurn) usado,
+// para no caer en uno al azar cada vez que se abre el modo cine.
+const LAST_PRESET_KEY = "sonora:cinemaLastPreset";
+
+export function getLastPresetName(): string | null {
+  return localStorage.getItem(LAST_PRESET_KEY);
+}
+
+export function saveLastPresetName(name: string) {
+  localStorage.setItem(LAST_PRESET_KEY, name);
+}

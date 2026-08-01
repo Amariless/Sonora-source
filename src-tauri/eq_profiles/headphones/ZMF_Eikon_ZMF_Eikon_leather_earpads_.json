@@ -1,0 +1,57 @@
+{
+  "name": "ZMF Eikon (ZMF Eikon leather earpads)",
+  "preamp_db": -5.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 161.0,
+      "gain_db": -5.6,
+      "q": 0.71
+    },
+    {
+      "hz": 9512.0,
+      "gain_db": 5.4,
+      "q": 1.76
+    },
+    {
+      "hz": 1779.0,
+      "gain_db": 5.9,
+      "q": 3.05
+    },
+    {
+      "hz": 5862.0,
+      "gain_db": -7.0,
+      "q": 4.74
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 955.0,
+      "gain_db": -1.9,
+      "q": 2.16
+    },
+    {
+      "hz": 659.0,
+      "gain_db": 1.8,
+      "q": 2.39
+    },
+    {
+      "hz": 4294.0,
+      "gain_db": 3.4,
+      "q": 5.3
+    },
+    {
+      "hz": 881.0,
+      "gain_db": -0.5,
+      "q": 1.86
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Edifier Stax Spirit S10 (original eq)",
+  "preamp_db": -4.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 2738.0,
+      "gain_db": 4.7,
+      "q": 2.17
+    },
+    {
+      "hz": 1899.0,
+      "gain_db": -2.7,
+      "q": 1.04
+    },
+    {
+      "hz": 326.0,
+      "gain_db": -2.4,
+      "q": 2.45
+    },
+    {
+      "hz": 3403.0,
+      "gain_db": 2.7,
+      "q": 2.76
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -13.9,
+      "q": 0.7
+    },
+    {
+      "hz": 8986.0,
+      "gain_db": 5.5,
+      "q": 2.43
+    },
+    {
+      "hz": 119.0,
+      "gain_db": 0.9,
+      "q": 1.42
+    },
+    {
+      "hz": 6197.0,
+      "gain_db": 3.4,
+      "q": 5.42
+    },
+    {
+      "hz": 35.0,
+      "gain_db": -0.8,
+      "q": 1.83
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

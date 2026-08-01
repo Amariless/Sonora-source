@@ -1,0 +1,57 @@
+{
+  "name": "SoundPeats Capsule3 Pro+ (ANC off, SoundPEATS Classic)",
+  "preamp_db": -3.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.6,
+      "q": 0.7
+    },
+    {
+      "hz": 218.0,
+      "gain_db": 3.8,
+      "q": 1.28
+    },
+    {
+      "hz": 51.0,
+      "gain_db": -7.0,
+      "q": 0.41
+    },
+    {
+      "hz": 1329.0,
+      "gain_db": -2.7,
+      "q": 0.56
+    },
+    {
+      "hz": 567.0,
+      "gain_db": 2.3,
+      "q": 0.5
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -12.7,
+      "q": 0.7
+    },
+    {
+      "hz": 9686.0,
+      "gain_db": 2.7,
+      "q": 4.93
+    },
+    {
+      "hz": 7619.0,
+      "gain_db": 3.2,
+      "q": 1.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.1,
+      "q": 5.87
+    },
+    {
+      "hz": 1293.0,
+      "gain_db": -0.4,
+      "q": 5.82
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

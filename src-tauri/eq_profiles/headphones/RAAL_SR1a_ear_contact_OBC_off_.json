@@ -1,0 +1,57 @@
+{
+  "name": "RAAL SR1a (ear contact, OBC off)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 1915.0,
+      "gain_db": -6.7,
+      "q": 0.37
+    },
+    {
+      "hz": 125.0,
+      "gain_db": 3.2,
+      "q": 1.02
+    },
+    {
+      "hz": 756.0,
+      "gain_db": 4.5,
+      "q": 0.58
+    },
+    {
+      "hz": 4228.0,
+      "gain_db": 6.7,
+      "q": 2.81
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 2693.0,
+      "gain_db": 1.7,
+      "q": 3.9
+    },
+    {
+      "hz": 1926.0,
+      "gain_db": -2.1,
+      "q": 4.73
+    },
+    {
+      "hz": 5701.0,
+      "gain_db": -1.7,
+      "q": 6.0
+    },
+    {
+      "hz": 1260.0,
+      "gain_db": 0.5,
+      "q": 2.63
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Final Audio B3 (Final Audio Type E eartips)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 8.3,
+      "q": 0.7
+    },
+    {
+      "hz": 117.0,
+      "gain_db": -6.0,
+      "q": 0.25
+    },
+    {
+      "hz": 2242.0,
+      "gain_db": 5.9,
+      "q": 1.39
+    },
+    {
+      "hz": 5288.0,
+      "gain_db": 4.0,
+      "q": 2.86
+    },
+    {
+      "hz": 849.0,
+      "gain_db": 1.9,
+      "q": 1.17
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 7525.0,
+      "gain_db": -1.8,
+      "q": 5.57
+    },
+    {
+      "hz": 3826.0,
+      "gain_db": 1.0,
+      "q": 4.97
+    },
+    {
+      "hz": 3191.0,
+      "gain_db": -1.0,
+      "q": 6.0
+    },
+    {
+      "hz": 50.0,
+      "gain_db": -0.2,
+      "q": 2.05
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

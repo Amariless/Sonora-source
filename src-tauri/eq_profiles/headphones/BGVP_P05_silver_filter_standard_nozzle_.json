@@ -1,0 +1,57 @@
+{
+  "name": "BGVP P05 (silver filter, standard nozzle)",
+  "preamp_db": -2.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 6768.0,
+      "gain_db": 1.8,
+      "q": 1.85
+    },
+    {
+      "hz": 183.0,
+      "gain_db": -1.8,
+      "q": 1.13
+    },
+    {
+      "hz": 61.0,
+      "gain_db": 1.3,
+      "q": 1.17
+    },
+    {
+      "hz": 9189.0,
+      "gain_db": 1.9,
+      "q": 2.72
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 887.0,
+      "gain_db": 1.2,
+      "q": 1.63
+    },
+    {
+      "hz": 1616.0,
+      "gain_db": -1.5,
+      "q": 3.89
+    },
+    {
+      "hz": 2124.0,
+      "gain_db": 1.6,
+      "q": 4.7
+    },
+    {
+      "hz": 356.0,
+      "gain_db": -0.3,
+      "q": 1.67
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

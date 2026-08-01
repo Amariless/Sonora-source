@@ -1,0 +1,57 @@
+{
+  "name": "Creative Outlier Air V2",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 753.0,
+      "gain_db": 4.9,
+      "q": 1.18
+    },
+    {
+      "hz": 176.0,
+      "gain_db": -3.3,
+      "q": 0.86
+    },
+    {
+      "hz": 2142.0,
+      "gain_db": 5.2,
+      "q": 1.95
+    },
+    {
+      "hz": 7439.0,
+      "gain_db": -6.1,
+      "q": 1.22
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 3615.0,
+      "gain_db": -2.3,
+      "q": 4.18
+    },
+    {
+      "hz": 4948.0,
+      "gain_db": 1.6,
+      "q": 4.32
+    },
+    {
+      "hz": 9452.0,
+      "gain_db": 1.2,
+      "q": 2.51
+    },
+    {
+      "hz": 2713.0,
+      "gain_db": 1.0,
+      "q": 4.87
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

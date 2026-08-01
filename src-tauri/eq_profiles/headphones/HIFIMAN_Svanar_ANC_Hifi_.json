@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN Svanar (ANC Hifi)",
+  "preamp_db": -5.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 8.3,
+      "q": 0.7
+    },
+    {
+      "hz": 1146.0,
+      "gain_db": 4.3,
+      "q": 0.33
+    },
+    {
+      "hz": 85.0,
+      "gain_db": -7.0,
+      "q": 0.27
+    },
+    {
+      "hz": 3969.0,
+      "gain_db": 3.5,
+      "q": 3.25
+    },
+    {
+      "hz": 5453.0,
+      "gain_db": -4.0,
+      "q": 0.84
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 7925.0,
+      "gain_db": -2.0,
+      "q": 5.14
+    },
+    {
+      "hz": 6433.0,
+      "gain_db": 2.0,
+      "q": 5.99
+    },
+    {
+      "hz": 5490.0,
+      "gain_db": -1.7,
+      "q": 6.0
+    },
+    {
+      "hz": 1291.0,
+      "gain_db": -0.4,
+      "q": 3.27
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

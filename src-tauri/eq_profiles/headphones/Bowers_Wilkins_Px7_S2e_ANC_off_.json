@@ -1,0 +1,57 @@
+{
+  "name": "Bowers & Wilkins Px7 S2e (ANC off)",
+  "preamp_db": -5.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 194.0,
+      "gain_db": -3.8,
+      "q": 0.76
+    },
+    {
+      "hz": 1965.0,
+      "gain_db": 5.1,
+      "q": 1.79
+    },
+    {
+      "hz": 499.0,
+      "gain_db": 1.5,
+      "q": 1.32
+    },
+    {
+      "hz": 964.0,
+      "gain_db": -1.0,
+      "q": 2.26
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 7638.0,
+      "gain_db": 1.3,
+      "q": 6.0
+    },
+    {
+      "hz": 5266.0,
+      "gain_db": 1.1,
+      "q": 6.0
+    },
+    {
+      "hz": 57.0,
+      "gain_db": -0.8,
+      "q": 3.98
+    },
+    {
+      "hz": 41.0,
+      "gain_db": 0.6,
+      "q": 3.14
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

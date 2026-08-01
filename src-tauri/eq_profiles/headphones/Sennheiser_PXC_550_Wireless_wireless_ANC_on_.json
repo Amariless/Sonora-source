@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser PXC 550 Wireless (wireless, ANC on)",
+  "preamp_db": -3.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 1211.0,
+      "gain_db": -3.0,
+      "q": 1.8
+    },
+    {
+      "hz": 354.0,
+      "gain_db": 2.2,
+      "q": 0.73
+    },
+    {
+      "hz": 5147.0,
+      "gain_db": -5.4,
+      "q": 6.0
+    },
+    {
+      "hz": 207.0,
+      "gain_db": -1.5,
+      "q": 1.72
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.6,
+      "q": 0.7
+    },
+    {
+      "hz": 8437.0,
+      "gain_db": -2.2,
+      "q": 4.87
+    },
+    {
+      "hz": 36.0,
+      "gain_db": -0.9,
+      "q": 2.15
+    },
+    {
+      "hz": 79.0,
+      "gain_db": 0.6,
+      "q": 1.61
+    },
+    {
+      "hz": 2666.0,
+      "gain_db": 1.4,
+      "q": 4.33
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

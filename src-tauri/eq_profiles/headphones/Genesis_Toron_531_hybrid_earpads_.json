@@ -1,0 +1,57 @@
+{
+  "name": "Genesis Toron 531 (hybrid earpads)",
+  "preamp_db": -4.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 8.5,
+      "q": 0.7
+    },
+    {
+      "hz": 67.0,
+      "gain_db": -13.4,
+      "q": 0.43
+    },
+    {
+      "hz": 4366.0,
+      "gain_db": 4.8,
+      "q": 2.63
+    },
+    {
+      "hz": 209.0,
+      "gain_db": 6.0,
+      "q": 1.14
+    },
+    {
+      "hz": 314.0,
+      "gain_db": -3.0,
+      "q": 4.07
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 2523.0,
+      "gain_db": -1.9,
+      "q": 3.86
+    },
+    {
+      "hz": 610.0,
+      "gain_db": 0.7,
+      "q": 2.7
+    },
+    {
+      "hz": 1928.0,
+      "gain_db": 1.1,
+      "q": 4.59
+    },
+    {
+      "hz": 3690.0,
+      "gain_db": 1.5,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

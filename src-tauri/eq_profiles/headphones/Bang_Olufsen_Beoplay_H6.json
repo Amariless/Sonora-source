@@ -1,0 +1,57 @@
+{
+  "name": "Bang & Olufsen Beoplay H6",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 1148.0,
+      "gain_db": -4.8,
+      "q": 1.12
+    },
+    {
+      "hz": 5106.0,
+      "gain_db": 6.3,
+      "q": 1.93
+    },
+    {
+      "hz": 375.0,
+      "gain_db": 2.5,
+      "q": 1.64
+    },
+    {
+      "hz": 95.0,
+      "gain_db": 1.8,
+      "q": 3.35
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 166.0,
+      "gain_db": 2.6,
+      "q": 5.95
+    },
+    {
+      "hz": 200.0,
+      "gain_db": -1.4,
+      "q": 4.58
+    },
+    {
+      "hz": 132.0,
+      "gain_db": -1.6,
+      "q": 6.0
+    },
+    {
+      "hz": 3179.0,
+      "gain_db": -0.6,
+      "q": 4.35
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

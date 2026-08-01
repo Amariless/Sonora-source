@@ -1,0 +1,57 @@
+{
+  "name": "OneOdio OpenRock X (ANC off)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 2356.0,
+      "gain_db": -3.4,
+      "q": 2.36
+    },
+    {
+      "hz": 4988.0,
+      "gain_db": -4.2,
+      "q": 5.31
+    },
+    {
+      "hz": 862.0,
+      "gain_db": -1.5,
+      "q": 1.45
+    },
+    {
+      "hz": 1815.0,
+      "gain_db": 2.6,
+      "q": 4.47
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 172.0,
+      "gain_db": 1.2,
+      "q": 2.93
+    },
+    {
+      "hz": 105.0,
+      "gain_db": -0.8,
+      "q": 2.49
+    },
+    {
+      "hz": 70.0,
+      "gain_db": 1.0,
+      "q": 3.83
+    },
+    {
+      "hz": 3779.0,
+      "gain_db": 1.8,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

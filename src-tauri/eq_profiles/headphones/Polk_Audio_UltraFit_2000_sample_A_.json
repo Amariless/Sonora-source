@@ -1,0 +1,57 @@
+{
+  "name": "Polk Audio UltraFit 2000 (sample A)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 783.0,
+      "gain_db": 6.5,
+      "q": 2.74
+    },
+    {
+      "hz": 1157.0,
+      "gain_db": -6.8,
+      "q": 1.76
+    },
+    {
+      "hz": 561.0,
+      "gain_db": 5.2,
+      "q": 2.04
+    },
+    {
+      "hz": 1914.0,
+      "gain_db": -2.8,
+      "q": 2.15
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 111.0,
+      "gain_db": -4.3,
+      "q": 1.02
+    },
+    {
+      "hz": 5460.0,
+      "gain_db": 6.3,
+      "q": 3.04
+    },
+    {
+      "hz": 56.0,
+      "gain_db": 2.1,
+      "q": 0.73
+    },
+    {
+      "hz": 3714.0,
+      "gain_db": -3.2,
+      "q": 5.06
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

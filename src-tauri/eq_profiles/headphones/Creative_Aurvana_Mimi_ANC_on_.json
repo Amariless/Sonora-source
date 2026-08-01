@@ -1,0 +1,57 @@
+{
+  "name": "Creative Aurvana Mimi (ANC on)",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 283.0,
+      "gain_db": -3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 689.0,
+      "gain_db": 3.4,
+      "q": 1.42
+    },
+    {
+      "hz": 1925.0,
+      "gain_db": 3.7,
+      "q": 2.17
+    },
+    {
+      "hz": 5441.0,
+      "gain_db": 5.2,
+      "q": 3.76
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.4,
+      "q": 0.7
+    },
+    {
+      "hz": 79.0,
+      "gain_db": 1.6,
+      "q": 2.04
+    },
+    {
+      "hz": 138.0,
+      "gain_db": -1.0,
+      "q": 2.13
+    },
+    {
+      "hz": 6063.0,
+      "gain_db": 2.0,
+      "q": 5.99
+    },
+    {
+      "hz": 22.0,
+      "gain_db": -0.8,
+      "q": 2.81
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

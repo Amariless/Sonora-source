@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN Sundara Silver",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.3,
+      "q": 0.7
+    },
+    {
+      "hz": 73.0,
+      "gain_db": -2.4,
+      "q": 0.35
+    },
+    {
+      "hz": 2060.0,
+      "gain_db": 4.1,
+      "q": 2.6
+    },
+    {
+      "hz": 4141.0,
+      "gain_db": -2.3,
+      "q": 0.73
+    },
+    {
+      "hz": 5740.0,
+      "gain_db": 4.7,
+      "q": 3.8
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 433.0,
+      "gain_db": 2.3,
+      "q": 3.48
+    },
+    {
+      "hz": 299.0,
+      "gain_db": -1.5,
+      "q": 1.93
+    },
+    {
+      "hz": 981.0,
+      "gain_db": -1.2,
+      "q": 3.04
+    },
+    {
+      "hz": 446.0,
+      "gain_db": 0.5,
+      "q": 1.76
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

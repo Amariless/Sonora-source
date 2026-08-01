@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic MMX 300 (2nd Generation)",
+  "preamp_db": -4.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.3,
+      "q": 0.7
+    },
+    {
+      "hz": 8890.0,
+      "gain_db": -9.8,
+      "q": 1.05
+    },
+    {
+      "hz": 3461.0,
+      "gain_db": 2.9,
+      "q": 0.34
+    },
+    {
+      "hz": 122.0,
+      "gain_db": -4.3,
+      "q": 2.48
+    },
+    {
+      "hz": 229.0,
+      "gain_db": 3.3,
+      "q": 1.91
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 47.0,
+      "gain_db": -1.8,
+      "q": 1.76
+    },
+    {
+      "hz": 70.0,
+      "gain_db": 4.1,
+      "q": 4.67
+    },
+    {
+      "hz": 2342.0,
+      "gain_db": -1.9,
+      "q": 4.85
+    },
+    {
+      "hz": 1628.0,
+      "gain_db": 0.9,
+      "q": 2.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

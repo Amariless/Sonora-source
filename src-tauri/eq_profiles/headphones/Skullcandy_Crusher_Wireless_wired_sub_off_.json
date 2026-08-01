@@ -1,0 +1,57 @@
+{
+  "name": "Skullcandy Crusher Wireless (wired, sub off)",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 644.0,
+      "gain_db": 5.3,
+      "q": 0.24
+    },
+    {
+      "hz": 163.0,
+      "gain_db": -9.6,
+      "q": 0.88
+    },
+    {
+      "hz": 9280.0,
+      "gain_db": -5.4,
+      "q": 1.47
+    },
+    {
+      "hz": 3246.0,
+      "gain_db": -6.0,
+      "q": 2.9
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.4,
+      "q": 0.7
+    },
+    {
+      "hz": 873.0,
+      "gain_db": -1.9,
+      "q": 1.78
+    },
+    {
+      "hz": 572.0,
+      "gain_db": 2.3,
+      "q": 3.49
+    },
+    {
+      "hz": 1869.0,
+      "gain_db": 1.0,
+      "q": 3.04
+    },
+    {
+      "hz": 75.0,
+      "gain_db": 1.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Noble Audio Sultan SE",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 3437.0,
+      "gain_db": 6.7,
+      "q": 1.94
+    },
+    {
+      "hz": 175.0,
+      "gain_db": -2.8,
+      "q": 0.93
+    },
+    {
+      "hz": 5641.0,
+      "gain_db": -3.3,
+      "q": 1.47
+    },
+    {
+      "hz": 61.0,
+      "gain_db": 2.9,
+      "q": 0.68
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 792.0,
+      "gain_db": 1.1,
+      "q": 1.62
+    },
+    {
+      "hz": 320.0,
+      "gain_db": -0.4,
+      "q": 1.81
+    },
+    {
+      "hz": 4749.0,
+      "gain_db": -1.7,
+      "q": 5.99
+    },
+    {
+      "hz": 5277.0,
+      "gain_db": 1.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

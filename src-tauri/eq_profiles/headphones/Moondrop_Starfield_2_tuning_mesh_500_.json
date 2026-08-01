@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Starfield 2 (tuning mesh 500)",
+  "preamp_db": -5.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 178.0,
+      "gain_db": -2.9,
+      "q": 1.03
+    },
+    {
+      "hz": 6045.0,
+      "gain_db": 5.5,
+      "q": 2.23
+    },
+    {
+      "hz": 740.0,
+      "gain_db": 1.7,
+      "q": 1.21
+    },
+    {
+      "hz": 3999.0,
+      "gain_db": -2.7,
+      "q": 3.08
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 0.4,
+      "q": 1.72
+    },
+    {
+      "hz": 1966.0,
+      "gain_db": 0.8,
+      "q": 2.74
+    },
+    {
+      "hz": 1432.0,
+      "gain_db": -0.4,
+      "q": 2.06
+    },
+    {
+      "hz": 8410.0,
+      "gain_db": 1.4,
+      "q": 4.45
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

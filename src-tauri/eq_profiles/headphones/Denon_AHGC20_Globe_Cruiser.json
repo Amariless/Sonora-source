@@ -1,0 +1,57 @@
+{
+  "name": "Denon AHGC20 Globe Cruiser",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -7.8,
+      "q": 0.7
+    },
+    {
+      "hz": 1987.0,
+      "gain_db": 6.1,
+      "q": 2.89
+    },
+    {
+      "hz": 459.0,
+      "gain_db": -3.4,
+      "q": 3.32
+    },
+    {
+      "hz": 172.0,
+      "gain_db": -3.1,
+      "q": 0.55
+    },
+    {
+      "hz": 1467.0,
+      "gain_db": 4.8,
+      "q": 3.92
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.2,
+      "q": 1.53
+    },
+    {
+      "hz": 940.0,
+      "gain_db": -1.9,
+      "q": 4.61
+    },
+    {
+      "hz": 6532.0,
+      "gain_db": -4.5,
+      "q": 6.0
+    },
+    {
+      "hz": 3879.0,
+      "gain_db": -2.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

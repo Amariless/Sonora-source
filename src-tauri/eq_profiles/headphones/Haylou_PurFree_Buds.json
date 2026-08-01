@@ -1,0 +1,57 @@
+{
+  "name": "Haylou PurFree Buds",
+  "preamp_db": -7.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 8.9,
+      "q": 0.7
+    },
+    {
+      "hz": 883.0,
+      "gain_db": -15.6,
+      "q": 0.38
+    },
+    {
+      "hz": 1822.0,
+      "gain_db": 10.5,
+      "q": 0.9
+    },
+    {
+      "hz": 93.0,
+      "gain_db": -10.3,
+      "q": 0.65
+    },
+    {
+      "hz": 4662.0,
+      "gain_db": 7.5,
+      "q": 0.22
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 43.0,
+      "gain_db": 2.8,
+      "q": 3.99
+    },
+    {
+      "hz": 63.0,
+      "gain_db": -1.8,
+      "q": 2.31
+    },
+    {
+      "hz": 9443.0,
+      "gain_db": -1.2,
+      "q": 1.52
+    },
+    {
+      "hz": 100.0,
+      "gain_db": 0.8,
+      "q": 2.67
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

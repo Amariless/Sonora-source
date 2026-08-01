@@ -1,0 +1,57 @@
+{
+  "name": "1MORE Multi Unit Earphones",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 137.0,
+      "gain_db": -5.3,
+      "q": 0.54
+    },
+    {
+      "hz": 6555.0,
+      "gain_db": 6.9,
+      "q": 1.21
+    },
+    {
+      "hz": 2017.0,
+      "gain_db": -3.0,
+      "q": 2.86
+    },
+    {
+      "hz": 4172.0,
+      "gain_db": -4.7,
+      "q": 4.17
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -9.9,
+      "q": 0.7
+    },
+    {
+      "hz": 757.0,
+      "gain_db": 1.4,
+      "q": 1.28
+    },
+    {
+      "hz": 8586.0,
+      "gain_db": 3.9,
+      "q": 2.48
+    },
+    {
+      "hz": 283.0,
+      "gain_db": -0.7,
+      "q": 1.89
+    },
+    {
+      "hz": 1395.0,
+      "gain_db": -0.8,
+      "q": 2.13
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

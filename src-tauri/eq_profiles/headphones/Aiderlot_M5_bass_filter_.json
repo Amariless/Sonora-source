@@ -1,0 +1,57 @@
+{
+  "name": "Aiderlot M5 (bass filter)",
+  "preamp_db": -4.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 201.0,
+      "gain_db": -2.4,
+      "q": 0.64
+    },
+    {
+      "hz": 3687.0,
+      "gain_db": 2.3,
+      "q": 0.18
+    },
+    {
+      "hz": 1854.0,
+      "gain_db": -6.4,
+      "q": 1.13
+    },
+    {
+      "hz": 2876.0,
+      "gain_db": 4.2,
+      "q": 1.91
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 5797.0,
+      "gain_db": -2.7,
+      "q": 6.0
+    },
+    {
+      "hz": 4030.0,
+      "gain_db": 1.5,
+      "q": 6.0
+    },
+    {
+      "hz": 761.0,
+      "gain_db": 0.4,
+      "q": 2.29
+    },
+    {
+      "hz": 423.0,
+      "gain_db": -0.2,
+      "q": 2.02
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

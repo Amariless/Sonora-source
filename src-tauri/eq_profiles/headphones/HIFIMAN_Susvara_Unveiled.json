@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN Susvara Unveiled",
+  "preamp_db": -4.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1799.0,
+      "gain_db": 2.6,
+      "q": 1.68
+    },
+    {
+      "hz": 156.0,
+      "gain_db": -1.4,
+      "q": 0.54
+    },
+    {
+      "hz": 4273.0,
+      "gain_db": -2.8,
+      "q": 4.36
+    },
+    {
+      "hz": 451.0,
+      "gain_db": -1.3,
+      "q": 3.56
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 8204.0,
+      "gain_db": 1.6,
+      "q": 1.6
+    },
+    {
+      "hz": 6169.0,
+      "gain_db": -2.9,
+      "q": 5.7
+    },
+    {
+      "hz": 3327.0,
+      "gain_db": 1.9,
+      "q": 6.0
+    },
+    {
+      "hz": 2941.0,
+      "gain_db": -1.6,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

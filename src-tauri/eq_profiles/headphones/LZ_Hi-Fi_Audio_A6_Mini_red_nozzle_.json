@@ -1,0 +1,57 @@
+{
+  "name": "LZ Hi-Fi Audio A6 Mini (red nozzle)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -11.4,
+      "q": 0.7
+    },
+    {
+      "hz": 6161.0,
+      "gain_db": 5.9,
+      "q": 1.81
+    },
+    {
+      "hz": 178.0,
+      "gain_db": -4.9,
+      "q": 0.76
+    },
+    {
+      "hz": 4375.0,
+      "gain_db": 4.5,
+      "q": 3.79
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 5.7,
+      "q": 0.64
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 2132.0,
+      "gain_db": 1.6,
+      "q": 2.68
+    },
+    {
+      "hz": 3008.0,
+      "gain_db": -2.1,
+      "q": 4.28
+    },
+    {
+      "hz": 753.0,
+      "gain_db": 0.6,
+      "q": 1.98
+    },
+    {
+      "hz": 358.0,
+      "gain_db": -0.3,
+      "q": 1.65
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

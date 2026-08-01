@@ -1,0 +1,57 @@
+{
+  "name": "Tansio Mirai (TSMR) X 10th Anniversary (off-off-on)",
+  "preamp_db": -2.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 449.0,
+      "gain_db": 2.3,
+      "q": 0.91
+    },
+    {
+      "hz": 1282.0,
+      "gain_db": -1.9,
+      "q": 1.85
+    },
+    {
+      "hz": 4800.0,
+      "gain_db": 1.9,
+      "q": 1.6
+    },
+    {
+      "hz": 2754.0,
+      "gain_db": -3.0,
+      "q": 2.97
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 74.0,
+      "gain_db": 1.3,
+      "q": 1.6
+    },
+    {
+      "hz": 145.0,
+      "gain_db": -0.8,
+      "q": 1.8
+    },
+    {
+      "hz": 9771.0,
+      "gain_db": -0.7,
+      "q": 2.16
+    },
+    {
+      "hz": 6403.0,
+      "gain_db": 0.9,
+      "q": 5.94
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

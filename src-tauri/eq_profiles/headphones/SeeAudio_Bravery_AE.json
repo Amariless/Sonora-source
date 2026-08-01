@@ -1,0 +1,57 @@
+{
+  "name": "SeeAudio Bravery AE",
+  "preamp_db": -3.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 614.0,
+      "gain_db": 4.4,
+      "q": 0.53
+    },
+    {
+      "hz": 82.0,
+      "gain_db": -4.1,
+      "q": 0.23
+    },
+    {
+      "hz": 1456.0,
+      "gain_db": -5.2,
+      "q": 1.17
+    },
+    {
+      "hz": 2717.0,
+      "gain_db": 1.8,
+      "q": 1.01
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 5022.0,
+      "gain_db": 2.4,
+      "q": 3.26
+    },
+    {
+      "hz": 4131.0,
+      "gain_db": -2.0,
+      "q": 6.0
+    },
+    {
+      "hz": 1081.0,
+      "gain_db": -0.2,
+      "q": 3.78
+    },
+    {
+      "hz": 788.0,
+      "gain_db": 0.2,
+      "q": 3.09
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

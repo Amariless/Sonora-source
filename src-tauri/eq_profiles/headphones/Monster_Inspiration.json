@@ -1,0 +1,57 @@
+{
+  "name": "Monster Inspiration",
+  "preamp_db": -6.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6300.0,
+      "gain_db": 7.0,
+      "q": 0.32
+    },
+    {
+      "hz": 314.0,
+      "gain_db": -8.1,
+      "q": 0.18
+    },
+    {
+      "hz": 460.0,
+      "gain_db": 12.1,
+      "q": 0.75
+    },
+    {
+      "hz": 3612.0,
+      "gain_db": -9.4,
+      "q": 1.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 8244.0,
+      "gain_db": -1.7,
+      "q": 3.98
+    },
+    {
+      "hz": 309.0,
+      "gain_db": 1.1,
+      "q": 3.4
+    },
+    {
+      "hz": 199.0,
+      "gain_db": -1.1,
+      "q": 2.39
+    },
+    {
+      "hz": 98.0,
+      "gain_db": 0.5,
+      "q": 2.1
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "ZMF Eikon (ZMF Eikon suede earpads)",
+  "preamp_db": -5.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.5,
+      "q": 0.7
+    },
+    {
+      "hz": 913.0,
+      "gain_db": -2.1,
+      "q": 0.97
+    },
+    {
+      "hz": 1711.0,
+      "gain_db": 6.5,
+      "q": 2.98
+    },
+    {
+      "hz": 5516.0,
+      "gain_db": -6.3,
+      "q": 6.0
+    },
+    {
+      "hz": 119.0,
+      "gain_db": -2.3,
+      "q": 0.29
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 9800.0,
+      "gain_db": 6.7,
+      "q": 0.63
+    },
+    {
+      "hz": 5656.0,
+      "gain_db": -5.5,
+      "q": 5.68
+    },
+    {
+      "hz": 4201.0,
+      "gain_db": -0.1,
+      "q": 4.84
+    },
+    {
+      "hz": 2998.0,
+      "gain_db": -2.9,
+      "q": 3.9
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

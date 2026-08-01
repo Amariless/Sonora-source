@@ -1,0 +1,57 @@
+{
+  "name": "NiceHCK M5 (blue filter)",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.0,
+      "q": 0.7
+    },
+    {
+      "hz": 918.0,
+      "gain_db": 7.1,
+      "q": 0.66
+    },
+    {
+      "hz": 182.0,
+      "gain_db": -3.5,
+      "q": 1.15
+    },
+    {
+      "hz": 6225.0,
+      "gain_db": 11.8,
+      "q": 1.44
+    },
+    {
+      "hz": 4230.0,
+      "gain_db": -6.2,
+      "q": 0.18
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 1.0,
+      "q": 1.7
+    },
+    {
+      "hz": 3116.0,
+      "gain_db": 1.7,
+      "q": 4.88
+    },
+    {
+      "hz": 120.0,
+      "gain_db": -0.7,
+      "q": 2.5
+    },
+    {
+      "hz": 3714.0,
+      "gain_db": -1.8,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

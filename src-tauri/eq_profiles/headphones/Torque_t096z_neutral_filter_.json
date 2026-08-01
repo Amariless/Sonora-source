@@ -1,0 +1,57 @@
+{
+  "name": "Torque t096z (neutral filter)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 202.0,
+      "gain_db": -5.9,
+      "q": 0.39
+    },
+    {
+      "hz": 3362.0,
+      "gain_db": 3.0,
+      "q": 0.18
+    },
+    {
+      "hz": 1829.0,
+      "gain_db": -6.5,
+      "q": 1.74
+    },
+    {
+      "hz": 8120.0,
+      "gain_db": 4.0,
+      "q": 1.07
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 4488.0,
+      "gain_db": -4.8,
+      "q": 5.74
+    },
+    {
+      "hz": 3256.0,
+      "gain_db": 2.4,
+      "q": 3.65
+    },
+    {
+      "hz": 8644.0,
+      "gain_db": -2.1,
+      "q": 2.63
+    },
+    {
+      "hz": 5404.0,
+      "gain_db": 2.4,
+      "q": 5.93
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

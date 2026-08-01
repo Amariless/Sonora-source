@@ -1,0 +1,57 @@
+{
+  "name": "Kinera Celest Relentless",
+  "preamp_db": -3.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 634.0,
+      "gain_db": 3.6,
+      "q": 0.81
+    },
+    {
+      "hz": 151.0,
+      "gain_db": -2.2,
+      "q": 0.82
+    },
+    {
+      "hz": 1661.0,
+      "gain_db": -2.7,
+      "q": 1.4
+    },
+    {
+      "hz": 3163.0,
+      "gain_db": 2.4,
+      "q": 2.28
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -11.6,
+      "q": 0.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.6,
+      "q": 5.58
+    },
+    {
+      "hz": 6333.0,
+      "gain_db": 3.2,
+      "q": 5.76
+    },
+    {
+      "hz": 8183.0,
+      "gain_db": -1.8,
+      "q": 5.08
+    },
+    {
+      "hz": 2800.0,
+      "gain_db": 0.6,
+      "q": 5.8
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

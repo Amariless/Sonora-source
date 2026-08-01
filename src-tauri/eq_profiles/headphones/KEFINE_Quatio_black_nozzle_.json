@@ -1,0 +1,57 @@
+{
+  "name": "KEFINE Quatio (black nozzle)",
+  "preamp_db": -4.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 177.0,
+      "gain_db": -3.0,
+      "q": 0.97
+    },
+    {
+      "hz": 3656.0,
+      "gain_db": 2.4,
+      "q": 3.36
+    },
+    {
+      "hz": 2331.0,
+      "gain_db": 2.5,
+      "q": 2.89
+    },
+    {
+      "hz": 971.0,
+      "gain_db": 1.2,
+      "q": 1.54
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6504.0,
+      "gain_db": -1.4,
+      "q": 4.57
+    },
+    {
+      "hz": 61.0,
+      "gain_db": 0.4,
+      "q": 1.93
+    },
+    {
+      "hz": 30.0,
+      "gain_db": -0.3,
+      "q": 1.75
+    },
+    {
+      "hz": 6364.0,
+      "gain_db": 0.5,
+      "q": 5.89
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

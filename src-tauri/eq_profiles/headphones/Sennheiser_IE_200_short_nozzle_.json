@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser IE 200 (short nozzle)",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 4781.0,
+      "gain_db": 4.5,
+      "q": 3.6
+    },
+    {
+      "hz": 183.0,
+      "gain_db": -2.1,
+      "q": 1.06
+    },
+    {
+      "hz": 1470.0,
+      "gain_db": -1.2,
+      "q": 3.0
+    },
+    {
+      "hz": 3278.0,
+      "gain_db": 4.1,
+      "q": 2.21
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 719.0,
+      "gain_db": 0.7,
+      "q": 1.62
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 0.4,
+      "q": 1.8
+    },
+    {
+      "hz": 393.0,
+      "gain_db": -0.4,
+      "q": 1.6
+    },
+    {
+      "hz": 4031.0,
+      "gain_db": 0.9,
+      "q": 5.97
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

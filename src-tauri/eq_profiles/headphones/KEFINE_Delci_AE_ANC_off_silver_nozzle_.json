@@ -1,0 +1,57 @@
+{
+  "name": "KEFINE Delci AE (ANC off, silver nozzle)",
+  "preamp_db": -2.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 3219.0,
+      "gain_db": 2.4,
+      "q": 0.94
+    },
+    {
+      "hz": 176.0,
+      "gain_db": -2.0,
+      "q": 1.13
+    },
+    {
+      "hz": 8824.0,
+      "gain_db": -2.8,
+      "q": 1.57
+    },
+    {
+      "hz": 700.0,
+      "gain_db": 0.9,
+      "q": 1.26
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 69.0,
+      "gain_db": 0.8,
+      "q": 1.81
+    },
+    {
+      "hz": 123.0,
+      "gain_db": -0.6,
+      "q": 2.44
+    },
+    {
+      "hz": 266.0,
+      "gain_db": -0.8,
+      "q": 4.49
+    },
+    {
+      "hz": 209.0,
+      "gain_db": 0.6,
+      "q": 4.33
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

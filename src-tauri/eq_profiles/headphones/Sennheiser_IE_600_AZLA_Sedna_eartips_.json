@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser IE 600 (AZLA Sedna eartips)",
+  "preamp_db": -4.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 3766.0,
+      "gain_db": 4.7,
+      "q": 2.55
+    },
+    {
+      "hz": 178.0,
+      "gain_db": -2.1,
+      "q": 1.4
+    },
+    {
+      "hz": 723.0,
+      "gain_db": 1.8,
+      "q": 1.79
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 2.9,
+      "q": 1.04
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1987.0,
+      "gain_db": -0.6,
+      "q": 1.53
+    },
+    {
+      "hz": 3091.0,
+      "gain_db": 1.5,
+      "q": 5.91
+    },
+    {
+      "hz": 9787.0,
+      "gain_db": -3.7,
+      "q": 1.2
+    },
+    {
+      "hz": 5683.0,
+      "gain_db": 3.0,
+      "q": 4.57
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

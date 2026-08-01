@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser HD 560S (worn earpads)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 5721.0,
+      "gain_db": 4.1,
+      "q": 1.16
+    },
+    {
+      "hz": 2304.0,
+      "gain_db": -2.4,
+      "q": 0.52
+    },
+    {
+      "hz": 9332.0,
+      "gain_db": 2.7,
+      "q": 2.57
+    },
+    {
+      "hz": 86.0,
+      "gain_db": -1.2,
+      "q": 0.65
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 3745.0,
+      "gain_db": 2.1,
+      "q": 5.95
+    },
+    {
+      "hz": 4276.0,
+      "gain_db": -2.0,
+      "q": 6.0
+    },
+    {
+      "hz": 1194.0,
+      "gain_db": -0.5,
+      "q": 2.51
+    },
+    {
+      "hz": 1657.0,
+      "gain_db": 0.6,
+      "q": 3.66
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

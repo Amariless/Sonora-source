@@ -1,0 +1,57 @@
+{
+  "name": "Acoustic Research AR-H1",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 3553.0,
+      "gain_db": 4.5,
+      "q": 1.93
+    },
+    {
+      "hz": 572.0,
+      "gain_db": -1.1,
+      "q": 1.06
+    },
+    {
+      "hz": 83.0,
+      "gain_db": -2.5,
+      "q": 0.23
+    },
+    {
+      "hz": 9167.0,
+      "gain_db": -3.5,
+      "q": 4.23
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6592.0,
+      "gain_db": 2.0,
+      "q": 5.98
+    },
+    {
+      "hz": 4783.0,
+      "gain_db": -1.9,
+      "q": 6.0
+    },
+    {
+      "hz": 2187.0,
+      "gain_db": 0.7,
+      "q": 3.71
+    },
+    {
+      "hz": 796.0,
+      "gain_db": 1.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

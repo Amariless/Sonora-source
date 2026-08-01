@@ -1,0 +1,57 @@
+{
+  "name": "Tripowin Cencibel",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 4095.0,
+      "gain_db": -8.0,
+      "q": 2.12
+    },
+    {
+      "hz": 6174.0,
+      "gain_db": 7.2,
+      "q": 1.06
+    },
+    {
+      "hz": 777.0,
+      "gain_db": 2.9,
+      "q": 1.22
+    },
+    {
+      "hz": 2537.0,
+      "gain_db": -5.2,
+      "q": 1.85
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 193.0,
+      "gain_db": -1.5,
+      "q": 1.13
+    },
+    {
+      "hz": 76.0,
+      "gain_db": 1.2,
+      "q": 1.48
+    },
+    {
+      "hz": 437.0,
+      "gain_db": 0.7,
+      "q": 1.8
+    },
+    {
+      "hz": 135.0,
+      "gain_db": -0.6,
+      "q": 2.64
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

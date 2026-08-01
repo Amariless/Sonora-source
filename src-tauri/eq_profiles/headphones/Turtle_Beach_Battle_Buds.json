@@ -1,0 +1,57 @@
+{
+  "name": "Turtle Beach Battle Buds",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 223.0,
+      "gain_db": -8.8,
+      "q": 0.47
+    },
+    {
+      "hz": 1504.0,
+      "gain_db": 6.5,
+      "q": 0.4
+    },
+    {
+      "hz": 8058.0,
+      "gain_db": 6.5,
+      "q": 0.76
+    },
+    {
+      "hz": 5076.0,
+      "gain_db": -8.6,
+      "q": 2.25
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 69.0,
+      "gain_db": 0.7,
+      "q": 1.71
+    },
+    {
+      "hz": 133.0,
+      "gain_db": -0.9,
+      "q": 2.01
+    },
+    {
+      "hz": 231.0,
+      "gain_db": 0.7,
+      "q": 2.58
+    },
+    {
+      "hz": 505.0,
+      "gain_db": -0.3,
+      "q": 2.18
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

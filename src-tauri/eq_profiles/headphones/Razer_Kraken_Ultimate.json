@@ -1,0 +1,57 @@
+{
+  "name": "Razer Kraken Ultimate",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.9,
+      "q": 0.7
+    },
+    {
+      "hz": 62.0,
+      "gain_db": -8.8,
+      "q": 0.31
+    },
+    {
+      "hz": 3489.0,
+      "gain_db": 2.2,
+      "q": 0.22
+    },
+    {
+      "hz": 613.0,
+      "gain_db": 1.5,
+      "q": 3.43
+    },
+    {
+      "hz": 29.0,
+      "gain_db": 5.2,
+      "q": 1.27
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.9,
+      "q": 0.7
+    },
+    {
+      "hz": 9518.0,
+      "gain_db": 3.5,
+      "q": 1.75
+    },
+    {
+      "hz": 1678.0,
+      "gain_db": 1.5,
+      "q": 2.13
+    },
+    {
+      "hz": 2305.0,
+      "gain_db": -1.8,
+      "q": 3.15
+    },
+    {
+      "hz": 134.0,
+      "gain_db": 0.6,
+      "q": 2.26
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

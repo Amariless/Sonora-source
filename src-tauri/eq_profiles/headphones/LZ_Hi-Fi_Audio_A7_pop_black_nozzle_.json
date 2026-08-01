@@ -1,0 +1,57 @@
+{
+  "name": "LZ Hi-Fi Audio A7 (pop, black nozzle)",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1780.0,
+      "gain_db": -5.3,
+      "q": 2.6
+    },
+    {
+      "hz": 605.0,
+      "gain_db": 2.4,
+      "q": 1.02
+    },
+    {
+      "hz": 5095.0,
+      "gain_db": 5.7,
+      "q": 3.36
+    },
+    {
+      "hz": 171.0,
+      "gain_db": -1.4,
+      "q": 1.88
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 8957.0,
+      "gain_db": -1.2,
+      "q": 2.36
+    },
+    {
+      "hz": 2971.0,
+      "gain_db": 3.2,
+      "q": 4.46
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 1.0,
+      "q": 2.33
+    },
+    {
+      "hz": 3760.0,
+      "gain_db": -1.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

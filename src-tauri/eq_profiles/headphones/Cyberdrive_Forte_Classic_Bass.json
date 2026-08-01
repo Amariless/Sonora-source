@@ -1,0 +1,57 @@
+{
+  "name": "Cyberdrive Forte Classic Bass",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 2323.0,
+      "gain_db": 6.4,
+      "q": 0.78
+    },
+    {
+      "hz": 182.0,
+      "gain_db": -6.2,
+      "q": 0.71
+    },
+    {
+      "hz": 792.0,
+      "gain_db": 2.4,
+      "q": 1.06
+    },
+    {
+      "hz": 6322.0,
+      "gain_db": -9.4,
+      "q": 2.92
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 0.5,
+      "q": 1.85
+    },
+    {
+      "hz": 121.0,
+      "gain_db": -0.5,
+      "q": 2.03
+    },
+    {
+      "hz": 182.0,
+      "gain_db": 0.3,
+      "q": 2.68
+    },
+    {
+      "hz": 3072.0,
+      "gain_db": 0.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

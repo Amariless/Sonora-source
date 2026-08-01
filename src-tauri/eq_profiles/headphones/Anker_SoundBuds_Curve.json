@@ -1,0 +1,57 @@
+{
+  "name": "Anker SoundBuds Curve",
+  "preamp_db": -3.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -7.0,
+      "q": 0.7
+    },
+    {
+      "hz": 153.0,
+      "gain_db": -5.1,
+      "q": 2.25
+    },
+    {
+      "hz": 1926.0,
+      "gain_db": 3.0,
+      "q": 2.09
+    },
+    {
+      "hz": 252.0,
+      "gain_db": 3.0,
+      "q": 2.81
+    },
+    {
+      "hz": 711.0,
+      "gain_db": 2.4,
+      "q": 1.62
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 2.1,
+      "q": 2.4
+    },
+    {
+      "hz": 5775.0,
+      "gain_db": -3.6,
+      "q": 3.18
+    },
+    {
+      "hz": 4203.0,
+      "gain_db": 1.8,
+      "q": 3.67
+    },
+    {
+      "hz": 116.0,
+      "gain_db": -1.0,
+      "q": 3.36
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Signature Acoustics Elements C12",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 110.0,
+      "gain_db": -6.9,
+      "q": 0.2
+    },
+    {
+      "hz": 1230.0,
+      "gain_db": 8.1,
+      "q": 0.63
+    },
+    {
+      "hz": 223.0,
+      "gain_db": -3.2,
+      "q": 0.37
+    },
+    {
+      "hz": 3336.0,
+      "gain_db": 4.5,
+      "q": 2.23
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 5820.0,
+      "gain_db": -5.0,
+      "q": 5.37
+    },
+    {
+      "hz": 4123.0,
+      "gain_db": 1.8,
+      "q": 4.28
+    },
+    {
+      "hz": 2427.0,
+      "gain_db": 0.9,
+      "q": 3.01
+    },
+    {
+      "hz": 3261.0,
+      "gain_db": -1.2,
+      "q": 4.94
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

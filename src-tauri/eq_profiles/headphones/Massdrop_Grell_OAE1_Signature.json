@@ -1,0 +1,57 @@
+{
+  "name": "Massdrop + Grell OAE1 Signature",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 190.0,
+      "gain_db": -4.9,
+      "q": 0.8
+    },
+    {
+      "hz": 7448.0,
+      "gain_db": 10.4,
+      "q": 0.19
+    },
+    {
+      "hz": 4593.0,
+      "gain_db": -20.0,
+      "q": 1.01
+    },
+    {
+      "hz": 5680.0,
+      "gain_db": 10.2,
+      "q": 1.9
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -11.1,
+      "q": 0.7
+    },
+    {
+      "hz": 9278.0,
+      "gain_db": 4.4,
+      "q": 1.66
+    },
+    {
+      "hz": 46.0,
+      "gain_db": -0.6,
+      "q": 2.11
+    },
+    {
+      "hz": 3014.0,
+      "gain_db": -2.8,
+      "q": 5.08
+    },
+    {
+      "hz": 3689.0,
+      "gain_db": 1.2,
+      "q": 3.13
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

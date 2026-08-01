@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic T50p (serial number 16912)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 346.0,
+      "gain_db": -7.1,
+      "q": 1.05
+    },
+    {
+      "hz": 2937.0,
+      "gain_db": 7.1,
+      "q": 1.05
+    },
+    {
+      "hz": 1245.0,
+      "gain_db": -3.2,
+      "q": 0.54
+    },
+    {
+      "hz": 5786.0,
+      "gain_db": 4.6,
+      "q": 1.46
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 68.0,
+      "gain_db": -3.1,
+      "q": 1.22
+    },
+    {
+      "hz": 160.0,
+      "gain_db": 3.0,
+      "q": 2.13
+    },
+    {
+      "hz": 222.0,
+      "gain_db": -2.2,
+      "q": 3.79
+    },
+    {
+      "hz": 29.0,
+      "gain_db": 1.8,
+      "q": 0.73
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

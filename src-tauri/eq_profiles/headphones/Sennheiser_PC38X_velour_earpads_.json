@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser PC38X (velour earpads)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 9772.0,
+      "gain_db": 3.5,
+      "q": 0.94
+    },
+    {
+      "hz": 2540.0,
+      "gain_db": -3.2,
+      "q": 1.85
+    },
+    {
+      "hz": 4379.0,
+      "gain_db": 4.1,
+      "q": 3.71
+    },
+    {
+      "hz": 1262.0,
+      "gain_db": -2.0,
+      "q": 1.67
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 79.0,
+      "gain_db": -1.1,
+      "q": 1.07
+    },
+    {
+      "hz": 39.0,
+      "gain_db": 1.2,
+      "q": 2.53
+    },
+    {
+      "hz": 196.0,
+      "gain_db": -0.9,
+      "q": 2.02
+    },
+    {
+      "hz": 24.0,
+      "gain_db": 1.0,
+      "q": 3.56
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

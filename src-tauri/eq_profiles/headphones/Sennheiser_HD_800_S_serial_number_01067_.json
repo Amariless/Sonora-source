@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser HD 800 S (serial number 01067)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.1,
+      "q": 0.7
+    },
+    {
+      "hz": 1975.0,
+      "gain_db": 4.9,
+      "q": 1.26
+    },
+    {
+      "hz": 108.0,
+      "gain_db": -3.0,
+      "q": 0.27
+    },
+    {
+      "hz": 6273.0,
+      "gain_db": -4.6,
+      "q": 4.36
+    },
+    {
+      "hz": 3632.0,
+      "gain_db": -2.4,
+      "q": 5.59
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 4720.0,
+      "gain_db": 1.5,
+      "q": 6.0
+    },
+    {
+      "hz": 49.0,
+      "gain_db": -0.4,
+      "q": 2.23
+    },
+    {
+      "hz": 28.0,
+      "gain_db": 0.5,
+      "q": 3.25
+    },
+    {
+      "hz": 247.0,
+      "gain_db": -0.3,
+      "q": 3.12
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

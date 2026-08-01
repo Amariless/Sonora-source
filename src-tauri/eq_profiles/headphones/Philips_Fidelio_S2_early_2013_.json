@@ -1,0 +1,57 @@
+{
+  "name": "Philips Fidelio S2 (early 2013)",
+  "preamp_db": -4.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 7491.0,
+      "gain_db": 4.2,
+      "q": 0.8
+    },
+    {
+      "hz": 157.0,
+      "gain_db": -2.3,
+      "q": 0.86
+    },
+    {
+      "hz": 4918.0,
+      "gain_db": -5.0,
+      "q": 3.4
+    },
+    {
+      "hz": 1533.0,
+      "gain_db": -1.2,
+      "q": 2.59
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 645.0,
+      "gain_db": 0.8,
+      "q": 2.07
+    },
+    {
+      "hz": 279.0,
+      "gain_db": -0.4,
+      "q": 2.48
+    },
+    {
+      "hz": 1159.0,
+      "gain_db": -0.5,
+      "q": 3.87
+    },
+    {
+      "hz": 835.0,
+      "gain_db": 0.4,
+      "q": 3.59
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "CMF by Nothing Buds 2 Plus (ANC on, pop)",
+  "preamp_db": -3.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 411.0,
+      "gain_db": -2.3,
+      "q": 1.39
+    },
+    {
+      "hz": 1230.0,
+      "gain_db": 2.0,
+      "q": 1.32
+    },
+    {
+      "hz": 38.0,
+      "gain_db": -1.1,
+      "q": 1.09
+    },
+    {
+      "hz": 6573.0,
+      "gain_db": 3.2,
+      "q": 5.02
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 8391.0,
+      "gain_db": 2.2,
+      "q": 3.17
+    },
+    {
+      "hz": 4943.0,
+      "gain_db": -2.5,
+      "q": 6.0
+    },
+    {
+      "hz": 113.0,
+      "gain_db": 0.7,
+      "q": 2.02
+    },
+    {
+      "hz": 63.0,
+      "gain_db": -0.4,
+      "q": 2.07
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

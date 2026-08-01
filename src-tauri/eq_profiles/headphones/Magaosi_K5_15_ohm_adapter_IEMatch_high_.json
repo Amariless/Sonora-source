@@ -1,0 +1,57 @@
+{
+  "name": "Magaosi K5 (15 ohm adapter, IEMatch, high)",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 171.0,
+      "gain_db": -4.1,
+      "q": 0.53
+    },
+    {
+      "hz": 2699.0,
+      "gain_db": 7.0,
+      "q": 1.12
+    },
+    {
+      "hz": 1848.0,
+      "gain_db": -5.5,
+      "q": 2.79
+    },
+    {
+      "hz": 4910.0,
+      "gain_db": 3.5,
+      "q": 5.58
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 8896.0,
+      "gain_db": -2.6,
+      "q": 0.91
+    },
+    {
+      "hz": 785.0,
+      "gain_db": 1.2,
+      "q": 2.18
+    },
+    {
+      "hz": 355.0,
+      "gain_db": -0.5,
+      "q": 1.38
+    },
+    {
+      "hz": 4027.0,
+      "gain_db": 2.3,
+      "q": 5.99
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

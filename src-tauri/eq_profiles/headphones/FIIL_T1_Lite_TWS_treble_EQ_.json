@@ -1,0 +1,57 @@
+{
+  "name": "FIIL T1 Lite TWS (treble EQ)",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 864.0,
+      "gain_db": 5.1,
+      "q": 0.62
+    },
+    {
+      "hz": 142.0,
+      "gain_db": -3.5,
+      "q": 0.66
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 4.3,
+      "q": 1.26
+    },
+    {
+      "hz": 2963.0,
+      "gain_db": -5.0,
+      "q": 3.34
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 6684.0,
+      "gain_db": -6.3,
+      "q": 4.0
+    },
+    {
+      "hz": 8855.0,
+      "gain_db": -2.0,
+      "q": 2.65
+    },
+    {
+      "hz": 4723.0,
+      "gain_db": 1.5,
+      "q": 2.67
+    },
+    {
+      "hz": 1936.0,
+      "gain_db": 0.9,
+      "q": 2.73
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

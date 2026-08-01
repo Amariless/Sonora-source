@@ -1,0 +1,57 @@
+{
+  "name": "QCY HT10 AilyBuds Pro+ (ANC off)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 828.0,
+      "gain_db": -3.1,
+      "q": 0.24
+    },
+    {
+      "hz": 3908.0,
+      "gain_db": 7.7,
+      "q": 1.15
+    },
+    {
+      "hz": 95.0,
+      "gain_db": -4.9,
+      "q": 0.97
+    },
+    {
+      "hz": 224.0,
+      "gain_db": 3.8,
+      "q": 1.72
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 8858.0,
+      "gain_db": -2.3,
+      "q": 4.2
+    },
+    {
+      "hz": 981.0,
+      "gain_db": 1.1,
+      "q": 3.39
+    },
+    {
+      "hz": 2035.0,
+      "gain_db": -0.5,
+      "q": 2.65
+    },
+    {
+      "hz": 649.0,
+      "gain_db": -0.7,
+      "q": 2.97
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

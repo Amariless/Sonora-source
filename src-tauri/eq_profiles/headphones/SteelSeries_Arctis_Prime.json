@@ -1,0 +1,57 @@
+{
+  "name": "SteelSeries Arctis Prime",
+  "preamp_db": -4.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 6166.0,
+      "gain_db": -8.3,
+      "q": 0.99
+    },
+    {
+      "hz": 1519.0,
+      "gain_db": 4.6,
+      "q": 1.49
+    },
+    {
+      "hz": 3608.0,
+      "gain_db": 7.2,
+      "q": 2.43
+    },
+    {
+      "hz": 233.0,
+      "gain_db": -1.7,
+      "q": 1.44
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 51.0,
+      "gain_db": 0.7,
+      "q": 2.27
+    },
+    {
+      "hz": 28.0,
+      "gain_db": -1.0,
+      "q": 3.35
+    },
+    {
+      "hz": 605.0,
+      "gain_db": -0.5,
+      "q": 3.24
+    },
+    {
+      "hz": 2798.0,
+      "gain_db": -0.5,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

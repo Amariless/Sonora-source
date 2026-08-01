@@ -1,0 +1,57 @@
+{
+  "name": "Grado iGrado White",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.1,
+      "q": 0.7
+    },
+    {
+      "hz": 974.0,
+      "gain_db": -1.4,
+      "q": 0.43
+    },
+    {
+      "hz": 5169.0,
+      "gain_db": 5.6,
+      "q": 2.71
+    },
+    {
+      "hz": 211.0,
+      "gain_db": -1.0,
+      "q": 0.83
+    },
+    {
+      "hz": 83.0,
+      "gain_db": 1.9,
+      "q": 2.12
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 2479.0,
+      "gain_db": 1.6,
+      "q": 5.66
+    },
+    {
+      "hz": 2869.0,
+      "gain_db": -2.0,
+      "q": 5.97
+    },
+    {
+      "hz": 7520.0,
+      "gain_db": 1.3,
+      "q": 6.0
+    },
+    {
+      "hz": 2457.0,
+      "gain_db": 0.5,
+      "q": 4.69
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

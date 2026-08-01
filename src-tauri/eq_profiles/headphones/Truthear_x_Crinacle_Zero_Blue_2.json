@@ -1,0 +1,57 @@
+{
+  "name": "Truthear x Crinacle Zero Blue 2",
+  "preamp_db": -1.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 232.0,
+      "gain_db": 1.9,
+      "q": 1.68
+    },
+    {
+      "hz": 2519.0,
+      "gain_db": 2.1,
+      "q": 2.13
+    },
+    {
+      "hz": 5513.0,
+      "gain_db": -1.1,
+      "q": 1.14
+    },
+    {
+      "hz": 1469.0,
+      "gain_db": -0.8,
+      "q": 1.85
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -11.0,
+      "q": 0.7
+    },
+    {
+      "hz": 8708.0,
+      "gain_db": 3.6,
+      "q": 1.88
+    },
+    {
+      "hz": 70.0,
+      "gain_db": 0.6,
+      "q": 1.79
+    },
+    {
+      "hz": 120.0,
+      "gain_db": -0.5,
+      "q": 2.4
+    },
+    {
+      "hz": 9897.0,
+      "gain_db": 1.7,
+      "q": 5.88
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

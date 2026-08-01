@@ -1,0 +1,57 @@
+{
+  "name": "Tripowin x 0diBi Vivace",
+  "preamp_db": -2.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 6046.0,
+      "gain_db": 2.8,
+      "q": 0.87
+    },
+    {
+      "hz": 158.0,
+      "gain_db": -2.5,
+      "q": 0.78
+    },
+    {
+      "hz": 9060.0,
+      "gain_db": -1.7,
+      "q": 1.92
+    },
+    {
+      "hz": 619.0,
+      "gain_db": 1.2,
+      "q": 1.65
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1566.0,
+      "gain_db": -1.2,
+      "q": 1.23
+    },
+    {
+      "hz": 3426.0,
+      "gain_db": 1.4,
+      "q": 2.72
+    },
+    {
+      "hz": 848.0,
+      "gain_db": 0.8,
+      "q": 2.64
+    },
+    {
+      "hz": 4973.0,
+      "gain_db": -0.8,
+      "q": 4.15
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

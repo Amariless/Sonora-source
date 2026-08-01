@@ -1,0 +1,57 @@
+{
+  "name": "JVC HA-FD01 (brass nozzle)",
+  "preamp_db": -5.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.6,
+      "q": 0.7
+    },
+    {
+      "hz": 6323.0,
+      "gain_db": 6.1,
+      "q": 2.49
+    },
+    {
+      "hz": 4018.0,
+      "gain_db": -5.0,
+      "q": 1.51
+    },
+    {
+      "hz": 8017.0,
+      "gain_db": 1.9,
+      "q": 1.48
+    },
+    {
+      "hz": 233.0,
+      "gain_db": -1.0,
+      "q": 1.43
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 74.0,
+      "gain_db": 0.6,
+      "q": 1.67
+    },
+    {
+      "hz": 9020.0,
+      "gain_db": 1.4,
+      "q": 3.81
+    },
+    {
+      "hz": 884.0,
+      "gain_db": 0.9,
+      "q": 4.02
+    },
+    {
+      "hz": 138.0,
+      "gain_db": -0.3,
+      "q": 2.4
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

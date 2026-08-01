@@ -1,0 +1,57 @@
+{
+  "name": "Monster Miles Davis Tribute",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.6,
+      "q": 0.7
+    },
+    {
+      "hz": 185.0,
+      "gain_db": -4.0,
+      "q": 0.92
+    },
+    {
+      "hz": 7088.0,
+      "gain_db": 5.5,
+      "q": 1.39
+    },
+    {
+      "hz": 761.0,
+      "gain_db": 2.3,
+      "q": 1.24
+    },
+    {
+      "hz": 2511.0,
+      "gain_db": -2.5,
+      "q": 3.53
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 0.8,
+      "q": 1.79
+    },
+    {
+      "hz": 3773.0,
+      "gain_db": 1.8,
+      "q": 4.01
+    },
+    {
+      "hz": 4856.0,
+      "gain_db": -1.5,
+      "q": 4.58
+    },
+    {
+      "hz": 114.0,
+      "gain_db": -0.5,
+      "q": 2.34
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

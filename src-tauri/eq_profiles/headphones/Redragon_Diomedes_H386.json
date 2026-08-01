@@ -1,0 +1,57 @@
+{
+  "name": "Redragon Diomedes H386",
+  "preamp_db": -7.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 8.8,
+      "q": 0.7
+    },
+    {
+      "hz": 102.0,
+      "gain_db": -6.8,
+      "q": 0.31
+    },
+    {
+      "hz": 4065.0,
+      "gain_db": 7.1,
+      "q": 2.41
+    },
+    {
+      "hz": 48.0,
+      "gain_db": -2.1,
+      "q": 1.54
+    },
+    {
+      "hz": 484.0,
+      "gain_db": 3.9,
+      "q": 3.2
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 749.0,
+      "gain_db": -2.6,
+      "q": 5.36
+    },
+    {
+      "hz": 1662.0,
+      "gain_db": -1.3,
+      "q": 3.38
+    },
+    {
+      "hz": 317.0,
+      "gain_db": 0.7,
+      "q": 1.91
+    },
+    {
+      "hz": 4859.0,
+      "gain_db": 1.5,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

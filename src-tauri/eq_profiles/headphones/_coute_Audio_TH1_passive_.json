@@ -1,0 +1,57 @@
+{
+  "name": "\u00e9coute Audio TH1 (passive)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 10.0,
+      "q": 0.7
+    },
+    {
+      "hz": 64.0,
+      "gain_db": -20.0,
+      "q": 0.23
+    },
+    {
+      "hz": 412.0,
+      "gain_db": 11.8,
+      "q": 0.88
+    },
+    {
+      "hz": 3249.0,
+      "gain_db": 6.4,
+      "q": 0.93
+    },
+    {
+      "hz": 6310.0,
+      "gain_db": -7.7,
+      "q": 3.95
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 751.0,
+      "gain_db": 1.2,
+      "q": 2.87
+    },
+    {
+      "hz": 154.0,
+      "gain_db": -0.8,
+      "q": 2.01
+    },
+    {
+      "hz": 106.0,
+      "gain_db": 0.8,
+      "q": 2.45
+    },
+    {
+      "hz": 590.0,
+      "gain_db": -1.1,
+      "q": 3.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

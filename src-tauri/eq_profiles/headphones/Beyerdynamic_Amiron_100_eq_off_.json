@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic Amiron 100 (eq off)",
+  "preamp_db": -4.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2125.0,
+      "gain_db": 4.1,
+      "q": 1.16
+    },
+    {
+      "hz": 451.0,
+      "gain_db": -2.0,
+      "q": 1.97
+    },
+    {
+      "hz": 6438.0,
+      "gain_db": -4.8,
+      "q": 2.84
+    },
+    {
+      "hz": 93.0,
+      "gain_db": -2.1,
+      "q": 1.46
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 204.0,
+      "gain_db": 1.6,
+      "q": 3.0
+    },
+    {
+      "hz": 833.0,
+      "gain_db": 0.7,
+      "q": 2.73
+    },
+    {
+      "hz": 304.0,
+      "gain_db": -0.9,
+      "q": 2.96
+    },
+    {
+      "hz": 4668.0,
+      "gain_db": 0.9,
+      "q": 4.92
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

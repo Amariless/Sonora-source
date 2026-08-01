@@ -1,0 +1,57 @@
+{
+  "name": "Hidizs MP143 Golden Titanium (red nozzle)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 186.0,
+      "gain_db": -4.9,
+      "q": 0.86
+    },
+    {
+      "hz": 2277.0,
+      "gain_db": 6.0,
+      "q": 0.98
+    },
+    {
+      "hz": 3566.0,
+      "gain_db": 2.9,
+      "q": 2.67
+    },
+    {
+      "hz": 1707.0,
+      "gain_db": -2.2,
+      "q": 2.31
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.6,
+      "q": 0.7
+    },
+    {
+      "hz": 746.0,
+      "gain_db": 0.8,
+      "q": 2.05
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 0.7,
+      "q": 1.68
+    },
+    {
+      "hz": 373.0,
+      "gain_db": -0.4,
+      "q": 1.81
+    },
+    {
+      "hz": 114.0,
+      "gain_db": -0.6,
+      "q": 2.4
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

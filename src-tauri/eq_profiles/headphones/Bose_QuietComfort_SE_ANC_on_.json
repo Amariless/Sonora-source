@@ -1,0 +1,57 @@
+{
+  "name": "Bose QuietComfort SE (ANC on)",
+  "preamp_db": -3.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 166.0,
+      "gain_db": -2.4,
+      "q": 1.29
+    },
+    {
+      "hz": 5845.0,
+      "gain_db": -4.4,
+      "q": 3.64
+    },
+    {
+      "hz": 1262.0,
+      "gain_db": 2.2,
+      "q": 1.68
+    },
+    {
+      "hz": 2739.0,
+      "gain_db": -3.3,
+      "q": 3.15
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 8915.0,
+      "gain_db": 5.5,
+      "q": 2.35
+    },
+    {
+      "hz": 463.0,
+      "gain_db": 0.9,
+      "q": 1.79
+    },
+    {
+      "hz": 6531.0,
+      "gain_db": -1.5,
+      "q": 4.22
+    },
+    {
+      "hz": 884.0,
+      "gain_db": -0.6,
+      "q": 2.57
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

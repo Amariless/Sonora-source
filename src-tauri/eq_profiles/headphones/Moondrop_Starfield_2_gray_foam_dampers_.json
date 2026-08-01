@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Starfield 2 (gray foam dampers)",
+  "preamp_db": -2.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 173.0,
+      "gain_db": -2.5,
+      "q": 1.07
+    },
+    {
+      "hz": 736.0,
+      "gain_db": 2.3,
+      "q": 1.12
+    },
+    {
+      "hz": 4316.0,
+      "gain_db": -3.2,
+      "q": 1.43
+    },
+    {
+      "hz": 5901.0,
+      "gain_db": 4.1,
+      "q": 1.74
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 69.0,
+      "gain_db": 0.4,
+      "q": 1.59
+    },
+    {
+      "hz": 111.0,
+      "gain_db": -0.4,
+      "q": 2.4
+    },
+    {
+      "hz": 8210.0,
+      "gain_db": 1.2,
+      "q": 5.98
+    },
+    {
+      "hz": 7069.0,
+      "gain_db": -0.6,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

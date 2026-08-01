@@ -1,0 +1,57 @@
+{
+  "name": "LZ Hi-Fi Audio A7 (monitor, silver nozzle)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 1960.0,
+      "gain_db": -6.8,
+      "q": 2.14
+    },
+    {
+      "hz": 5094.0,
+      "gain_db": 6.5,
+      "q": 2.45
+    },
+    {
+      "hz": 2904.0,
+      "gain_db": 4.1,
+      "q": 3.58
+    },
+    {
+      "hz": 187.0,
+      "gain_db": -1.4,
+      "q": 1.86
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 698.0,
+      "gain_db": 0.8,
+      "q": 1.5
+    },
+    {
+      "hz": 73.0,
+      "gain_db": 0.6,
+      "q": 1.64
+    },
+    {
+      "hz": 1224.0,
+      "gain_db": -0.5,
+      "q": 2.33
+    },
+    {
+      "hz": 3829.0,
+      "gain_db": -1.0,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

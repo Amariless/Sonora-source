@@ -1,0 +1,57 @@
+{
+  "name": "Magaosi K3 (cross filter)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.4,
+      "q": 0.7
+    },
+    {
+      "hz": 187.0,
+      "gain_db": -5.6,
+      "q": 0.48
+    },
+    {
+      "hz": 3302.0,
+      "gain_db": 6.0,
+      "q": 0.9
+    },
+    {
+      "hz": 4742.0,
+      "gain_db": 2.1,
+      "q": 3.74
+    },
+    {
+      "hz": 380.0,
+      "gain_db": -1.0,
+      "q": 1.44
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 5867.0,
+      "gain_db": -0.7,
+      "q": 2.9
+    },
+    {
+      "hz": 1311.0,
+      "gain_db": -0.8,
+      "q": 2.69
+    },
+    {
+      "hz": 909.0,
+      "gain_db": 0.5,
+      "q": 2.57
+    },
+    {
+      "hz": 9022.0,
+      "gain_db": -2.1,
+      "q": 5.79
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

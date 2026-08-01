@@ -1,0 +1,57 @@
+{
+  "name": "Kaiku Tone (passive)",
+  "preamp_db": -7.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 11.4,
+      "q": 0.7
+    },
+    {
+      "hz": 81.0,
+      "gain_db": -10.3,
+      "q": 0.34
+    },
+    {
+      "hz": 2308.0,
+      "gain_db": 4.6,
+      "q": 2.22
+    },
+    {
+      "hz": 6981.0,
+      "gain_db": 6.0,
+      "q": 1.33
+    },
+    {
+      "hz": 556.0,
+      "gain_db": 3.9,
+      "q": 3.34
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1089.0,
+      "gain_db": -2.2,
+      "q": 3.89
+    },
+    {
+      "hz": 61.0,
+      "gain_db": -1.4,
+      "q": 2.08
+    },
+    {
+      "hz": 35.0,
+      "gain_db": 1.8,
+      "q": 3.72
+    },
+    {
+      "hz": 126.0,
+      "gain_db": 1.0,
+      "q": 2.31
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

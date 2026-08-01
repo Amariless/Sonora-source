@@ -1,0 +1,57 @@
+{
+  "name": "BQEYZ Autumn (normal filter)",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 154.0,
+      "gain_db": -3.5,
+      "q": 0.51
+    },
+    {
+      "hz": 8550.0,
+      "gain_db": 4.4,
+      "q": 2.07
+    },
+    {
+      "hz": 790.0,
+      "gain_db": 2.3,
+      "q": 1.55
+    },
+    {
+      "hz": 3123.0,
+      "gain_db": 3.2,
+      "q": 3.75
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 4974.0,
+      "gain_db": -3.7,
+      "q": 5.23
+    },
+    {
+      "hz": 6267.0,
+      "gain_db": 2.4,
+      "q": 5.69
+    },
+    {
+      "hz": 1801.0,
+      "gain_db": -0.8,
+      "q": 3.54
+    },
+    {
+      "hz": 8565.0,
+      "gain_db": -1.5,
+      "q": 3.62
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

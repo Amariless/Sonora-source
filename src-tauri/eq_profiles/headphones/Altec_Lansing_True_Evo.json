@@ -1,0 +1,57 @@
+{
+  "name": "Altec Lansing True Evo",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 104.0,
+      "gain_db": -9.0,
+      "q": 0.75
+    },
+    {
+      "hz": 635.0,
+      "gain_db": 5.8,
+      "q": 0.67
+    },
+    {
+      "hz": 194.0,
+      "gain_db": -3.6,
+      "q": 0.62
+    },
+    {
+      "hz": 2077.0,
+      "gain_db": 4.1,
+      "q": 1.4
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 6532.0,
+      "gain_db": -7.6,
+      "q": 4.07
+    },
+    {
+      "hz": 4799.0,
+      "gain_db": 3.4,
+      "q": 1.78
+    },
+    {
+      "hz": 8424.0,
+      "gain_db": -0.8,
+      "q": 3.23
+    },
+    {
+      "hz": 3219.0,
+      "gain_db": -1.8,
+      "q": 4.76
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

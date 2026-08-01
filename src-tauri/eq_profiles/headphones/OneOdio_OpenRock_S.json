@@ -1,0 +1,57 @@
+{
+  "name": "OneOdio OpenRock S",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2016.0,
+      "gain_db": -5.9,
+      "q": 1.12
+    },
+    {
+      "hz": 1277.0,
+      "gain_db": 3.3,
+      "q": 1.26
+    },
+    {
+      "hz": 9634.0,
+      "gain_db": -2.5,
+      "q": 2.03
+    },
+    {
+      "hz": 129.0,
+      "gain_db": 1.8,
+      "q": 0.41
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 4656.0,
+      "gain_db": -1.1,
+      "q": 3.33
+    },
+    {
+      "hz": 157.0,
+      "gain_db": -0.8,
+      "q": 2.58
+    },
+    {
+      "hz": 230.0,
+      "gain_db": 1.0,
+      "q": 4.39
+    },
+    {
+      "hz": 92.0,
+      "gain_db": 0.7,
+      "q": 3.65
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

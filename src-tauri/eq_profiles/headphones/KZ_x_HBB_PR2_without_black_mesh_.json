@@ -1,0 +1,57 @@
+{
+  "name": "KZ x HBB PR2 (without black mesh)",
+  "preamp_db": -2.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 643.0,
+      "gain_db": 1.9,
+      "q": 1.26
+    },
+    {
+      "hz": 2442.0,
+      "gain_db": -2.7,
+      "q": 1.71
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 3.5,
+      "q": 0.93
+    },
+    {
+      "hz": 3802.0,
+      "gain_db": 2.2,
+      "q": 3.42
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -13.2,
+      "q": 0.7
+    },
+    {
+      "hz": 6252.0,
+      "gain_db": 4.6,
+      "q": 2.06
+    },
+    {
+      "hz": 194.0,
+      "gain_db": -0.5,
+      "q": 1.91
+    },
+    {
+      "hz": 5405.0,
+      "gain_db": -4.4,
+      "q": 5.95
+    },
+    {
+      "hz": 358.0,
+      "gain_db": 0.3,
+      "q": 2.11
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

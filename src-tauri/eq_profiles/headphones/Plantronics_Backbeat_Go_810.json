@@ -1,0 +1,57 @@
+{
+  "name": "Plantronics Backbeat Go 810",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.4,
+      "q": 0.7
+    },
+    {
+      "hz": 71.0,
+      "gain_db": -3.0,
+      "q": 0.58
+    },
+    {
+      "hz": 9125.0,
+      "gain_db": -3.3,
+      "q": 2.79
+    },
+    {
+      "hz": 30.0,
+      "gain_db": 4.3,
+      "q": 1.13
+    },
+    {
+      "hz": 412.0,
+      "gain_db": 1.8,
+      "q": 1.04
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 4701.0,
+      "gain_db": 3.5,
+      "q": 3.23
+    },
+    {
+      "hz": 6679.0,
+      "gain_db": -1.1,
+      "q": 3.83
+    },
+    {
+      "hz": 2988.0,
+      "gain_db": -0.9,
+      "q": 3.09
+    },
+    {
+      "hz": 1669.0,
+      "gain_db": 1.2,
+      "q": 5.42
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

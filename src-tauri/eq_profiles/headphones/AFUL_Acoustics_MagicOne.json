@@ -1,0 +1,57 @@
+{
+  "name": "AFUL Acoustics MagicOne",
+  "preamp_db": -2.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 172.0,
+      "gain_db": -3.7,
+      "q": 0.69
+    },
+    {
+      "hz": 924.0,
+      "gain_db": 2.0,
+      "q": 0.76
+    },
+    {
+      "hz": 3038.0,
+      "gain_db": 2.2,
+      "q": 1.89
+    },
+    {
+      "hz": 496.0,
+      "gain_db": -0.4,
+      "q": 1.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6736.0,
+      "gain_db": 1.5,
+      "q": 5.98
+    },
+    {
+      "hz": 5701.0,
+      "gain_db": -0.8,
+      "q": 6.0
+    },
+    {
+      "hz": 4710.0,
+      "gain_db": 0.6,
+      "q": 4.92
+    },
+    {
+      "hz": 2155.0,
+      "gain_db": -0.4,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

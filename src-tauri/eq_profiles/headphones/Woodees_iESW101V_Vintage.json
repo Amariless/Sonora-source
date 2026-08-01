@@ -1,0 +1,57 @@
+{
+  "name": "Woodees iESW101V Vintage",
+  "preamp_db": -4.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 230.0,
+      "gain_db": -4.3,
+      "q": 0.68
+    },
+    {
+      "hz": 9982.0,
+      "gain_db": 4.0,
+      "q": 0.51
+    },
+    {
+      "hz": 2878.0,
+      "gain_db": 1.8,
+      "q": 0.21
+    },
+    {
+      "hz": 5753.0,
+      "gain_db": -11.6,
+      "q": 5.43
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 70.0,
+      "gain_db": 0.9,
+      "q": 1.62
+    },
+    {
+      "hz": 2878.0,
+      "gain_db": -1.9,
+      "q": 3.94
+    },
+    {
+      "hz": 4081.0,
+      "gain_db": 1.4,
+      "q": 3.29
+    },
+    {
+      "hz": 128.0,
+      "gain_db": -0.6,
+      "q": 1.93
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

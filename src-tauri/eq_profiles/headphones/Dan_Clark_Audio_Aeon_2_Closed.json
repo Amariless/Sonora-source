@@ -1,0 +1,57 @@
+{
+  "name": "Dan Clark Audio Aeon 2 Closed",
+  "preamp_db": -4.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 110.0,
+      "gain_db": -4.0,
+      "q": 2.07
+    },
+    {
+      "hz": 1066.0,
+      "gain_db": -2.4,
+      "q": 1.44
+    },
+    {
+      "hz": 3654.0,
+      "gain_db": 4.3,
+      "q": 4.48
+    },
+    {
+      "hz": 1840.0,
+      "gain_db": 3.0,
+      "q": 3.27
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 9858.0,
+      "gain_db": -2.8,
+      "q": 3.21
+    },
+    {
+      "hz": 228.0,
+      "gain_db": 1.2,
+      "q": 2.17
+    },
+    {
+      "hz": 452.0,
+      "gain_db": -1.2,
+      "q": 2.37
+    },
+    {
+      "hz": 2590.0,
+      "gain_db": -0.8,
+      "q": 4.08
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

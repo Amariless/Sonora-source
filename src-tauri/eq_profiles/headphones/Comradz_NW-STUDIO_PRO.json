@@ -1,0 +1,57 @@
+{
+  "name": "Comradz NW-STUDIO PRO",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1441.0,
+      "gain_db": -11.5,
+      "q": 2.97
+    },
+    {
+      "hz": 853.0,
+      "gain_db": 7.7,
+      "q": 1.83
+    },
+    {
+      "hz": 1811.0,
+      "gain_db": -5.5,
+      "q": 3.89
+    },
+    {
+      "hz": 9360.0,
+      "gain_db": 5.7,
+      "q": 2.36
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.2,
+      "q": 0.7
+    },
+    {
+      "hz": 89.0,
+      "gain_db": -1.7,
+      "q": 1.6
+    },
+    {
+      "hz": 3643.0,
+      "gain_db": 2.3,
+      "q": 2.65
+    },
+    {
+      "hz": 5135.0,
+      "gain_db": -2.4,
+      "q": 3.9
+    },
+    {
+      "hz": 9111.0,
+      "gain_db": -2.3,
+      "q": 2.93
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

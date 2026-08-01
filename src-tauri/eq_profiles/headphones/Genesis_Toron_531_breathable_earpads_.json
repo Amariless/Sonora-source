@@ -1,0 +1,57 @@
+{
+  "name": "Genesis Toron 531 (breathable earpads)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.2,
+      "q": 0.7
+    },
+    {
+      "hz": 184.0,
+      "gain_db": 6.6,
+      "q": 1.33
+    },
+    {
+      "hz": 346.0,
+      "gain_db": -4.7,
+      "q": 1.67
+    },
+    {
+      "hz": 68.0,
+      "gain_db": -6.4,
+      "q": 0.98
+    },
+    {
+      "hz": 1195.0,
+      "gain_db": -1.9,
+      "q": 0.76
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 4965.0,
+      "gain_db": 3.6,
+      "q": 5.27
+    },
+    {
+      "hz": 2619.0,
+      "gain_db": -2.1,
+      "q": 3.8
+    },
+    {
+      "hz": 3785.0,
+      "gain_db": 3.1,
+      "q": 6.0
+    },
+    {
+      "hz": 5768.0,
+      "gain_db": -1.8,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "AKG N60 NC (wired, passive)",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 8262.0,
+      "gain_db": 6.7,
+      "q": 0.99
+    },
+    {
+      "hz": 168.0,
+      "gain_db": -3.7,
+      "q": 0.78
+    },
+    {
+      "hz": 3418.0,
+      "gain_db": -5.9,
+      "q": 2.78
+    },
+    {
+      "hz": 38.0,
+      "gain_db": 0.8,
+      "q": 1.11
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 1824.0,
+      "gain_db": 0.8,
+      "q": 2.39
+    },
+    {
+      "hz": 5529.0,
+      "gain_db": -2.4,
+      "q": 6.0
+    },
+    {
+      "hz": 6401.0,
+      "gain_db": 1.7,
+      "q": 6.0
+    },
+    {
+      "hz": 740.0,
+      "gain_db": 0.3,
+      "q": 2.48
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

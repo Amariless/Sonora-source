@@ -1,0 +1,57 @@
+{
+  "name": "Grado RS1e (flat earpads)",
+  "preamp_db": -6.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.3,
+      "q": 0.7
+    },
+    {
+      "hz": 6613.0,
+      "gain_db": 6.4,
+      "q": 0.33
+    },
+    {
+      "hz": 117.0,
+      "gain_db": -6.5,
+      "q": 0.75
+    },
+    {
+      "hz": 1980.0,
+      "gain_db": -8.5,
+      "q": 3.54
+    },
+    {
+      "hz": 1090.0,
+      "gain_db": -3.3,
+      "q": 1.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 56.0,
+      "gain_db": 2.2,
+      "q": 3.66
+    },
+    {
+      "hz": 85.0,
+      "gain_db": -1.7,
+      "q": 2.52
+    },
+    {
+      "hz": 136.0,
+      "gain_db": 1.0,
+      "q": 2.21
+    },
+    {
+      "hz": 299.0,
+      "gain_db": -0.9,
+      "q": 2.77
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser IE 800 (sample B)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.1,
+      "q": 0.7
+    },
+    {
+      "hz": 160.0,
+      "gain_db": -4.9,
+      "q": 0.33
+    },
+    {
+      "hz": 2707.0,
+      "gain_db": 6.4,
+      "q": 1.38
+    },
+    {
+      "hz": 1329.0,
+      "gain_db": -1.9,
+      "q": 1.62
+    },
+    {
+      "hz": 4399.0,
+      "gain_db": 4.5,
+      "q": 3.02
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.5,
+      "q": 0.7
+    },
+    {
+      "hz": 613.0,
+      "gain_db": 0.3,
+      "q": 6.0
+    },
+    {
+      "hz": 35.0,
+      "gain_db": 0.6,
+      "q": 4.16
+    },
+    {
+      "hz": 60.0,
+      "gain_db": -0.2,
+      "q": 1.64
+    },
+    {
+      "hz": 6772.0,
+      "gain_db": 2.2,
+      "q": 5.42
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

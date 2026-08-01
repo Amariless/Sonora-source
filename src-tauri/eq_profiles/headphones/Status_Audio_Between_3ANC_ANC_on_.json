@@ -1,0 +1,57 @@
+{
+  "name": "Status Audio Between 3ANC (ANC on)",
+  "preamp_db": -2.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.4,
+      "q": 0.7
+    },
+    {
+      "hz": 288.0,
+      "gain_db": 2.8,
+      "q": 0.54
+    },
+    {
+      "hz": 119.0,
+      "gain_db": -2.5,
+      "q": 0.64
+    },
+    {
+      "hz": 7325.0,
+      "gain_db": -6.8,
+      "q": 0.38
+    },
+    {
+      "hz": 5573.0,
+      "gain_db": 9.1,
+      "q": 1.07
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 4494.0,
+      "gain_db": 1.2,
+      "q": 5.51
+    },
+    {
+      "hz": 5086.0,
+      "gain_db": -1.9,
+      "q": 6.0
+    },
+    {
+      "hz": 3310.0,
+      "gain_db": -1.1,
+      "q": 4.92
+    },
+    {
+      "hz": 4076.0,
+      "gain_db": 0.7,
+      "q": 3.72
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

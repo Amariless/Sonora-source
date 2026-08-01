@@ -1,0 +1,57 @@
+{
+  "name": "BGVP P05 (red filter, standard nozzle)",
+  "preamp_db": -4.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 124.0,
+      "gain_db": -2.5,
+      "q": 0.36
+    },
+    {
+      "hz": 6685.0,
+      "gain_db": 2.4,
+      "q": 2.13
+    },
+    {
+      "hz": 820.0,
+      "gain_db": 1.5,
+      "q": 1.45
+    },
+    {
+      "hz": 8919.0,
+      "gain_db": 1.9,
+      "q": 3.22
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 2168.0,
+      "gain_db": 2.0,
+      "q": 4.88
+    },
+    {
+      "hz": 1622.0,
+      "gain_db": -1.2,
+      "q": 3.98
+    },
+    {
+      "hz": 3063.0,
+      "gain_db": 1.3,
+      "q": 6.0
+    },
+    {
+      "hz": 2700.0,
+      "gain_db": -1.3,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

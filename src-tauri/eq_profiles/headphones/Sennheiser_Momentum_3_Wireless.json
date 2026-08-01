@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser Momentum 3 Wireless",
+  "preamp_db": -4.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 2484.0,
+      "gain_db": -4.2,
+      "q": 1.66
+    },
+    {
+      "hz": 4083.0,
+      "gain_db": 4.5,
+      "q": 4.29
+    },
+    {
+      "hz": 5930.0,
+      "gain_db": 4.4,
+      "q": 3.97
+    },
+    {
+      "hz": 118.0,
+      "gain_db": -2.4,
+      "q": 2.3
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 311.0,
+      "gain_db": 1.1,
+      "q": 1.13
+    },
+    {
+      "hz": 1142.0,
+      "gain_db": 2.1,
+      "q": 2.14
+    },
+    {
+      "hz": 41.0,
+      "gain_db": -1.0,
+      "q": 2.24
+    },
+    {
+      "hz": 1677.0,
+      "gain_db": -1.7,
+      "q": 3.27
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

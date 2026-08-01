@@ -1,0 +1,57 @@
+{
+  "name": "NiceHCK F1 (black filter)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 173.0,
+      "gain_db": -4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 3054.0,
+      "gain_db": 6.4,
+      "q": 1.37
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 1.0,
+      "q": 1.18
+    },
+    {
+      "hz": 6008.0,
+      "gain_db": 2.1,
+      "q": 4.84
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 833.0,
+      "gain_db": 0.8,
+      "q": 2.0
+    },
+    {
+      "hz": 1295.0,
+      "gain_db": -0.9,
+      "q": 2.79
+    },
+    {
+      "hz": 8076.0,
+      "gain_db": -0.8,
+      "q": 5.53
+    },
+    {
+      "hz": 2213.0,
+      "gain_db": 0.3,
+      "q": 3.07
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

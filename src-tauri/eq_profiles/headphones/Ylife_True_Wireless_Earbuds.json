@@ -1,0 +1,57 @@
+{
+  "name": "Ylife True Wireless Earbuds",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 703.0,
+      "gain_db": 4.5,
+      "q": 1.45
+    },
+    {
+      "hz": 4478.0,
+      "gain_db": 6.7,
+      "q": 2.9
+    },
+    {
+      "hz": 182.0,
+      "gain_db": -2.6,
+      "q": 1.72
+    },
+    {
+      "hz": 2520.0,
+      "gain_db": -3.2,
+      "q": 1.96
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 7383.0,
+      "gain_db": -4.4,
+      "q": 2.57
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 1.6,
+      "q": 2.9
+    },
+    {
+      "hz": 5656.0,
+      "gain_db": 3.9,
+      "q": 4.17
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.2,
+      "q": 5.58
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

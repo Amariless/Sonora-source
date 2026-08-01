@@ -1,0 +1,57 @@
+{
+  "name": "Bose QuietComfort II (90dB)",
+  "preamp_db": -2.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 2666.0,
+      "gain_db": -5.0,
+      "q": 0.88
+    },
+    {
+      "hz": 1261.0,
+      "gain_db": 3.7,
+      "q": 1.51
+    },
+    {
+      "hz": 72.0,
+      "gain_db": 4.1,
+      "q": 0.55
+    },
+    {
+      "hz": 6107.0,
+      "gain_db": 3.2,
+      "q": 1.56
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 259.0,
+      "gain_db": 1.0,
+      "q": 1.31
+    },
+    {
+      "hz": 187.0,
+      "gain_db": -1.5,
+      "q": 3.11
+    },
+    {
+      "hz": 639.0,
+      "gain_db": -1.2,
+      "q": 3.07
+    },
+    {
+      "hz": 434.0,
+      "gain_db": 0.7,
+      "q": 2.85
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

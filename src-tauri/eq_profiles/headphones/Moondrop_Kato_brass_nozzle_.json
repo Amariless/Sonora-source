@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Kato (brass nozzle)",
+  "preamp_db": -1.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 170.0,
+      "gain_db": -2.3,
+      "q": 0.82
+    },
+    {
+      "hz": 754.0,
+      "gain_db": 2.0,
+      "q": 0.96
+    },
+    {
+      "hz": 5118.0,
+      "gain_db": 1.5,
+      "q": 1.21
+    },
+    {
+      "hz": 1382.0,
+      "gain_db": -1.1,
+      "q": 1.99
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 8663.0,
+      "gain_db": 1.4,
+      "q": 1.72
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 0.2,
+      "q": 1.76
+    },
+    {
+      "hz": 102.0,
+      "gain_db": -0.3,
+      "q": 2.58
+    },
+    {
+      "hz": 7173.0,
+      "gain_db": -0.5,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

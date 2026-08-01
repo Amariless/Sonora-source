@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Liberty 2 Pro",
+  "preamp_db": -4.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 575.0,
+      "gain_db": 5.2,
+      "q": 0.46
+    },
+    {
+      "hz": 144.0,
+      "gain_db": -4.7,
+      "q": 1.25
+    },
+    {
+      "hz": 8507.0,
+      "gain_db": -4.2,
+      "q": 0.18
+    },
+    {
+      "hz": 3449.0,
+      "gain_db": 5.1,
+      "q": 3.62
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.4,
+      "q": 0.7
+    },
+    {
+      "hz": 5667.0,
+      "gain_db": 3.9,
+      "q": 4.59
+    },
+    {
+      "hz": 2270.0,
+      "gain_db": -1.7,
+      "q": 2.82
+    },
+    {
+      "hz": 1448.0,
+      "gain_db": 1.1,
+      "q": 3.13
+    },
+    {
+      "hz": 9234.0,
+      "gain_db": 1.6,
+      "q": 2.38
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

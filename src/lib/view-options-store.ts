@@ -1,0 +1,104 @@
+import type { TrackRow } from "./invoke";
+import { type VisibleColumns, getRating } from "../components/track-table";
+
+// Punto 3/4 (ronda H): antes la visibilidad de columnas era un único ajuste
+// GLOBAL en Configuración → Biblioteca, compartido por biblioteca, "ver
+// por" y cada playlist. Ahora cada vista (identificada por su propio
+// `viewKey`, ej. "library", "playlist:abc123", "smart:forgotten") puede
+// tener sus propias columnas Y sus propios filtros de valores, guardados
+// aparte — si nunca se tocó esa vista puntual, cae al valor global/por
+// defecto como antes.
+export interface ViewFilters {
+  minRating: number; // 0 = sin filtro
+  genre: string | null; // null = todos los géneros
+  yearFrom: number | null;
+  yearTo: number | null;
+}
+
+const DEFAULT_FILTERS: ViewFilters = { minRating: 0, genre: null, yearFrom: null, yearTo: null };
+
+function columnsKey(viewKey: string): string {
+  return `sonora:viewColumns:${viewKey}`;
+}
+function filtersKey(viewKey: string): string {
+  return `sonora:viewFilters:${viewKey}`;
+}
+
+export function getViewColumns(viewKey: string, fallback: VisibleColumns): VisibleColumns {
+  try {
+    const raw = localStorage.getItem(columnsKey(viewKey));
+    if (!raw) return { ...fallback };
+    return { ...fallback, ...JSON.parse(raw) };
+  } catch {
+    return { ...fallback };
+  }
+}
+
+export function saveViewColumns(viewKey: string, cols: VisibleColumns): void {
+  localStorage.setItem(columnsKey(viewKey), JSON.stringify(cols));
+}
+
+export function hasViewColumnsOverride(viewKey: string): boolean {
+  return localStorage.getItem(columnsKey(viewKey)) !== null;
+}
+
+export function clearViewColumnsOverride(viewKey: string): void {
+  localStorage.removeItem(columnsKey(viewKey));
+}
+
+function orderKey(viewKey: string): string {
+  return `sonora:viewColumnOrder:${viewKey}`;
+}
+
+// Punto 2 (ronda H, continuación): mismo criterio que las columnas
+// visibles de arriba — el orden de columnas también pasa a ser por vista,
+// arrastrando desde el propio menú "⋮" en vez de un único ajuste global.
+export function getViewColumnOrder(viewKey: string, fallback: (keyof VisibleColumns)[]): (keyof VisibleColumns)[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(orderKey(viewKey)) ?? "null");
+    if (!Array.isArray(raw) || raw.length !== fallback.length || !fallback.every((k) => raw.includes(k))) {
+      return [...fallback];
+    }
+    return raw;
+  } catch {
+    return [...fallback];
+  }
+}
+
+export function saveViewColumnOrder(viewKey: string, order: (keyof VisibleColumns)[]): void {
+  localStorage.setItem(orderKey(viewKey), JSON.stringify(order));
+}
+
+export function hasViewColumnOrderOverride(viewKey: string): boolean {
+  return localStorage.getItem(orderKey(viewKey)) !== null;
+}
+
+export function clearViewColumnOrderOverride(viewKey: string): void {
+  localStorage.removeItem(orderKey(viewKey));
+}
+
+export function getViewFilters(viewKey: string): ViewFilters {
+  try {
+    const raw = localStorage.getItem(filtersKey(viewKey));
+    if (!raw) return { ...DEFAULT_FILTERS };
+    return { ...DEFAULT_FILTERS, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_FILTERS };
+  }
+}
+
+export function saveViewFilters(viewKey: string, filters: ViewFilters): void {
+  localStorage.setItem(filtersKey(viewKey), JSON.stringify(filters));
+}
+
+export function hasActiveFilters(filters: ViewFilters): boolean {
+  return filters.minRating > 0 || filters.genre !== null || filters.yearFrom !== null || filters.yearTo !== null;
+}
+
+export function matchesViewFilters(t: TrackRow, filters: ViewFilters): boolean {
+  if (filters.minRating > 0 && getRating(t) < filters.minRating) return false;
+  if (filters.genre !== null && !(t.genre ?? "").toLowerCase().includes(filters.genre.toLowerCase())) return false;
+  if (filters.yearFrom !== null && (!t.year || t.year < filters.yearFrom)) return false;
+  if (filters.yearTo !== null && (!t.year || t.year > filters.yearTo)) return false;
+  return true;
+}

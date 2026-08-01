@@ -1,0 +1,57 @@
+{
+  "name": "Truthear x Crinacle Zero Blue 2 (ohm adapter)",
+  "preamp_db": -3.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -7.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2566.0,
+      "gain_db": 2.9,
+      "q": 1.45
+    },
+    {
+      "hz": 134.0,
+      "gain_db": -2.1,
+      "q": 1.8
+    },
+    {
+      "hz": 832.0,
+      "gain_db": 0.8,
+      "q": 2.13
+    },
+    {
+      "hz": 8173.0,
+      "gain_db": 1.5,
+      "q": 4.01
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -10.3,
+      "q": 0.7
+    },
+    {
+      "hz": 9962.0,
+      "gain_db": 4.8,
+      "q": 1.51
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 0.5,
+      "q": 2.0
+    },
+    {
+      "hz": 409.0,
+      "gain_db": -0.3,
+      "q": 2.08
+    },
+    {
+      "hz": 97.0,
+      "gain_db": -0.4,
+      "q": 3.37
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

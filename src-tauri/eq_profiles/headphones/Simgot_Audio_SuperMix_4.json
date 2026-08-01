@@ -1,0 +1,57 @@
+{
+  "name": "Simgot Audio SuperMix 4",
+  "preamp_db": -2.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 757.0,
+      "gain_db": 1.1,
+      "q": 1.32
+    },
+    {
+      "hz": 1390.0,
+      "gain_db": -1.4,
+      "q": 1.37
+    },
+    {
+      "hz": 6186.0,
+      "gain_db": 2.6,
+      "q": 3.13
+    },
+    {
+      "hz": 61.0,
+      "gain_db": 2.4,
+      "q": 1.22
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.5,
+      "q": 0.7
+    },
+    {
+      "hz": 8700.0,
+      "gain_db": 3.0,
+      "q": 2.45
+    },
+    {
+      "hz": 169.0,
+      "gain_db": -0.7,
+      "q": 1.93
+    },
+    {
+      "hz": 3717.0,
+      "gain_db": 1.2,
+      "q": 4.01
+    },
+    {
+      "hz": 2696.0,
+      "gain_db": -0.8,
+      "q": 3.65
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

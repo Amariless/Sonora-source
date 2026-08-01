@@ -1,0 +1,57 @@
+{
+  "name": "Motorola Moto Buds Plus",
+  "preamp_db": -2.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 919.0,
+      "gain_db": 3.4,
+      "q": 0.99
+    },
+    {
+      "hz": 522.0,
+      "gain_db": -2.7,
+      "q": 1.15
+    },
+    {
+      "hz": 8325.0,
+      "gain_db": 2.7,
+      "q": 0.77
+    },
+    {
+      "hz": 4720.0,
+      "gain_db": -3.2,
+      "q": 2.05
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 86.0,
+      "gain_db": 2.1,
+      "q": 2.0
+    },
+    {
+      "hz": 155.0,
+      "gain_db": -2.2,
+      "q": 1.95
+    },
+    {
+      "hz": 9385.0,
+      "gain_db": 1.9,
+      "q": 2.15
+    },
+    {
+      "hz": 252.0,
+      "gain_db": 1.1,
+      "q": 3.08
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

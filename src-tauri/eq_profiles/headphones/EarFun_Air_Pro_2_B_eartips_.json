@@ -1,0 +1,57 @@
+{
+  "name": "EarFun Air Pro 2 (B eartips)",
+  "preamp_db": -1.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.6,
+      "q": 0.7
+    },
+    {
+      "hz": 1871.0,
+      "gain_db": 1.0,
+      "q": 0.58
+    },
+    {
+      "hz": 3318.0,
+      "gain_db": -1.0,
+      "q": 3.39
+    },
+    {
+      "hz": 5648.0,
+      "gain_db": 1.4,
+      "q": 3.51
+    },
+    {
+      "hz": 6931.0,
+      "gain_db": -2.9,
+      "q": 5.98
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 68.0,
+      "gain_db": 0.8,
+      "q": 1.81
+    },
+    {
+      "hz": 221.0,
+      "gain_db": 0.8,
+      "q": 2.83
+    },
+    {
+      "hz": 621.0,
+      "gain_db": -0.3,
+      "q": 2.57
+    },
+    {
+      "hz": 110.0,
+      "gain_db": -0.3,
+      "q": 2.78
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Noble Audio Kublai Khan",
+  "preamp_db": -5.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 4351.0,
+      "gain_db": 6.2,
+      "q": 1.37
+    },
+    {
+      "hz": 2898.0,
+      "gain_db": -7.3,
+      "q": 0.26
+    },
+    {
+      "hz": 2905.0,
+      "gain_db": 8.5,
+      "q": 0.64
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 2.6,
+      "q": 1.05
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.4,
+      "q": 0.7
+    },
+    {
+      "hz": 8781.0,
+      "gain_db": 2.2,
+      "q": 1.76
+    },
+    {
+      "hz": 169.0,
+      "gain_db": -0.4,
+      "q": 1.95
+    },
+    {
+      "hz": 1205.0,
+      "gain_db": -0.5,
+      "q": 2.92
+    },
+    {
+      "hz": 1934.0,
+      "gain_db": 0.4,
+      "q": 3.27
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

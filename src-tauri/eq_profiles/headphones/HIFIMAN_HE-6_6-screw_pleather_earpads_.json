@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN HE-6 (6-screw, pleather earpads)",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 904.0,
+      "gain_db": -2.6,
+      "q": 1.81
+    },
+    {
+      "hz": 1822.0,
+      "gain_db": 3.4,
+      "q": 2.96
+    },
+    {
+      "hz": 96.0,
+      "gain_db": -1.5,
+      "q": 0.38
+    },
+    {
+      "hz": 4357.0,
+      "gain_db": 2.6,
+      "q": 5.71
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 2930.0,
+      "gain_db": -2.0,
+      "q": 5.0
+    },
+    {
+      "hz": 2180.0,
+      "gain_db": 0.9,
+      "q": 6.0
+    },
+    {
+      "hz": 7101.0,
+      "gain_db": 1.2,
+      "q": 6.0
+    },
+    {
+      "hz": 331.0,
+      "gain_db": 0.2,
+      "q": 2.55
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

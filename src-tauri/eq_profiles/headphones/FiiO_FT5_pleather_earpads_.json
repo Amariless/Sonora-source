@@ -1,0 +1,57 @@
+{
+  "name": "FiiO FT5 (pleather earpads)",
+  "preamp_db": -5.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 1290.0,
+      "gain_db": 5.9,
+      "q": 0.73
+    },
+    {
+      "hz": 324.0,
+      "gain_db": -5.4,
+      "q": 0.55
+    },
+    {
+      "hz": 74.0,
+      "gain_db": -1.7,
+      "q": 1.2
+    },
+    {
+      "hz": 6205.0,
+      "gain_db": -5.7,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.8,
+      "q": 0.7
+    },
+    {
+      "hz": 4533.0,
+      "gain_db": 2.6,
+      "q": 3.06
+    },
+    {
+      "hz": 3041.0,
+      "gain_db": -2.0,
+      "q": 2.76
+    },
+    {
+      "hz": 2021.0,
+      "gain_db": 1.0,
+      "q": 3.25
+    },
+    {
+      "hz": 611.0,
+      "gain_db": -0.8,
+      "q": 4.12
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

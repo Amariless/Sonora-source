@@ -1,0 +1,57 @@
+{
+  "name": "Ultrasone Edition 8 Palladium",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 156.0,
+      "gain_db": -4.1,
+      "q": 0.71
+    },
+    {
+      "hz": 2124.0,
+      "gain_db": 9.1,
+      "q": 1.52
+    },
+    {
+      "hz": 506.0,
+      "gain_db": 2.8,
+      "q": 1.67
+    },
+    {
+      "hz": 3634.0,
+      "gain_db": -5.6,
+      "q": 0.58
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 8696.0,
+      "gain_db": 2.9,
+      "q": 2.25
+    },
+    {
+      "hz": 6409.0,
+      "gain_db": -3.1,
+      "q": 5.01
+    },
+    {
+      "hz": 4987.0,
+      "gain_db": 3.5,
+      "q": 5.54
+    },
+    {
+      "hz": 4010.0,
+      "gain_db": -2.6,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

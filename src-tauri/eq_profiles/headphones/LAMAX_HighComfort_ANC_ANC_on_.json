@@ -1,0 +1,57 @@
+{
+  "name": "LAMAX HighComfort ANC (ANC on)",
+  "preamp_db": -5.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 11.2,
+      "q": 0.7
+    },
+    {
+      "hz": 66.0,
+      "gain_db": -6.9,
+      "q": 0.54
+    },
+    {
+      "hz": 675.0,
+      "gain_db": 4.0,
+      "q": 2.8
+    },
+    {
+      "hz": 38.0,
+      "gain_db": -4.7,
+      "q": 0.4
+    },
+    {
+      "hz": 2711.0,
+      "gain_db": -4.2,
+      "q": 5.45
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.6,
+      "q": 0.7
+    },
+    {
+      "hz": 4475.0,
+      "gain_db": 3.8,
+      "q": 5.13
+    },
+    {
+      "hz": 5919.0,
+      "gain_db": -4.4,
+      "q": 5.98
+    },
+    {
+      "hz": 6939.0,
+      "gain_db": 2.7,
+      "q": 5.95
+    },
+    {
+      "hz": 388.0,
+      "gain_db": 0.4,
+      "q": 1.86
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

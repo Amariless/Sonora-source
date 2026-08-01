@@ -1,0 +1,57 @@
+{
+  "name": "NS Audio NS5 MKII Extra Bass",
+  "preamp_db": -2.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 165.0,
+      "gain_db": -2.1,
+      "q": 0.71
+    },
+    {
+      "hz": 7978.0,
+      "gain_db": 2.8,
+      "q": 1.73
+    },
+    {
+      "hz": 757.0,
+      "gain_db": 1.4,
+      "q": 1.15
+    },
+    {
+      "hz": 1422.0,
+      "gain_db": -1.0,
+      "q": 1.94
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 3456.0,
+      "gain_db": 0.7,
+      "q": 2.92
+    },
+    {
+      "hz": 4747.0,
+      "gain_db": -0.5,
+      "q": 4.89
+    },
+    {
+      "hz": 9189.0,
+      "gain_db": 2.2,
+      "q": 5.75
+    },
+    {
+      "hz": 35.0,
+      "gain_db": -0.1,
+      "q": 2.54
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

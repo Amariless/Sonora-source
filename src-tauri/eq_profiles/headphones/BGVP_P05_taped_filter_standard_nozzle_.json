@@ -1,0 +1,57 @@
+{
+  "name": "BGVP P05 (taped filter, standard nozzle)",
+  "preamp_db": -3.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 146.0,
+      "gain_db": -2.3,
+      "q": 0.48
+    },
+    {
+      "hz": 9993.0,
+      "gain_db": 3.5,
+      "q": 0.97
+    },
+    {
+      "hz": 822.0,
+      "gain_db": 1.5,
+      "q": 1.62
+    },
+    {
+      "hz": 2180.0,
+      "gain_db": 1.7,
+      "q": 4.79
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1636.0,
+      "gain_db": -1.1,
+      "q": 4.36
+    },
+    {
+      "hz": 3070.0,
+      "gain_db": 1.4,
+      "q": 6.0
+    },
+    {
+      "hz": 2692.0,
+      "gain_db": -1.2,
+      "q": 6.0
+    },
+    {
+      "hz": 2077.0,
+      "gain_db": 0.5,
+      "q": 3.57
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Bose SoundSport In-Ear",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1081.0,
+      "gain_db": -2.9,
+      "q": 0.18
+    },
+    {
+      "hz": 3370.0,
+      "gain_db": 5.4,
+      "q": 1.26
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 1.4,
+      "q": 2.66
+    },
+    {
+      "hz": 900.0,
+      "gain_db": 3.0,
+      "q": 1.13
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6718.0,
+      "gain_db": -2.4,
+      "q": 6.0
+    },
+    {
+      "hz": 132.0,
+      "gain_db": -0.4,
+      "q": 1.74
+    },
+    {
+      "hz": 5817.0,
+      "gain_db": 1.0,
+      "q": 5.98
+    },
+    {
+      "hz": 2349.0,
+      "gain_db": 0.6,
+      "q": 5.95
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

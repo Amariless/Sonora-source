@@ -1,0 +1,57 @@
+{
+  "name": "Sony ULT WEAR (passive)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 135.0,
+      "gain_db": -7.4,
+      "q": 1.37
+    },
+    {
+      "hz": 1986.0,
+      "gain_db": 6.7,
+      "q": 1.38
+    },
+    {
+      "hz": 561.0,
+      "gain_db": -2.2,
+      "q": 0.36
+    },
+    {
+      "hz": 3296.0,
+      "gain_db": 4.4,
+      "q": 2.18
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 3.8,
+      "q": 3.08
+    },
+    {
+      "hz": 9209.0,
+      "gain_db": 3.1,
+      "q": 1.59
+    },
+    {
+      "hz": 5871.0,
+      "gain_db": -8.4,
+      "q": 6.0
+    },
+    {
+      "hz": 98.0,
+      "gain_db": -2.3,
+      "q": 3.54
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

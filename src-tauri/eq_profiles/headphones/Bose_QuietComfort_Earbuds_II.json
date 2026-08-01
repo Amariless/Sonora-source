@@ -1,0 +1,57 @@
+{
+  "name": "Bose QuietComfort Earbuds II",
+  "preamp_db": -4.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.6,
+      "q": 0.7
+    },
+    {
+      "hz": 4510.0,
+      "gain_db": -4.2,
+      "q": 1.69
+    },
+    {
+      "hz": 1247.0,
+      "gain_db": 3.0,
+      "q": 1.49
+    },
+    {
+      "hz": 2336.0,
+      "gain_db": -3.3,
+      "q": 2.57
+    },
+    {
+      "hz": 455.0,
+      "gain_db": 1.8,
+      "q": 1.33
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 76.0,
+      "gain_db": 1.4,
+      "q": 0.73
+    },
+    {
+      "hz": 24.0,
+      "gain_db": -2.0,
+      "q": 2.9
+    },
+    {
+      "hz": 33.0,
+      "gain_db": -0.9,
+      "q": 2.19
+    },
+    {
+      "hz": 186.0,
+      "gain_db": -1.0,
+      "q": 4.12
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

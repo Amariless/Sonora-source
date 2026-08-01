@@ -1,0 +1,57 @@
+{
+  "name": "Turtle Beach Stealth 600",
+  "preamp_db": -3.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 53.0,
+      "gain_db": -5.8,
+      "q": 0.4
+    },
+    {
+      "hz": 450.0,
+      "gain_db": 2.1,
+      "q": 0.94
+    },
+    {
+      "hz": 1180.0,
+      "gain_db": -4.2,
+      "q": 1.58
+    },
+    {
+      "hz": 2244.0,
+      "gain_db": 3.6,
+      "q": 1.08
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6526.0,
+      "gain_db": -3.1,
+      "q": 5.93
+    },
+    {
+      "hz": 8750.0,
+      "gain_db": -2.1,
+      "q": 2.16
+    },
+    {
+      "hz": 3343.0,
+      "gain_db": 1.8,
+      "q": 6.0
+    },
+    {
+      "hz": 5778.0,
+      "gain_db": 1.6,
+      "q": 5.1
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Fatfreq x HBB Deuce",
+  "preamp_db": -1.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -8.3,
+      "q": 0.7
+    },
+    {
+      "hz": 2342.0,
+      "gain_db": 1.8,
+      "q": 2.35
+    },
+    {
+      "hz": 4022.0,
+      "gain_db": -2.8,
+      "q": 2.31
+    },
+    {
+      "hz": 6017.0,
+      "gain_db": 2.1,
+      "q": 1.14
+    },
+    {
+      "hz": 835.0,
+      "gain_db": 0.9,
+      "q": 1.98
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 70.0,
+      "gain_db": 0.9,
+      "q": 1.97
+    },
+    {
+      "hz": 204.0,
+      "gain_db": 0.7,
+      "q": 2.07
+    },
+    {
+      "hz": 8595.0,
+      "gain_db": 1.1,
+      "q": 4.25
+    },
+    {
+      "hz": 127.0,
+      "gain_db": -0.4,
+      "q": 2.32
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

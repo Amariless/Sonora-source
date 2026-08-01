@@ -1,0 +1,57 @@
+{
+  "name": "ZMF Atticus (ZMF Ori leather earpads)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 160.0,
+      "gain_db": -7.5,
+      "q": 0.74
+    },
+    {
+      "hz": 3589.0,
+      "gain_db": 6.3,
+      "q": 0.23
+    },
+    {
+      "hz": 890.0,
+      "gain_db": -5.6,
+      "q": 1.04
+    },
+    {
+      "hz": 5676.0,
+      "gain_db": -12.3,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 2689.0,
+      "gain_db": -2.4,
+      "q": 4.52
+    },
+    {
+      "hz": 3753.0,
+      "gain_db": 1.0,
+      "q": 2.54
+    },
+    {
+      "hz": 1791.0,
+      "gain_db": 2.0,
+      "q": 6.0
+    },
+    {
+      "hz": 8003.0,
+      "gain_db": -2.0,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

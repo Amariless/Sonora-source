@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Liberty Air 2",
+  "preamp_db": -4.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 599.0,
+      "gain_db": 3.8,
+      "q": 0.9
+    },
+    {
+      "hz": 2050.0,
+      "gain_db": 4.3,
+      "q": 2.64
+    },
+    {
+      "hz": 9818.0,
+      "gain_db": -6.7,
+      "q": 0.98
+    },
+    {
+      "hz": 147.0,
+      "gain_db": -2.0,
+      "q": 1.85
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -9.1,
+      "q": 0.7
+    },
+    {
+      "hz": 9630.0,
+      "gain_db": 4.3,
+      "q": 3.48
+    },
+    {
+      "hz": 4027.0,
+      "gain_db": -3.2,
+      "q": 3.62
+    },
+    {
+      "hz": 5923.0,
+      "gain_db": 3.2,
+      "q": 3.05
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 0.6,
+      "q": 2.08
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

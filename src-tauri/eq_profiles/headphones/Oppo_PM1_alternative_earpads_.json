@@ -1,0 +1,57 @@
+{
+  "name": "Oppo PM1 (alternative earpads)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 222.0,
+      "gain_db": -3.1,
+      "q": 0.3
+    },
+    {
+      "hz": 6190.0,
+      "gain_db": 4.9,
+      "q": 0.96
+    },
+    {
+      "hz": 5016.0,
+      "gain_db": 2.4,
+      "q": 3.21
+    },
+    {
+      "hz": 105.0,
+      "gain_db": -0.2,
+      "q": 1.53
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 2130.0,
+      "gain_db": 1.6,
+      "q": 2.98
+    },
+    {
+      "hz": 8906.0,
+      "gain_db": -2.2,
+      "q": 2.75
+    },
+    {
+      "hz": 809.0,
+      "gain_db": -1.8,
+      "q": 3.8
+    },
+    {
+      "hz": 418.0,
+      "gain_db": 2.1,
+      "q": 4.93
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Final Audio Heaven II",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 4373.0,
+      "gain_db": 5.4,
+      "q": 1.57
+    },
+    {
+      "hz": 254.0,
+      "gain_db": -1.9,
+      "q": 0.35
+    },
+    {
+      "hz": 2795.0,
+      "gain_db": -4.1,
+      "q": 2.53
+    },
+    {
+      "hz": 5349.0,
+      "gain_db": 2.1,
+      "q": 3.81
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 1287.0,
+      "gain_db": -0.8,
+      "q": 2.41
+    },
+    {
+      "hz": 626.0,
+      "gain_db": 0.6,
+      "q": 4.25
+    },
+    {
+      "hz": 6582.0,
+      "gain_db": -0.8,
+      "q": 6.0
+    },
+    {
+      "hz": 831.0,
+      "gain_db": 0.4,
+      "q": 4.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

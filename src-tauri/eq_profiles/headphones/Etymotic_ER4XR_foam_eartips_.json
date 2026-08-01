@@ -1,0 +1,57 @@
+{
+  "name": "Etymotic ER4XR (foam eartips)",
+  "preamp_db": -5.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 146.0,
+      "gain_db": -1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 6125.0,
+      "gain_db": 5.2,
+      "q": 3.41
+    },
+    {
+      "hz": 9610.0,
+      "gain_db": -4.1,
+      "q": 3.06
+    },
+    {
+      "hz": 1565.0,
+      "gain_db": -2.0,
+      "q": 3.14
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 722.0,
+      "gain_db": 1.0,
+      "q": 1.69
+    },
+    {
+      "hz": 3157.0,
+      "gain_db": 1.6,
+      "q": 3.15
+    },
+    {
+      "hz": 2104.0,
+      "gain_db": -0.8,
+      "q": 2.93
+    },
+    {
+      "hz": 293.0,
+      "gain_db": -0.4,
+      "q": 1.72
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

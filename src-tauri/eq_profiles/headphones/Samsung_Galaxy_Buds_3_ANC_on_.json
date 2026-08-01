@@ -1,0 +1,57 @@
+{
+  "name": "Samsung Galaxy Buds 3 (ANC on)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.8,
+      "q": 0.7
+    },
+    {
+      "hz": 4884.0,
+      "gain_db": 5.8,
+      "q": 2.18
+    },
+    {
+      "hz": 841.0,
+      "gain_db": -4.5,
+      "q": 1.5
+    },
+    {
+      "hz": 85.0,
+      "gain_db": -4.9,
+      "q": 1.01
+    },
+    {
+      "hz": 3288.0,
+      "gain_db": 2.2,
+      "q": 1.51
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 376.0,
+      "gain_db": 1.0,
+      "q": 2.05
+    },
+    {
+      "hz": 207.0,
+      "gain_db": -0.5,
+      "q": 1.37
+    },
+    {
+      "hz": 610.0,
+      "gain_db": -0.9,
+      "q": 3.79
+    },
+    {
+      "hz": 320.0,
+      "gain_db": 0.3,
+      "q": 1.56
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

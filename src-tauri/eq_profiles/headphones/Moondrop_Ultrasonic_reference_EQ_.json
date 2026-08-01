@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Ultrasonic (reference EQ)",
+  "preamp_db": -5.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 786.0,
+      "gain_db": -2.4,
+      "q": 1.2
+    },
+    {
+      "hz": 3144.0,
+      "gain_db": 1.6,
+      "q": 0.34
+    },
+    {
+      "hz": 146.0,
+      "gain_db": -1.1,
+      "q": 0.57
+    },
+    {
+      "hz": 72.0,
+      "gain_db": 1.1,
+      "q": 0.93
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 9887.0,
+      "gain_db": -4.0,
+      "q": 5.21
+    },
+    {
+      "hz": 6331.0,
+      "gain_db": -1.6,
+      "q": 5.48
+    },
+    {
+      "hz": 2311.0,
+      "gain_db": 1.4,
+      "q": 4.52
+    },
+    {
+      "hz": 2957.0,
+      "gain_db": -1.0,
+      "q": 3.95
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

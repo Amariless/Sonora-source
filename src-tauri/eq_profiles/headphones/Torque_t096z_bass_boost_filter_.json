@@ -1,0 +1,57 @@
+{
+  "name": "Torque t096z (bass boost filter)",
+  "preamp_db": -6.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -7.8,
+      "q": 0.7
+    },
+    {
+      "hz": 191.0,
+      "gain_db": -5.9,
+      "q": 0.82
+    },
+    {
+      "hz": 1933.0,
+      "gain_db": -5.0,
+      "q": 2.53
+    },
+    {
+      "hz": 7865.0,
+      "gain_db": 6.4,
+      "q": 0.59
+    },
+    {
+      "hz": 733.0,
+      "gain_db": 1.6,
+      "q": 1.8
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 4225.0,
+      "gain_db": -3.8,
+      "q": 6.0
+    },
+    {
+      "hz": 3151.0,
+      "gain_db": 2.3,
+      "q": 3.8
+    },
+    {
+      "hz": 9119.0,
+      "gain_db": -1.8,
+      "q": 2.44
+    },
+    {
+      "hz": 61.0,
+      "gain_db": 0.8,
+      "q": 2.15
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

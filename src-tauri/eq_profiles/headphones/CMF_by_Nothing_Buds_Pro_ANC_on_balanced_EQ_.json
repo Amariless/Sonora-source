@@ -1,0 +1,57 @@
+{
+  "name": "CMF by Nothing Buds Pro (ANC on, balanced EQ)",
+  "preamp_db": -3.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 65.0,
+      "gain_db": -5.4,
+      "q": 0.6
+    },
+    {
+      "hz": 147.0,
+      "gain_db": 3.1,
+      "q": 0.71
+    },
+    {
+      "hz": 6416.0,
+      "gain_db": -3.8,
+      "q": 2.22
+    },
+    {
+      "hz": 4693.0,
+      "gain_db": 3.0,
+      "q": 2.45
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 764.0,
+      "gain_db": 1.4,
+      "q": 2.29
+    },
+    {
+      "hz": 1257.0,
+      "gain_db": -1.4,
+      "q": 2.3
+    },
+    {
+      "hz": 1979.0,
+      "gain_db": 0.7,
+      "q": 3.16
+    },
+    {
+      "hz": 222.0,
+      "gain_db": -0.6,
+      "q": 3.39
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

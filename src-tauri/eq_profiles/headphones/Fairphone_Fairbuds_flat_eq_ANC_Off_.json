@@ -1,0 +1,57 @@
+{
+  "name": "Fairphone Fairbuds (flat eq, ANC Off)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 273.0,
+      "gain_db": -5.2,
+      "q": 0.38
+    },
+    {
+      "hz": 8885.0,
+      "gain_db": 6.0,
+      "q": 1.65
+    },
+    {
+      "hz": 3212.0,
+      "gain_db": 5.3,
+      "q": 1.19
+    },
+    {
+      "hz": 2190.0,
+      "gain_db": 2.9,
+      "q": 1.84
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.7,
+      "q": 0.7
+    },
+    {
+      "hz": 9426.0,
+      "gain_db": -2.0,
+      "q": 5.0
+    },
+    {
+      "hz": 8681.0,
+      "gain_db": -1.2,
+      "q": 5.97
+    },
+    {
+      "hz": 5872.0,
+      "gain_db": 0.8,
+      "q": 6.0
+    },
+    {
+      "hz": 6504.0,
+      "gain_db": -1.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

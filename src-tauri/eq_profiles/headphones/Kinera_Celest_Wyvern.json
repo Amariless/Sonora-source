@@ -1,0 +1,57 @@
+{
+  "name": "Kinera Celest Wyvern",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 5731.0,
+      "gain_db": 5.7,
+      "q": 0.98
+    },
+    {
+      "hz": 1592.0,
+      "gain_db": -3.5,
+      "q": 1.06
+    },
+    {
+      "hz": 206.0,
+      "gain_db": -3.0,
+      "q": 0.91
+    },
+    {
+      "hz": 9475.0,
+      "gain_db": 3.9,
+      "q": 1.64
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 0.8,
+      "q": 1.83
+    },
+    {
+      "hz": 133.0,
+      "gain_db": -0.6,
+      "q": 2.5
+    },
+    {
+      "hz": 3911.0,
+      "gain_db": -1.1,
+      "q": 5.45
+    },
+    {
+      "hz": 3130.0,
+      "gain_db": 0.9,
+      "q": 4.63
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

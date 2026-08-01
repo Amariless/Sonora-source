@@ -1,0 +1,57 @@
+{
+  "name": "FiiO FH15 (balanced nozzle)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.0,
+      "q": 0.7
+    },
+    {
+      "hz": 9451.0,
+      "gain_db": 6.0,
+      "q": 0.18
+    },
+    {
+      "hz": 197.0,
+      "gain_db": -4.8,
+      "q": 0.51
+    },
+    {
+      "hz": 1803.0,
+      "gain_db": -3.4,
+      "q": 1.17
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 2.7,
+      "q": 0.88
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 4817.0,
+      "gain_db": -2.8,
+      "q": 6.0
+    },
+    {
+      "hz": 5460.0,
+      "gain_db": 1.6,
+      "q": 5.95
+    },
+    {
+      "hz": 2969.0,
+      "gain_db": 1.5,
+      "q": 5.26
+    },
+    {
+      "hz": 2386.0,
+      "gain_db": -1.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,367 @@
+import type { TrackRow } from "./invoke";
+
+export interface PlayerState {
+  currentTrack: TrackRow | null;
+  isPlaying: boolean;
+  positionSecs: number;
+  /// Timestamp (performance.now()) de cuándo se supo por última vez el
+  /// valor REAL de positionSecs desde el backend. Junto con positionSecs,
+  /// permite que cualquier componente (barra de reproducción, modo cine)
+  /// calcule una posición interpolada consistente entre sí — antes cada
+  /// uno interpolaba por su cuenta con relojes separados, y por eso la
+  /// letra del modo cine podía desincronizarse de la barra de progreso.
+  positionUpdatedAtMs: number;
+  volume: number; // 0..1
+  eqBypass: boolean;
+  lyricsAutoScrollEnabled: boolean;
+  shuffleEnabled: boolean;
+  /// Cómo se comporta el aleatorio cuando está prendido (punto 17):
+  /// "noRepeat" arma una cola de una sola vez y la recorre (así "anterior"
+  /// vuelve de verdad sobre lo que ya sonó); "full" tira un número al azar
+  /// en cada siguiente/anterior, sin memoria, pudiendo repetir canciones.
+  shuffleStyle: "noRepeat" | "full";
+  /// Orden aleatorio pre-armado (índices dentro de `queue`) para el modo
+  /// "noRepeat", y posición actual dentro de ese orden (puntos 13/14/15).
+  shuffleOrder: number[];
+  shufflePos: number;
+  repeatMode: "off" | "all" | "one";
+  /// Lista de pistas "activa" (la última tabla desde la que se hizo play) y
+  /// el índice actual dentro de ella — permite Siguiente/Anterior y el
+  /// auto-avance al terminar una canción (puntos 20 y 29).
+  queue: TrackRow[];
+  queueIndex: number;
+  /// Selección de una fila por clic simple (puntos 6/8) — independiente de
+  /// cuál es la pista que efectivamente suena (punto 7).
+  selectedTrackId: number | null;
+  /// De qué playlist salió la `queue` actual (null = biblioteca general o
+  /// una vista agrupada). Se usa para que "ir a la canción" desde el título
+  /// pueda saltar directo a esa playlist en vez de a la biblioteca general.
+  currentPlaylistId: string | null;
+}
+
+type Listener = (state: PlayerState) => void;
+
+const state: PlayerState = {
+  currentTrack: null,
+  isPlaying: false,
+  positionSecs: 0,
+  positionUpdatedAtMs: performance.now(),
+  volume: 0.8,
+  eqBypass: false,
+  lyricsAutoScrollEnabled: true,
+  shuffleEnabled: false,
+  shuffleStyle: "noRepeat",
+  shuffleOrder: [],
+  shufflePos: 0,
+  repeatMode: "off",
+  queue: [],
+  queueIndex: -1,
+  selectedTrackId: null,
+  currentPlaylistId: null,
+};
+
+const listeners = new Set<Listener>();
+
+export const store = {
+  get: (): Readonly<PlayerState> => state,
+  set: (patch: Partial<PlayerState>) => {
+    Object.assign(state, patch);
+    listeners.forEach((l) => l(state));
+  },
+  subscribe: (fn: Listener): (() => void) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+};
+
+/// Guarda un valor de posición que vino REALMENTE del backend (por ejemplo,
+/// de sondear `get_position_secs` o al reposicionar con seek), junto con el
+/// instante en que se supo — es la base para interpolar después.
+///
+/// `knownAtMs` es opcional y existe para el punto #22 (sincronía letra-
+/// canción): cuando este valor viene de un `await` a un comando de Tauri
+/// (IPC), el momento en que la respuesta LLEGA no es el mismo instante que
+/// el backend efectivamente leyó — hay un viaje de ida y vuelta de por
+/// medio (típicamente unos pocos ms, pero variable con la carga del
+/// sistema). Si asumimos "ahora" como el instante de la lectura, cada
+/// sondeo (cada 500ms) arranca la interpolación ya "adelantada" por esa
+/// latencia, y se corrige de golpe en el siguiente sondeo — eso es
+/// exactamente el patrón de "a veces se adelanta, a veces se atrasa" que
+/// se veía en la letra sincronizada. El llamador puede pasar el instante
+/// real (por ejemplo, el punto medio entre el pedido y la respuesta) en
+/// vez de dejar que se use `performance.now()` de acá.
+export function setKnownPosition(positionSecs: number, knownAtMs: number = performance.now()) {
+  store.set({ positionSecs, positionUpdatedAtMs: knownAtMs });
+}
+
+// Punto 2 (letra desfasada): el motor de audio escribe el audio a un
+// buffer de salida ANTES de que se escuche de verdad — la posición que
+// reporta el backend corresponde a "samples ya entregados al buffer", no a
+// "samples ya sonando", así que va sistemáticamente un poco adelantada al
+// audio real. Cuánto exactamente depende del dispositivo/driver (no hay
+// forma genérica de saberlo desde cpal), así que en vez de adivinar un
+// valor fijo, se deja como una corrección manual en Configuración —
+// negativo = la letra estaba adelantada, corregí atrasándola.
+const LYRICS_SYNC_OFFSET_KEY = "sonora:lyricsSyncOffsetMs";
+
+export function getLyricsSyncOffsetMs(): number {
+  return Number(localStorage.getItem(LYRICS_SYNC_OFFSET_KEY) ?? 0);
+}
+export function setLyricsSyncOffsetMs(ms: number) {
+  localStorage.setItem(LYRICS_SYNC_OFFSET_KEY, String(ms));
+}
+
+/// Posición interpolada al instante actual: si está reproduciendo, suma el
+/// tiempo transcurrido desde el último valor real conocido. Es lo que debe
+/// usar CUALQUIER UI que necesite la posición "en vivo" (barra de progreso,
+/// letra sincronizada del modo cine, etc.) en vez de leer `positionSecs`
+/// crudo, que solo se actualiza cada ~500ms.
+export function getInterpolatedPositionSecs(): number {
+  if (!state.isPlaying || !state.currentTrack) return state.positionSecs;
+  const elapsed = (performance.now() - state.positionUpdatedAtMs) / 1000;
+  const offsetSecs = getLyricsSyncOffsetMs() / 1000;
+  const corrected = state.positionSecs + elapsed - offsetSecs;
+  return Math.min(Math.max(0, corrected), state.currentTrack.duration_secs);
+}
+
+/// Arma un orden aleatorio de los índices de `queue` (Fisher-Yates), con la
+/// pista que está sonando ahora puesta primera — así al armar la cola
+/// aleatoria no se "pierde" lo que ya se estaba escuchando en este momento.
+function computeShuffleOrder(): number[] {
+  const indices = state.queue.map((_, i) => i);
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  if (state.queueIndex >= 0) {
+    const curPos = indices.indexOf(state.queueIndex);
+    if (curPos > 0) {
+      indices.splice(curPos, 1);
+      indices.unshift(state.queueIndex);
+    }
+  }
+  return indices;
+}
+
+/// Prende/apaga el aleatorio, armando (o limpiando) la cola real que lo
+/// respalda. Usar esto en vez de `store.set({ shuffleEnabled })` directo.
+export function setShuffleEnabled(enabled: boolean) {
+  store.set({
+    shuffleEnabled: enabled,
+    shuffleOrder: enabled && state.shuffleStyle === "noRepeat" ? computeShuffleOrder() : [],
+    shufflePos: 0,
+  });
+}
+
+/// Cambia el modo de aleatorio (punto 17). Si ya está prendido y se pasa a
+/// "noRepeat", arma la cola de una para arrancar a recorrerla ya mismo.
+export function setShuffleStyle(shuffleStyle: PlayerState["shuffleStyle"]) {
+  store.set({
+    shuffleStyle,
+    shuffleOrder: state.shuffleEnabled && shuffleStyle === "noRepeat" ? computeShuffleOrder() : [],
+    shufflePos: 0,
+  });
+}
+
+/// Arranca la reproducción de `tracks[index]`, dejando el resto de `tracks`
+/// como cola para Siguiente/Anterior/auto-avance. `playlistId` identifica de
+/// qué playlist salió esta cola (null = biblioteca general o una vista
+/// agrupada), para que "ir a la canción" pueda saltar de vuelta ahí.
+export function playFromQueue(tracks: TrackRow[], index: number, playlistId: string | null = null) {
+  state.queue = tracks;
+  state.queueIndex = index;
+  state.currentPlaylistId = playlistId;
+  state.shuffleOrder = state.shuffleEnabled && state.shuffleStyle === "noRepeat" ? computeShuffleOrder() : [];
+  state.shufflePos = 0;
+}
+
+export function insertNextInQueue(track: TrackRow) {
+  const insertAt = state.queueIndex >= 0 ? state.queueIndex + 1 : state.queue.length;
+  state.queue = [...state.queue.slice(0, insertAt), track, ...state.queue.slice(insertAt)];
+  // Punto 15: si hay una cola aleatoria armada, "reproducir a
+  // continuación" tiene que respetarla también — no solo la lista cruda —
+  // insertando la pista nueva justo después de la posición actual dentro
+  // de ESE orden, y corriendo los índices que quedaron después del punto
+  // de inserción en la lista cruda.
+  if (state.shuffleOrder.length > 0) {
+    const reindexed = state.shuffleOrder.map((idx) => (idx >= insertAt ? idx + 1 : idx));
+    reindexed.splice(state.shufflePos + 1, 0, insertAt);
+    state.shuffleOrder = reindexed;
+  }
+}
+
+export function addToEndOfQueue(track: TrackRow) {
+  const newIndex = state.queue.length;
+  state.queue = [...state.queue, track];
+  if (state.queueIndex < 0) state.queueIndex = 0;
+  // Punto 15: "añadir al final" también respeta la cola aleatoria — se
+  // suma al final de ESE orden, no solo de la lista cruda.
+  if (state.shuffleOrder.length > 0) {
+    state.shuffleOrder = [...state.shuffleOrder, newIndex];
+  }
+}
+
+/// Salta directo a una posición puntual de la cola (clic en una canción de
+/// la lista de "a continuación" del panel lateral — punto 16). Si el
+/// aleatorio "sin repetir" está armado, también reubica `shufflePos` para
+/// que siguiente/anterior sigan siendo consistentes desde ahí.
+export function jumpToQueueIndex(rawIndex: number): TrackRow | null {
+  if (rawIndex < 0 || rawIndex >= state.queue.length) return null;
+  state.queueIndex = rawIndex;
+  if (state.shuffleEnabled && state.shuffleStyle === "noRepeat") {
+    const pos = state.shuffleOrder.indexOf(rawIndex);
+    if (pos >= 0) state.shufflePos = pos;
+  }
+  return state.queue[rawIndex];
+}
+
+export interface QueueViewEntry {
+  rawIndex: number;
+  track: TrackRow;
+  isCurrent: boolean;
+  isPast: boolean;
+}
+
+/// Lista completa de la cola en el orden real de reproducción (respeta la
+/// cola aleatoria si está armada) — incluye lo que ya pasó y la canción
+/// actual, no solo lo que sigue (punto 21). Cada entrada trae el índice
+/// "crudo" dentro de `queue`, para poder saltar con `jumpToQueueIndex`.
+export function getFullQueueView(): QueueViewEntry[] {
+  if (state.queue.length === 0) return [];
+
+  if (state.shuffleEnabled && state.shuffleStyle === "full") {
+    // "100% aleatorio" no arma cola real: se muestra la lista cruda tal
+    // cual, solo marcando cuál es la actual.
+    return state.queue.map((track, i) => ({
+      rawIndex: i,
+      track,
+      isCurrent: i === state.queueIndex,
+      isPast: false,
+    }));
+  }
+
+  if (state.shuffleEnabled && state.shuffleStyle === "noRepeat" && state.shuffleOrder.length === state.queue.length) {
+    return state.shuffleOrder.map((rawIndex, pos) => ({
+      rawIndex,
+      track: state.queue[rawIndex],
+      isCurrent: pos === state.shufflePos,
+      isPast: pos < state.shufflePos,
+    }));
+  }
+
+  return state.queue.map((track, i) => ({
+    rawIndex: i,
+    track,
+    isCurrent: i === state.queueIndex,
+    isPast: i < state.queueIndex,
+  }));
+}
+
+// Punto 5 (letra instantánea): como nextQueueTrack(), pero sin efectos
+// secundarios — sirve para saber qué canción viene sin avanzar la cola de
+// verdad, y así poder ir precargando su letra mientras suena la actual.
+export function peekNextQueueTrack(): TrackRow | null {
+  if (state.queue.length === 0) return null;
+  if (state.repeatMode === "one") return state.queue[state.queueIndex] ?? null;
+  if (state.shuffleEnabled) {
+    // "100% aleatorio" no tiene una "próxima" fija hasta tirar el dado de
+    // verdad, y sin una cola de "sin repetir" ya armada tampoco hay nada
+    // determinístico que precargar todavía — no es una pérdida real, el
+    // próximo poll de esta misma función (con la cola ya armada) lo agarra.
+    if (state.shuffleStyle === "full" || state.shuffleOrder.length !== state.queue.length) return null;
+    const nextPos = state.shufflePos + 1;
+    if (nextPos >= state.shuffleOrder.length) {
+      return state.repeatMode === "all" ? state.queue[state.shuffleOrder[0]] ?? null : null;
+    }
+    return state.queue[state.shuffleOrder[nextPos]] ?? null;
+  }
+  const next = state.queueIndex + 1;
+  if (next >= state.queue.length) {
+    return state.repeatMode === "all" ? state.queue[0] ?? null : null;
+  }
+  return state.queue[next] ?? null;
+}
+
+export function nextQueueTrack(): TrackRow | null {
+  if (state.queue.length === 0) return null;
+
+  if (state.repeatMode === "one") {
+    return state.queue[state.queueIndex] ?? null;
+  }
+
+  if (state.shuffleEnabled) {
+    if (state.shuffleStyle === "full") {
+      // Punto 17, "100% aleatorio": sin cola ni memoria, cada siguiente es
+      // un tiro de dados nuevo — puede repetir canciones ya sonadas.
+      state.queueIndex = Math.floor(Math.random() * state.queue.length);
+      return state.queue[state.queueIndex];
+    }
+    // Puntos 13/14: "aleatorio sin repetir" camina por una cola pre-armada
+    // en vez de tirar un número al azar en cada click — así "anterior"
+    // (más abajo) puede volver de verdad sobre lo que ya sonó.
+    if (state.shuffleOrder.length !== state.queue.length) {
+      state.shuffleOrder = computeShuffleOrder();
+      state.shufflePos = 0;
+    }
+    const nextPos = state.shufflePos + 1;
+    if (nextPos >= state.shuffleOrder.length) {
+      if (state.repeatMode === "all") {
+        state.shuffleOrder = computeShuffleOrder();
+        state.shufflePos = 0;
+        state.queueIndex = state.shuffleOrder[0];
+        return state.queue[state.queueIndex];
+      }
+      return null;
+    }
+    state.shufflePos = nextPos;
+    state.queueIndex = state.shuffleOrder[nextPos];
+    return state.queue[state.queueIndex];
+  }
+
+  const next = state.queueIndex + 1;
+  if (next >= state.queue.length) {
+    if (state.repeatMode === "all") {
+      state.queueIndex = 0;
+      return state.queue[0];
+    }
+    return null;
+  }
+  state.queueIndex = next;
+  return state.queue[next];
+}
+
+export function prevQueueTrack(): TrackRow | null {
+  if (state.queue.length === 0) return null;
+
+  if (state.shuffleEnabled) {
+    if (state.shuffleStyle === "full") {
+      state.queueIndex = Math.floor(Math.random() * state.queue.length);
+      return state.queue[state.queueIndex];
+    }
+    if (state.shuffleOrder.length !== state.queue.length) {
+      state.shuffleOrder = computeShuffleOrder();
+      state.shufflePos = 0;
+    }
+    // Punto 14: acá está el arreglo real — antes "anterior" ignoraba la
+    // cola aleatoria y solo restaba 1 al índice de la lista cruda, así
+    // que casi siempre caía en otra canción al azar en vez de la que
+    // había sonado justo antes.
+    const prevPos = state.shufflePos - 1;
+    if (prevPos < 0) {
+      if (state.repeatMode === "all") {
+        state.shufflePos = state.shuffleOrder.length - 1;
+        state.queueIndex = state.shuffleOrder[state.shufflePos];
+        return state.queue[state.queueIndex];
+      }
+      return null;
+    }
+    state.shufflePos = prevPos;
+    state.queueIndex = state.shuffleOrder[prevPos];
+    return state.queue[state.queueIndex];
+  }
+
+  const prev = state.queueIndex - 1;
+  if (prev < 0) return state.repeatMode === "all" ? state.queue[state.queue.length - 1] : null;
+  state.queueIndex = prev;
+  return state.queue[prev];
+}

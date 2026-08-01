@@ -1,0 +1,57 @@
+{
+  "name": "Plantronics Voyager Legend",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.9,
+      "q": 0.7
+    },
+    {
+      "hz": 8908.0,
+      "gain_db": -7.2,
+      "q": 2.33
+    },
+    {
+      "hz": 157.0,
+      "gain_db": 6.2,
+      "q": 1.09
+    },
+    {
+      "hz": 3297.0,
+      "gain_db": -9.4,
+      "q": 2.86
+    },
+    {
+      "hz": 396.0,
+      "gain_db": -1.9,
+      "q": 0.44
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 5362.0,
+      "gain_db": 3.3,
+      "q": 5.79
+    },
+    {
+      "hz": 1035.0,
+      "gain_db": -1.5,
+      "q": 2.41
+    },
+    {
+      "hz": 1713.0,
+      "gain_db": 2.5,
+      "q": 2.67
+    },
+    {
+      "hz": 2400.0,
+      "gain_db": -1.5,
+      "q": 3.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Final Audio Sonorous III",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 226.0,
+      "gain_db": -5.5,
+      "q": 1.02
+    },
+    {
+      "hz": 3524.0,
+      "gain_db": 5.0,
+      "q": 1.16
+    },
+    {
+      "hz": 899.0,
+      "gain_db": -4.3,
+      "q": 2.31
+    },
+    {
+      "hz": 106.0,
+      "gain_db": 4.1,
+      "q": 1.49
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1583.0,
+      "gain_db": 1.9,
+      "q": 4.19
+    },
+    {
+      "hz": 2507.0,
+      "gain_db": -0.7,
+      "q": 2.99
+    },
+    {
+      "hz": 6763.0,
+      "gain_db": 0.9,
+      "q": 6.0
+    },
+    {
+      "hz": 1195.0,
+      "gain_db": -0.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

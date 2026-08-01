@@ -1,0 +1,1212 @@
+//! Comandos invocables desde el frontend vía `invoke("...")`. Mantenemos el
+//! estado compartido (conexión a la base de datos, handle de reproducción
+//! activa, watchers) en `AppState`, gestionado por Tauri.
+
+use crate::audio::{device_manager, device_profiles, engine, eq};
+use crate::db;
+use crate::library::{cut, waveform};
+use crate::playlist;
+use crate::themes;
+use chrono::Datelike;
+use rusqlite::OptionalExtension;
+use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use tauri::{Emitter, Manager, State};
+
+pub struct AppState {
+    pub db: Mutex<rusqlite::Connection>,
+    pub playback: Mutex<Option<engine::PlaybackHandle>>,
+    pub data_dir: PathBuf,
+    /// Punto M-2: dos crossfades disparados muy seguido (saltar de canción
+    /// dos veces rápido) hacían que sus hilos de fade pelearan por escribir
+    /// el volumen de la MISMA pista (la "nueva" del primero es la "vieja"
+    /// del segundo) al mismo tiempo. Cada llamada a crossfade_to incrementa
+    /// esto y le pasa su propio número al hilo que arranca — si al
+    /// despertar ese número ya no es el más nuevo, el hilo sabe que fue
+    /// superado y deja de tocar volúmenes ajenos.
+    pub crossfade_epoch: Arc<AtomicU64>,
+    pub screensaver_block: crate::screensaver_block::ScreensaverBlock,
+}
+
+#[derive(Serialize)]
+pub struct TrackRow {
+    pub id: i64,
+    pub path: String,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub year: Option<i32>,
+    pub genre: Option<String>,
+    pub duration_secs: f64,
+    pub sample_rate: Option<u32>,
+    pub bit_depth: Option<u32>,
+    pub bitrate_kbps: Option<u32>,
+    pub cover_cache_path: Option<String>,
+    pub play_count: i64,
+    /// Fecha de modificación del archivo (unix timestamp) — una de las dos
+    /// opciones configurables para el orden "por defecto" de la biblioteca
+    /// (punto 7): cambia si el archivo se re-edita/re-guarda.
+    pub file_mtime: i64,
+    /// Fecha en la que la canción se agregó a la biblioteca por primera vez
+    /// (unix timestamp) — a diferencia de `file_mtime`, esto NO cambia si
+    /// el archivo se re-edita después (ver `date_added_at` en schema.sql,
+    /// preservado a propósito en el UPSERT del escaneo).
+    pub date_added_at: i64,
+    /// Punto 4 (ronda C): expuesto para poder ofrecer "Artistas del álbum"
+    /// como categoría más en "ver por" (Configuración) — ya se guardaba en
+    /// la base desde el escaneo, pero nunca se seleccionaba hacia afuera.
+    pub album_artist: Option<String>,
+    /// Punto 8 (ronda D): expuesto para poder armar la auto-playlist
+    /// "Redescubrimientos" (canciones que sí se escucharon mucho, pero hace
+    /// rato que no) — ya se actualizaba en cada reproducción, solo faltaba
+    /// seleccionarlo hacia afuera.
+    pub last_played_at: Option<i64>,
+    /// Punto 5 (ronda H, continuación): rating leído del archivo mismo (ver
+    /// library/metadata.rs) — el frontend lo usa como valor de arranque
+    /// cuando todavía no hay un rating puesto a mano DENTRO de Sonora
+    /// (localStorage sigue siendo la fuente de verdad una vez que el
+    /// usuario califica algo desde la app).
+    pub embedded_rating: Option<u8>,
+}
+
+#[tauri::command]
+pub async fn scan_library(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    roots: Vec<String>,
+    force_full_reread: Option<bool>,
+    min_file_size_kb: Option<u64>,
+) -> Result<(), String> {
+    let roots: Vec<PathBuf> = roots.into_iter().map(PathBuf::from).collect();
+    let cover_cache = state.data_dir.join("cover_cache");
+    let mut conn = state.db.lock().map_err(|e| e.to_string())?;
+    let min_file_size_bytes = min_file_size_kb.unwrap_or(0) * 1024;
+
+    db::scanner::scan_library(&mut conn, &roots, &cover_cache, force_full_reread.unwrap_or(false), min_file_size_bytes, |progress| {
+        let _ = app.emit(
+            "scan-progress",
+            serde_json::json!({
+                "scanned": progress.scanned,
+                "addedOrUpdated": progress.added_or_updated,
+                "removed": progress.removed,
+                "totalCandidates": progress.total_candidates,
+            }),
+        );
+    })
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_tracks(
+    state: State<'_, AppState>,
+    search: Option<String>,
+    limit: i64,
+    offset: i64,
+    default_sort: Option<String>,
+) -> Result<Vec<TrackRow>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let like = format!("%{}%", search.unwrap_or_default());
+
+    // Punto 7: qué campo/dirección usa la biblioteca cuando no hay ningún
+    // filtro de columna activo — el frontend ya reordena la página que le
+    // llega según esto mismo, pero el ORDER BY de acá importa igual: es lo
+    // que decide CUÁLES filas entran cuando hay más que `limit`/`offset` de
+    // por medio (si no coincidiera, una biblioteca grande vería una tanda
+    // de canciones distinta a la que el orden elegido debería mostrar).
+    let order_by = match default_sort.as_deref() {
+        Some("added_asc") => "date_added_at ASC",
+        Some("added_desc") => "date_added_at DESC",
+        Some("mtime_asc") => "file_mtime ASC",
+        _ => "file_mtime DESC",
+    };
+
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT id, path, title, artist, album, year, genre, duration_secs,
+                    sample_rate, bit_depth, bitrate_kbps, cover_cache_path, play_count, file_mtime, date_added_at,
+                    album_artist, last_played_at, embedded_rating
+             FROM tracks
+             WHERE title LIKE ?1 OR artist LIKE ?1 OR album LIKE ?1
+             ORDER BY {order_by}
+             LIMIT ?2 OFFSET ?3"
+        ))
+        .map_err(|e| e.to_string())?;
+
+    let rows = stmt
+        .query_map(rusqlite::params![like, limit, offset], |row| {
+            Ok(TrackRow {
+                id: row.get(0)?,
+                path: row.get(1)?,
+                title: row.get(2)?,
+                artist: row.get(3)?,
+                album: row.get(4)?,
+                year: row.get(5)?,
+                genre: row.get(6)?,
+                duration_secs: row.get(7)?,
+                sample_rate: row.get(8)?,
+                bit_depth: row.get(9)?,
+                bitrate_kbps: row.get(10)?,
+                cover_cache_path: row.get(11)?,
+                play_count: row.get(12)?,
+                file_mtime: row.get(13)?,
+                date_added_at: row.get(14)?,
+                album_artist: row.get(15)?,
+                last_played_at: row.get(16)?,
+                embedded_rating: row.get(17)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+/// Trae una sola fila actualizada por ruta — se usa después de reescanear
+/// para refrescar la canción actual en pantalla si sus tags cambiaron
+/// mientras sonaba, sin tener que releer toda la lista.
+#[tauri::command]
+pub fn get_track_by_path(state: State<'_, AppState>, path: String) -> Result<Option<TrackRow>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, path, title, artist, album, year, genre, duration_secs,
+                    sample_rate, bit_depth, bitrate_kbps, cover_cache_path, play_count, file_mtime, date_added_at,
+                    album_artist, last_played_at, embedded_rating
+             FROM tracks
+             WHERE path = ?1",
+        )
+        .map_err(|e| e.to_string())?;
+
+    stmt.query_row(rusqlite::params![path], |row| {
+        Ok(TrackRow {
+            id: row.get(0)?,
+            path: row.get(1)?,
+            title: row.get(2)?,
+            artist: row.get(3)?,
+            album: row.get(4)?,
+            year: row.get(5)?,
+            genre: row.get(6)?,
+            duration_secs: row.get(7)?,
+            sample_rate: row.get(8)?,
+            bit_depth: row.get(9)?,
+            bitrate_kbps: row.get(10)?,
+            cover_cache_path: row.get(11)?,
+            play_count: row.get(12)?,
+            file_mtime: row.get(13)?,
+            date_added_at: row.get(14)?,
+            album_artist: row.get(15)?,
+            last_played_at: row.get(16)?,
+                embedded_rating: row.get(17)?,
+        })
+    })
+    .optional()
+    .map_err(|e| e.to_string())
+}
+
+/// Top de canciones más escuchadas — base para auto-playlists inteligentes
+/// y un futuro "Sonora Unwrapped" (punto 26).
+#[tauri::command]
+pub fn get_top_tracks(state: State<'_, AppState>, limit: i64) -> Result<Vec<TrackRow>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, path, title, artist, album, year, genre, duration_secs,
+                    sample_rate, bit_depth, bitrate_kbps, cover_cache_path, play_count, file_mtime, date_added_at,
+                    album_artist, last_played_at, embedded_rating
+             FROM tracks
+             WHERE play_count > 0
+             ORDER BY play_count DESC
+             LIMIT ?1",
+        )
+        .map_err(|e| e.to_string())?;
+
+    let rows = stmt
+        .query_map(rusqlite::params![limit], |row| {
+            Ok(TrackRow {
+                id: row.get(0)?,
+                path: row.get(1)?,
+                title: row.get(2)?,
+                artist: row.get(3)?,
+                album: row.get(4)?,
+                year: row.get(5)?,
+                genre: row.get(6)?,
+                duration_secs: row.get(7)?,
+                sample_rate: row.get(8)?,
+                bit_depth: row.get(9)?,
+                bitrate_kbps: row.get(10)?,
+                cover_cache_path: row.get(11)?,
+                play_count: row.get(12)?,
+                file_mtime: row.get(13)?,
+                date_added_at: row.get(14)?,
+                album_artist: row.get(15)?,
+                last_played_at: row.get(16)?,
+                embedded_rating: row.get(17)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+/// Auto-playlist "Redescubrimientos": canciones que de verdad gustaron
+/// (play_count alto) pero hace tiempo que no suenan — candidatas a
+/// revisitar en vez de quedar enterradas en el resto de la biblioteca.
+#[tauri::command]
+pub fn get_forgotten_favorites(state: State<'_, AppState>, limit: i64) -> Result<Vec<TrackRow>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, path, title, artist, album, year, genre, duration_secs,
+                    sample_rate, bit_depth, bitrate_kbps, cover_cache_path, play_count, file_mtime, date_added_at,
+                    album_artist, last_played_at, embedded_rating
+             FROM tracks
+             WHERE play_count >= 2 AND last_played_at IS NOT NULL
+             ORDER BY last_played_at ASC
+             LIMIT ?1",
+        )
+        .map_err(|e| e.to_string())?;
+
+    let rows = stmt
+        .query_map(rusqlite::params![limit], |row| {
+            Ok(TrackRow {
+                id: row.get(0)?,
+                path: row.get(1)?,
+                title: row.get(2)?,
+                artist: row.get(3)?,
+                album: row.get(4)?,
+                year: row.get(5)?,
+                genre: row.get(6)?,
+                duration_secs: row.get(7)?,
+                sample_rate: row.get(8)?,
+                bit_depth: row.get(9)?,
+                bitrate_kbps: row.get(10)?,
+                cover_cache_path: row.get(11)?,
+                play_count: row.get(12)?,
+                file_mtime: row.get(13)?,
+                date_added_at: row.get(14)?,
+                album_artist: row.get(15)?,
+                last_played_at: row.get(16)?,
+                embedded_rating: row.get(17)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+pub struct UnwrappedStats {
+    pub total_tracks: i64,
+    pub total_plays: i64,
+    pub total_listening_secs: f64,
+    pub top_tracks: Vec<TrackRow>,
+    pub top_artists: Vec<(String, i64)>,
+    pub top_genre: Option<String>,
+    pub member_since: Option<i64>,
+    /// `None` cuando `year` pedido es `None` (resumen de toda la vida) —
+    /// si no, el año calendario que se está mostrando.
+    pub period_year: Option<i32>,
+}
+
+/// Años con datos reales en play_history, más el año calendario actual
+/// (aunque todavía no tenga ninguna reproducción) — para el selector de
+/// período de "Sonora Unwrapped". Orden descendente (más reciente primero).
+#[tauri::command]
+pub fn get_unwrapped_years(state: State<'_, AppState>) -> Result<Vec<i32>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = conn
+        .prepare("SELECT DISTINCT CAST(strftime('%Y', played_at, 'unixepoch') AS INTEGER) FROM play_history ORDER BY 1 DESC")
+        .map_err(|e| e.to_string())?;
+    let mut years: Vec<i32> = stmt
+        .query_map([], |r| r.get(0))
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    let current_year = chrono::Utc::now().year();
+    if !years.contains(&current_year) {
+        years.insert(0, current_year);
+        years.sort_unstable_by(|a, b| b.cmp(a));
+    }
+    Ok(years)
+}
+
+/// "Sonora Unwrapped" (punto 8, ronda D; reinicio anual, ronda H): con
+/// `year` en `None`, resumen de toda la vida de la biblioteca (como antes:
+/// usa los contadores acumulados de `tracks`, no hace falta un historial
+/// para eso). Con `year` puesto, el resumen se recorta a ESE año calendario
+/// usando `play_history` (que recién empieza a llenarse desde que existe
+/// esta versión — un año anterior a esta actualización va a verse vacío,
+/// no hay forma de reconstruir reproducciones que nunca se registraron con
+/// fecha).
+#[tauri::command]
+pub fn get_unwrapped_stats(state: State<'_, AppState>, year: Option<i32>) -> Result<UnwrappedStats, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+
+    let total_tracks: i64 = conn
+        .query_row("SELECT COUNT(*) FROM tracks", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    let member_since: Option<i64> = conn
+        .query_row("SELECT MIN(date_added_at) FROM tracks", [], |r| r.get(0))
+        .ok();
+
+    let Some(year) = year else {
+        // Resumen de toda la vida — el camino de siempre, sin tocar.
+        let total_plays: i64 = conn
+            .query_row("SELECT COALESCE(SUM(play_count), 0) FROM tracks", [], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        let total_listening_secs: f64 = conn
+            .query_row("SELECT COALESCE(SUM(duration_secs * play_count), 0) FROM tracks", [], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        let top_genre: Option<String> = conn
+            .query_row(
+                "SELECT genre FROM tracks WHERE genre IS NOT NULL AND genre != '' GROUP BY genre ORDER BY COUNT(*) DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .ok();
+        let mut top_tracks_stmt = conn
+            .prepare(
+                "SELECT id, path, title, artist, album, year, genre, duration_secs,
+                        sample_rate, bit_depth, bitrate_kbps, cover_cache_path, play_count, file_mtime, date_added_at,
+                        album_artist, last_played_at, embedded_rating
+                 FROM tracks
+                 WHERE play_count > 0
+                 ORDER BY play_count DESC
+                 LIMIT 10",
+            )
+            .map_err(|e| e.to_string())?;
+        let top_tracks = top_tracks_stmt
+            .query_map([], track_row_from_full_row)
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        let mut top_artists_stmt = conn
+            .prepare(
+                "SELECT artist, SUM(play_count) as total FROM tracks
+                 WHERE artist IS NOT NULL AND artist != '' AND play_count > 0
+                 GROUP BY artist ORDER BY total DESC LIMIT 8",
+            )
+            .map_err(|e| e.to_string())?;
+        let top_artists = top_artists_stmt
+            .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+
+        return Ok(UnwrappedStats {
+            total_tracks,
+            total_plays,
+            total_listening_secs,
+            top_tracks,
+            top_artists,
+            top_genre,
+            member_since,
+            period_year: None,
+        });
+    };
+
+    // Resumen de UN año calendario puntual, a partir de play_history.
+    let year_start = format!("{year}-01-01T00:00:00Z");
+    let year_end = format!("{}-01-01T00:00:00Z", year + 1);
+    let start_epoch: i64 = conn
+        .query_row("SELECT strftime('%s', ?1)", [&year_start], |r| r.get::<_, String>(0))
+        .map_err(|e| e.to_string())?
+        .parse()
+        .map_err(|_| "no se pudo calcular el inicio del año".to_string())?;
+    let end_epoch: i64 = conn
+        .query_row("SELECT strftime('%s', ?1)", [&year_end], |r| r.get::<_, String>(0))
+        .map_err(|e| e.to_string())?
+        .parse()
+        .map_err(|_| "no se pudo calcular el fin del año".to_string())?;
+
+    let total_plays: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM play_history WHERE played_at >= ?1 AND played_at < ?2",
+            rusqlite::params![start_epoch, end_epoch],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    let total_listening_secs: f64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(t.duration_secs), 0)
+             FROM play_history ph JOIN tracks t ON t.path = ph.track_path
+             WHERE ph.played_at >= ?1 AND ph.played_at < ?2",
+            rusqlite::params![start_epoch, end_epoch],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    let top_genre: Option<String> = conn
+        .query_row(
+            "SELECT t.genre FROM play_history ph JOIN tracks t ON t.path = ph.track_path
+             WHERE ph.played_at >= ?1 AND ph.played_at < ?2 AND t.genre IS NOT NULL AND t.genre != ''
+             GROUP BY t.genre ORDER BY COUNT(*) DESC LIMIT 1",
+            rusqlite::params![start_epoch, end_epoch],
+            |r| r.get(0),
+        )
+        .ok();
+
+    // Punto: para "top tracks" DEL PERÍODO, el play_count que importa es
+    // cuántas veces sonó DENTRO de ese año, no el contador de toda la vida
+    // de `tracks` — por eso se pisa ese campo con el conteo del período al
+    // armar el TrackRow (mismo tipo que usa el resto de la app, pero acá
+    // "play_count" pasa a significar "reproducciones en este período").
+    let mut top_tracks_stmt = conn
+        .prepare(
+            "SELECT t.id, t.path, t.title, t.artist, t.album, t.year, t.genre, t.duration_secs,
+                    t.sample_rate, t.bit_depth, t.bitrate_kbps, t.cover_cache_path, COUNT(*) as period_plays,
+                    t.file_mtime, t.date_added_at, t.album_artist, t.last_played_at, t.embedded_rating
+             FROM play_history ph JOIN tracks t ON t.path = ph.track_path
+             WHERE ph.played_at >= ?1 AND ph.played_at < ?2
+             GROUP BY t.id
+             ORDER BY period_plays DESC
+             LIMIT 10",
+        )
+        .map_err(|e| e.to_string())?;
+    let top_tracks = top_tracks_stmt
+        .query_map(rusqlite::params![start_epoch, end_epoch], track_row_from_full_row)
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    let mut top_artists_stmt = conn
+        .prepare(
+            "SELECT t.artist, COUNT(*) as total FROM play_history ph JOIN tracks t ON t.path = ph.track_path
+             WHERE ph.played_at >= ?1 AND ph.played_at < ?2 AND t.artist IS NOT NULL AND t.artist != ''
+             GROUP BY t.artist ORDER BY total DESC LIMIT 8",
+        )
+        .map_err(|e| e.to_string())?;
+    let top_artists = top_artists_stmt
+        .query_map(rusqlite::params![start_epoch, end_epoch], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(UnwrappedStats {
+        total_tracks,
+        total_plays,
+        total_listening_secs,
+        top_tracks,
+        top_artists,
+        top_genre,
+        member_since,
+        period_year: Some(year),
+    })
+}
+
+fn track_row_from_full_row(row: &rusqlite::Row) -> rusqlite::Result<TrackRow> {
+    Ok(TrackRow {
+        id: row.get(0)?,
+        path: row.get(1)?,
+        title: row.get(2)?,
+        artist: row.get(3)?,
+        album: row.get(4)?,
+        year: row.get(5)?,
+        genre: row.get(6)?,
+        duration_secs: row.get(7)?,
+        sample_rate: row.get(8)?,
+        bit_depth: row.get(9)?,
+        bitrate_kbps: row.get(10)?,
+        cover_cache_path: row.get(11)?,
+        play_count: row.get(12)?,
+        file_mtime: row.get(13)?,
+        date_added_at: row.get(14)?,
+        album_artist: row.get(15)?,
+        last_played_at: row.get(16)?,
+                embedded_rating: row.get(17)?,
+    })
+}
+
+#[tauri::command]
+pub fn play_track(
+    state: State<'_, AppState>,
+    path: String,
+    volume: f32,
+    output_device: Option<String>,
+) -> Result<(), String> {
+    let mut playback = state.playback.lock().map_err(|e| e.to_string())?;
+    if let Some(old) = playback.take() {
+        old.stop();
+    }
+    let handle = engine::play_file_on_device(PathBuf::from(path.clone()), volume, output_device)
+        .map_err(|e| e.to_string())?;
+    *playback = Some(handle);
+    drop(playback);
+
+    // Estadísticas para auto-playlists inteligentes / "Unwrapped" (punto 26).
+    if let Ok(conn) = state.db.lock() {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        let _ = conn.execute(
+            "UPDATE tracks SET play_count = play_count + 1, last_played_at = ?1 WHERE path = ?2",
+            rusqlite::params![now, path],
+        );
+        // Punto (ronda H): además del contador acumulado de arriba, una fila
+        // en play_history con FECHA real — es lo que le permite a "Sonora
+        // Unwrapped" armar un resumen POR AÑO (reinicio anual + archivo de
+        // períodos pasados) en vez de solo un total de toda la vida.
+        let _ = conn.execute(
+            "INSERT INTO play_history (track_path, played_at) VALUES (?1, ?2)",
+            rusqlite::params![path, now],
+        );
+    }
+    Ok(())
+}
+
+/// Punto 55: reabre el stream de salida (que ya quedó atado para siempre
+/// al dispositivo que estaba activo cuando arrancó) sin contar esto como
+/// una reproducción nueva — se usa cuando el dispositivo de salida por
+/// defecto del sistema cambia a mitad de una canción (auriculares
+/// conectados/desconectados) y el frontend decide "seguir" reproduciendo
+/// en el nuevo default en vez de quedarse pegado al viejo.
+#[tauri::command]
+pub fn reopen_output_stream(state: State<'_, AppState>, path: String, volume: f32) -> Result<(), String> {
+    let mut playback = state.playback.lock().map_err(|e| e.to_string())?;
+    // Punto 1 (novena ronda): antes esto paraba el stream VIEJO antes de
+    // siquiera intentar abrir el nuevo — si abrir el dispositivo recién
+    // conectado fallaba (típico durante los primeros milisegundos de un
+    // Bluetooth negociando su perfil A2DP), la app se quedaba sin audio
+    // del todo en vez de seguir sonando por el dispositivo anterior. Ahora
+    // se abre el nuevo PRIMERO; solo si eso funciona se suelta el viejo.
+    let handle = engine::play_file(PathBuf::from(path), volume).map_err(|e| e.to_string())?;
+    if let Some(old) = playback.take() {
+        old.stop();
+    }
+    *playback = Some(handle);
+    Ok(())
+}
+
+/// Punto 10: onda de la canción para la barra de reproducción (en vez de
+/// la línea clásica). Decodifica el archivo completo — es una operación
+/// bloqueante de uno o dos segundos en canciones largas, pero corre en el
+/// hilo de comandos de Tauri, no en el de UI.
+#[tauri::command]
+pub fn get_waveform_peaks(path: String) -> Result<Vec<f32>, String> {
+    waveform::extract_peaks(&PathBuf::from(path), 200).map_err(|e| e.to_string())
+}
+
+/// Punto 12: Configuración vive en su propia ventana (declarada oculta en
+/// tauri.conf.json, no creada al vuelo — crear una ventana desde un
+/// comando puede quedar esperando al hilo principal mientras el hilo
+/// principal está esperando la respuesta de este mismo comando, colgando
+/// toda la app). Acá solo se la muestra y se le da foco.
+#[tauri::command]
+pub fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
+    let Some(window) = app.get_webview_window("settings") else {
+        return Err("No se encontró la ventana de configuración".to_string());
+    };
+    // Punto 5: si ya estaba abierta pero perdida detrás de la ventana
+    // principal (o minimizada), un clic de nuevo en "Configuración" debe
+    // traerla al frente — antes solo se pedía el foco, que en Windows no
+    // alcanza si la ventana está minimizada.
+    let _ = window.unminimize();
+    window.show().map_err(|e| e.to_string())?;
+    window.set_focus().map_err(|e| e.to_string())
+}
+
+/// "Cortar canción" (editar canción → cortar): guarda el tramo elegido
+/// como un .wav nuevo al lado del original, sin tocarlo. Devuelve la ruta
+/// del archivo nuevo para que el frontend pueda agregarlo a la librería.
+#[tauri::command]
+pub fn cut_track(path: String, start_secs: f64, end_secs: f64) -> Result<String, String> {
+    cut::cut_track(&PathBuf::from(path), start_secs, end_secs)
+        .map(|p| p.to_string_lossy().to_string())
+        .map_err(|e| e.to_string())
+}
+
+/// Crossfade real (punto 36): arranca la próxima canción en paralelo a
+/// volumen 0 y hace un fade cruzado gradual con la que está sonando, en
+/// vez de solo poder cambiar de canción de un salto. Al terminar el fade,
+/// la canción vieja se detiene (su `Stream` de cpal se dropea en su propio
+/// hilo, como el resto del motor).
+#[tauri::command]
+pub fn crossfade_to(
+    state: State<'_, AppState>,
+    path: String,
+    fade_secs: f64,
+    target_volume: f32,
+    output_device: Option<String>,
+) -> Result<(), String> {
+    let old_volume_arc = {
+        let playback = state.playback.lock().map_err(|e| e.to_string())?;
+        playback.as_ref().map(|h| h.volume.clone())
+    };
+
+    let new_handle =
+        engine::play_file_on_device(PathBuf::from(path), 0.0, output_device).map_err(|e| e.to_string())?;
+    let new_volume_arc = new_handle.volume.clone();
+
+    let old_handle = {
+        let mut playback = state.playback.lock().map_err(|e| e.to_string())?;
+        playback.replace(new_handle)
+    };
+
+    let fade_ms = (fade_secs * 1000.0).max(50.0) as u64;
+    let steps: u64 = 60;
+    let step_ms = (fade_ms / steps).max(10);
+
+    // Este crossfade es ahora "el más nuevo" — cualquier hilo de un
+    // crossfade anterior todavía corriendo lo va a notar en su próxima
+    // vuelta del loop y va a dejar de escribir volúmenes que ya no le
+    // corresponden.
+    let my_epoch = state.crossfade_epoch.fetch_add(1, Ordering::SeqCst) + 1;
+    let epoch_flag = state.crossfade_epoch.clone();
+
+    std::thread::spawn(move || {
+        for i in 0..=steps {
+            if epoch_flag.load(Ordering::SeqCst) != my_epoch {
+                // Un crossfade más nuevo ya arrancó — seguir la rampa acá
+                // solo pelearía por el volumen de una pista que el hilo
+                // nuevo ya está fadeando por su cuenta.
+                break;
+            }
+            let t = i as f32 / steps as f32;
+            // Fade de potencia constante (curva de cuarto de seno) en vez de
+            // lineal: la suma de energía de ambas canciones se mantiene
+            // pareja durante toda la transición, sin el "pozo" de volumen
+            // perceptible a la mitad que deja un fade lineal.
+            let angle = t * std::f32::consts::FRAC_PI_2;
+            let fade_out = angle.cos();
+            let fade_in = angle.sin();
+            if let Some(old_vol) = &old_volume_arc {
+                old_vol.store((target_volume * fade_out).to_bits(), Ordering::Relaxed);
+            }
+            new_volume_arc.store((target_volume * fade_in).to_bits(), Ordering::Relaxed);
+            std::thread::sleep(std::time::Duration::from_millis(step_ms));
+        }
+        if let Some(old) = old_handle {
+            old.stop();
+        }
+    });
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_volume(state: State<'_, AppState>, volume: f32) -> Result<(), String> {
+    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    if let Some(handle) = playback.as_ref() {
+        handle.set_volume(volume);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_paused(state: State<'_, AppState>, paused: bool) -> Result<(), String> {
+    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    if let Some(handle) = playback.as_ref() {
+        handle.set_paused(paused);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_position_secs(state: State<'_, AppState>) -> Result<f64, String> {
+    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    Ok(playback.as_ref().map(|h| h.position_secs()).unwrap_or(0.0))
+}
+
+/// Ventana de audio real (post-EQ) que suena en este momento, para que el
+/// visualizador del frontend reaccione a la música de verdad en vez de a
+/// silencio. El frontend la sondea a cada frame (ver cinema.ts).
+#[tauri::command]
+pub fn get_visualizer_samples(state: State<'_, AppState>) -> Result<Vec<f32>, String> {
+    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    Ok(playback
+        .as_ref()
+        .and_then(|h| h.visualizer_samples.try_lock().ok().map(|s| s.clone()))
+        .unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn seek_to(state: State<'_, AppState>, position_secs: f64) -> Result<(), String> {
+    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    if let Some(handle) = playback.as_ref() {
+        handle.seek_to(position_secs);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn is_track_ended(state: State<'_, AppState>) -> Result<bool, String> {
+    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    Ok(playback
+        .as_ref()
+        .map(|h| h.ended.load(std::sync::atomic::Ordering::SeqCst))
+        .unwrap_or(false))
+}
+
+#[tauri::command]
+pub fn get_eq_genre_presets() -> Vec<eq::EqProfile> {
+    eq::genre_presets()
+}
+
+#[tauri::command]
+pub fn get_eq_band_explanations() -> Vec<(f32, &'static str)> {
+    eq::band_explanations()
+}
+
+#[tauri::command]
+pub fn apply_eq_profile(state: State<'_, AppState>, profile: eq::EqProfile) -> Result<(), String> {
+    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    if let Some(handle) = playback.as_ref() {
+        handle.set_eq_profile(&profile);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_eq_bypass(state: State<'_, AppState>, bypass: bool) -> Result<(), String> {
+    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    if let Some(handle) = playback.as_ref() {
+        handle.set_eq_bypass(bypass);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_volume_normalization(state: State<'_, AppState>, enabled: bool) -> Result<(), String> {
+    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    if let Some(handle) = playback.as_ref() {
+        handle.set_normalization_enabled(enabled);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_volume_normalization_gain(state: State<'_, AppState>, gain_db: f32) -> Result<(), String> {
+    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    if let Some(handle) = playback.as_ref() {
+        handle.set_normalization_gain_db(gain_db);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_prevent_screensaver(state: State<'_, AppState>, enabled: bool) {
+    state.screensaver_block.set_enabled(enabled);
+}
+
+#[tauri::command]
+pub fn list_output_devices() -> Vec<String> {
+    device_manager::list_output_devices()
+}
+
+#[tauri::command]
+pub fn get_headphone_eq_profiles(state: State<'_, AppState>) -> Vec<eq::EqProfile> {
+    let dir = state.data_dir.join("eq_profiles").join("headphones");
+    device_profiles::load_all_profiles(&dir)
+}
+
+/// "Auto EQ": cuando cambia el dispositivo de salida (auriculares
+/// conectados/desconectados), el frontend llama esto con el nombre nuevo
+/// para ver si coincide con algún perfil AutoEq guardado — si hay match, el
+/// frontend se encarga de aplicarlo (`apply_eq_profile`).
+#[tauri::command]
+pub fn match_eq_profile_for_device(state: State<'_, AppState>, device_name: String) -> Option<eq::EqProfile> {
+    let dir = state.data_dir.join("eq_profiles").join("headphones");
+    let profiles = device_profiles::load_all_profiles(&dir);
+    device_profiles::best_match(&device_name, &profiles).cloned()
+}
+
+#[tauri::command]
+pub fn update_track_metadata(
+    state: State<'_, AppState>,
+    path: String,
+    title: Option<String>,
+    artist: Option<String>,
+    album: Option<String>,
+    year: Option<i32>,
+    genre: Option<String>,
+) -> Result<(), String> {
+    crate::library::metadata::write_metadata(
+        &PathBuf::from(&path),
+        title.as_deref(),
+        artist.as_deref(),
+        album.as_deref(),
+        year,
+        genre.as_deref(),
+    )
+    .map_err(|e| e.to_string())?;
+
+    // Punto M-1 (segunda ronda): write_metadata reescribe el archivo, así
+    // que su fecha de modificación real en disco cambió — si no
+    // actualizamos también file_mtime/file_size acá, quedan desactualizados
+    // en la base y el próximo escaneo (incremental) los ve como "distintos"
+    // y relee la metadata de nuevo sin necesidad (inofensivo, pero
+    // redundante e innecesariamente lento con muchos archivos editados).
+    let fs_meta = std::fs::metadata(&path).map_err(|e| e.to_string())?;
+    let mtime = fs_meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let size = fs_meta.len() as i64;
+
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    conn.execute(
+        "UPDATE tracks SET
+            title = COALESCE(?1, title),
+            artist = COALESCE(?2, artist),
+            album = COALESCE(?3, album),
+            year = COALESCE(?4, year),
+            genre = COALESCE(?5, genre),
+            file_mtime = ?7,
+            file_size = ?8
+         WHERE path = ?6",
+        rusqlite::params![title, artist, album, year, genre, path, mtime, size],
+    )
+    .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn rename_track_file(
+    state: State<'_, AppState>,
+    old_path: String,
+    new_file_name: String,
+) -> Result<String, String> {
+    let old = PathBuf::from(&old_path);
+    let parent = old.parent().ok_or("Ruta inválida")?;
+    let new_path = parent.join(&new_file_name);
+
+    std::fs::rename(&old, &new_path).map_err(|e| format!("No se pudo renombrar: {e}"))?;
+
+    let new_path_str = new_path.to_string_lossy().to_string();
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    conn.execute(
+        "UPDATE tracks SET path = ?1 WHERE path = ?2",
+        rusqlite::params![new_path_str, old_path],
+    )
+    .map_err(|e| e.to_string())?;
+
+    Ok(new_path_str)
+}
+
+#[tauri::command]
+pub fn delete_track_file(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    std::fs::remove_file(&path).map_err(|e| format!("No se pudo borrar el archivo: {e}"))?;
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    // Punto M-9: sacar también la portada en caché de esta pista, si tenía
+    // — si no, queda huérfana en disco (nada más la vuelve a referenciar).
+    let cover_cache_path: Option<String> = conn
+        .query_row(
+            "SELECT cover_cache_path FROM tracks WHERE path = ?1",
+            rusqlite::params![path],
+            |row| row.get(0),
+        )
+        .ok()
+        .flatten();
+    conn.execute("DELETE FROM tracks WHERE path = ?1", rusqlite::params![path])
+        .map_err(|e| e.to_string())?;
+    if let Some(cover_path) = cover_cache_path {
+        let _ = std::fs::remove_file(cover_path);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn load_playlist_file(path: String) -> Result<playlist::Playlist, String> {
+    playlist::load(&PathBuf::from(path)).map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+pub struct PlaylistFileInfo {
+    pub name: String,
+    pub path: String,
+}
+
+/// Escanea una carpeta buscando .m3u8/.m3u/.mbp ya existentes — pensado
+/// para que al apuntar a la carpeta de playlists de MusicBee, la app
+/// detecte lo que ya estaba ahí en vez de solo crear archivos nuevos.
+#[tauri::command]
+pub fn scan_playlists_folder(dir: String) -> Vec<PlaylistFileInfo> {
+    playlist::scan_playlists_dir(&PathBuf::from(dir))
+        .into_iter()
+        .filter_map(|p| {
+            let name = p.file_stem()?.to_string_lossy().to_string();
+            Some(PlaylistFileInfo {
+                name,
+                path: p.to_string_lossy().to_string(),
+            })
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub fn save_playlist_file(playlist_data: playlist::Playlist, path: String) -> Result<(), String> {
+    playlist::save(&playlist_data, &PathBuf::from(path)).map_err(|e| e.to_string())
+}
+
+/// Punto (ronda E): dónde viven de verdad los archivos .m3u8 de las
+/// playlists inteligentes creadas dentro de Sonora — no depende de que
+/// el usuario haya configurado una carpeta "local"/"externa" de playlists
+/// (Configuración → Extras), que puede no existir todavía. Se crea sola
+/// la primera vez que hace falta.
+#[tauri::command]
+pub fn get_smart_playlists_dir(state: State<'_, AppState>) -> Result<String, String> {
+    let dir = state.data_dir.join("smart_playlists");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+/// Punto (ronda E): igual que get_smart_playlists_dir, pero para playlists
+/// normales creadas desde cero dentro de Sonora ("Crear playlist nueva",
+/// Configuración → Playlists) — hasta ahora la única forma de tener una
+/// playlist era agregar un archivo .m3u8/.mbp ya existente.
+#[tauri::command]
+pub fn get_user_playlists_dir(state: State<'_, AppState>) -> Result<String, String> {
+    let dir = state.data_dir.join("playlists");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn import_theme_skin(state: State<'_, AppState>, path: String) -> Result<themes::Theme, String> {
+    let src = PathBuf::from(&path);
+    let theme_name = src.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let extract_dir = state.data_dir.join("themes").join(theme_name);
+    themes::import_skin(&src, &extract_dir).map_err(|e| e.to_string())
+}
+
+/// Registra este `.wmz` como el skin activo del Windows Media Player
+/// legacy real (ver `legacy_wmp.rs` para el mecanismo completo). Es una
+/// acción de configuración puntual, de una sola vez por skin — se dispara
+/// a mano desde Configuración → Temas, no en cada reproducción.
+#[tauri::command]
+pub fn register_legacy_wmp_skin(wmz_path: String) -> Result<(), String> {
+    crate::legacy_wmp::register_skin(&PathBuf::from(wmz_path)).map_err(|e| e.to_string())
+}
+
+/// Le pasa el mando a WMP: arma la cola actual como lista `.wpl` y lo abre
+/// con ella (sin mencionar el skin — ya quedó puesto). El frontend es
+/// quien esconde la ventana de Sonora (ANTES de llamar a esto, ver
+/// `tryEnterLegacyWmpMode` en title-bar.ts — hacerlo del lado de Rust
+/// dejaba ver un flash de los colores del skin sobre la ventana normal
+/// mientras esto terminaba de armar todo). Acá solo se espera a que el
+/// usuario cierre WMP y se avisa con un evento — el frontend decide qué
+/// hacer con su propia ventana al recibirlo.
+#[tauri::command]
+pub fn enter_legacy_wmp_mode(app: tauri::AppHandle, state: State<'_, AppState>, tracks: Vec<String>) -> Result<(), String> {
+    // Frenar el motor propio: si siguiera reproduciendo, pelearía con WMP
+    // por el mismo dispositivo de salida de audio.
+    if let Some(handle) = state.playback.lock().map_err(|e| e.to_string())?.as_ref() {
+        handle.set_paused(true);
+    }
+
+    let wpl_path = state.data_dir.join("legacy_wmp_queue.wpl");
+    crate::legacy_wmp::write_queue_wpl(&tracks, &wpl_path).map_err(|e| e.to_string())?;
+    let mut child = crate::legacy_wmp::launch(&wpl_path).map_err(|e| e.to_string())?;
+
+    // Un hilo aparte, no async: lo único que hace es esperar (bloqueante)
+    // a que el usuario cierre la ventana de WMP.
+    std::thread::spawn(move || {
+        let _ = child.wait();
+        let _ = app.emit("legacy-wmp-closed", ());
+    });
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_builtin_themes() -> Vec<themes::Theme> {
+    themes::builtin_themes()
+}
+
+#[tauri::command]
+pub async fn fetch_lyrics(
+    artist: String,
+    title: String,
+    album: Option<String>,
+    duration_secs: Option<f64>,
+) -> Result<Option<crate::lyrics::lrc::SyncedLyrics>, String> {
+    crate::lyrics::fetch_from_lrclib(&artist, &title, album.as_deref(), duration_secs)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_local_lyrics(audio_path: String) -> Option<crate::lyrics::lrc::SyncedLyrics> {
+    crate::lyrics::load_local_lyrics(&PathBuf::from(audio_path))
+}
+
+/// Punto 5 (ronda G): guarda una letra escrita/corregida a mano como el
+/// mismo .lrc local que ya usa el resto de la app (junto al archivo de
+/// audio, mismo nombre) — no hace falta ningún camino nuevo de lectura,
+/// `load_local_lyrics`/`find_local_lrc` ya lo levantan solos la próxima
+/// vez que se busque la letra de esta pista.
+#[tauri::command]
+pub fn save_local_lyrics(audio_path: String, lrc_text: String) -> Result<(), String> {
+    let lrc_path = PathBuf::from(&audio_path).with_extension("lrc");
+    std::fs::write(&lrc_path, lrc_text).map_err(|e| format!("No se pudo guardar el .lrc: {e}"))
+}
+
+// Punto 23: `Window::set_icon` de Tauri solo cambia el ícono EN VIVO de esta
+// sesión — no toca los archivos que usa `tauri build`, así que la próxima
+// vez que se compilara (o la próxima vez que se abriera esta MISMA sesión
+// dev) el ícono volvía al de siempre. Este comando persiste la imagen
+// elegida en `icons/` (en varias resoluciones), para que:
+//  1) el frontend pueda volver a aplicarla con `setIcon` al arrancar
+//     (session persistence — ver main.ts), y
+//  2) el próximo `cargo tauri build` la incluya de verdad en el .exe.
+// Solo tiene sentido en modo dev: `env!("CARGO_MANIFEST_DIR")` queda
+// "quemado" en el binario en tiempo de compilación con la ruta de la
+// máquina que lo compiló, así que en un build ya distribuido esa carpeta
+// no necesariamente existe ahí. No cambia el ícono de un .exe YA
+// compilado sin volver a buildear.
+#[cfg(debug_assertions)]
+#[tauri::command]
+pub fn save_permanent_app_icon(source_path: String) -> Result<(), String> {
+    let icons_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("icons");
+    let img = image::open(&source_path).map_err(|e| format!("No se pudo leer la imagen: {e}"))?;
+
+    let sizes: [(u32, &str); 3] = [(32, "32x32.png"), (128, "128x128.png"), (256, "128x128@2x.png")];
+    for (size, filename) in sizes {
+        img.resize_exact(size, size, image::imageops::FilterType::Lanczos3)
+            .save(icons_dir.join(filename))
+            .map_err(|e| format!("No se pudo guardar {filename}: {e}"))?;
+    }
+    // icon.png: una copia grande (512) para el empaquetado de Linux/macOS.
+    img.resize_exact(512, 512, image::imageops::FilterType::Lanczos3)
+        .save(icons_dir.join("icon.png"))
+        .map_err(|e| format!("No se pudo guardar icon.png: {e}"))?;
+    // icon.ico: el que realmente usa Windows para el .exe.
+    img.resize_exact(256, 256, image::imageops::FilterType::Lanczos3)
+        .save(icons_dir.join("icon.ico"))
+        .map_err(|e| format!("No se pudo guardar icon.ico: {e}"))?;
+
+    Ok(())
+}
+
+#[cfg(not(debug_assertions))]
+#[tauri::command]
+pub fn save_permanent_app_icon(_source_path: String) -> Result<(), String> {
+    Err("Solo disponible en la versión de desarrollo (dev)".to_string())
+}
+
+// --- SMTC (extras 1 y 2: controles en la vista previa de la barra de
+// tareas + soporte para el modo "multimedia" de KDE Connect) ---
+//
+// Estos 3 comandos existen en todas las plataformas (el frontend los llama
+// siempre, sin `if es Windows`), pero `crate::smtc` solo hace algo de
+// verdad en Windows — en el resto son no-ops (ver smtc.rs).
+
+#[tauri::command]
+pub fn smtc_update_metadata(title: String, artist: String, album: String, cover_path: Option<String>) -> Result<(), String> {
+    crate::smtc::update_metadata(&title, &artist, &album, cover_path.as_deref()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn smtc_set_playing(playing: bool) -> Result<(), String> {
+    crate::smtc::set_playing(playing).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn smtc_update_timeline(position_secs: f64, duration_secs: f64) -> Result<(), String> {
+    crate::smtc::update_timeline(position_secs, duration_secs).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn dev_update_check() -> Result<crate::dev_updater::DevUpdateStatus, String> {
+    crate::dev_updater::check().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn dev_update_run() -> Result<(), String> {
+    crate::dev_updater::run_update().map_err(|e| e.to_string())
+}
+
+// Extra 1: ícono de play/pausa del thumbnail toolbar de la barra de
+// tareas. A diferencia de los comandos de SMTC de arriba, ITaskbarList3 no
+// es Send/Sync (interfaz COM clásica, no un objeto WinRT "ágil"), así que
+// la actualización real tiene que marshalearse al hilo principal.
+#[tauri::command]
+pub fn taskbar_media_set_playing(app: tauri::AppHandle, playing: bool) -> Result<(), String> {
+    app.run_on_main_thread(move || {
+        if let Err(e) = crate::taskbar_media::set_playing(playing) {
+            log::warn!("No se pudo actualizar el thumbnail toolbar: {e}");
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+// Punto 120: qué botones opcionales (shuffle/repeat), además de los tres
+// fijos (anterior/pausa/siguiente), aparecen en la vista previa de la
+// barra de tareas — configurable desde Configuración → Reproductor.
+#[tauri::command]
+pub fn taskbar_media_set_extra_buttons(app: tauri::AppHandle, shuffle: bool, repeat: bool) -> Result<(), String> {
+    app.run_on_main_thread(move || {
+        if let Err(e) = crate::taskbar_media::set_extra_buttons(shuffle, repeat) {
+            log::warn!("No se pudo actualizar los botones extra del thumbnail toolbar: {e}");
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+// Punto 3/145: si aleatorio/repetir están prendidos o apagados ahora mismo,
+// para que sus botones opcionales en la vista previa de la barra de tareas
+// se vean distintos (blanco pleno vs. gris tenue) según el estado.
+#[tauri::command]
+pub fn taskbar_media_set_action_states(app: tauri::AppHandle, shuffle_active: bool, repeat_active: bool) -> Result<(), String> {
+    app.run_on_main_thread(move || {
+        if let Err(e) = crate::taskbar_media::set_action_states(shuffle_active, repeat_active) {
+            log::warn!("No se pudo actualizar el estado de los botones extra del thumbnail toolbar: {e}");
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+// Punto 3 (ronda H, continuación): pantalla completa hecha a mano con
+// Win32 (ver native_fullscreen.rs) en vez del setFullscreen() de Tauri —
+// varias rondas intentando arreglar la franja negra del lado de JS no
+// alcanzaron, así que se cambia de método entero. Solo tiene sentido en la
+// ventana principal (la única con modo cine/F11).
+#[tauri::command]
+pub fn native_fullscreen_toggle(app: tauri::AppHandle) -> Result<(), String> {
+    let Some(window) = app.get_webview_window("main") else {
+        return Err("No se encontró la ventana principal".to_string());
+    };
+    // HWND envuelve un puntero crudo (`*mut c_void`), que no es `Send` para
+    // el compilador aunque un handle de Win32 sea perfectamente seguro de
+    // pasar entre hilos como valor (no se derefencia, solo se le pasa a
+    // llamadas de la API) — se cruza como isize y se reconstruye adentro.
+    let hwnd_raw = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    app.run_on_main_thread(move || {
+        let hwnd = windows::Win32::Foundation::HWND(hwnd_raw as *mut std::ffi::c_void);
+        let result = if crate::native_fullscreen::is_active() {
+            crate::native_fullscreen::exit(hwnd)
+        } else {
+            crate::native_fullscreen::enter(hwnd)
+        };
+        if let Err(e) = result {
+            log::warn!("Pantalla completa nativa falló: {e}");
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn native_fullscreen_exit(app: tauri::AppHandle) -> Result<(), String> {
+    let Some(window) = app.get_webview_window("main") else {
+        return Err("No se encontró la ventana principal".to_string());
+    };
+    let hwnd_raw = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    app.run_on_main_thread(move || {
+        let hwnd = windows::Win32::Foundation::HWND(hwnd_raw as *mut std::ffi::c_void);
+        if let Err(e) = crate::native_fullscreen::exit(hwnd) {
+            log::warn!("Pantalla completa nativa (salir) falló: {e}");
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn native_fullscreen_is_active() -> bool {
+    crate::native_fullscreen::is_active()
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Polk Audio UltraFocus 8000",
+  "preamp_db": -3.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -9.1,
+      "q": 0.7
+    },
+    {
+      "hz": 203.0,
+      "gain_db": -3.1,
+      "q": 1.02
+    },
+    {
+      "hz": 49.0,
+      "gain_db": 8.1,
+      "q": 0.44
+    },
+    {
+      "hz": 497.0,
+      "gain_db": 1.1,
+      "q": 1.77
+    },
+    {
+      "hz": 6821.0,
+      "gain_db": 3.2,
+      "q": 5.92
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 9025.0,
+      "gain_db": 1.9,
+      "q": 2.15
+    },
+    {
+      "hz": 3131.0,
+      "gain_db": 1.6,
+      "q": 2.44
+    },
+    {
+      "hz": 4858.0,
+      "gain_db": -2.4,
+      "q": 2.79
+    },
+    {
+      "hz": 6292.0,
+      "gain_db": 1.0,
+      "q": 5.99
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

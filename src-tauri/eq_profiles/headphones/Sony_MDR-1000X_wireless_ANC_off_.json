@@ -1,0 +1,57 @@
+{
+  "name": "Sony MDR-1000X (wireless, ANC off)",
+  "preamp_db": -5.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 1346.0,
+      "gain_db": 4.8,
+      "q": 1.35
+    },
+    {
+      "hz": 126.0,
+      "gain_db": -4.2,
+      "q": 2.05
+    },
+    {
+      "hz": 5822.0,
+      "gain_db": -5.3,
+      "q": 3.34
+    },
+    {
+      "hz": 3988.0,
+      "gain_db": -3.7,
+      "q": 4.59
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.7,
+      "q": 0.7
+    },
+    {
+      "hz": 8972.0,
+      "gain_db": -4.5,
+      "q": 3.14
+    },
+    {
+      "hz": 397.0,
+      "gain_db": 1.9,
+      "q": 4.2
+    },
+    {
+      "hz": 54.0,
+      "gain_db": -0.8,
+      "q": 2.48
+    },
+    {
+      "hz": 1950.0,
+      "gain_db": -0.6,
+      "q": 4.13
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

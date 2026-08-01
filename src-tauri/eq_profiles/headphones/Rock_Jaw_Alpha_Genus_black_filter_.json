@@ -1,0 +1,57 @@
+{
+  "name": "Rock Jaw Alpha Genus (black filter)",
+  "preamp_db": -5.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 8.8,
+      "q": 0.7
+    },
+    {
+      "hz": 70.0,
+      "gain_db": -6.7,
+      "q": 0.29
+    },
+    {
+      "hz": 892.0,
+      "gain_db": 3.4,
+      "q": 1.08
+    },
+    {
+      "hz": 5447.0,
+      "gain_db": -6.5,
+      "q": 6.0
+    },
+    {
+      "hz": 4011.0,
+      "gain_db": 3.7,
+      "q": 3.39
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 2672.0,
+      "gain_db": -1.6,
+      "q": 4.55
+    },
+    {
+      "hz": 6930.0,
+      "gain_db": 2.2,
+      "q": 6.0
+    },
+    {
+      "hz": 9307.0,
+      "gain_db": -1.7,
+      "q": 3.0
+    },
+    {
+      "hz": 1468.0,
+      "gain_db": 0.4,
+      "q": 3.26
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

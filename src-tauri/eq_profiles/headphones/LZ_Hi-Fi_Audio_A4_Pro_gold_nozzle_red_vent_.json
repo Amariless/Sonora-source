@@ -1,0 +1,57 @@
+{
+  "name": "LZ Hi-Fi Audio A4 Pro (gold nozzle, red vent)",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 5115.0,
+      "gain_db": 5.5,
+      "q": 3.27
+    },
+    {
+      "hz": 1710.0,
+      "gain_db": -8.1,
+      "q": 2.42
+    },
+    {
+      "hz": 177.0,
+      "gain_db": -2.3,
+      "q": 1.65
+    },
+    {
+      "hz": 7169.0,
+      "gain_db": 5.9,
+      "q": 2.32
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 1.2,
+      "q": 2.43
+    },
+    {
+      "hz": 607.0,
+      "gain_db": 0.9,
+      "q": 2.25
+    },
+    {
+      "hz": 2651.0,
+      "gain_db": 2.7,
+      "q": 4.57
+    },
+    {
+      "hz": 3398.0,
+      "gain_db": -3.0,
+      "q": 5.16
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

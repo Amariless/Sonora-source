@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Liberty 3 Pro",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 805.0,
+      "gain_db": 4.0,
+      "q": 2.69
+    },
+    {
+      "hz": 9993.0,
+      "gain_db": -8.1,
+      "q": 0.6
+    },
+    {
+      "hz": 382.0,
+      "gain_db": 3.8,
+      "q": 1.06
+    },
+    {
+      "hz": 3532.0,
+      "gain_db": 4.9,
+      "q": 3.96
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.9,
+      "q": 0.7
+    },
+    {
+      "hz": 9479.0,
+      "gain_db": 4.3,
+      "q": 3.3
+    },
+    {
+      "hz": 2261.0,
+      "gain_db": -2.7,
+      "q": 3.62
+    },
+    {
+      "hz": 5404.0,
+      "gain_db": 2.8,
+      "q": 4.28
+    },
+    {
+      "hz": 114.0,
+      "gain_db": -0.9,
+      "q": 2.38
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

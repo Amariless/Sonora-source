@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser Momentum Wireless (wired, passive)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 86.0,
+      "gain_db": -4.9,
+      "q": 0.47
+    },
+    {
+      "hz": 1265.0,
+      "gain_db": -2.6,
+      "q": 1.02
+    },
+    {
+      "hz": 3786.0,
+      "gain_db": 3.9,
+      "q": 4.39
+    },
+    {
+      "hz": 7272.0,
+      "gain_db": 6.4,
+      "q": 2.05
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 339.0,
+      "gain_db": 1.9,
+      "q": 3.23
+    },
+    {
+      "hz": 206.0,
+      "gain_db": -0.9,
+      "q": 2.02
+    },
+    {
+      "hz": 7902.0,
+      "gain_db": -2.9,
+      "q": 5.73
+    },
+    {
+      "hz": 5018.0,
+      "gain_db": -2.4,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

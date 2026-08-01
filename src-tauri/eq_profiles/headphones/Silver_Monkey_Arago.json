@@ -1,0 +1,57 @@
+{
+  "name": "Silver Monkey Arago",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 10.1,
+      "q": 0.7
+    },
+    {
+      "hz": 66.0,
+      "gain_db": -16.0,
+      "q": 0.25
+    },
+    {
+      "hz": 1611.0,
+      "gain_db": 6.2,
+      "q": 0.72
+    },
+    {
+      "hz": 4142.0,
+      "gain_db": 6.4,
+      "q": 1.22
+    },
+    {
+      "hz": 5679.0,
+      "gain_db": -10.6,
+      "q": 2.6
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 174.0,
+      "gain_db": -1.1,
+      "q": 3.48
+    },
+    {
+      "hz": 448.0,
+      "gain_db": 0.7,
+      "q": 4.4
+    },
+    {
+      "hz": 130.0,
+      "gain_db": 0.9,
+      "q": 5.5
+    },
+    {
+      "hz": 238.0,
+      "gain_db": 0.5,
+      "q": 3.87
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

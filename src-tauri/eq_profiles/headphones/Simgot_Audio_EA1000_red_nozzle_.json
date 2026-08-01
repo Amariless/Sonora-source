@@ -1,0 +1,57 @@
+{
+  "name": "Simgot Audio EA1000 (red nozzle)",
+  "preamp_db": -2.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 152.0,
+      "gain_db": -2.4,
+      "q": 0.55
+    },
+    {
+      "hz": 762.0,
+      "gain_db": 1.9,
+      "q": 0.97
+    },
+    {
+      "hz": 1579.0,
+      "gain_db": -0.6,
+      "q": 1.12
+    },
+    {
+      "hz": 442.0,
+      "gain_db": 0.5,
+      "q": 0.89
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 6819.0,
+      "gain_db": 2.8,
+      "q": 4.44
+    },
+    {
+      "hz": 2901.0,
+      "gain_db": -0.7,
+      "q": 4.73
+    },
+    {
+      "hz": 3245.0,
+      "gain_db": 0.9,
+      "q": 3.33
+    },
+    {
+      "hz": 2406.0,
+      "gain_db": -0.3,
+      "q": 3.49
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

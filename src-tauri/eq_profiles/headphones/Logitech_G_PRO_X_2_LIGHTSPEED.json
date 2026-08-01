@@ -1,0 +1,57 @@
+{
+  "name": "Logitech G PRO X 2 LIGHTSPEED",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 87.0,
+      "gain_db": -4.1,
+      "q": 1.17
+    },
+    {
+      "hz": 4337.0,
+      "gain_db": 5.0,
+      "q": 3.89
+    },
+    {
+      "hz": 2028.0,
+      "gain_db": 3.6,
+      "q": 3.48
+    },
+    {
+      "hz": 566.0,
+      "gain_db": -2.5,
+      "q": 2.74
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 333.0,
+      "gain_db": 1.6,
+      "q": 3.28
+    },
+    {
+      "hz": 6215.0,
+      "gain_db": -3.1,
+      "q": 6.0
+    },
+    {
+      "hz": 3060.0,
+      "gain_db": -2.0,
+      "q": 6.0
+    },
+    {
+      "hz": 983.0,
+      "gain_db": -1.6,
+      "q": 4.41
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

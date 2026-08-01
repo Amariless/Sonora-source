@@ -1,0 +1,57 @@
+{
+  "name": "Rikubuds Alter Rider 3",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.2,
+      "q": 0.7
+    },
+    {
+      "hz": 99.0,
+      "gain_db": -2.7,
+      "q": 1.0
+    },
+    {
+      "hz": 2493.0,
+      "gain_db": 3.4,
+      "q": 3.57
+    },
+    {
+      "hz": 5900.0,
+      "gain_db": -3.6,
+      "q": 3.27
+    },
+    {
+      "hz": 52.0,
+      "gain_db": 1.2,
+      "q": 2.89
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.8,
+      "q": 0.7
+    },
+    {
+      "hz": 460.0,
+      "gain_db": 1.0,
+      "q": 2.55
+    },
+    {
+      "hz": 627.0,
+      "gain_db": -0.8,
+      "q": 1.79
+    },
+    {
+      "hz": 3588.0,
+      "gain_db": -1.2,
+      "q": 4.66
+    },
+    {
+      "hz": 371.0,
+      "gain_db": 0.3,
+      "q": 1.64
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Modhouse Audio Tungsten (hybrid earpads)",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 171.0,
+      "gain_db": -2.6,
+      "q": 0.48
+    },
+    {
+      "hz": 1675.0,
+      "gain_db": 3.7,
+      "q": 1.62
+    },
+    {
+      "hz": 4158.0,
+      "gain_db": 3.7,
+      "q": 5.23
+    },
+    {
+      "hz": 2976.0,
+      "gain_db": -2.5,
+      "q": 3.35
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6857.0,
+      "gain_db": 2.4,
+      "q": 4.46
+    },
+    {
+      "hz": 327.0,
+      "gain_db": 1.2,
+      "q": 4.69
+    },
+    {
+      "hz": 453.0,
+      "gain_db": -0.3,
+      "q": 2.4
+    },
+    {
+      "hz": 872.0,
+      "gain_db": -0.8,
+      "q": 4.43
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

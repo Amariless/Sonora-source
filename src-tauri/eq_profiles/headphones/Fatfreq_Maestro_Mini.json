@@ -1,0 +1,57 @@
+{
+  "name": "Fatfreq Maestro Mini",
+  "preamp_db": -4.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -6.2,
+      "q": 0.7
+    },
+    {
+      "hz": 333.0,
+      "gain_db": 2.0,
+      "q": 0.18
+    },
+    {
+      "hz": 154.0,
+      "gain_db": -4.2,
+      "q": 1.05
+    },
+    {
+      "hz": 5794.0,
+      "gain_db": 4.9,
+      "q": 3.94
+    },
+    {
+      "hz": 4188.0,
+      "gain_db": -4.6,
+      "q": 4.54
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 1249.0,
+      "gain_db": -0.9,
+      "q": 3.14
+    },
+    {
+      "hz": 2082.0,
+      "gain_db": 0.9,
+      "q": 3.04
+    },
+    {
+      "hz": 6464.0,
+      "gain_db": 1.4,
+      "q": 6.0
+    },
+    {
+      "hz": 9908.0,
+      "gain_db": 0.0,
+      "q": 3.92
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Corsair VIRTUOSO PRO",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.9,
+      "q": 0.7
+    },
+    {
+      "hz": 101.0,
+      "gain_db": -7.7,
+      "q": 0.73
+    },
+    {
+      "hz": 1528.0,
+      "gain_db": 4.4,
+      "q": 1.48
+    },
+    {
+      "hz": 4062.0,
+      "gain_db": 4.8,
+      "q": 3.25
+    },
+    {
+      "hz": 2618.0,
+      "gain_db": -1.6,
+      "q": 1.96
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 362.0,
+      "gain_db": 1.5,
+      "q": 2.11
+    },
+    {
+      "hz": 171.0,
+      "gain_db": -1.1,
+      "q": 2.14
+    },
+    {
+      "hz": 8756.0,
+      "gain_db": -1.7,
+      "q": 2.39
+    },
+    {
+      "hz": 111.0,
+      "gain_db": 0.6,
+      "q": 2.58
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

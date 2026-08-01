@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN Deva Pro-wired",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.0,
+      "q": 0.7
+    },
+    {
+      "hz": 171.0,
+      "gain_db": -1.9,
+      "q": 0.22
+    },
+    {
+      "hz": 73.0,
+      "gain_db": -1.9,
+      "q": 1.31
+    },
+    {
+      "hz": 5528.0,
+      "gain_db": 4.2,
+      "q": 4.18
+    },
+    {
+      "hz": 9415.0,
+      "gain_db": 2.5,
+      "q": 1.84
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.0,
+      "q": 0.7
+    },
+    {
+      "hz": 2027.0,
+      "gain_db": 4.4,
+      "q": 4.25
+    },
+    {
+      "hz": 2819.0,
+      "gain_db": -2.7,
+      "q": 3.83
+    },
+    {
+      "hz": 3791.0,
+      "gain_db": 2.4,
+      "q": 5.12
+    },
+    {
+      "hz": 1110.0,
+      "gain_db": -1.5,
+      "q": 3.92
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

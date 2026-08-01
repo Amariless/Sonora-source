@@ -1,0 +1,57 @@
+{
+  "name": "ZiiGaat x HBB Arcadia",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 99.0,
+      "gain_db": -4.1,
+      "q": 0.27
+    },
+    {
+      "hz": 6463.0,
+      "gain_db": 5.4,
+      "q": 2.17
+    },
+    {
+      "hz": 3980.0,
+      "gain_db": 4.2,
+      "q": 1.59
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 0.8,
+      "q": 1.68
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 2024.0,
+      "gain_db": 0.9,
+      "q": 3.23
+    },
+    {
+      "hz": 8661.0,
+      "gain_db": 1.6,
+      "q": 4.2
+    },
+    {
+      "hz": 1313.0,
+      "gain_db": -0.6,
+      "q": 2.71
+    },
+    {
+      "hz": 261.0,
+      "gain_db": 0.3,
+      "q": 2.08
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

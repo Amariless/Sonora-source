@@ -1,0 +1,57 @@
+{
+  "name": "KEFINE Klean (silver filter)",
+  "preamp_db": -2.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6779.0,
+      "gain_db": 2.6,
+      "q": 1.22
+    },
+    {
+      "hz": 158.0,
+      "gain_db": -2.2,
+      "q": 0.85
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 2.5,
+      "q": 0.88
+    },
+    {
+      "hz": 620.0,
+      "gain_db": 1.2,
+      "q": 1.9
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 1536.0,
+      "gain_db": -1.0,
+      "q": 1.63
+    },
+    {
+      "hz": 9295.0,
+      "gain_db": 1.5,
+      "q": 2.2
+    },
+    {
+      "hz": 3147.0,
+      "gain_db": 0.6,
+      "q": 2.79
+    },
+    {
+      "hz": 870.0,
+      "gain_db": 0.5,
+      "q": 3.01
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

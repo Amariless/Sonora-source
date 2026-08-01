@@ -1,0 +1,57 @@
+{
+  "name": "CCA Rhapsody (on-on-on-on)",
+  "preamp_db": -3.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 271.0,
+      "gain_db": 4.2,
+      "q": 1.02
+    },
+    {
+      "hz": 82.0,
+      "gain_db": -5.0,
+      "q": 0.32
+    },
+    {
+      "hz": 1648.0,
+      "gain_db": -2.8,
+      "q": 0.85
+    },
+    {
+      "hz": 593.0,
+      "gain_db": 2.3,
+      "q": 0.6
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6586.0,
+      "gain_db": 2.5,
+      "q": 1.95
+    },
+    {
+      "hz": 2803.0,
+      "gain_db": -1.0,
+      "q": 3.22
+    },
+    {
+      "hz": 1929.0,
+      "gain_db": 0.4,
+      "q": 3.14
+    },
+    {
+      "hz": 37.0,
+      "gain_db": -0.2,
+      "q": 2.09
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

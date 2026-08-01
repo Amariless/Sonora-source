@@ -1,0 +1,57 @@
+{
+  "name": "SoundPeats Free 2 Classic",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 4368.0,
+      "gain_db": 7.4,
+      "q": 1.28
+    },
+    {
+      "hz": 2193.0,
+      "gain_db": -5.2,
+      "q": 1.11
+    },
+    {
+      "hz": 65.0,
+      "gain_db": -6.0,
+      "q": 0.53
+    },
+    {
+      "hz": 181.0,
+      "gain_db": 3.6,
+      "q": 3.19
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 756.0,
+      "gain_db": 0.7,
+      "q": 1.07
+    },
+    {
+      "hz": 1268.0,
+      "gain_db": -0.9,
+      "q": 2.77
+    },
+    {
+      "hz": 8264.0,
+      "gain_db": -2.6,
+      "q": 5.12
+    },
+    {
+      "hz": 6166.0,
+      "gain_db": 1.6,
+      "q": 5.45
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

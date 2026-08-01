@@ -1,0 +1,57 @@
+{
+  "name": "FLC Technology FLC8 (vocals, clear LF, clear ULF, yellow HF)",
+  "preamp_db": -6.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 6048.0,
+      "gain_db": 6.1,
+      "q": 2.76
+    },
+    {
+      "hz": 1576.0,
+      "gain_db": -5.8,
+      "q": 2.19
+    },
+    {
+      "hz": 229.0,
+      "gain_db": -2.2,
+      "q": 0.63
+    },
+    {
+      "hz": 4333.0,
+      "gain_db": 5.1,
+      "q": 3.09
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 3020.0,
+      "gain_db": -3.5,
+      "q": 5.91
+    },
+    {
+      "hz": 3577.0,
+      "gain_db": 1.6,
+      "q": 4.92
+    },
+    {
+      "hz": 2320.0,
+      "gain_db": 1.0,
+      "q": 4.01
+    },
+    {
+      "hz": 7032.0,
+      "gain_db": 1.4,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

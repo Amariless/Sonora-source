@@ -1,0 +1,57 @@
+{
+  "name": "Kiwi Ears Aventus (passive, thick foam)",
+  "preamp_db": -4.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 106.0,
+      "gain_db": -6.3,
+      "q": 0.95
+    },
+    {
+      "hz": 1870.0,
+      "gain_db": 3.9,
+      "q": 1.84
+    },
+    {
+      "hz": 7574.0,
+      "gain_db": 4.3,
+      "q": 3.46
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 2.4,
+      "q": 2.64
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 444.0,
+      "gain_db": -1.7,
+      "q": 2.82
+    },
+    {
+      "hz": 355.0,
+      "gain_db": 2.4,
+      "q": 5.37
+    },
+    {
+      "hz": 3486.0,
+      "gain_db": -1.6,
+      "q": 4.45
+    },
+    {
+      "hz": 9571.0,
+      "gain_db": 1.1,
+      "q": 2.45
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

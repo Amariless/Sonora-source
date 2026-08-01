@@ -1,0 +1,57 @@
+{
+  "name": "Moritz Paradise (off-off-off)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.7,
+      "q": 0.7
+    },
+    {
+      "hz": 159.0,
+      "gain_db": 4.6,
+      "q": 0.79
+    },
+    {
+      "hz": 1313.0,
+      "gain_db": -3.7,
+      "q": 1.21
+    },
+    {
+      "hz": 2887.0,
+      "gain_db": -3.3,
+      "q": 3.63
+    },
+    {
+      "hz": 6792.0,
+      "gain_db": -4.2,
+      "q": 2.2
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.6,
+      "q": 0.7
+    },
+    {
+      "hz": 4446.0,
+      "gain_db": 1.0,
+      "q": 4.05
+    },
+    {
+      "hz": 7819.0,
+      "gain_db": 1.7,
+      "q": 5.14
+    },
+    {
+      "hz": 1069.0,
+      "gain_db": -0.1,
+      "q": 2.41
+    },
+    {
+      "hz": 379.0,
+      "gain_db": 0.2,
+      "q": 2.13
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

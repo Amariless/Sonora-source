@@ -1,0 +1,57 @@
+{
+  "name": "1MORE PistonBuds Pro",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 3633.0,
+      "gain_db": 6.3,
+      "q": 0.59
+    },
+    {
+      "hz": 565.0,
+      "gain_db": -4.1,
+      "q": 0.25
+    },
+    {
+      "hz": 9972.0,
+      "gain_db": 4.2,
+      "q": 0.66
+    },
+    {
+      "hz": 2673.0,
+      "gain_db": -5.1,
+      "q": 3.18
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 72.0,
+      "gain_db": 0.8,
+      "q": 1.6
+    },
+    {
+      "hz": 165.0,
+      "gain_db": -0.5,
+      "q": 1.31
+    },
+    {
+      "hz": 30.0,
+      "gain_db": -0.6,
+      "q": 1.76
+    },
+    {
+      "hz": 420.0,
+      "gain_db": 0.3,
+      "q": 1.22
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "JLab Audio Epic Lab Edition (JLab Signature eq)",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 678.0,
+      "gain_db": 1.9,
+      "q": 0.9
+    },
+    {
+      "hz": 141.0,
+      "gain_db": -1.9,
+      "q": 1.48
+    },
+    {
+      "hz": 3375.0,
+      "gain_db": 4.6,
+      "q": 4.13
+    },
+    {
+      "hz": 4928.0,
+      "gain_db": 1.2,
+      "q": 3.6
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -9.2,
+      "q": 0.7
+    },
+    {
+      "hz": 7723.0,
+      "gain_db": -3.1,
+      "q": 2.32
+    },
+    {
+      "hz": 6082.0,
+      "gain_db": 2.7,
+      "q": 2.62
+    },
+    {
+      "hz": 33.0,
+      "gain_db": -0.7,
+      "q": 2.95
+    },
+    {
+      "hz": 2186.0,
+      "gain_db": -1.4,
+      "q": 4.77
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

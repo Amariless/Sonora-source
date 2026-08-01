@@ -1,0 +1,57 @@
+{
+  "name": "Creative Aurvana In Ear 3",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 224.0,
+      "gain_db": -3.5,
+      "q": 0.59
+    },
+    {
+      "hz": 3237.0,
+      "gain_db": 3.7,
+      "q": 0.96
+    },
+    {
+      "hz": 54.0,
+      "gain_db": 2.2,
+      "q": 2.73
+    },
+    {
+      "hz": 27.0,
+      "gain_db": 1.5,
+      "q": 2.95
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.4,
+      "q": 0.7
+    },
+    {
+      "hz": 9485.0,
+      "gain_db": 2.9,
+      "q": 2.42
+    },
+    {
+      "hz": 6527.0,
+      "gain_db": -3.2,
+      "q": 2.94
+    },
+    {
+      "hz": 1653.0,
+      "gain_db": -0.2,
+      "q": 2.07
+    },
+    {
+      "hz": 2316.0,
+      "gain_db": 0.3,
+      "q": 4.09
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

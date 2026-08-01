@@ -1,0 +1,57 @@
+{
+  "name": "Klipsch T5 II True Wireless Sport",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 3876.0,
+      "gain_db": 13.0,
+      "q": 0.68
+    },
+    {
+      "hz": 2011.0,
+      "gain_db": -10.7,
+      "q": 0.71
+    },
+    {
+      "hz": 7010.0,
+      "gain_db": -9.6,
+      "q": 1.89
+    },
+    {
+      "hz": 716.0,
+      "gain_db": 4.7,
+      "q": 1.51
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 74.0,
+      "gain_db": 1.8,
+      "q": 1.73
+    },
+    {
+      "hz": 190.0,
+      "gain_db": -0.9,
+      "q": 1.32
+    },
+    {
+      "hz": 406.0,
+      "gain_db": 0.6,
+      "q": 2.24
+    },
+    {
+      "hz": 8816.0,
+      "gain_db": -1.5,
+      "q": 5.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

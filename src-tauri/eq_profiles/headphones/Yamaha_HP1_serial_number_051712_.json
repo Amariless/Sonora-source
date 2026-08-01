@@ -1,0 +1,57 @@
+{
+  "name": "Yamaha HP1 (serial number 051712)",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 248.0,
+      "gain_db": -3.7,
+      "q": 0.18
+    },
+    {
+      "hz": 7760.0,
+      "gain_db": 6.5,
+      "q": 0.6
+    },
+    {
+      "hz": 1684.0,
+      "gain_db": 5.1,
+      "q": 2.12
+    },
+    {
+      "hz": 3228.0,
+      "gain_db": -3.1,
+      "q": 1.66
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 57.0,
+      "gain_db": -0.8,
+      "q": 1.8
+    },
+    {
+      "hz": 783.0,
+      "gain_db": -0.8,
+      "q": 2.2
+    },
+    {
+      "hz": 376.0,
+      "gain_db": 0.6,
+      "q": 1.93
+    },
+    {
+      "hz": 116.0,
+      "gain_db": 0.4,
+      "q": 1.78
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

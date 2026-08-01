@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-MSR7NC (ANC on)",
+  "preamp_db": -5.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 1523.0,
+      "gain_db": -3.4,
+      "q": 1.1
+    },
+    {
+      "hz": 486.0,
+      "gain_db": 6.1,
+      "q": 1.08
+    },
+    {
+      "hz": 140.0,
+      "gain_db": -2.9,
+      "q": 0.22
+    },
+    {
+      "hz": 6396.0,
+      "gain_db": 4.1,
+      "q": 4.43
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.7,
+      "q": 0.7
+    },
+    {
+      "hz": 4718.0,
+      "gain_db": -2.5,
+      "q": 5.88
+    },
+    {
+      "hz": 63.0,
+      "gain_db": -0.9,
+      "q": 1.98
+    },
+    {
+      "hz": 112.0,
+      "gain_db": 1.1,
+      "q": 2.86
+    },
+    {
+      "hz": 247.0,
+      "gain_db": -0.5,
+      "q": 2.88
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica BPHS1",
+  "preamp_db": -7.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1782.0,
+      "gain_db": -5.5,
+      "q": 0.77
+    },
+    {
+      "hz": 4771.0,
+      "gain_db": 8.3,
+      "q": 1.81
+    },
+    {
+      "hz": 396.0,
+      "gain_db": 3.4,
+      "q": 2.18
+    },
+    {
+      "hz": 748.0,
+      "gain_db": -2.3,
+      "q": 1.6
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 9521.0,
+      "gain_db": -5.4,
+      "q": 2.39
+    },
+    {
+      "hz": 6290.0,
+      "gain_db": 3.0,
+      "q": 4.09
+    },
+    {
+      "hz": 124.0,
+      "gain_db": -0.9,
+      "q": 1.13
+    },
+    {
+      "hz": 59.0,
+      "gain_db": 1.0,
+      "q": 3.16
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

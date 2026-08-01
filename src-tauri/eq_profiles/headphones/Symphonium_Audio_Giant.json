@@ -1,0 +1,57 @@
+{
+  "name": "Symphonium Audio Giant",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6199.0,
+      "gain_db": 5.2,
+      "q": 1.23
+    },
+    {
+      "hz": 166.0,
+      "gain_db": -5.0,
+      "q": 0.65
+    },
+    {
+      "hz": 3202.0,
+      "gain_db": 6.1,
+      "q": 1.85
+    },
+    {
+      "hz": 2108.0,
+      "gain_db": -2.5,
+      "q": 1.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 800.0,
+      "gain_db": 1.0,
+      "q": 1.78
+    },
+    {
+      "hz": 42.0,
+      "gain_db": -0.4,
+      "q": 1.89
+    },
+    {
+      "hz": 1327.0,
+      "gain_db": -0.8,
+      "q": 3.26
+    },
+    {
+      "hz": 343.0,
+      "gain_db": -0.3,
+      "q": 1.73
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Tekfusion Ecoofers",
+  "preamp_db": -5.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -7.4,
+      "q": 0.7
+    },
+    {
+      "hz": 193.0,
+      "gain_db": -7.9,
+      "q": 0.65
+    },
+    {
+      "hz": 1329.0,
+      "gain_db": 5.9,
+      "q": 0.69
+    },
+    {
+      "hz": 9075.0,
+      "gain_db": 3.1,
+      "q": 2.23
+    },
+    {
+      "hz": 4465.0,
+      "gain_db": 4.2,
+      "q": 3.59
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 0.7,
+      "q": 1.74
+    },
+    {
+      "hz": 3017.0,
+      "gain_db": -2.4,
+      "q": 6.0
+    },
+    {
+      "hz": 113.0,
+      "gain_db": -0.6,
+      "q": 1.94
+    },
+    {
+      "hz": 2298.0,
+      "gain_db": 1.2,
+      "q": 4.02
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

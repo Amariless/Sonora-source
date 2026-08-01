@@ -1,0 +1,57 @@
+{
+  "name": "Google Pixel USB-C Earbuds",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.4,
+      "q": 0.7
+    },
+    {
+      "hz": 149.0,
+      "gain_db": -5.6,
+      "q": 0.3
+    },
+    {
+      "hz": 3645.0,
+      "gain_db": 6.1,
+      "q": 2.0
+    },
+    {
+      "hz": 59.0,
+      "gain_db": 4.2,
+      "q": 1.06
+    },
+    {
+      "hz": 1021.0,
+      "gain_db": 3.4,
+      "q": 1.98
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.2,
+      "q": 0.7
+    },
+    {
+      "hz": 8123.0,
+      "gain_db": 4.0,
+      "q": 1.29
+    },
+    {
+      "hz": 5343.0,
+      "gain_db": -4.7,
+      "q": 4.77
+    },
+    {
+      "hz": 2007.0,
+      "gain_db": -1.8,
+      "q": 2.49
+    },
+    {
+      "hz": 1393.0,
+      "gain_db": 1.2,
+      "q": 3.64
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

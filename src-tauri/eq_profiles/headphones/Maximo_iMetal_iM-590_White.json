@@ -1,0 +1,57 @@
+{
+  "name": "Maximo iMetal iM-590 White",
+  "preamp_db": -7.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 4299.0,
+      "gain_db": 7.2,
+      "q": 2.32
+    },
+    {
+      "hz": 176.0,
+      "gain_db": -2.5,
+      "q": 1.38
+    },
+    {
+      "hz": 6536.0,
+      "gain_db": -8.0,
+      "q": 5.52
+    },
+    {
+      "hz": 646.0,
+      "gain_db": 1.2,
+      "q": 1.97
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 2360.0,
+      "gain_db": -2.9,
+      "q": 2.8
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 0.9,
+      "q": 2.11
+    },
+    {
+      "hz": 3254.0,
+      "gain_db": 1.9,
+      "q": 3.77
+    },
+    {
+      "hz": 8252.0,
+      "gain_db": -1.7,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

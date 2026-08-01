@@ -1,0 +1,57 @@
+{
+  "name": "SOL REPUBLIC Master Tracks XC",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 179.0,
+      "gain_db": -6.4,
+      "q": 0.47
+    },
+    {
+      "hz": 8136.0,
+      "gain_db": 6.4,
+      "q": 1.18
+    },
+    {
+      "hz": 2361.0,
+      "gain_db": 6.5,
+      "q": 1.41
+    },
+    {
+      "hz": 1073.0,
+      "gain_db": -2.1,
+      "q": 1.52
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 4784.0,
+      "gain_db": -3.6,
+      "q": 6.0
+    },
+    {
+      "hz": 50.0,
+      "gain_db": -0.6,
+      "q": 1.97
+    },
+    {
+      "hz": 5957.0,
+      "gain_db": 2.1,
+      "q": 5.45
+    },
+    {
+      "hz": 8413.0,
+      "gain_db": -2.1,
+      "q": 3.91
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

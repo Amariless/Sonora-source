@@ -1,0 +1,57 @@
+{
+  "name": "Fostex TH-X00 (purpleheart)",
+  "preamp_db": -3.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 69.0,
+      "gain_db": -3.8,
+      "q": 0.26
+    },
+    {
+      "hz": 3488.0,
+      "gain_db": 4.1,
+      "q": 1.24
+    },
+    {
+      "hz": 7340.0,
+      "gain_db": 3.3,
+      "q": 1.52
+    },
+    {
+      "hz": 5423.0,
+      "gain_db": -6.1,
+      "q": 2.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 1043.0,
+      "gain_db": -1.7,
+      "q": 2.42
+    },
+    {
+      "hz": 737.0,
+      "gain_db": 1.5,
+      "q": 4.37
+    },
+    {
+      "hz": 1930.0,
+      "gain_db": 0.8,
+      "q": 3.36
+    },
+    {
+      "hz": 317.0,
+      "gain_db": 0.4,
+      "q": 2.79
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Venture Electronics Duke",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.0,
+      "q": 0.7
+    },
+    {
+      "hz": 191.0,
+      "gain_db": -3.5,
+      "q": 0.3
+    },
+    {
+      "hz": 2075.0,
+      "gain_db": 4.3,
+      "q": 3.4
+    },
+    {
+      "hz": 871.0,
+      "gain_db": 3.1,
+      "q": 0.84
+    },
+    {
+      "hz": 4640.0,
+      "gain_db": 4.2,
+      "q": 4.63
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.1,
+      "q": 0.7
+    },
+    {
+      "hz": 6736.0,
+      "gain_db": -3.6,
+      "q": 5.95
+    },
+    {
+      "hz": 2968.0,
+      "gain_db": -2.2,
+      "q": 6.0
+    },
+    {
+      "hz": 8473.0,
+      "gain_db": -1.8,
+      "q": 5.37
+    },
+    {
+      "hz": 5226.0,
+      "gain_db": 2.1,
+      "q": 5.87
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

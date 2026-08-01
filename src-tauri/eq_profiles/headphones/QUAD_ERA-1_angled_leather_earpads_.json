@@ -1,0 +1,57 @@
+{
+  "name": "QUAD ERA-1 (angled leather earpads)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 126.0,
+      "gain_db": -3.3,
+      "q": 0.4
+    },
+    {
+      "hz": 2070.0,
+      "gain_db": 6.9,
+      "q": 1.57
+    },
+    {
+      "hz": 1012.0,
+      "gain_db": -5.6,
+      "q": 1.77
+    },
+    {
+      "hz": 3922.0,
+      "gain_db": 3.3,
+      "q": 5.96
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.4,
+      "q": 0.7
+    },
+    {
+      "hz": 6147.0,
+      "gain_db": 3.0,
+      "q": 1.13
+    },
+    {
+      "hz": 4988.0,
+      "gain_db": -4.3,
+      "q": 5.67
+    },
+    {
+      "hz": 8917.0,
+      "gain_db": 2.3,
+      "q": 2.76
+    },
+    {
+      "hz": 3200.0,
+      "gain_db": -2.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

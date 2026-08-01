@@ -1,0 +1,57 @@
+{
+  "name": "FiiO FH7 (reference nozzle)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 5130.0,
+      "gain_db": 5.9,
+      "q": 3.16
+    },
+    {
+      "hz": 171.0,
+      "gain_db": -3.2,
+      "q": 0.69
+    },
+    {
+      "hz": 3371.0,
+      "gain_db": 4.7,
+      "q": 2.3
+    },
+    {
+      "hz": 9442.0,
+      "gain_db": -3.9,
+      "q": 2.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 1107.0,
+      "gain_db": -0.8,
+      "q": 1.6
+    },
+    {
+      "hz": 1712.0,
+      "gain_db": 1.2,
+      "q": 2.54
+    },
+    {
+      "hz": 760.0,
+      "gain_db": -0.3,
+      "q": 1.41
+    },
+    {
+      "hz": 469.0,
+      "gain_db": 0.3,
+      "q": 1.78
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

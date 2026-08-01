@@ -1,0 +1,57 @@
+{
+  "name": "Simgot Audio ET142 (blazed titanium transparent nozzle)",
+  "preamp_db": -4.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.4,
+      "q": 0.7
+    },
+    {
+      "hz": 2143.0,
+      "gain_db": -14.4,
+      "q": 1.12
+    },
+    {
+      "hz": 2807.0,
+      "gain_db": 11.5,
+      "q": 0.8
+    },
+    {
+      "hz": 738.0,
+      "gain_db": 2.4,
+      "q": 0.92
+    },
+    {
+      "hz": 176.0,
+      "gain_db": -2.0,
+      "q": 1.37
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 6179.0,
+      "gain_db": 3.0,
+      "q": 3.91
+    },
+    {
+      "hz": 68.0,
+      "gain_db": 0.8,
+      "q": 1.81
+    },
+    {
+      "hz": 4635.0,
+      "gain_db": -1.5,
+      "q": 4.77
+    },
+    {
+      "hz": 119.0,
+      "gain_db": -0.5,
+      "q": 2.57
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

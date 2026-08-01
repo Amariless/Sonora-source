@@ -1,0 +1,57 @@
+{
+  "name": "Unique Melody Stardust",
+  "preamp_db": -4.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.7,
+      "q": 0.7
+    },
+    {
+      "hz": 3721.0,
+      "gain_db": 4.6,
+      "q": 1.96
+    },
+    {
+      "hz": 1232.0,
+      "gain_db": -1.6,
+      "q": 1.83
+    },
+    {
+      "hz": 62.0,
+      "gain_db": -2.4,
+      "q": 0.29
+    },
+    {
+      "hz": 76.0,
+      "gain_db": 0.9,
+      "q": 1.59
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 5865.0,
+      "gain_db": -1.6,
+      "q": 6.0
+    },
+    {
+      "hz": 616.0,
+      "gain_db": -0.3,
+      "q": 2.41
+    },
+    {
+      "hz": 5051.0,
+      "gain_db": 0.9,
+      "q": 5.99
+    },
+    {
+      "hz": 2149.0,
+      "gain_db": 0.3,
+      "q": 4.31
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

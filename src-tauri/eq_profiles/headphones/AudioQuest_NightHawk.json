@@ -1,0 +1,57 @@
+{
+  "name": "AudioQuest NightHawk",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 228.0,
+      "gain_db": -6.4,
+      "q": 0.58
+    },
+    {
+      "hz": 2581.0,
+      "gain_db": 5.3,
+      "q": 2.87
+    },
+    {
+      "hz": 963.0,
+      "gain_db": 4.6,
+      "q": 1.31
+    },
+    {
+      "hz": 4707.0,
+      "gain_db": 6.0,
+      "q": 2.43
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 3475.0,
+      "gain_db": -2.7,
+      "q": 5.93
+    },
+    {
+      "hz": 68.0,
+      "gain_db": 0.5,
+      "q": 2.43
+    },
+    {
+      "hz": 4017.0,
+      "gain_db": 1.6,
+      "q": 6.0
+    },
+    {
+      "hz": 2979.0,
+      "gain_db": 1.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

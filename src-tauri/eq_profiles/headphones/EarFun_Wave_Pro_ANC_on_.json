@@ -1,0 +1,57 @@
+{
+  "name": "EarFun Wave Pro (ANC on)",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 1743.0,
+      "gain_db": -5.3,
+      "q": 1.54
+    },
+    {
+      "hz": 133.0,
+      "gain_db": 2.8,
+      "q": 0.29
+    },
+    {
+      "hz": 747.0,
+      "gain_db": 5.1,
+      "q": 3.77
+    },
+    {
+      "hz": 3679.0,
+      "gain_db": -4.1,
+      "q": 4.6
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 131.0,
+      "gain_db": -1.6,
+      "q": 1.67
+    },
+    {
+      "hz": 73.0,
+      "gain_db": 2.3,
+      "q": 2.73
+    },
+    {
+      "hz": 5739.0,
+      "gain_db": 3.8,
+      "q": 4.92
+    },
+    {
+      "hz": 310.0,
+      "gain_db": 1.4,
+      "q": 3.27
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

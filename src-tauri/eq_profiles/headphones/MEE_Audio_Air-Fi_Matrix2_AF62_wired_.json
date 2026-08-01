@@ -1,0 +1,57 @@
+{
+  "name": "MEE Audio Air-Fi Matrix2 AF62 (wired)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 210.0,
+      "gain_db": -2.8,
+      "q": 0.18
+    },
+    {
+      "hz": 2086.0,
+      "gain_db": 6.1,
+      "q": 2.2
+    },
+    {
+      "hz": 4610.0,
+      "gain_db": 5.0,
+      "q": 3.01
+    },
+    {
+      "hz": 23.0,
+      "gain_db": 6.9,
+      "q": 1.39
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 116.0,
+      "gain_db": 0.8,
+      "q": 2.23
+    },
+    {
+      "hz": 3369.0,
+      "gain_db": -1.8,
+      "q": 5.84
+    },
+    {
+      "hz": 6828.0,
+      "gain_db": 3.2,
+      "q": 5.87
+    },
+    {
+      "hz": 57.0,
+      "gain_db": -0.6,
+      "q": 2.1
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

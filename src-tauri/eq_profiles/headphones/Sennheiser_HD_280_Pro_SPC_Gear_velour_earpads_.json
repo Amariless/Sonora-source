@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser HD 280 Pro (SPC Gear velour earpads)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.6,
+      "q": 0.7
+    },
+    {
+      "hz": 1542.0,
+      "gain_db": -6.3,
+      "q": 0.28
+    },
+    {
+      "hz": 164.0,
+      "gain_db": 6.0,
+      "q": 1.32
+    },
+    {
+      "hz": 3597.0,
+      "gain_db": 7.2,
+      "q": 2.7
+    },
+    {
+      "hz": 5926.0,
+      "gain_db": 6.8,
+      "q": 0.96
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 8034.0,
+      "gain_db": -3.2,
+      "q": 3.85
+    },
+    {
+      "hz": 278.0,
+      "gain_db": 0.1,
+      "q": 2.24
+    },
+    {
+      "hz": 3688.0,
+      "gain_db": 0.4,
+      "q": 6.0
+    },
+    {
+      "hz": 6780.0,
+      "gain_db": 0.7,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Skullcandy Indy Evo",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 3781.0,
+      "gain_db": 5.9,
+      "q": 0.63
+    },
+    {
+      "hz": 226.0,
+      "gain_db": -4.0,
+      "q": 0.63
+    },
+    {
+      "hz": 1369.0,
+      "gain_db": -3.0,
+      "q": 2.06
+    },
+    {
+      "hz": 69.0,
+      "gain_db": 1.2,
+      "q": 1.45
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 801.0,
+      "gain_db": 1.4,
+      "q": 3.21
+    },
+    {
+      "hz": 450.0,
+      "gain_db": -0.5,
+      "q": 2.29
+    },
+    {
+      "hz": 6197.0,
+      "gain_db": 0.8,
+      "q": 4.47
+    },
+    {
+      "hz": 1060.0,
+      "gain_db": -0.9,
+      "q": 4.31
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

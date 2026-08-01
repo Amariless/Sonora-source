@@ -1,0 +1,57 @@
+{
+  "name": "Huawei Freebuds Pro (ANC off)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.3,
+      "q": 0.7
+    },
+    {
+      "hz": 116.0,
+      "gain_db": -4.3,
+      "q": 0.39
+    },
+    {
+      "hz": 3457.0,
+      "gain_db": 2.2,
+      "q": 2.08
+    },
+    {
+      "hz": 8957.0,
+      "gain_db": 2.7,
+      "q": 3.04
+    },
+    {
+      "hz": 1058.0,
+      "gain_db": 1.4,
+      "q": 0.75
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 5529.0,
+      "gain_db": -1.6,
+      "q": 4.71
+    },
+    {
+      "hz": 70.0,
+      "gain_db": -0.4,
+      "q": 1.7
+    },
+    {
+      "hz": 38.0,
+      "gain_db": 0.8,
+      "q": 3.14
+    },
+    {
+      "hz": 387.0,
+      "gain_db": -0.1,
+      "q": 1.21
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

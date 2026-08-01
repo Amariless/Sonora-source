@@ -1,0 +1,57 @@
+{
+  "name": "JBL CLUB PRO Plus TWS",
+  "preamp_db": -3.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 727.0,
+      "gain_db": 3.3,
+      "q": 1.82
+    },
+    {
+      "hz": 102.0,
+      "gain_db": 3.2,
+      "q": 2.1
+    },
+    {
+      "hz": 50.0,
+      "gain_db": -1.6,
+      "q": 1.13
+    },
+    {
+      "hz": 1264.0,
+      "gain_db": -1.9,
+      "q": 1.8
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -10.4,
+      "q": 0.7
+    },
+    {
+      "hz": 6873.0,
+      "gain_db": -3.7,
+      "q": 3.41
+    },
+    {
+      "hz": 4689.0,
+      "gain_db": 1.6,
+      "q": 2.37
+    },
+    {
+      "hz": 276.0,
+      "gain_db": 0.5,
+      "q": 1.9
+    },
+    {
+      "hz": 9950.0,
+      "gain_db": 0.1,
+      "q": 5.35
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

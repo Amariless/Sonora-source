@@ -1,0 +1,57 @@
+{
+  "name": "Bowers & Wilkins PX7 S3 (ANC on, position 3)",
+  "preamp_db": -5.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 120.0,
+      "gain_db": -6.1,
+      "q": 0.82
+    },
+    {
+      "hz": 1781.0,
+      "gain_db": 6.2,
+      "q": 1.3
+    },
+    {
+      "hz": 512.0,
+      "gain_db": 2.0,
+      "q": 1.27
+    },
+    {
+      "hz": 2585.0,
+      "gain_db": -4.0,
+      "q": 3.07
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 9764.0,
+      "gain_db": -3.3,
+      "q": 1.81
+    },
+    {
+      "hz": 5200.0,
+      "gain_db": 3.2,
+      "q": 6.0
+    },
+    {
+      "hz": 22.0,
+      "gain_db": 1.0,
+      "q": 3.9
+    },
+    {
+      "hz": 22.0,
+      "gain_db": -1.0,
+      "q": 1.81
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "KZ Castor (off-off-on-off)",
+  "preamp_db": -2.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.6,
+      "q": 0.7
+    },
+    {
+      "hz": 162.0,
+      "gain_db": -6.9,
+      "q": 0.38
+    },
+    {
+      "hz": 533.0,
+      "gain_db": 4.6,
+      "q": 0.58
+    },
+    {
+      "hz": 277.0,
+      "gain_db": 3.9,
+      "q": 1.27
+    },
+    {
+      "hz": 4164.0,
+      "gain_db": 2.5,
+      "q": 3.31
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6727.0,
+      "gain_db": 2.0,
+      "q": 5.03
+    },
+    {
+      "hz": 2674.0,
+      "gain_db": -1.0,
+      "q": 4.11
+    },
+    {
+      "hz": 39.0,
+      "gain_db": -0.5,
+      "q": 2.03
+    },
+    {
+      "hz": 68.0,
+      "gain_db": 0.4,
+      "q": 2.14
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

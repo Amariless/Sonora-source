@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-M70x",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.2,
+      "q": 0.7
+    },
+    {
+      "hz": 686.0,
+      "gain_db": 4.6,
+      "q": 1.22
+    },
+    {
+      "hz": 4773.0,
+      "gain_db": -4.5,
+      "q": 4.07
+    },
+    {
+      "hz": 2951.0,
+      "gain_db": -2.6,
+      "q": 2.0
+    },
+    {
+      "hz": 8323.0,
+      "gain_db": -4.8,
+      "q": 2.08
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 89.0,
+      "gain_db": -1.0,
+      "q": 1.98
+    },
+    {
+      "hz": 1467.0,
+      "gain_db": 0.6,
+      "q": 2.76
+    },
+    {
+      "hz": 20.0,
+      "gain_db": 1.0,
+      "q": 2.0
+    },
+    {
+      "hz": 8699.0,
+      "gain_db": 1.7,
+      "q": 5.9
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

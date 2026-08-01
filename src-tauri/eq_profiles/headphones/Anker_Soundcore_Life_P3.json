@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Life P3",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -8.8,
+      "q": 0.7
+    },
+    {
+      "hz": 103.0,
+      "gain_db": 4.4,
+      "q": 0.81
+    },
+    {
+      "hz": 4494.0,
+      "gain_db": 12.5,
+      "q": 1.48
+    },
+    {
+      "hz": 8968.0,
+      "gain_db": -7.1,
+      "q": 0.18
+    },
+    {
+      "hz": 807.0,
+      "gain_db": 4.2,
+      "q": 4.09
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 440.0,
+      "gain_db": -1.2,
+      "q": 0.99
+    },
+    {
+      "hz": 1383.0,
+      "gain_db": 0.7,
+      "q": 2.62
+    },
+    {
+      "hz": 672.0,
+      "gain_db": 1.2,
+      "q": 4.63
+    },
+    {
+      "hz": 167.0,
+      "gain_db": 0.7,
+      "q": 2.18
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Rose Technics Star City 5",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 162.0,
+      "gain_db": -2.3,
+      "q": 0.86
+    },
+    {
+      "hz": 5957.0,
+      "gain_db": 6.5,
+      "q": 3.0
+    },
+    {
+      "hz": 949.0,
+      "gain_db": 1.8,
+      "q": 1.08
+    },
+    {
+      "hz": 2584.0,
+      "gain_db": -2.8,
+      "q": 2.34
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 4108.0,
+      "gain_db": -2.2,
+      "q": 6.0
+    },
+    {
+      "hz": 3271.0,
+      "gain_db": 0.7,
+      "q": 4.05
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 0.4,
+      "q": 1.98
+    },
+    {
+      "hz": 35.0,
+      "gain_db": -0.3,
+      "q": 1.88
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

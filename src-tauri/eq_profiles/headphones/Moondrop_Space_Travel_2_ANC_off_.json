@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Space Travel 2 (ANC off)",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 8800.0,
+      "gain_db": 4.1,
+      "q": 1.77
+    },
+    {
+      "hz": 318.0,
+      "gain_db": -2.3,
+      "q": 0.4
+    },
+    {
+      "hz": 4759.0,
+      "gain_db": 3.2,
+      "q": 1.06
+    },
+    {
+      "hz": 9548.0,
+      "gain_db": -3.4,
+      "q": 5.75
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.5,
+      "q": 0.7
+    },
+    {
+      "hz": 1364.0,
+      "gain_db": -0.9,
+      "q": 2.58
+    },
+    {
+      "hz": 2130.0,
+      "gain_db": 0.6,
+      "q": 2.96
+    },
+    {
+      "hz": 800.0,
+      "gain_db": 0.4,
+      "q": 2.11
+    },
+    {
+      "hz": 73.0,
+      "gain_db": 0.2,
+      "q": 1.78
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

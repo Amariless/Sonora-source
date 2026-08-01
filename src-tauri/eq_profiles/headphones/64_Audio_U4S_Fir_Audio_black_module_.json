@@ -1,0 +1,57 @@
+{
+  "name": "64 Audio U4S (Fir Audio black module)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 155.0,
+      "gain_db": -3.7,
+      "q": 0.73
+    },
+    {
+      "hz": 3075.0,
+      "gain_db": 6.7,
+      "q": 1.91
+    },
+    {
+      "hz": 1890.0,
+      "gain_db": -2.2,
+      "q": 2.23
+    },
+    {
+      "hz": 5790.0,
+      "gain_db": 4.2,
+      "q": 4.58
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.2,
+      "q": 0.7
+    },
+    {
+      "hz": 9765.0,
+      "gain_db": 3.3,
+      "q": 1.44
+    },
+    {
+      "hz": 940.0,
+      "gain_db": 0.9,
+      "q": 2.05
+    },
+    {
+      "hz": 1353.0,
+      "gain_db": -0.7,
+      "q": 3.31
+    },
+    {
+      "hz": 4626.0,
+      "gain_db": -1.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

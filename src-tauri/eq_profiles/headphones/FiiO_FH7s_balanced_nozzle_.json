@@ -1,0 +1,57 @@
+{
+  "name": "FiiO FH7s (balanced nozzle)",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 180.0,
+      "gain_db": -5.2,
+      "q": 0.63
+    },
+    {
+      "hz": 5397.0,
+      "gain_db": 4.4,
+      "q": 1.5
+    },
+    {
+      "hz": 826.0,
+      "gain_db": 3.1,
+      "q": 1.17
+    },
+    {
+      "hz": 2076.0,
+      "gain_db": 2.4,
+      "q": 2.33
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6205.0,
+      "gain_db": 2.4,
+      "q": 5.94
+    },
+    {
+      "hz": 5448.0,
+      "gain_db": -1.7,
+      "q": 6.0
+    },
+    {
+      "hz": 3918.0,
+      "gain_db": 1.4,
+      "q": 5.94
+    },
+    {
+      "hz": 3180.0,
+      "gain_db": -1.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic Xelento",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 166.0,
+      "gain_db": -4.0,
+      "q": 1.0
+    },
+    {
+      "hz": 530.0,
+      "gain_db": 2.7,
+      "q": 0.99
+    },
+    {
+      "hz": 4591.0,
+      "gain_db": 6.5,
+      "q": 1.02
+    },
+    {
+      "hz": 4795.0,
+      "gain_db": -12.4,
+      "q": 3.66
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.5,
+      "q": 0.7
+    },
+    {
+      "hz": 7972.0,
+      "gain_db": -2.9,
+      "q": 1.8
+    },
+    {
+      "hz": 1725.0,
+      "gain_db": -0.5,
+      "q": 2.4
+    },
+    {
+      "hz": 6403.0,
+      "gain_db": 2.3,
+      "q": 6.0
+    },
+    {
+      "hz": 972.0,
+      "gain_db": 0.4,
+      "q": 4.43
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

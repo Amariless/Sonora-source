@@ -1,0 +1,57 @@
+{
+  "name": "HIFIMAN Sundara (pre-2020 earpads)",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 2180.0,
+      "gain_db": 4.7,
+      "q": 2.7
+    },
+    {
+      "hz": 3105.0,
+      "gain_db": -2.3,
+      "q": 2.73
+    },
+    {
+      "hz": 1583.0,
+      "gain_db": 1.5,
+      "q": 2.25
+    },
+    {
+      "hz": 5020.0,
+      "gain_db": -4.0,
+      "q": 5.03
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 6861.0,
+      "gain_db": -3.5,
+      "q": 4.08
+    },
+    {
+      "hz": 75.0,
+      "gain_db": -0.9,
+      "q": 2.21
+    },
+    {
+      "hz": 214.0,
+      "gain_db": -0.8,
+      "q": 1.96
+    },
+    {
+      "hz": 5579.0,
+      "gain_db": 2.3,
+      "q": 4.49
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

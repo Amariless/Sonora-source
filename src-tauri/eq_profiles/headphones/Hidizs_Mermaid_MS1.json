@@ -1,0 +1,57 @@
+{
+  "name": "Hidizs Mermaid MS1",
+  "preamp_db": -4.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 699.0,
+      "gain_db": 4.3,
+      "q": 0.76
+    },
+    {
+      "hz": 161.0,
+      "gain_db": -5.4,
+      "q": 0.41
+    },
+    {
+      "hz": 2714.0,
+      "gain_db": 2.5,
+      "q": 1.15
+    },
+    {
+      "hz": 5945.0,
+      "gain_db": 3.7,
+      "q": 5.24
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 40.0,
+      "gain_db": -0.4,
+      "q": 1.9
+    },
+    {
+      "hz": 78.0,
+      "gain_db": 0.4,
+      "q": 1.91
+    },
+    {
+      "hz": 148.0,
+      "gain_db": -0.2,
+      "q": 1.97
+    },
+    {
+      "hz": 3707.0,
+      "gain_db": 0.5,
+      "q": 5.78
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Sleep A20",
+  "preamp_db": -3.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 610.0,
+      "gain_db": 3.2,
+      "q": 0.75
+    },
+    {
+      "hz": 77.0,
+      "gain_db": -4.4,
+      "q": 0.4
+    },
+    {
+      "hz": 2277.0,
+      "gain_db": 2.8,
+      "q": 3.07
+    },
+    {
+      "hz": 5068.0,
+      "gain_db": 2.1,
+      "q": 5.07
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -11.3,
+      "q": 0.7
+    },
+    {
+      "hz": 5649.0,
+      "gain_db": 2.0,
+      "q": 5.99
+    },
+    {
+      "hz": 9611.0,
+      "gain_db": 0.8,
+      "q": 5.84
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 0.4,
+      "q": 2.69
+    },
+    {
+      "hz": 20.0,
+      "gain_db": -0.0,
+      "q": 1.77
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

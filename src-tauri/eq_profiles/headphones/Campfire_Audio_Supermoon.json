@@ -1,0 +1,57 @@
+{
+  "name": "Campfire Audio Supermoon",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 3202.0,
+      "gain_db": 6.3,
+      "q": 1.66
+    },
+    {
+      "hz": 1981.0,
+      "gain_db": -5.6,
+      "q": 1.5
+    },
+    {
+      "hz": 645.0,
+      "gain_db": 2.2,
+      "q": 1.25
+    },
+    {
+      "hz": 171.0,
+      "gain_db": -2.1,
+      "q": 1.61
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 9591.0,
+      "gain_db": 2.3,
+      "q": 2.81
+    },
+    {
+      "hz": 70.0,
+      "gain_db": 0.8,
+      "q": 1.93
+    },
+    {
+      "hz": 116.0,
+      "gain_db": -0.4,
+      "q": 2.89
+    },
+    {
+      "hz": 4314.0,
+      "gain_db": 0.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Andover Audio PM-50 (medium squared earpads)",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.4,
+      "q": 0.7
+    },
+    {
+      "hz": 4679.0,
+      "gain_db": 6.1,
+      "q": 0.69
+    },
+    {
+      "hz": 1510.0,
+      "gain_db": -4.1,
+      "q": 0.73
+    },
+    {
+      "hz": 97.0,
+      "gain_db": -3.3,
+      "q": 0.29
+    },
+    {
+      "hz": 2313.0,
+      "gain_db": 2.3,
+      "q": 2.73
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 131.0,
+      "gain_db": 0.7,
+      "q": 1.9
+    },
+    {
+      "hz": 67.0,
+      "gain_db": -0.7,
+      "q": 2.12
+    },
+    {
+      "hz": 6384.0,
+      "gain_db": -1.8,
+      "q": 5.91
+    },
+    {
+      "hz": 5010.0,
+      "gain_db": 0.7,
+      "q": 3.15
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

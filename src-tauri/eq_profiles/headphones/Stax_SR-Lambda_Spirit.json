@@ -1,0 +1,57 @@
+{
+  "name": "Stax SR-Lambda Spirit",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 1200.0,
+      "gain_db": -4.8,
+      "q": 2.03
+    },
+    {
+      "hz": 2125.0,
+      "gain_db": 3.5,
+      "q": 2.5
+    },
+    {
+      "hz": 3317.0,
+      "gain_db": -2.4,
+      "q": 2.34
+    },
+    {
+      "hz": 4973.0,
+      "gain_db": 3.1,
+      "q": 6.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 7242.0,
+      "gain_db": 2.2,
+      "q": 1.87
+    },
+    {
+      "hz": 518.0,
+      "gain_db": 0.8,
+      "q": 2.5
+    },
+    {
+      "hz": 748.0,
+      "gain_db": -0.7,
+      "q": 4.0
+    },
+    {
+      "hz": 5963.0,
+      "gain_db": -2.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

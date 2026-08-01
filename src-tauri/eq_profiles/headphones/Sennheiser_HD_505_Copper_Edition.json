@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser HD 505 Copper Edition",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.4,
+      "q": 0.7
+    },
+    {
+      "hz": 8866.0,
+      "gain_db": 3.3,
+      "q": 2.19
+    },
+    {
+      "hz": 76.0,
+      "gain_db": -2.9,
+      "q": 0.41
+    },
+    {
+      "hz": 485.0,
+      "gain_db": 1.1,
+      "q": 1.68
+    },
+    {
+      "hz": 3067.0,
+      "gain_db": -2.2,
+      "q": 3.38
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 1319.0,
+      "gain_db": -1.4,
+      "q": 2.16
+    },
+    {
+      "hz": 5847.0,
+      "gain_db": -4.4,
+      "q": 6.0
+    },
+    {
+      "hz": 6825.0,
+      "gain_db": 3.3,
+      "q": 5.83
+    },
+    {
+      "hz": 1962.0,
+      "gain_db": 1.2,
+      "q": 3.16
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

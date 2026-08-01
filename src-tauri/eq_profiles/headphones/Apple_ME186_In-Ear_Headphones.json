@@ -1,0 +1,57 @@
+{
+  "name": "Apple ME186 In-Ear Headphones",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 215.0,
+      "gain_db": -4.2,
+      "q": 0.61
+    },
+    {
+      "hz": 6306.0,
+      "gain_db": 5.6,
+      "q": 0.98
+    },
+    {
+      "hz": 2017.0,
+      "gain_db": 2.3,
+      "q": 1.88
+    },
+    {
+      "hz": 2950.0,
+      "gain_db": -3.0,
+      "q": 4.46
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.4,
+      "q": 0.7
+    },
+    {
+      "hz": 791.0,
+      "gain_db": 0.7,
+      "q": 2.5
+    },
+    {
+      "hz": 422.0,
+      "gain_db": -0.4,
+      "q": 1.83
+    },
+    {
+      "hz": 204.0,
+      "gain_db": 0.3,
+      "q": 2.3
+    },
+    {
+      "hz": 125.0,
+      "gain_db": -0.2,
+      "q": 2.35
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

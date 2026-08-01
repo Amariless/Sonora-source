@@ -1,0 +1,57 @@
+{
+  "name": "EPOS Sennheiser Game Zero",
+  "preamp_db": -4.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 376.0,
+      "gain_db": -5.0,
+      "q": 0.61
+    },
+    {
+      "hz": 154.0,
+      "gain_db": 4.5,
+      "q": 0.84
+    },
+    {
+      "hz": 7892.0,
+      "gain_db": 5.3,
+      "q": 1.52
+    },
+    {
+      "hz": 52.0,
+      "gain_db": -2.4,
+      "q": 1.15
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 2622.0,
+      "gain_db": -5.1,
+      "q": 4.7
+    },
+    {
+      "hz": 1985.0,
+      "gain_db": 2.7,
+      "q": 2.08
+    },
+    {
+      "hz": 4069.0,
+      "gain_db": 4.2,
+      "q": 4.55
+    },
+    {
+      "hz": 2955.0,
+      "gain_db": -2.0,
+      "q": 2.91
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

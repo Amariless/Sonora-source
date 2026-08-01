@@ -1,0 +1,57 @@
+{
+  "name": "Anker SoundBuds Life",
+  "preamp_db": -4.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.5,
+      "q": 0.7
+    },
+    {
+      "hz": 727.0,
+      "gain_db": 4.6,
+      "q": 0.88
+    },
+    {
+      "hz": 181.0,
+      "gain_db": -3.9,
+      "q": 1.42
+    },
+    {
+      "hz": 5309.0,
+      "gain_db": -7.3,
+      "q": 3.22
+    },
+    {
+      "hz": 296.0,
+      "gain_db": 2.6,
+      "q": 2.79
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.7,
+      "q": 0.7
+    },
+    {
+      "hz": 3069.0,
+      "gain_db": -3.3,
+      "q": 3.48
+    },
+    {
+      "hz": 2085.0,
+      "gain_db": 1.2,
+      "q": 1.98
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 1.1,
+      "q": 1.9
+    },
+    {
+      "hz": 32.0,
+      "gain_db": -1.0,
+      "q": 1.9
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

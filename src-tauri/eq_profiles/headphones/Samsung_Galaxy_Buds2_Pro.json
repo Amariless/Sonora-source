@@ -1,0 +1,57 @@
+{
+  "name": "Samsung Galaxy Buds2 Pro",
+  "preamp_db": -3.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 904.0,
+      "gain_db": 3.5,
+      "q": 0.52
+    },
+    {
+      "hz": 298.0,
+      "gain_db": -2.7,
+      "q": 1.0
+    },
+    {
+      "hz": 2927.0,
+      "gain_db": -4.1,
+      "q": 2.46
+    },
+    {
+      "hz": 5229.0,
+      "gain_db": -3.3,
+      "q": 2.61
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 1.0,
+      "q": 1.39
+    },
+    {
+      "hz": 32.0,
+      "gain_db": -1.1,
+      "q": 2.08
+    },
+    {
+      "hz": 164.0,
+      "gain_db": -0.4,
+      "q": 1.81
+    },
+    {
+      "hz": 7474.0,
+      "gain_db": 0.8,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

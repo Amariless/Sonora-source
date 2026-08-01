@@ -1,0 +1,57 @@
+{
+  "name": "Shokz OpenFit Air (ANC off)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 4476.0,
+      "gain_db": -8.7,
+      "q": 4.71
+    },
+    {
+      "hz": 146.0,
+      "gain_db": 3.7,
+      "q": 1.07
+    },
+    {
+      "hz": 2354.0,
+      "gain_db": -4.7,
+      "q": 3.14
+    },
+    {
+      "hz": 1044.0,
+      "gain_db": -4.0,
+      "q": 2.91
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6134.0,
+      "gain_db": 4.3,
+      "q": 4.38
+    },
+    {
+      "hz": 588.0,
+      "gain_db": 1.8,
+      "q": 2.55
+    },
+    {
+      "hz": 5007.0,
+      "gain_db": -2.9,
+      "q": 6.0
+    },
+    {
+      "hz": 857.0,
+      "gain_db": -1.1,
+      "q": 4.6
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

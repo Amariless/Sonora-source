@@ -1,0 +1,57 @@
+{
+  "name": "HiSoundAudio Golden Crystal",
+  "preamp_db": -5.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 184.0,
+      "gain_db": -3.6,
+      "q": 0.85
+    },
+    {
+      "hz": 4436.0,
+      "gain_db": 4.0,
+      "q": 3.53
+    },
+    {
+      "hz": 795.0,
+      "gain_db": 2.3,
+      "q": 1.06
+    },
+    {
+      "hz": 2462.0,
+      "gain_db": 4.8,
+      "q": 3.84
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 6717.0,
+      "gain_db": -5.2,
+      "q": 2.49
+    },
+    {
+      "hz": 5484.0,
+      "gain_db": 4.0,
+      "q": 3.19
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 0.6,
+      "q": 2.68
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.7,
+      "q": 5.78
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

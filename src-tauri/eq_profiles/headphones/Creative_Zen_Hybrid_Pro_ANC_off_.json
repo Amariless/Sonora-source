@@ -1,0 +1,57 @@
+{
+  "name": "Creative Zen Hybrid Pro (ANC off)",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 11.9,
+      "q": 0.7
+    },
+    {
+      "hz": 50.0,
+      "gain_db": -14.2,
+      "q": 0.35
+    },
+    {
+      "hz": 4286.0,
+      "gain_db": 5.7,
+      "q": 3.35
+    },
+    {
+      "hz": 870.0,
+      "gain_db": 5.8,
+      "q": 0.62
+    },
+    {
+      "hz": 1388.0,
+      "gain_db": -5.8,
+      "q": 1.22
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 297.0,
+      "gain_db": 2.3,
+      "q": 2.33
+    },
+    {
+      "hz": 176.0,
+      "gain_db": -1.9,
+      "q": 2.64
+    },
+    {
+      "hz": 567.0,
+      "gain_db": -2.0,
+      "q": 2.43
+    },
+    {
+      "hz": 790.0,
+      "gain_db": 2.3,
+      "q": 5.18
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

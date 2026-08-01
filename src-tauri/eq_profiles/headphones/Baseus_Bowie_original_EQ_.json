@@ -1,0 +1,57 @@
+{
+  "name": "Baseus Bowie (original EQ)",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 148.0,
+      "gain_db": -4.5,
+      "q": 0.85
+    },
+    {
+      "hz": 1087.0,
+      "gain_db": 3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 277.0,
+      "gain_db": -1.9,
+      "q": 1.47
+    },
+    {
+      "hz": 6694.0,
+      "gain_db": 5.0,
+      "q": 3.59
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 4869.0,
+      "gain_db": -3.6,
+      "q": 4.54
+    },
+    {
+      "hz": 2138.0,
+      "gain_db": 1.8,
+      "q": 2.77
+    },
+    {
+      "hz": 3167.0,
+      "gain_db": -1.6,
+      "q": 2.55
+    },
+    {
+      "hz": 5826.0,
+      "gain_db": 2.0,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

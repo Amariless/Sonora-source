@@ -1,0 +1,57 @@
+{
+  "name": "Prisma Audio Azul (JVC Spiral Dot eartips)",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.6,
+      "q": 0.7
+    },
+    {
+      "hz": 183.0,
+      "gain_db": -2.6,
+      "q": 0.42
+    },
+    {
+      "hz": 3801.0,
+      "gain_db": 2.5,
+      "q": 1.31
+    },
+    {
+      "hz": 706.0,
+      "gain_db": 1.7,
+      "q": 1.54
+    },
+    {
+      "hz": 659.0,
+      "gain_db": -0.1,
+      "q": 2.22
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 8675.0,
+      "gain_db": 2.3,
+      "q": 1.5
+    },
+    {
+      "hz": 1317.0,
+      "gain_db": -0.7,
+      "q": 2.71
+    },
+    {
+      "hz": 6455.0,
+      "gain_db": -1.7,
+      "q": 5.99
+    },
+    {
+      "hz": 978.0,
+      "gain_db": 0.6,
+      "q": 3.54
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Kinera Celest Phoenixcall",
+  "preamp_db": -5.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 12.5,
+      "q": 0.7
+    },
+    {
+      "hz": 52.0,
+      "gain_db": -12.0,
+      "q": 0.3
+    },
+    {
+      "hz": 1054.0,
+      "gain_db": 6.6,
+      "q": 0.39
+    },
+    {
+      "hz": 1427.0,
+      "gain_db": -11.0,
+      "q": 1.55
+    },
+    {
+      "hz": 6405.0,
+      "gain_db": 4.2,
+      "q": 3.24
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 8741.0,
+      "gain_db": 1.6,
+      "q": 0.93
+    },
+    {
+      "hz": 2505.0,
+      "gain_db": 1.2,
+      "q": 2.96
+    },
+    {
+      "hz": 3740.0,
+      "gain_db": -1.4,
+      "q": 3.29
+    },
+    {
+      "hz": 1776.0,
+      "gain_db": -1.0,
+      "q": 5.15
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Astell & Kern Odyssey",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.8,
+      "q": 0.7
+    },
+    {
+      "hz": 176.0,
+      "gain_db": -4.2,
+      "q": 0.88
+    },
+    {
+      "hz": 4993.0,
+      "gain_db": 3.7,
+      "q": 1.35
+    },
+    {
+      "hz": 749.0,
+      "gain_db": 2.4,
+      "q": 1.97
+    },
+    {
+      "hz": 3389.0,
+      "gain_db": 3.9,
+      "q": 3.43
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 9716.0,
+      "gain_db": 2.3,
+      "q": 2.62
+    },
+    {
+      "hz": 1811.0,
+      "gain_db": -1.4,
+      "q": 2.52
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 0.5,
+      "q": 2.14
+    },
+    {
+      "hz": 1043.0,
+      "gain_db": 0.4,
+      "q": 2.29
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "XINHS x Akros Erasmus (off-on)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 6397.0,
+      "gain_db": 3.3,
+      "q": 3.13
+    },
+    {
+      "hz": 236.0,
+      "gain_db": -2.9,
+      "q": 0.64
+    },
+    {
+      "hz": 1682.0,
+      "gain_db": -2.8,
+      "q": 1.81
+    },
+    {
+      "hz": 4526.0,
+      "gain_db": 5.7,
+      "q": 1.29
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 73.0,
+      "gain_db": 0.6,
+      "q": 1.69
+    },
+    {
+      "hz": 136.0,
+      "gain_db": -0.4,
+      "q": 1.77
+    },
+    {
+      "hz": 2611.0,
+      "gain_db": 1.0,
+      "q": 4.64
+    },
+    {
+      "hz": 3336.0,
+      "gain_db": -1.1,
+      "q": 5.59
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

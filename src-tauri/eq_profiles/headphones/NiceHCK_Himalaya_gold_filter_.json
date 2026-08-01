@@ -1,0 +1,57 @@
+{
+  "name": "NiceHCK Himalaya (gold filter)",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 160.0,
+      "gain_db": -3.1,
+      "q": 0.59
+    },
+    {
+      "hz": 758.0,
+      "gain_db": 2.8,
+      "q": 1.17
+    },
+    {
+      "hz": 6518.0,
+      "gain_db": 4.9,
+      "q": 3.57
+    },
+    {
+      "hz": 1956.0,
+      "gain_db": -2.1,
+      "q": 2.26
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 3320.0,
+      "gain_db": 2.4,
+      "q": 3.39
+    },
+    {
+      "hz": 4641.0,
+      "gain_db": -3.2,
+      "q": 4.96
+    },
+    {
+      "hz": 2382.0,
+      "gain_db": -1.1,
+      "q": 5.0
+    },
+    {
+      "hz": 6017.0,
+      "gain_db": 0.9,
+      "q": 4.63
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

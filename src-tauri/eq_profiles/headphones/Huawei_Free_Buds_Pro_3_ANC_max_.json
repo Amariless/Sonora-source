@@ -1,0 +1,57 @@
+{
+  "name": "Huawei Free Buds Pro 3 (ANC max)",
+  "preamp_db": -3.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -7.3,
+      "q": 0.7
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 9.1,
+      "q": 0.73
+    },
+    {
+      "hz": 2426.0,
+      "gain_db": -2.2,
+      "q": 1.01
+    },
+    {
+      "hz": 6198.0,
+      "gain_db": 3.7,
+      "q": 3.39
+    },
+    {
+      "hz": 630.0,
+      "gain_db": -1.0,
+      "q": 2.4
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -9.9,
+      "q": 0.7
+    },
+    {
+      "hz": 9060.0,
+      "gain_db": 4.6,
+      "q": 2.14
+    },
+    {
+      "hz": 1339.0,
+      "gain_db": -0.6,
+      "q": 2.95
+    },
+    {
+      "hz": 994.0,
+      "gain_db": 0.6,
+      "q": 4.09
+    },
+    {
+      "hz": 1992.0,
+      "gain_db": 0.4,
+      "q": 4.11
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

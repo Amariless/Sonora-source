@@ -1,0 +1,57 @@
+{
+  "name": "Skullcandy Grind Fuel",
+  "preamp_db": -4.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 83.0,
+      "gain_db": -5.7,
+      "q": 0.27
+    },
+    {
+      "hz": 699.0,
+      "gain_db": 5.1,
+      "q": 1.12
+    },
+    {
+      "hz": 4400.0,
+      "gain_db": 5.2,
+      "q": 2.22
+    },
+    {
+      "hz": 7534.0,
+      "gain_db": -2.9,
+      "q": 1.32
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 9462.0,
+      "gain_db": 1.9,
+      "q": 2.64
+    },
+    {
+      "hz": 2675.0,
+      "gain_db": -0.9,
+      "q": 2.8
+    },
+    {
+      "hz": 3574.0,
+      "gain_db": 0.9,
+      "q": 5.07
+    },
+    {
+      "hz": 392.0,
+      "gain_db": 0.2,
+      "q": 2.73
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

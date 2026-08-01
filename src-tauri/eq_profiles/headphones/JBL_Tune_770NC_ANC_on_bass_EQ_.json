@@ -1,0 +1,57 @@
+{
+  "name": "JBL Tune 770NC (ANC on, bass EQ)",
+  "preamp_db": -7.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 68.0,
+      "gain_db": -9.9,
+      "q": 1.1
+    },
+    {
+      "hz": 4751.0,
+      "gain_db": 5.3,
+      "q": 1.96
+    },
+    {
+      "hz": 2985.0,
+      "gain_db": -3.7,
+      "q": 1.91
+    },
+    {
+      "hz": 26.0,
+      "gain_db": 3.1,
+      "q": 5.12
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.5,
+      "q": 0.7
+    },
+    {
+      "hz": 358.0,
+      "gain_db": 0.9,
+      "q": 0.89
+    },
+    {
+      "hz": 99.0,
+      "gain_db": -1.0,
+      "q": 2.93
+    },
+    {
+      "hz": 466.0,
+      "gain_db": -0.7,
+      "q": 2.82
+    },
+    {
+      "hz": 159.0,
+      "gain_db": 0.6,
+      "q": 2.53
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

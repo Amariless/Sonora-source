@@ -1,0 +1,57 @@
+{
+  "name": "Massdrop Plus Universal IEM",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.7,
+      "q": 0.7
+    },
+    {
+      "hz": 167.0,
+      "gain_db": -4.4,
+      "q": 0.62
+    },
+    {
+      "hz": 8780.0,
+      "gain_db": 3.4,
+      "q": 0.43
+    },
+    {
+      "hz": 742.0,
+      "gain_db": 3.1,
+      "q": 1.37
+    },
+    {
+      "hz": 3492.0,
+      "gain_db": 1.4,
+      "q": 2.6
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 7290.0,
+      "gain_db": -4.0,
+      "q": 5.66
+    },
+    {
+      "hz": 5888.0,
+      "gain_db": 2.0,
+      "q": 4.31
+    },
+    {
+      "hz": 1712.0,
+      "gain_db": -0.8,
+      "q": 2.05
+    },
+    {
+      "hz": 1021.0,
+      "gain_db": 0.6,
+      "q": 3.63
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

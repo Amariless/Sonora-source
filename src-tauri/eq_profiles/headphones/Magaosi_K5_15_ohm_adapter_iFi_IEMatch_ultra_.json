@@ -1,0 +1,57 @@
+{
+  "name": "Magaosi K5 (15 ohm adapter, iFi IEMatch, ultra)",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2892.0,
+      "gain_db": 6.2,
+      "q": 1.06
+    },
+    {
+      "hz": 100.0,
+      "gain_db": -4.3,
+      "q": 0.21
+    },
+    {
+      "hz": 746.0,
+      "gain_db": 2.4,
+      "q": 1.35
+    },
+    {
+      "hz": 1829.0,
+      "gain_db": -5.3,
+      "q": 2.66
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 8331.0,
+      "gain_db": -3.4,
+      "q": 1.6
+    },
+    {
+      "hz": 5265.0,
+      "gain_db": 3.6,
+      "q": 1.28
+    },
+    {
+      "hz": 6151.0,
+      "gain_db": -5.5,
+      "q": 5.63
+    },
+    {
+      "hz": 3319.0,
+      "gain_db": -3.2,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

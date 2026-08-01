@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Pavane (donut foams)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 3238.0,
+      "gain_db": -6.5,
+      "q": 2.14
+    },
+    {
+      "hz": 132.0,
+      "gain_db": 5.3,
+      "q": 1.29
+    },
+    {
+      "hz": 369.0,
+      "gain_db": -2.1,
+      "q": 0.4
+    },
+    {
+      "hz": 2205.0,
+      "gain_db": 1.9,
+      "q": 2.4
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 9287.0,
+      "gain_db": 2.4,
+      "q": 1.57
+    },
+    {
+      "hz": 4743.0,
+      "gain_db": -3.5,
+      "q": 4.84
+    },
+    {
+      "hz": 5530.0,
+      "gain_db": 2.4,
+      "q": 6.0
+    },
+    {
+      "hz": 440.0,
+      "gain_db": 0.2,
+      "q": 2.37
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

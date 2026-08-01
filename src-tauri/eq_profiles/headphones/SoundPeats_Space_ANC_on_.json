@@ -1,0 +1,57 @@
+{
+  "name": "SoundPeats Space (ANC on)",
+  "preamp_db": -4.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 128.0,
+      "gain_db": -2.7,
+      "q": 0.96
+    },
+    {
+      "hz": 2543.0,
+      "gain_db": -4.9,
+      "q": 2.89
+    },
+    {
+      "hz": 3853.0,
+      "gain_db": 5.4,
+      "q": 3.64
+    },
+    {
+      "hz": 322.0,
+      "gain_db": 1.9,
+      "q": 1.4
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 35.0,
+      "gain_db": -1.5,
+      "q": 3.26
+    },
+    {
+      "hz": 1062.0,
+      "gain_db": -1.1,
+      "q": 2.33
+    },
+    {
+      "hz": 1665.0,
+      "gain_db": 1.8,
+      "q": 4.7
+    },
+    {
+      "hz": 54.0,
+      "gain_db": 0.8,
+      "q": 2.54
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

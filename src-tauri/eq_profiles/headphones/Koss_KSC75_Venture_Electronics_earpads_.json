@@ -1,0 +1,57 @@
+{
+  "name": "Koss KSC75 (Venture Electronics earpads)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.5,
+      "q": 0.7
+    },
+    {
+      "hz": 153.0,
+      "gain_db": -3.4,
+      "q": 0.73
+    },
+    {
+      "hz": 679.0,
+      "gain_db": 1.5,
+      "q": 0.75
+    },
+    {
+      "hz": 2349.0,
+      "gain_db": -4.0,
+      "q": 2.09
+    },
+    {
+      "hz": 6568.0,
+      "gain_db": 3.3,
+      "q": 5.94
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 9982.0,
+      "gain_db": 1.2,
+      "q": 2.76
+    },
+    {
+      "hz": 4140.0,
+      "gain_db": 3.2,
+      "q": 6.0
+    },
+    {
+      "hz": 5085.0,
+      "gain_db": -3.0,
+      "q": 6.0
+    },
+    {
+      "hz": 57.0,
+      "gain_db": 0.9,
+      "q": 4.05
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

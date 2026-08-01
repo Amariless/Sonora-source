@@ -1,0 +1,57 @@
+{
+  "name": "Fostex TH-X00 (mahogany) (serial number 1927)",
+  "preamp_db": -2.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 172.0,
+      "gain_db": -3.0,
+      "q": 0.97
+    },
+    {
+      "hz": 4351.0,
+      "gain_db": 2.3,
+      "q": 4.05
+    },
+    {
+      "hz": 2498.0,
+      "gain_db": 2.5,
+      "q": 1.57
+    },
+    {
+      "hz": 1213.0,
+      "gain_db": -1.1,
+      "q": 2.23
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 7138.0,
+      "gain_db": 2.6,
+      "q": 1.82
+    },
+    {
+      "hz": 5768.0,
+      "gain_db": -3.2,
+      "q": 5.22
+    },
+    {
+      "hz": 436.0,
+      "gain_db": 0.7,
+      "q": 3.64
+    },
+    {
+      "hz": 242.0,
+      "gain_db": -0.3,
+      "q": 3.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

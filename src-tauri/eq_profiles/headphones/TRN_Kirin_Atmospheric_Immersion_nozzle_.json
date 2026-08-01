@@ -1,0 +1,57 @@
+{
+  "name": "TRN Kirin (Atmospheric Immersion nozzle)",
+  "preamp_db": -6.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 147.0,
+      "gain_db": -3.3,
+      "q": 0.67
+    },
+    {
+      "hz": 7346.0,
+      "gain_db": 6.5,
+      "q": 2.1
+    },
+    {
+      "hz": 1838.0,
+      "gain_db": -8.1,
+      "q": 2.09
+    },
+    {
+      "hz": 3095.0,
+      "gain_db": 7.6,
+      "q": 2.06
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.9,
+      "q": 0.7
+    },
+    {
+      "hz": 9196.0,
+      "gain_db": 3.2,
+      "q": 2.06
+    },
+    {
+      "hz": 665.0,
+      "gain_db": 0.7,
+      "q": 1.83
+    },
+    {
+      "hz": 4773.0,
+      "gain_db": -2.5,
+      "q": 5.88
+    },
+    {
+      "hz": 3872.0,
+      "gain_db": 1.5,
+      "q": 5.36
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

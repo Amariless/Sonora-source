@@ -1,0 +1,4162 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  overflow: hidden; /* la app maneja su propio scroll interno por panel */
+  user-select: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+/* Punto 1 (ronda H, continuación): el navegador prende :focus-visible
+   solo con Tab, salvo que haya un modificador (Shift/Ctrl/Alt) de por
+   medio en un clic — ahí lo trata como "podría ser teclado" y lo prende
+   igual. `using-mouse` (ver mouse-nav-tracker.ts) corrige eso a mano. */
+body.using-mouse :focus-visible {
+  outline: none;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  /* Punto 11 (ronda C): sin esto, Chromium sigue aplicando su render
+     nativo del botón (appearance:auto) por debajo de nuestros estilos —
+     no se nota en fondo/borde (ya pisados arriba), pero puede meter
+     insets internos propios del widget nativo que no son padding CSS
+     normal y por eso el `* { padding: 0 }` de arriba no los anula. Eso
+     corría el contenido unos px, distinto en cada botón según su tamaño
+     (fijo en play, automático en anterior/siguiente) — de ahí que el
+     de play se viera más abajo que sus vecinos con el mismo ícono. */
+  appearance: none;
+}
+
+/* Punto 6: sin flechas de incrementar/decrementar en ningún input numérico
+   de la app — Chrome/Safari (WebKit) las esconden como pseudo-elemento,
+   Firefox con una propiedad aparte. */
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* ---------- Layout raíz ---------- */
+
+.app-shell {
+  display: grid;
+  /* Punto 25: sin el minmax(0, ...), esta columna se negaba a achicarse
+     por debajo del ancho "natural" de su contenido (ej. la tabla de
+     canciones) — el mismo bug de tamaño intrínseco que ya vimos con el
+     <canvas> del visualizador, pero a nivel de todo el grid. El resultado
+     era que en ventanas chicas terminaba empujando literalmente al panel
+     lateral, y hasta los botones de la barra de título, fuera del área
+     visible en vez de activar su propio scroll interno. */
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--side-panel-width);
+  grid-template-rows: var(--titlebar-height) 1fr var(--player-bar-height);
+  height: 100vh;
+}
+body.side-panel-hidden .app-shell {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
+.titlebar {
+  grid-column: 1 / 4;
+  grid-row: 1;
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  background: var(--color-titlebar-bg, var(--color-surface));
+  border-bottom: 1px solid var(--color-border);
+  height: var(--titlebar-height);
+}
+.titlebar__brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: 14px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--color-text-secondary);
+}
+.titlebar__brand span {
+  color: var(--color-accent);
+}
+.titlebar__spacer {
+  flex: 1;
+  min-width: 0;
+}
+.titlebar__controls {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+.titlebar__btn {
+  width: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  transition: background var(--duration-fast), color var(--duration-fast);
+}
+.titlebar__btn:hover {
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+}
+.titlebar__btn--close:hover {
+  background: var(--color-danger);
+  color: #fff;
+}
+.titlebar__btn.is-active {
+  color: var(--color-accent);
+}
+
+.sidebar {
+  grid-column: 1;
+  grid-row: 2 / 4;
+  position: relative;
+  background: var(--color-sidebar-bg, var(--color-surface));
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 12px;
+  gap: 4px;
+}
+.sidebar__resize-handle {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 3;
+  touch-action: none;
+}
+.sidebar__resize-handle:hover,
+.sidebar__resize-handle.is-dragging {
+  background: var(--color-accent);
+  opacity: 0.35;
+}
+
+.sidebar__brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: 0.02em;
+  padding: 4px 12px 20px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.sidebar__brand span {
+  color: var(--color-accent);
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast);
+  text-align: left;
+  width: 100%;
+}
+.nav-item:hover {
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+}
+.nav-item.is-active {
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+
+.main-view {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+  /* Punto 2 (ronda D), bug real: esto nunca tuvo un fondo propio — vivía
+     transparente, mostrando lo que hubiera detrás en `body`. Para el tema
+     Sonora eso era un color sólido igual al de las filas de la tabla
+     (--color-bg), así que nunca se notaba. Pero los temas estructurales
+     (Aero/Win7/PS2, ver más abajo) pintan `body` con un fondo animado
+     bien distinto — sin este fondo propio, ESE fondo se colaba a través
+     del difuminado de los bordes de cada fila (el mask-image de abajo),
+     y el color no coincidía con el resto de la fila ni con la ventana.
+     Con esto, el contenido denso (tablas, formularios) se mantiene 100%
+     sólido y legible en los tres temas nuevos — el fondo animado se
+     sigue viendo en el chrome (título/sidebar/reproductor, que sí es
+     translúcido), no hace falta que se filtre acá también. */
+  background: var(--color-bg);
+  /* Extra: el padding-top NO va acá — un hijo sticky (el header de la
+     tabla) no puede pegarse más arriba que el borde de ESTE padding, así
+     que ese espacio quedaba como un hueco fijo por encima del header
+     pegajoso, dejando ver las filas pasando por ahí al scrollear. Se
+     mueve como padding-top de `.library-header` en su lugar, así el
+     header de la tabla puede pegarse bien arriba del todo. */
+  padding: 0 32px 40px;
+}
+/* La ventana de Configuración (punto 12) no vive dentro de la grilla de
+   .app-shell — es su propia ventana del sistema operativo, sin sidebar ni
+   barra de reproducción alrededor. */
+.settings-window-view {
+  grid-column: auto;
+  grid-row: auto;
+  height: calc(100vh - var(--titlebar-height));
+  background: var(--color-bg);
+}
+/* Punto 137 (bloque de personalización): un glow sutil hacia ADENTRO para
+   distinguir esta ventana de la principal a simple vista (mismo tema,
+   misma paleta) — un borde sólido de color liso quedaba muy fuerte/duro,
+   sobre todo justo donde choca con algo del mismo color exacto. Un
+   box-shadow inset con blur se nota sin ser una línea recta agresiva. */
+body.is-settings-window {
+  box-shadow: inset 0 0 18px color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+
+/* Punto 3 (octava ronda): barra de título mínima propia para la ventana de
+   Configuración (decorations:false le sacó la nativa) — a diferencia de
+   .titlebar de la ventana principal, acá NO hay minimizar/maximizar, solo
+   cerrar (que la esconde, ver lib.rs). */
+.settings-window__titlebar {
+  height: var(--titlebar-height);
+  display: flex;
+  align-items: stretch;
+  background: var(--color-titlebar-bg, var(--color-surface));
+  border-bottom: 1px solid var(--color-border);
+}
+.settings-window__titlebar-label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding-left: 14px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--color-text-secondary);
+}
+/* El espacio de arriba se lo damos al primer elemento de cada página en
+   vez de al contenedor (overflow-y:auto acá evita que este margin
+   "colapse" hacia afuera), para que todas las pantallas mantengan el
+   mismo aire de antes sin reintroducir el hueco sobre el header pegajoso. */
+.main-view > *:first-child {
+  margin-top: 28px;
+}
+
+/* ---------- Panel lateral (punto 16) ---------- */
+
+.side-panel {
+  grid-column: 3;
+  grid-row: 2 / 4;
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+.side-panel__resize-handle {
+  position: absolute;
+  top: 0;
+  left: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 3;
+  touch-action: none;
+}
+.side-panel__resize-handle:hover,
+.side-panel__resize-handle.is-dragging {
+  background: var(--color-accent);
+  opacity: 0.35;
+}
+.side-panel__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 10px 0 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+.side-panel__toggle:hover {
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+}
+/* Punto 3: cuando está cerrado, el panel no desaparece del todo — queda
+   como una franja angosta pegada al borde derecho de la ventana con el
+   mismo botón para volver a abrirlo, sin depender de la barra de título. */
+body.side-panel-hidden .side-panel {
+  position: fixed;
+  top: var(--titlebar-height);
+  right: 0;
+  bottom: var(--player-bar-height);
+  width: 30px;
+  z-index: 5;
+}
+body.side-panel-hidden .side-panel__toggle {
+  margin: 10px auto 0;
+}
+body.side-panel-hidden .side-panel__info,
+body.side-panel-hidden .side-panel__tabs,
+body.side-panel-hidden .side-panel__body,
+body.side-panel-hidden .side-panel__resize-handle {
+  display: none;
+}
+.side-panel__info {
+  padding: 20px 18px 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+.side-panel__cover {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius);
+  object-fit: cover;
+  background: var(--color-surface-elevated);
+  margin-bottom: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.side-panel__cover--clickable {
+  cursor: zoom-in;
+}
+.side-panel__title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.side-panel__artist {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  margin-top: 4px;
+}
+.side-panel__artist--clickable {
+  cursor: pointer;
+  width: fit-content;
+}
+.side-panel__artist--clickable:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+.side-panel__title--clickable {
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
+}
+.side-panel__title--clickable:hover {
+  text-decoration: underline;
+}
+.side-panel__extra {
+  color: var(--color-text-secondary);
+  font-size: 11.5px;
+  margin-top: 6px;
+}
+.side-panel__tabs {
+  display: flex;
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+.side-panel__tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  border-bottom: 2px solid transparent;
+  transition: color var(--duration-fast), border-color var(--duration-fast);
+}
+.side-panel__tab:hover {
+  color: var(--color-text-primary);
+}
+.side-panel__tab.is-active {
+  color: var(--color-accent);
+  border-bottom-color: var(--color-accent);
+}
+.side-panel__body {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 16px 18px;
+}
+.side-panel__empty {
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  text-align: center;
+  padding: 24px 8px;
+}
+.side-panel__lyrics {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.side-panel__lyric-line {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  transition: color var(--duration-medium) var(--ease-standard);
+}
+.side-panel__lyric-line.is-active {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+.side-panel__lyric-line--clickable {
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+.side-panel__lyric-line--clickable:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-elevated);
+}
+.side-panel__lyric-line--gap {
+  display: flex;
+  align-items: center;
+}
+.side-panel__gap-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  /* Punto 6: al dejar de estar activa (se pasa a una línea de letra real),
+     el indicador entero se apaga despacio en vez de cortarse de golpe. */
+  opacity: 1;
+  transition: opacity var(--duration-medium) var(--ease-standard);
+}
+.side-panel__lyric-line--gap:not(.is-active) .side-panel__gap-wave {
+  opacity: 0;
+}
+/* Punto 2 (ronda C): esto eran barras (2.5px de ancho, 100% de alto,
+   escalando en Y) — el nombre decía "puntos" pero visualmente era un
+   ecualizador de barras, que es justo lo que se pidió dejar de parecer.
+   Ahora son círculos de verdad, chicos y separados, que se mueven de
+   arriba a abajo (no que se estiran clavados en el piso). */
+.side-panel__gap-wave span {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  transform: translateY(3px) scale(0.7);
+  transition: opacity var(--duration-medium) var(--ease-standard), transform var(--duration-medium) var(--ease-standard);
+}
+#sp-body.is-playing .side-panel__lyric-line--gap.is-active .side-panel__gap-wave span {
+  opacity: 1;
+  animation: lyrics-melody-wave 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  box-shadow: 0 0 3px 0 var(--color-accent);
+}
+.side-panel__gap-wave span:nth-child(1) { animation-delay: 0s; }
+.side-panel__gap-wave span:nth-child(2) { animation-delay: 0.08s; }
+.side-panel__gap-wave span:nth-child(3) { animation-delay: 0.16s; }
+.side-panel__gap-wave span:nth-child(4) { animation-delay: 0.24s; }
+.side-panel__gap-wave span:nth-child(5) { animation-delay: 0.32s; }
+.side-panel__gap-wave span:nth-child(6) { animation-delay: 0.4s; }
+.side-panel__gap-wave span:nth-child(7) { animation-delay: 0.48s; }
+.side-panel__gap-wave span:nth-child(8) { animation-delay: 0.56s; }
+.side-panel__gap-wave span:nth-child(9) { animation-delay: 0.64s; }
+.side-panel__queue-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+.side-panel__queue-item:hover {
+  background: var(--color-surface-elevated);
+}
+.side-panel__queue-item.is-current {
+  background: var(--color-surface-elevated);
+}
+.side-panel__queue-item.is-current .side-panel__queue-item-title {
+  color: var(--color-accent);
+}
+.side-panel__queue-item.is-past {
+  opacity: 0.45;
+}
+.side-panel__queue-item-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--color-bg);
+  flex-shrink: 0;
+}
+.side-panel__queue-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.side-panel__queue-item-title {
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.side-panel__queue-item-artist {
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Tipografía ---------- */
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+h1 {
+  font-size: 24px;
+  margin-bottom: 18px;
+}
+h2 {
+  font-size: 16px;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Barra de reproducción (siempre visible) ---------- */
+
+.player-bar {
+  grid-column: 2;
+  grid-row: 3;
+  background: var(--color-playerbar-bg, var(--color-surface));
+  border-top: 1px solid var(--color-border);
+  display: grid;
+  /* Extra: minmax(0, 280px) y minmax(0, 90px) le daban a esas columnas
+     PRIORIDAD para llegar a su máximo antes de que la columna central
+     (1fr) recibiera nada — en una ventana angosta, la portada/título y el
+     volumen se quedaban con casi todo el espacio y la barra de progreso
+     quedaba aplastada contra la izquierda. Con `auto` los costados solo
+     piden lo que su contenido (ya recortado con elipsis / ya compacto)
+     necesita de verdad, y el tope de ancho de la portada se pone en el
+     propio elemento (`.now-playing-mini`), no en la columna — así 1fr
+     tiene prioridad real sobre el espacio sobrante. */
+  /* Punto 16: la primera columna (portada+título) usaba "auto" — mide
+     literalmente el ancho en píxeles del título actual, así que los
+     botones de transporte (columna central) se corrían de lugar cada vez
+     que cambiaba de canción, más aún con títulos muy distintos en largo.
+     Un valor fijo (que coincide con el width fijo de .now-playing-mini de
+     abajo) deja esa columna siempre del mismo ancho — con overflow:hidden
+     adentro, todavía puede achicarse en una ventana angosta de verdad
+     (min 0), pero ya no varía porque el título en sí sea corto o largo. */
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  padding: 0 20px;
+  gap: 20px;
+  min-width: 0;
+}
+
+.now-playing-mini {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  width: 240px;
+  position: relative;
+}
+/* Extra: durante el crossfade, una copia congelada de la canción anterior
+   se superpone acá arriba y se desvanece, mientras la real (ya con los
+   datos de la canción nueva) se desvanece desde abajo — así el cambio de
+   portada/título/artista se ve como una disolución, no un corte seco. */
+.now-playing-mini--ghost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.now-playing-mini__cover {
+  width: var(--cover-size);
+  height: var(--cover-size);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-elevated);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.now-playing-mini__cover--clickable {
+  cursor: zoom-in;
+}
+.now-playing-mini__text {
+  min-width: 0;
+}
+.now-playing-mini__title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.now-playing-mini__artist {
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.now-playing-mini__artist--clickable {
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
+}
+.now-playing-mini__artist--clickable:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+.now-playing-mini__title--clickable {
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
+}
+.now-playing-mini__title--clickable:hover {
+  text-decoration: underline;
+}
+.np-extra__link {
+  cursor: pointer;
+}
+.np-extra__link:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
+.transport {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.transport__buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+.transport-btn-slot {
+  display: contents;
+}
+.transport__play {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: transform var(--duration-fast) var(--ease-standard), color var(--duration-fast);
+}
+.transport__play:hover {
+  color: var(--color-text-primary);
+}
+.transport__play::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-text-secondary);
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity var(--duration-medium) var(--ease-standard), transform var(--duration-medium) var(--ease-standard);
+}
+.transport__play:hover {
+  transform: scale(1.06);
+}
+.transport__play:hover::before {
+  opacity: 0.4;
+  transform: scale(1);
+}
+.transport__play:active {
+  transform: scale(0.95);
+}
+/* Punto 17: corrección óptica del triángulo de "play" — ver comentario en
+   player-bar.ts. El transform vive en el propio SVG, no en el botón, para
+   no interferir con el scale() de hover/active de arriba. */
+.transport__play--optical-nudge svg {
+  transform: translateX(1px);
+}
+
+/* ---------- Botones con el gráfico real de un skin importado (punto J) ---------- */
+
+.skin-btn-sprite {
+  display: inline-block;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.skin-btn-sprite--full {
+  width: 100%;
+  height: auto;
+  max-width: 34px;
+}
+/* El aro/relleno circular de siempre no pega con el gráfico propio de un
+   skin retro — se apaga cuando el botón muestra un sprite. */
+.transport__play.has-skin-sprite::before {
+  display: none;
+}
+.transport__play.has-skin-sprite:hover {
+  transform: none;
+}
+
+/* ---------- Menú contextual de canciones (punto 46-segundo) ---------- */
+
+.ctx-menu {
+  position: fixed;
+  min-width: 220px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  animation: ctx-menu-in var(--duration-fast) var(--ease-standard);
+}
+@keyframes ctx-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.ctx-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  text-align: left;
+  color: var(--color-text-primary);
+  position: relative;
+}
+.ctx-menu__item:hover {
+  background: var(--color-bg);
+}
+.ctx-menu__item--danger {
+  color: var(--color-danger);
+}
+/* Punto 6 (décima ronda): reserva el espacio del chulito SIEMPRE (incluso
+   vacío) — si no, el texto de cada playlist se corre de lugar apenas una
+   de ellas recibe su check, según en cuál haya terminado la canción. */
+.ctx-menu__item-check {
+  display: inline-flex;
+  width: 13px;
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+.ctx-menu__item--already-added {
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+.ctx-menu__item--already-added:hover {
+  background: none;
+}
+.ctx-menu__item span:last-child {
+  flex: 1;
+}
+.ctx-menu__separator {
+  height: 1px;
+  background: var(--color-border);
+  margin: 6px 4px;
+}
+.ctx-menu__empty {
+  padding: 10px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.ctx-menu__submenu {
+  position: absolute;
+  left: 100%;
+  top: -6px;
+  margin-left: 4px;
+  display: none;
+}
+.ctx-menu__submenu.is-visible {
+  display: flex;
+}
+
+/* ---------- Diálogo de confirmación (eliminar archivo) ---------- */
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 600;
+  animation: ctx-menu-in var(--duration-fast) var(--ease-standard);
+}
+.confirm-dialog {
+  width: 380px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+}
+
+/* ---------- Lightbox de portada (punto 2) ---------- */
+.cover-lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(6px);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-out;
+  animation: cover-lightbox-fade var(--duration-fast) var(--ease-standard);
+}
+@keyframes cover-lightbox-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.cover-lightbox__img {
+  max-width: min(80vw, 640px);
+  max-height: 80vh;
+  border-radius: var(--radius);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  cursor: default;
+}
+.cover-lightbox__close {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cover-lightbox__close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.confirm-dialog__title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+.confirm-dialog__body {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+.confirm-dialog__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  margin-bottom: 18px;
+}
+.confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.confirm-dialog__delete {
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-danger);
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+}
+.transport__secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  transition: color var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
+}
+.transport__secondary:hover {
+  color: var(--color-text-primary);
+  transform: scale(1.08);
+}
+.transport__secondary:active {
+  transform: scale(0.92);
+}
+
+/* ---------- Seek bar estilo osciloscopio ---------- */
+
+.seek-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.seek-time {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  width: 38px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* ---------- Dial circular tipo "reloj" para ajustar el tiempo (punto 7) ---------- */
+.seek-dial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  cursor: grab;
+  touch-action: none;
+}
+.seek-dial:active {
+  cursor: grabbing;
+}
+.seek-dial__track {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-width: 3;
+}
+.seek-dial__progress {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  /* El círculo arranca dibujándose desde las 3 en punto (comportamiento
+     nativo de SVG); lo rotamos -90° para que el progreso arranque arriba,
+     como en un reloj, y crezca en sentido horario vía stroke-dasharray
+     (calculado en JS según la posición actual). */
+  transform: rotate(-90deg);
+  transform-origin: 20px 20px;
+  transition: stroke-dasharray 0.1s linear;
+}
+.seek-bar {
+  position: relative;
+  flex: 1;
+  /* Extra: el track/fill/handle de acá adentro son todos position:absolute,
+     así que no aportan ningún tamaño intrínseco — sin este min-width, un
+     flex item con flex-basis:0% no tiene piso y en una ventana angosta
+     los hermanos de ancho fijo (dial, tiempos) le comían todo el espacio
+     hasta dejarlo literalmente en un punto. */
+  min-width: 64px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.seek-waveform {
+  flex: 1;
+  min-width: 64px;
+  width: 100%;
+  /* Sigue el mismo "grosor de la barra de progreso" que la línea clásica,
+     escalado para que la onda tenga margen visible arriba/abajo de sus
+     picos en vez de quedar recortada al ras. */
+  height: calc(var(--seek-bar-thickness) * 4.8);
+  cursor: pointer;
+}
+.seek-bar__track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--seek-bar-thickness);
+  background: var(--color-border);
+  border-radius: 3px;
+}
+.seek-bar__fill {
+  position: absolute;
+  left: 0;
+  height: var(--seek-bar-thickness);
+  background: var(--color-accent-secondary);
+  border-radius: 3px;
+  box-shadow: 0 0 8px var(--color-accent-secondary-glow);
+}
+.seek-bar__handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-text-primary);
+  transform: translateX(-50%);
+  opacity: 0.85;
+  box-shadow: 0 0 0 4px var(--color-accent-secondary-glow);
+  transition: opacity var(--duration-fast), transform var(--duration-fast);
+}
+.seek-bar:hover .seek-bar__handle {
+  opacity: 1;
+  transform: translateX(-50%) scale(1.1);
+}
+
+/* ---------- Volumen estilo VU-metro ---------- */
+
+.vu-volume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: end;
+}
+.vu-volume__icon {
+  color: var(--color-text-secondary);
+}
+.vu-volume__track {
+  position: relative;
+  width: 120px;
+  height: 28px;
+  cursor: pointer;
+}
+.vu-volume__arc-bg,
+.vu-volume__arc-fill {
+  position: absolute;
+  inset: 0;
+}
+.vu-volume__needle {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 2px;
+  height: 22px;
+  background: var(--color-accent);
+  transform-origin: bottom center;
+  border-radius: 1px;
+  box-shadow: 0 0 6px var(--color-accent-glow);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+/* ---------- Listas de pistas ---------- */
+
+.track-table-wrapper {
+  /* Punto 3: antes esto tenía su PROPIO scroll (max-height + overflow-y),
+     además del que ya tiene .main-view por fuera — dos scrollbars, uno
+     para las filas y otro (el de .main-view) que de rebote movía título +
+     barra de búsqueda + esta caja entera. Con uno solo (el de .main-view)
+     alcanza, y de paso ya no hace falta adivinar cuánto mide el resto de
+     la página con un calc(100vh - Npx). */
+}
+.track-table {
+  width: 100%;
+  table-layout: fixed;
+  /* Extra: `border-collapse: collapse` rompe `position: sticky` en <th>
+     en Chromium/WebView2 (bug de larga data) — deja artefactos de
+     renderizado donde las filas se pintan por encima del header pegajoso
+     al hacer scroll. `separate` + `border-spacing: 0` da el mismo
+     resultado visual (cada celda ya pone su propio border-bottom) sin ese
+     problema. */
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.track-table th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  background: var(--color-bg);
+  z-index: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track-table th.is-sortable {
+  cursor: pointer;
+}
+/* Sin caja/borde alrededor de la lista — en vez de un corte abrupto en
+   los extremos de cada fila, el fondo se difumina suavemente.
+   Punto 10: esto NO va en el <th> (el header pegajoso de arriba) — ahí el
+   difuminado se comía el texto de la última columna cuando quedaba cerca
+   del borde de la ventana (ej. "Calificación"). Solo las filas de datos
+   necesitan el borde suave; el header se queda con el texto siempre
+   legible.
+   Punto 5 (reporte del usuario): esto vivía en `td:first-child`/
+   `td:last-child` — el degradé se calculaba sobre el ancho de ESA CELDA
+   nomás, así que en una columna angosta (ej. "Calificación" con sus 5
+   estrellas) el difuminado se comía una fracción enorme del contenido
+   real, no solo un borde decorativo. Ahora vive en la FILA entera
+   (`.track-row`, ancho completo de la tabla) — el degradé mide sus 16px
+   contra el ancho de toda la fila, así que solo afecta de verdad a la
+   columna que quede pegada al borde de la ventana, y solo un poco. */
+.track-table__col-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 3;
+  touch-action: none;
+}
+.track-table__col-resize::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 3px;
+  width: 1px;
+  background: var(--color-border);
+}
+.track-table__col-resize:hover,
+.track-table__col-resize.is-dragging {
+  background: var(--color-accent);
+  opacity: 0.35;
+}
+.track-table__th-inner {
+  /* Punto 5: antes el ícono de orden (display:block) forzaba un salto de
+     línea al lado del texto (inline), agrandando la celda solo cuando
+     había un filtro activo. Con flex quedan siempre en una sola línea. */
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.track-table__th-arrow {
+  /* Punto 4: el ícono se agregaba/quitaba del DOM según el estado de
+     orden, y table-layout:auto (default de <table>) recalculaba el ancho
+     de la columna en base a eso — la celda "saltaba" de tamaño. Ahora el
+     espacio queda siempre reservado (visibility, no display), así el
+     ancho de la celda es siempre el mismo tenga o no flecha visible. */
+  display: inline-flex;
+  width: 11px;
+  flex-shrink: 0;
+  visibility: hidden;
+}
+.track-table__th-arrow.is-visible {
+  visibility: visible;
+}
+.track-row {
+  cursor: pointer;
+  transition: background var(--duration-fast);
+  background: var(--color-bg);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--track-row-fade-px, 16px),
+    black calc(100% - var(--track-row-fade-px, 16px)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--track-row-fade-px, 16px),
+    black calc(100% - var(--track-row-fade-px, 16px)),
+    transparent
+  );
+}
+.track-row:nth-child(even) {
+  background: color-mix(in srgb, var(--color-surface) 65%, transparent);
+}
+.track-row:hover {
+  background: var(--color-surface);
+}
+.track-row.is-playing {
+  background: var(--color-surface-elevated);
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+/* Extra: la lógica de "clic para seleccionar / clic afuera para
+   deseleccionar" ya existía en track-table.ts, pero nunca tuvo estilo
+   propio — la clase se prendía y apagaba sin que se notara nada. Un tinte
+   del acento, distinto del de "sonando ahora", para poder tener ambas
+   cosas a la vez sin confundirlas. */
+.track-row.is-selected {
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
+}
+.track-row.is-selected.is-playing {
+  background: color-mix(in srgb, var(--color-accent) 20%, var(--color-surface-elevated));
+}
+.track-row td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 1px; /* fuerza el ellipsis a respetar el ancho de columna */
+}
+.track-row__title {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+.track-row__secondary {
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Tarjetas / paneles ---------- */
+
+.panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+/* ---------- Grilla de temas colapsable (punto 27) ---------- */
+
+.theme-grid-section__clip {
+  position: relative;
+  overflow: hidden;
+  max-height: 1000vh;
+  transition: max-height 0.25s ease;
+}
+.theme-grid-section__fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 56px;
+  background: linear-gradient(to bottom, transparent, var(--color-bg));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.theme-grid-section.is-collapsed .theme-grid-section__clip {
+  max-height: 232px;
+}
+.theme-grid-section.is-collapsed .theme-grid-section__fade {
+  opacity: 1;
+}
+.theme-grid-section__toggle {
+  margin-top: 12px;
+}
+
+/* ---------- Tabs (Configuración) ---------- */
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 24px;
+}
+.tab {
+  padding: 10px 16px;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+}
+.tab.is-active {
+  color: var(--color-text-primary);
+  border-bottom-color: var(--color-accent);
+}
+
+/* ---------- Tooltip (explicación de bandas de EQ) ---------- */
+
+.tooltip-wrapper {
+  position: relative;
+  display: inline-block;
+}
+/* Punto 13 (ronda C): esto era `position: absolute` anclado al wrapper de
+   cada banda (28px de ancho) — para las bandas cerca del borde del panel,
+   una burbuja de 220px centrada ahí se salía del contenedor y quedaba
+   recortada por el overflow de algún ancestro. `position: fixed` la saca
+   de ese flujo por completo (se posiciona contra el viewport, nunca la
+   recorta ningún contenedor con scroll) — `left`/`top` los calcula JS
+   (ver `positionTooltip` en equalizer.ts) a partir de dónde está la banda
+   de verdad, con un clamp para que tampoco se salga por los bordes de la
+   ventana. */
+.tooltip-bubble {
+  position: fixed;
+  width: 220px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-text-primary);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% + 4px));
+  transition: opacity var(--duration-medium) var(--ease-standard),
+    transform var(--duration-medium) var(--ease-standard);
+  z-index: 200;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.tooltip-wrapper.is-visible .tooltip-bubble {
+  opacity: 1;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+}
+
+/* ---------- Volumen: solo ícono + popover con dial vertical, en vez de
+   una barra siempre visible que le robaba espacio a la de progreso ---------- */
+
+.volume-popover {
+  width: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+}
+.volume-popover__pct {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+.volume-popover__track {
+  position: relative;
+  width: 4px;
+  height: 90px;
+  border-radius: 2px;
+  background: var(--color-border);
+  cursor: pointer;
+}
+.volume-popover__fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+.volume-popover__thumb {
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  transform: translate(-50%, 50%);
+  box-shadow: 0 0 0 4px var(--color-accent-glow);
+}
+
+.bar-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: end;
+  min-width: 0;
+}
+
+/* ---------- Panel de ecualizador flotante (punto 21) ---------- */
+
+.eq-panel {
+  position: fixed;
+  right: 20px;
+  bottom: calc(var(--player-bar-height) + 12px);
+  width: 640px;
+  max-width: calc(100vw - 40px);
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  z-index: 200;
+}
+/* Punto (cuarta ronda): abierto desde el mini-reproductor compacto, la
+   ventana entera puede ser más chica que el panel "normal" — se lo acota
+   a lo que realmente entra, con margen, en vez de terminar ocupando casi
+   toda la ventanita sin dejar ver nada más. */
+.eq-panel--compact {
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: auto;
+  max-width: none;
+  max-height: min(70vh, calc(100vh - 16px));
+  padding: 14px;
+}
+.eq-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.eq-header h1 {
+  margin: 0;
+}
+.eq-header__close {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+.eq-header__close:hover {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+}
+/* Punto 4 (décima ronda): antes "Ecualizador activo" era un panel entero
+   aparte — ahora es un check chico pegado al título, más parecido a un
+   interruptor real de hardware. */
+.eq-header__bypass {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.eq-header__spacer {
+  flex: 1;
+}
+/* Con el ecualizador desactivado, todo el cuerpo del panel se ve apagado y
+   deja de reaccionar al mouse — antes solo dejaba de aplicarse en
+   silencio, sin ningún indicio visual de que los controles ya no hacían
+   nada. */
+.eq-body--disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  filter: grayscale(0.6);
+  transition: opacity var(--duration-medium) var(--ease-standard), filter var(--duration-medium) var(--ease-standard);
+}
+
+/* Punto 12 (ronda C): reemplaza el <input list="..."> (autocompletado
+   nativo, incómodo con miles de perfiles) por un combobox propio — botón
+   que despliega un menú con el filtro arriba y la lista completa (ya
+   filtrada) abajo, para poder buscar Y explorar todo lo que hay. */
+.eq-headphone-combo {
+  position: relative;
+}
+.eq-headphone-combo__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  text-align: left;
+}
+.eq-headphone-combo__trigger:hover {
+  border-color: var(--color-text-secondary);
+}
+.eq-headphone-combo__trigger svg {
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+.eq-headphone-combo.is-open .eq-headphone-combo__trigger svg {
+  transform: rotate(180deg);
+}
+.eq-headphone-combo__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  z-index: 60;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
+  overflow: hidden;
+}
+.eq-headphone-combo.is-open .eq-headphone-combo__menu {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.eq-headphone-combo__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+.eq-headphone-combo__search input {
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+.eq-headphone-combo__search input:focus {
+  outline: none;
+}
+.eq-headphone-combo__list {
+  max-height: 260px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 4px;
+}
+.eq-headphone-combo__item {
+  display: block;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eq-headphone-combo__item:hover {
+  background: var(--color-surface);
+}
+.eq-headphone-combo__empty {
+  padding: 14px 10px;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* ---------- Temporizador de apagado ---------- */
+
+.sleep-timer__menu {
+  width: 180px;
+  padding: 14px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.sleep-dial-svg {
+  cursor: pointer;
+  touch-action: none;
+}
+.sleep-dial__track {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-width: 4;
+}
+.sleep-dial__progress {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 40px 40px;
+  transition: stroke-dasharray 0.2s linear;
+}
+.sleep-dial__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.sleep-timer__option {
+  width: 100%;
+  text-align: center;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.sleep-timer__option:hover {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+}
+.transport__secondary.is-active {
+  color: var(--color-accent);
+}
+
+/* ---------- Ecualizador ---------- */
+
+.eq-bands {
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+  justify-content: center;
+  /* Punto (cuarta ronda): 10 bandas a lo ancho no entraban en el panel
+     compacto (ventana chica del mini-reproductor) — antes se apretaban
+     hasta que la "bolita" del control se salía de su columna. Ahora, si
+     no entran, aparece scroll horizontal en vez de deformarse. */
+  overflow-x: auto;
+  padding: 24px 12px 10px;
+}
+.eq-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  width: 28px;
+}
+/* Punto 2/21 (décima ronda): slider vertical hecho a mano (ver
+   createBandSlider en equalizer.ts) — reemplaza al <input type="range">
+   con `-webkit-appearance: slider-vertical`, que en este layout le daba al
+   control una caja de arrastre real mucho más baja que los 160px pedidos
+   por CSS (un clic cualquiera ya cubría todo el recorrido). El área de
+   clic (`.eq-band__hitarea`) es TODA la columna de 28px de ancho, no solo
+   la línea fina de 6px — más fácil de agarrar con el mouse. */
+.eq-band__hitarea {
+  position: relative;
+  width: 28px;
+  height: 160px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.eq-band__track {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  transform: translateX(-50%);
+  background: var(--color-border);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.eq-band__center-line {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 50%;
+  height: 1px;
+  background: var(--color-text-secondary);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.eq-band__fill {
+  position: absolute;
+  left: 50%;
+  width: 6px;
+  transform: translateX(-50%);
+  background: var(--color-accent);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.eq-band__thumb {
+  position: absolute;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-glow);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.eq-band__hz {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+.eq-band__gain {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  min-height: 1.2em;
+}
+.eq-band__gain--active {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+/* Punto 20/23: curva de respuesta en frecuencia — le da al ecualizador un
+   panel visual de verdad en vez de solo números y sliders sueltos. */
+.eq-curve-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.eq-curve-header__hint {
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+}
+.eq-curve {
+  display: block;
+  width: 100%;
+  height: 120px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+.eq-bands-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.eq-bands-header__controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.eq-preamp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.eq-preamp__label {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.eq-preamp__value {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-accent);
+  width: 42px;
+}
+#eq-preamp-slider {
+  width: 120px;
+  accent-color: var(--color-accent);
+}
+
+/* ---------- Modo Cine / Visualizador ---------- */
+
+.cinema {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cinema__drag-region {
+  /* Punto 11: sin maximizar, el modo cine no tiene barra de título nativa
+     para mover la ventana — esta franja invisible permite arrastrarla
+     igual desde arriba. Va primero en el DOM (pinta por debajo de
+     .cinema__controls, que se agrega después), así que no le tapa los
+     clics a esos botones. */
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 64px;
+}
+.cinema__visualizer {
+  flex: 1;
+  position: relative;
+  /* Punto 2: sin esto, el tamaño "intrínseco" del <canvas> (el que le
+     asignamos por JS) evita que este hijo flex se achique por debajo de
+     ese tamaño cuando la ventana es chica — el resultado es que el
+     visualizador queda cortado en vez de reescalarse. */
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.cinema__visualizer canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* Punto 135: "Modo Ahora Suena" — visible solo cuando el fondo del
+   visualizador está del todo oculto (ver cycleVisualizerVisibility en
+   cinema.ts); la portada difuminada de fondo + la nítida centrada arriba,
+   en vez de dejar la pantalla en negro cuando no hay visualizador. */
+.cinema__cover-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-slow, 0.4s) var(--ease-standard);
+}
+.cinema__cover-stage.is-visible {
+  opacity: 1;
+}
+.cinema__cover-stage-bg {
+  position: absolute;
+  inset: -5%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(48px) brightness(0.45) saturate(1.1);
+  transform: scale(1.1);
+}
+.cinema__cover-stage-art {
+  position: relative;
+  max-width: min(46vh, 46vw);
+  max-height: min(46vh, 46vw);
+  width: 46vh;
+  height: 46vh;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 32px 96px rgba(0, 0, 0, 0.55);
+}
+.cinema__lyrics {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.55) 60%, rgba(0, 0, 0, 0.75) 100%);
+}
+.cinema__lyrics-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 4px 0;
+  /* Punto 48: única animación de la letra. El transform cambia de golpe
+     desde JS, pero esta transición lo interpola suavemente; CUÁNDO se
+     dispara sigue el timestamp real de cada línea (ver updateLyrics). */
+  transition: transform 550ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+.cinema__lyric-line {
+  font-family: var(--font-display);
+  font-size: calc(22px * var(--cinema-lyrics-scale, 1));
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.28);
+  transition: color var(--duration-medium) var(--ease-standard), transform var(--duration-medium) var(--ease-standard),
+    font-size var(--duration-medium) var(--ease-standard), opacity var(--duration-medium) var(--ease-standard),
+    filter var(--duration-medium) var(--ease-standard);
+  text-align: center;
+  max-width: 80vw;
+}
+.cinema__lyric-line.is-near {
+  color: rgba(255, 255, 255, 0.5);
+}
+.cinema__lyric-line.is-active {
+  color: #fff;
+  font-size: calc(30px * var(--cinema-lyrics-scale, 1));
+  transform: scale(1.02);
+}
+.cinema__word.is-sung {
+  color: var(--color-accent);
+}
+.cinema__lyric-line--gap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cinema__gap-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  opacity: 1;
+  transition: opacity var(--duration-medium) var(--ease-standard);
+}
+.cinema__lyric-line--gap:not(.is-active) .cinema__gap-wave {
+  opacity: 0;
+}
+/* Punto 2 (ronda C): mismo cambio que en el panel lateral — círculos que
+   viajan de arriba a abajo en vez de barras que se estiran en el lugar. */
+.cinema__gap-wave span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.3;
+  transform: translateY(5px) scale(0.7);
+  transition: opacity var(--duration-medium) var(--ease-standard), transform var(--duration-medium) var(--ease-standard);
+}
+/* Solo se anima mientras esta fila está activa Y la canción está sonando —
+   quieta en pausa, o antes/después de llegar a este tramo. */
+#cinema-lyrics.is-playing .cinema__lyric-line--gap.is-active .cinema__gap-wave span {
+  opacity: 1;
+  animation: lyrics-melody-wave 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  box-shadow: 0 0 5px 0 var(--color-accent);
+}
+.cinema__gap-wave span:nth-child(1) { animation-delay: 0s; }
+.cinema__gap-wave span:nth-child(2) { animation-delay: 0.08s; }
+.cinema__gap-wave span:nth-child(3) { animation-delay: 0.16s; }
+.cinema__gap-wave span:nth-child(4) { animation-delay: 0.24s; }
+.cinema__gap-wave span:nth-child(5) { animation-delay: 0.32s; }
+.cinema__gap-wave span:nth-child(6) { animation-delay: 0.4s; }
+.cinema__gap-wave span:nth-child(7) { animation-delay: 0.48s; }
+.cinema__gap-wave span:nth-child(8) { animation-delay: 0.56s; }
+.cinema__gap-wave span:nth-child(9) { animation-delay: 0.64s; }
+/* Punto 2 (ronda C): antes era una barra escalando en Y en el lugar (0%
+   -> 100% -> 0%, dos paradas, "late" pero no "ondea"). Con 5 paradas y un
+   trayecto real de traslación (sube, pasa por el medio, baja) más tamaño
+   y brillo que acompañan la altura, cada punto traza un arco parecido a
+   una onda de seno de verdad — y con 9 puntos desfasados en secuencia,
+   se ve como una onda viajando de izquierda a derecha, no un parpadeo. */
+@keyframes lyrics-melody-wave {
+  0%,
+  100% {
+    transform: translateY(5px) scale(0.7);
+    opacity: 0.3;
+  }
+  25% {
+    transform: translateY(1px) scale(0.85);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(-6px) scale(1.2);
+    opacity: 1;
+  }
+  75% {
+    transform: translateY(1px) scale(0.85);
+    opacity: 0.55;
+  }
+}
+.cinema__controls {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  display: flex;
+  gap: 10px;
+  transition: opacity var(--duration-medium) var(--ease-standard);
+}
+.cinema__now-playing {
+  position: absolute;
+  top: 24px;
+  left: 28px;
+  max-width: 40vw;
+  transition: opacity var(--duration-medium) var(--ease-standard);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+.cinema__now-playing-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cinema__now-playing-artist {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.65);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cinema.controls-hidden .cinema__controls,
+.cinema.controls-hidden .cinema__transport,
+.cinema.controls-hidden .cinema__now-playing {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Punto 3 (ronda H): el mismo timer de inactividad que esconde los
+   controles esconde también el cursor del mouse — antes solo se ocultaban
+   los controles, dejando el cursor flotando solo sobre el visualizador. */
+.cinema.controls-hidden {
+  cursor: none;
+}
+/* Punto 40: los controles pueden ignorar el auto-hide y quedarse siempre
+   semi-transparentes o siempre opacos, en vez de ocultarse del todo. */
+.cinema--opacity-semi.controls-hidden .cinema__controls,
+.cinema--opacity-semi.controls-hidden .cinema__transport,
+.cinema--opacity-semi.controls-hidden .cinema__now-playing {
+  opacity: 0.45;
+  pointer-events: auto;
+}
+.cinema--opacity-opaque.controls-hidden .cinema__controls,
+.cinema--opacity-opaque.controls-hidden .cinema__transport,
+.cinema--opacity-opaque.controls-hidden .cinema__now-playing {
+  opacity: 1;
+  pointer-events: auto;
+}
+.cinema__chip {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  backdrop-filter: blur(6px);
+  /* Punto 17/51: todos los chips del modo cine son solo-ícono; con ancho y
+     alto fijos e iguales (en vez de padding asimétrico 8px/14px) quedan
+     perfectamente circulares, sin margen para que el ícono se vea
+     corrido hacia un lado. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cinema__chip.is-active {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
+.cinema__preset-list {
+  /* top/right los fija JS (togglePresetList) según la posición real del
+     botón en pantalla — punto 49. */
+  position: absolute;
+  width: 340px;
+  max-height: 50vh;
+  background: rgba(20, 20, 22, 0.92);
+  backdrop-filter: blur(10px);
+  border-radius: var(--radius);
+  padding: 6px;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+}
+.cinema__preset-list.is-visible {
+  display: flex;
+}
+/* Punto 6 (ronda H): buscador fijo arriba, solo los resultados scrollean —
+   antes toda la lista (miles de presets) solo se podía recorrer a mano. */
+.cinema__preset-list-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+}
+.cinema__preset-list-search input {
+  flex: 1;
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 12.5px;
+}
+.cinema__preset-list-search input:focus {
+  outline: none;
+}
+.cinema__preset-list-results {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cinema__preset-list-empty {
+  padding: 10px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  text-align: center;
+}
+.cinema__preset-list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 12px;
+  text-align: left;
+}
+.cinema__preset-list-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.cinema__preset-list-item.is-active {
+  color: var(--color-accent);
+}
+#cinema-canvas.is-blurred {
+  filter: blur(24px) brightness(0.6);
+}
+#cinema-canvas.is-hidden-viz {
+  opacity: 0;
+}
+
+/* ---------- Botones ---------- */
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  font-size: 13px;
+  transition: background var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
+}
+.btn-secondary:hover {
+  background: var(--color-bg);
+}
+.btn-secondary:active {
+  transform: scale(0.97);
+}
+
+/* ---------- Checkbox e interruptor custom (punto 9) ---------- */
+
+.checkbox,
+label:has(> input[type="checkbox"]) {
+  position: relative;
+}
+input[type="checkbox"] {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg);
+  cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  transition: background var(--duration-fast), border-color var(--duration-fast);
+}
+input[type="checkbox"]::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  background: var(--color-bg);
+  transform: scale(0);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+input[type="checkbox"]:checked {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 22px;
+  cursor: pointer;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.switch span {
+  position: absolute;
+  inset: 0;
+  background: var(--color-border);
+  border-radius: 999px;
+  transition: background var(--duration-medium) var(--ease-standard);
+}
+.switch span::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  top: 3px;
+  left: 3px;
+  transition: transform var(--duration-medium) var(--ease-standard);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.switch input:checked + span {
+  background: var(--color-accent);
+}
+.switch input:checked + span::before {
+  transform: translateX(18px);
+}
+
+/* Sliders (input[type=range]) custom, usados en volumen del reproductor
+   compacto, crossfade, EQ, etc. */
+input[type="range"] {
+  appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-border);
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 4px var(--color-accent-glow);
+  transition: box-shadow var(--duration-fast);
+}
+input[type="range"]::-webkit-slider-thumb:hover {
+  box-shadow: 0 0 0 6px var(--color-accent-glow);
+}
+
+/* ---------- Barra de búsqueda de biblioteca ---------- */
+
+.library-header {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  color: var(--color-text-secondary);
+  width: 100%;
+  max-width: 560px;
+  margin-bottom: 18px;
+}
+.search-bar input {
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+.search-bar input:focus {
+  outline: none;
+}
+.search-bar__view-options-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  position: relative;
+}
+.search-bar__view-options-btn:hover {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+}
+.search-bar__view-options-btn.has-active-filters::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* ---------- Menú "⋮" de columnas/filtros por vista (ronda H) ---------- */
+
+.view-options-panel {
+  position: fixed;
+  z-index: 200;
+  width: 280px;
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.view-options-panel__section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.view-options-panel__title {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-text-secondary);
+  margin-bottom: 2px;
+}
+.view-options-panel__checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  padding: 3px 0;
+  cursor: pointer;
+}
+.view-options-panel__filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  padding: 3px 0;
+}
+.view-options-panel__stars {
+  display: flex;
+  gap: 2px;
+}
+.view-options-panel__year-inputs {
+  display: flex;
+  gap: 6px;
+}
+.view-options-panel__year-inputs input,
+.view-options-panel__filter-row > input[type="text"] {
+  width: 64px;
+  padding: 5px 7px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: 12.5px;
+}
+.view-options-panel__reset {
+  margin-top: 2px;
+  justify-content: center;
+}
+.view-options-panel__columns-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.view-options-panel__column-row {
+  padding: 5px 8px;
+  font-size: 12.5px;
+}
+.view-options-panel__column-row .checkbox {
+  flex-shrink: 0;
+}
+
+/* ---------- Filtro de género: lista + buscador + agregar (ronda H) ---------- */
+
+.view-options-panel__genre-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.view-options-panel__genre-section > input[type="text"] {
+  padding: 6px 8px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: 12.5px;
+}
+.view-options-panel__genre-list {
+  max-height: 140px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.view-options-panel__genre-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-radius: var(--radius-sm);
+}
+.view-options-panel__genre-name {
+  flex: 1;
+  padding: 5px 8px;
+  font-size: 12.5px;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.view-options-panel__genre-name:hover {
+  background: var(--color-bg);
+}
+.view-options-panel__genre-row.is-active .view-options-panel__genre-name {
+  color: var(--color-accent);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+.view-options-panel__genre-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: var(--color-text-secondary);
+  margin-right: 4px;
+}
+.view-options-panel__genre-delete:hover {
+  background: var(--color-danger);
+  color: #fff;
+}
+.view-options-panel__genre-empty {
+  padding: 6px 2px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.view-options-panel__genre-add {
+  display: flex;
+  gap: 6px;
+}
+.view-options-panel__genre-add input {
+  flex: 1;
+  padding: 6px 8px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: 12.5px;
+}
+
+/* ---------- Sidebar: secciones, sub-vistas y playlists ---------- */
+
+.drag-scrubber {
+  position: relative;
+  width: 88px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  cursor: ew-resize;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.drag-scrubber:hover {
+  border-color: var(--color-accent);
+}
+.drag-scrubber__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  pointer-events: none;
+}
+.drag-scrubber__value {
+  position: relative;
+  z-index: 1;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--color-text-primary);
+  pointer-events: none;
+}
+.drag-scrubber input {
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  background: var(--color-surface-elevated);
+  border: none;
+  outline: none;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-family: var(--font-mono);
+}
+.settings-group-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-secondary);
+  opacity: 0.7;
+  /* Extra: antes tenía margin-top:0 cuando era :first-child de SU propio
+     contenedor — pero en pestañas fusionadas (ej. Apariencia = Temas +
+     Visual, dos divs distintos) cada label es "primero" dentro de su
+     propio div aunque no sea lo primero que se ve, y quedaba pegado al
+     bloque anterior. Margen fijo siempre, sin casos especiales. */
+  margin: 24px 0 10px;
+}
+.sidebar__section-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-secondary);
+  opacity: 0.7;
+  padding: 16px 12px 6px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nav-item--sub {
+  padding-left: 22px;
+  font-size: 12.5px;
+}
+.nav-item--playlist {
+  padding-left: 22px;
+  font-size: 12.5px;
+}
+.nav-item__playlist-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.nav-item__playlist-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  /* Extra: caja de tamaño fijo (igual al de los íconos normales del nav)
+     para que el punto de color (7px) y un ícono elegido (15px) ocupen el
+     mismo espacio — si no, la fila de esa playlist quedaba más alta que
+     las demás apenas se le ponía un ícono. */
+  width: 15px;
+  height: 15px;
+}
+.sidebar__empty-hint {
+  padding: 6px 22px;
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+  opacity: 0.6;
+}
+.sidebar__spacer {
+  flex: 1;
+}
+
+/* ---------- Vista agrupada (por artista/álbum/género) ---------- */
+
+.grouped-browser {
+  display: grid;
+  grid-template-columns: var(--group-list-width, 280px) 1fr;
+  gap: 24px;
+  align-items: start;
+  /* Punto 8: antes .is-list-hidden cambiaba grid-template-columns/gap de
+     golpe (y encima con display:none, que ni transiciona) — la lista
+     desaparecía/aparecía de un salto seco. Chromium/WebView2 sí puede
+     animar grid-template-columns entre pistas del mismo tipo (largo→largo,
+     fr→fr), así que alcanza con transicionarlo acá. */
+  transition: grid-template-columns var(--duration-medium) var(--ease-standard), gap var(--duration-medium) var(--ease-standard);
+}
+/* Punto 3: la lista se puede achicar a nada y sacar del medio del todo. */
+.grouped-browser.is-list-hidden {
+  grid-template-columns: 0px 1fr;
+  gap: 0;
+}
+.grouped-browser.is-resizing {
+  transition: none;
+}
+.grouped-browser__list-wrap {
+  /* Punto 9 (reporte del usuario): antes esto scrolleaba junto con el
+     resto de la página (el único scroll real de la app vive en
+     .main-view, ver más abajo) — con un artista/álbum con muchas
+     canciones, hacer scroll en la tabla de la derecha empujaba esta
+     columna entera hacia arriba y afuera de la pantalla, aunque tenga su
+     propio scroll interno para la LISTA de artistas/álbumes (algo
+     distinto: eso es para cuando hay muchos artistas, no para que la
+     columna en sí quede fija). `sticky` la clava en la parte de arriba del
+     contenedor con scroll, independiente de cuánto scrollee la derecha. */
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-width: 0;
+  opacity: 1;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+/* Sin display:none (no transiciona): el ancho de la columna ya lo lleva a
+   0 la regla de arriba, y el fade de opacidad disimula el contenido
+   angosto/recortado durante el camino. pointer-events se corta al toque,
+   sin necesitar esperar a que termine la transición (con ancho ~0 no hay
+   nada clickeable de todos modos). */
+.grouped-browser.is-list-hidden .grouped-browser__list-wrap {
+  opacity: 0;
+  pointer-events: none;
+}
+.grouped-browser__resize-handle {
+  position: absolute;
+  top: 0;
+  right: -12px;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 3;
+  touch-action: none;
+}
+.grouped-browser__resize-handle:hover,
+.grouped-browser__resize-handle.is-dragging {
+  background: var(--color-accent);
+  opacity: 0.35;
+}
+.grouped-browser__content-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.grouped-browser__content-header .search-bar {
+  flex: 1;
+  margin-bottom: 0;
+}
+.grouped-browser__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  background: var(--color-bg);
+  transition: background var(--duration-fast), color var(--duration-fast);
+}
+.grouped-browser__toggle:hover {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+/* Punto 8 (reporte del usuario): fila con el botón "⋮" de orden, arriba
+   de la lista de artistas/álbumes/géneros. */
+.grouped-browser__list-header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+.grouped-browser__list-sort-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+}
+.grouped-browser__list-sort-btn:hover {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+}
+.grouped-browser__sort-menu {
+  position: fixed;
+  z-index: 200;
+  min-width: 190px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.grouped-browser__sort-option {
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  color: var(--color-text-primary);
+}
+.grouped-browser__sort-option:hover {
+  background: var(--color-bg);
+}
+.grouped-browser__sort-option.is-active {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.grouped-browser__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+  /* Punto 8: durante la transición de colapso, el ancho de la columna baja
+     antes que el contenido — sin esto el texto se desborda hacia la
+     derecha en vez de recortarse prolijo. El handle de resize vive en el
+     wrap de afuera (no acá adentro), así que no lo afecta. */
+  overflow-x: hidden;
+  /* Punto 9: `scrollbar-gutter: stable` ya reserva exactamente el ancho de
+     la scrollbar (10px, ver ::-webkit-scrollbar más abajo) aparte del
+     contenido — un `padding-right` adicional de otros 10px duplicaba esa
+     reserva y le quitaba a cada nombre 10px de ancho de más, haciendo que
+     mucho texto que sí entraba terminara cortado en "...." sin que la
+     scrollbar lo estuviera tocando en absoluto. Con scrollbar-gutter solo
+     alcanza; un padding chico es solo aire visual, no evita solape. */
+  padding-right: 2px;
+  scrollbar-gutter: stable;
+}
+.group-list__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  text-align: left;
+}
+.group-list__item:hover {
+  background: var(--color-surface);
+}
+.group-list__item.is-active {
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+.group-list__thumb {
+  width: var(--group-thumb-size);
+  height: var(--group-thumb-size);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.group-list__thumb--generated {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+}
+.group-list__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.group-list__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.group-list__count {
+  font-size: 11.5px;
+  opacity: 0.6;
+}
+
+/* ---------- Preview de temas (punto 34) ---------- */
+
+.theme-card {
+  cursor: pointer;
+}
+.theme-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  /* Extra (tema #5): antes esta fila no tenía una altura mínima, así que
+     las tarjetas de temas sin variantes (Frutiger Aero, Windows 7) o sin
+     botón de personalizar (skins importados) quedaban con un hueco vacío
+     inconsistente frente a las que sí tienen ambos elementos. */
+  min-height: 32px;
+}
+.theme-card__meta-text {
+  min-width: 0;
+  overflow: hidden;
+}
+.theme-card__meta-text > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Extra: los botones de personalizar/eliminar antes vivían en la misma
+   fila que el selector claro/oscuro y lo empujaban fuera de la tarjeta en
+   columnas angostas. Ahora tienen su propia fila abajo, con lugar de
+   sobra para mostrar también la palabra (no solo el ícono). */
+.theme-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  align-items: center;
+  gap: 8px;
+}
+.theme-card__actions .ctx-menu__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.theme-preview {
+  height: 130px;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+/* Punto 10: preview real de un skin (típicamente WMP), en vez del mockup
+   de bloques de color genérico. */
+.theme-preview--image {
+  background: #000;
+  align-items: center;
+  justify-content: center;
+}
+.theme-preview--image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* Punto 9/10: distingue cuál de las tarjetas es la que está en uso ahora
+   mismo en esa lista (principal o mini-reproductor) — antes ninguna lo
+   mostraba, y con dos listas independientes hacía falta. */
+.theme-card {
+  position: relative;
+}
+.theme-card.is-active {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.theme-card__active-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.theme-preview__sidebar {
+  width: 30%;
+  padding: 12px 10px;
+}
+.theme-preview__main {
+  flex: 1;
+  padding: 14px;
+  position: relative;
+}
+.theme-preview__accent-pill {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  width: 34px;
+  height: 10px;
+  border-radius: 999px;
+  opacity: 0.9;
+}
+.theme-preview__playerbar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+}
+.variant-switch {
+  display: flex;
+  align-self: flex-start;
+  flex-shrink: 0;
+  gap: 2px;
+  background: var(--color-bg);
+  border-radius: 999px;
+  padding: 2px;
+}
+.variant-switch__btn {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--color-text-secondary);
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.variant-switch__btn.is-active {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
+/* ---------- Picker de ícono de playlist (extra #6) ---------- */
+/* Antes se mostraban los 7 botones (punto + 6 íconos) siempre visibles
+   por cada playlist de la lista — demasiado ruido visual. Ahora es un
+   solo botón "trigger" con la selección actual, que abre una caja
+   flotante con las opciones al hacer clic. */
+
+.playlist-icon-picker {
+  position: relative;
+}
+.playlist-icon-picker__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+.playlist-icon-picker__trigger:hover {
+  background: var(--color-bg);
+}
+.playlist-icon-picker__popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 2px;
+  width: 168px;
+  /* Punto 4: el set de íconos creció bastante (situacionales) — con
+     max-height + scroll el popover no se sale de la pantalla en vez de
+     crecer sin límite. */
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  z-index: 20;
+  animation: ctx-menu-in var(--duration-fast) var(--ease-standard);
+}
+.playlist-icon-picker__popover[hidden] {
+  display: none;
+}
+.playlist-icon-picker__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: calc(var(--radius-sm) - 2px);
+  color: var(--color-text-secondary);
+}
+.playlist-icon-picker__btn:hover {
+  background: var(--color-bg);
+}
+.playlist-icon-picker__btn.is-active {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+.playlist-icon-picker__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* ---------- Entrada fluida al cambiar de vista/pestaña (punto K) ---------- */
+
+@keyframes view-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.view-enter {
+  animation: view-fade-in var(--duration-medium) var(--ease-standard);
+}
+
+/* ---------- Filas de reordenar con drag & drop (puntos 8/9) ---------- */
+
+.drag-reorder-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--color-bg);
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: grab;
+  transition: border-color 0.12s ease, opacity 0.12s ease;
+}
+.drag-reorder-row:active {
+  cursor: grabbing;
+}
+.drag-reorder-row__handle {
+  display: flex;
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+.drag-reorder-row--dragging {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  background: var(--color-surface-elevated);
+}
+
+/* ---------- Rating de estrellas en la tabla ---------- */
+
+/* Punto 3 (ronda H): `.track-row td` (más arriba) le pone max-width:1px +
+   overflow:hidden a TODAS las celdas para forzar el "…" en texto largo con
+   table-layout:fixed — pero esta celda no tiene texto, tiene 5 íconos en
+   flex, y esa misma regla la recortaba a casi nada (se veía una sola
+   estrella y después un hueco vacío). Necesita más especificidad que
+   ".track-row td" (que ya suma clase+tag) para ganarle: se agrega el
+   propio tag "td" a la clase.*/
+td.track-row__rating {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  overflow: visible;
+  max-width: none;
+  white-space: normal;
+}
+.star-btn {
+  color: var(--color-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Punto 1 (reporte del usuario): el ícono en sí se achicó para que las 5
+     estrellas entren aunque la ventana no esté maximizada — este padding
+     mantiene un área de clic cómoda sin agrandar lo que se ve. */
+  padding: 3px;
+  margin: -3px;
+}
+.star-btn.is-filled {
+  color: var(--color-accent);
+}
+.track-row__now-playing-dot {
+  display: inline-flex;
+  width: 16px;
+  color: var(--color-accent);
+  vertical-align: middle;
+  /* Punto 4: antes el ícono se agregaba/quitaba del DOM según qué canción
+     sonaba, y table-layout:auto recalculaba el ancho de la columna cada
+     vez que una fila distinta pasaba a ser la actual — la celda "saltaba"
+     de tamaño. Con visibility (no display) el espacio queda siempre
+     reservado. */
+  visibility: hidden;
+}
+.track-row__now-playing-dot.is-visible {
+  visibility: visible;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  /* `width` controla el grosor de las barras verticales en Chromium;
+     `height` controla el de las horizontales (ej. la barra que aparece
+     abajo del todo cuando la ventana queda angosta) — sin esto la
+     horizontal se quedaba con el grosor por defecto del navegador pasara
+     lo que pasara con "Scrollbars finas". */
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* Punto (bloque de personalización, ronda H) */
+body.thin-scrollbars ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+body.bold-font-enabled * {
+  font-weight: 600 !important;
+}
+
+/* ---------- Prevención de burn-in (punto 47) ---------- */
+
+@keyframes burn-in-drift {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(2px, 1px); }
+  50% { transform: translate(0, 2px); }
+  75% { transform: translate(-2px, 1px); }
+  100% { transform: translate(0, 0); }
+}
+body.burn-in-shift .app-shell {
+  animation: burn-in-drift 40s ease-in-out infinite;
+}
+
+/* ---------- Color wheel (personalización de temas, punto 43) ---------- */
+
+.edit-track-dialog {
+  width: 420px;
+}
+.cut-track-dialog {
+  width: 560px;
+}
+.cut-track-dialog__waveform-wrap {
+  position: relative;
+  width: 100%;
+  height: 80px;
+  margin: 16px 0 10px;
+  background: var(--color-bg);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.cut-track-dialog__waveform {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.cut-track-dialog__shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.cut-track-dialog__shade--left {
+  left: 0;
+}
+.cut-track-dialog__shade--right {
+  right: 0;
+}
+.cut-track-dialog__playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-text-primary);
+  pointer-events: none;
+  transform: translateX(-1px);
+}
+.cut-track-dialog__handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  margin-left: -5px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.cut-track-dialog__handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: var(--color-accent);
+}
+.cut-track-dialog__transport {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.edit-track-dialog__grid {
+  display: grid;
+  /* Extra: "1fr 1fr" a secas deja que el contenido fuerce una columna a
+     crecer más que la otra — acá era el spinner nativo de
+     input[type=number] (el campo Año) el que empujaba la segunda columna
+     por fuera del grid, dejando sus inputs pegados al borde derecho de la
+     ventana mientras la primera columna quedaba normal. minmax(0, 1fr)
+     no deja que ninguna columna crezca por overflow de contenido. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 16px 0 20px;
+}
+.edit-track-dialog__grid label:last-child {
+  grid-column: 1 / 3;
+}
+.edit-track-dialog__grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.edit-track-dialog__grid input {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  width: 100%;
+  min-width: 0;
+}
+.color-customizer {
+  width: auto;
+}
+.color-customizer__wheels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  justify-content: center;
+  margin: 16px 0 20px;
+  max-width: 420px;
+}
+.color-customizer__slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.color-customizer__label {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Plantillas de recolor (punto 15/17, ronda C) ---------- */
+
+.color-customizer__templates {
+  border-top: 1px solid var(--color-border);
+  padding-top: 14px;
+  margin-top: 4px;
+  margin-bottom: 16px;
+}
+.color-customizer__templates-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin-bottom: 8px;
+}
+.color-customizer__templates-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 160px;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+.color-customizer__templates-empty {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  padding: 6px 2px;
+}
+.color-customizer__template-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  cursor: pointer;
+}
+.color-customizer__template-row:hover {
+  background: var(--color-surface);
+}
+.color-customizer__template-swatches {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.color-customizer__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+.color-customizer__template-name {
+  flex: 1;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.color-customizer__template-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: var(--color-text-secondary);
+}
+.color-customizer__template-delete:hover {
+  background: var(--color-danger);
+  color: #fff;
+}
+.color-customizer__save-row {
+  display: flex;
+  gap: 8px;
+}
+.color-customizer__save-row input {
+  flex: 1;
+  padding: 7px 9px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: 12.5px;
+}
+.color-customizer__save-row input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+.color-customizer__save-row .btn-secondary {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.color-wheel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.color-wheel__canvas {
+  border-radius: 50%;
+  cursor: crosshair;
+}
+.color-wheel__cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.color-wheel__lightness {
+  width: 160px;
+}
+.color-wheel__preview {
+  width: 100%;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+.theme-customize-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 700;
+}
+.theme-customize-modal__panel {
+  width: 340px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+}
+.theme-customize-modal__title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  align-self: flex-start;
+}
+.theme-customize-modal__token-select {
+  width: 100%;
+  padding: 8px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+}
+.theme-customize-modal__actions {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+.theme-customize-modal__actions button {
+  flex: 1;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 13px;
+}
+.theme-customize-modal__save {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
+/* ---------- Modo compacto / mini-reproductor (punto 18) ---------- */
+
+body.compact-mode .sidebar,
+body.compact-mode .main-view,
+body.compact-mode .side-panel {
+  display: none;
+}
+body.compact-mode .app-shell {
+  grid-template-columns: 1fr;
+  grid-template-rows: var(--titlebar-height) 1fr;
+}
+body.compact-mode .player-bar {
+  grid-column: 1;
+  grid-row: 2;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto;
+  padding: 14px;
+  gap: 10px;
+  /* Red de seguridad: si algún día el contenido no entra en el tamaño fijo
+     de la ventana (ver compactSizeForConfig en title-bar.ts), esto permite
+     scrollear en vez de directamente perder los controles de abajo. */
+  overflow-y: auto;
+  /* Punto 4 (segunda vuelta): si el skin activo trae un fondo propio, el
+     mini-reproductor lo usa de verdad en vez de solo heredar los colores
+     — así se siente transformado a la skin, no solo "teñido". Sin skin,
+     --skin-window-bg vale "none" y esto no hace nada. */
+  background-image: var(--skin-window-bg, none);
+  background-size: cover;
+  background-position: center;
+}
+/* Punto 10: antes now-playing-mini quedaba SIEMPRE oculto acá — ahora se
+   muestra por defecto y son las clases .mini-cfg-hide (aplicadas desde
+   player-bar.ts según la config de src/lib/mini-player-config.ts) las que
+   ocultan portada/título/artista/álbum de a uno según lo elegido. Fuera
+   de compact-mode estas mismas clases no hacen nada (el now-playing-mini
+   normal siempre se ve completo). */
+body.compact-mode .now-playing-mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  max-width: none;
+  width: 100%;
+}
+body.compact-mode .now-playing-mini .mini-cfg-hide {
+  display: none;
+}
+/* Punto 1 (segunda ronda): la portada del mini-reproductor ocupa casi todo
+   el ancho de la ventana y es cuadrada, en vez de un tamaño fijo chico. */
+body.compact-mode .now-playing-mini__cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius);
+}
+body.compact-mode .now-playing-mini__text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+body.compact-mode .now-playing-mini__title,
+body.compact-mode .now-playing-mini__artist {
+  max-width: 100%;
+}
+/* Punto 1 (segunda ronda): en el mini-reproductor no hay a dónde navegar
+   (biblioteca/paneles quedan ocultos), así que el clic en título, artista,
+   álbum o género no serviría para nada ahí — se desactiva solo acá. */
+body.compact-mode .now-playing-mini__title--clickable,
+body.compact-mode .now-playing-mini__artist--clickable,
+body.compact-mode .np-extra__link {
+  cursor: default;
+  pointer-events: none;
+  text-decoration: none;
+}
+body.compact-mode .bar-volume {
+  display: none;
+}
+body.compact-mode .titlebar {
+  grid-column: 1;
+}
+
+/* ---------- Layout real de un skin (punto 3, segunda ronda) ---------- */
+/* Cuando el skin del mini-reproductor trae su propio layout interpretado
+   de verdad (ver windows_media_wmz.rs), esto reemplaza TODO el contenido
+   normal del mini-reproductor — el fondo, los botones y su posición son
+   los del skin, dibujados en su lugar real, no una aproximación. */
+
+.skin-layout-mini {
+  display: none;
+  position: relative;
+}
+body.compact-mode.has-skin-layout .now-playing-mini,
+body.compact-mode.has-skin-layout .transport,
+body.compact-mode.has-skin-layout .bar-volume,
+body.compact-mode.has-skin-layout .titlebar {
+  display: none;
+}
+/* Bug real (tercera ronda): aunque .titlebar se oculte arriba, el grid de
+   .app-shell seguía RESERVANDO su fila (var(--titlebar-height), 34px) —
+   como la ventana mide EXACTO el alto nativo del skin (sin ese sobrante),
+   esos 34px terminaban recortando el fondo del skin por abajo, y encima
+   se veían como una franja vacía de color arriba (el fondo de .app-shell/
+   body asomando en el hueco que dejaba la fila reservada). */
+body.compact-mode.has-skin-layout .app-shell {
+  grid-template-rows: 1fr;
+}
+body.compact-mode.has-skin-layout .player-bar {
+  /* Bug real (cuarta ronda): .app-shell de arriba pasó a tener UNA sola
+     fila (1fr), pero esta regla seguía heredando "grid-row: 2" de la
+     regla genérica de compact-mode (más abajo en la cascada, pero con
+     menor especificidad — así que en teoría no debería ganar, pero el
+     resultado práctico es el mismo bug de la fila reservada: si el grid
+     solo define 1 fila explícita y el ítem pide la fila 2, el navegador
+     crea una fila implícita extra — la fila 1 (1fr, TODO el alto de la
+     ventana) queda vacía y el contenido real cae en la fila 2, empujado
+     fuera del área visible de la ventana (que mide justo el alto nativo
+     del skin, sin margen). Esto explica tanto el "fondo sólido sin
+     contenido" reportado como, sobre todo, la "barra fantasma que crece"
+     al hacer Ctrl+Scroll: cada vez que la ventana se agranda, esa fila 1
+     vacía crece proporcionalmente y empuja el contenido real cada vez
+     más abajo. */
+  grid-row: 1;
+  display: block;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  /* El fondo real lo pone el <img> de fondo del layout, no el CSS del
+     modo "solo colores" (--skin-window-bg) — evita mostrar el mismo fondo
+     dos veces con recortes distintos. También se saca el color de fondo
+     sólido de siempre (var(--color-surface)) — si la imagen del skin
+     tarda en cargar o algo falla, se veía como un cuadrado de ese color
+     tapando todo en vez de dejarse ver detrás. */
+  background: none;
+}
+body.compact-mode.has-skin-layout .skin-layout-mini {
+  display: block;
+}
+.skin-control {
+  position: absolute;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+/* Punto 6 (cuarta ronda): a partir de 1.5x, los íconos de estos skins
+   (muchos de 15-20px) quedan MUY bloqueados con "pixelated" — a esa
+   escala, un remuestreo suave se lee mejor que bloques cuadrados
+   gigantes. A 1x (tamaño nativo) se deja "pixelated" para que se vea
+   nítido en vez de borroso. */
+.skin-layout-mini.is-scaled-up .skin-control {
+  image-rendering: auto;
+}
+.skin-control--bg {
+  cursor: default;
+  z-index: 0;
+}
+/* Diagnóstico (cuarta ronda): ver el comentario en player-bar.ts — esto
+   NO debería verse nunca en un skin sano; si aparece, confirma que la
+   imagen de fondo realmente no cargó (no es un tema de CSS ni de color). */
+.skin-control--bg-failed {
+  background: repeating-linear-gradient(45deg, #c0392b, #c0392b 10px, #7f1d13 10px, #7f1d13 20px);
+}
+.skin-control[data-role] {
+  z-index: 1;
+}
+.skin-control[data-role="unknown"] {
+  cursor: default;
+}
+/* Punto 1/3 (cuarta ronda): confirmación visual de que un botón "extra"
+   reasignado (playlist→aleatorio, ecualizador gráfico→repetir, etc) sí
+   hizo algo — sin esto, activar un estado que no se ve en ningún otro
+   lado del mini-reproductor con skin se sentía como que el botón no
+   hacía nada. */
+.skin-control--active {
+  filter: drop-shadow(0 0 3px var(--color-accent)) drop-shadow(0 0 3px var(--color-accent)) brightness(1.2);
+}
+
+/* Punto 5 (cuarta ronda): "en qué estamos sonando" — ninguno de los 2
+   skins de muestra tiene un área de texto siempre visible para esto (el
+   único que trae algo así en anemone es un popup que la skin original
+   solo muestra al pasar el mouse por encima del visualizador) — se
+   replica ese mismo gesto: aparece al pasar el mouse por el
+   mini-reproductor, no tapa nada permanentemente. */
+.skin-nowplaying {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 10px 7px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.5) 70%, transparent);
+  color: #fff;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.skin-layout-mini:hover .skin-nowplaying {
+  opacity: 1;
+  transform: translateY(0);
+}
+.skin-nowplaying__title {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.skin-nowplaying__artist {
+  font-size: 10.5px;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+/* Punto 10: línea de álbum propia del mini-reproductor — no tiene sentido
+   fuera de compact-mode (ahí ya existe .now-playing-mini__extra para
+   álbum/año/género/calidad, configurable aparte por el punto 45), así que
+   por defecto queda oculta y solo se muestra en compact-mode. */
+.now-playing-mini__album {
+  display: none;
+}
+body.compact-mode .now-playing-mini__album {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Info extra configurable en el mini now-playing (punto 45) ---------- */
+.now-playing-mini__extra {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: none;
+}
+
+/* ---------- Transporte real dentro del modo cine (izquierda, punto 40) ---------- */
+.cinema__transport {
+  position: absolute;
+  bottom: 28px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 5;
+  transition: opacity var(--duration-medium) var(--ease-standard);
+}
+.cinema__transport-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+/* Punto 8/40: de qué lado quedan agrupados los botones (config) — ahora
+   los botones siempre van en su propia fila arriba de la barra (como en
+   el reproductor normal), y esto solo mueve el grupo dentro de esa fila. */
+.cinema__transport--left .cinema__transport-buttons {
+  justify-content: flex-start;
+}
+.cinema__transport--center .cinema__transport-buttons {
+  justify-content: center;
+}
+.cinema__transport--right .cinema__transport-buttons {
+  justify-content: flex-end;
+}
+.cinema__transport-btn {
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(6px);
+  flex-shrink: 0;
+  transition: background var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
+}
+.cinema__transport-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: scale(1.06);
+}
+.cinema__transport-btn.is-active {
+  color: var(--color-accent);
+  background: rgba(255, 255, 255, 0.16);
+}
+.cinema__transport-seek {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.15);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.cinema__transport-seek-track {
+  position: absolute;
+  inset: 0;
+}
+.cinema__transport-seek-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+
+/* =====================================================================
+   Temas estructurales (ronda C) — Frutiger Aero / Windows 7 / PS2 dejan
+   de ser recolores: fondo propio (animado), barra de título/reproductor/
+   lateral como "vidrio" translúcido sobre ese fondo (--color-titlebar-bg/
+   --color-playerbar-bg/--color-sidebar-bg, ver theme-engine.ts y
+   themes/mod.rs), botones con su propia identidad y micro-animaciones, y
+   la barra de título con sus controles reordenados. Todo con CSS puro
+   (gradientes/blur/keyframes) en vez de imágenes bajadas de internet: se
+   ve nítido a cualquier tamaño de ventana/DPI y no depende de qué tan
+   fiel sea encontrar el asset "correcto" — la fidelidad viene de imitar
+   la PALETA y la SENSACIÓN (vidrio esmerilado, brillo, el azul de
+   arranque de PS2), no de un pixel a pixel de una captura de pantalla
+   real. El resto de la UI (tablas, formularios, paneles densos de texto)
+   sigue 100% opaca en los tres — la parte "vidrio" se limita a título/
+   sidebar/reproductor, que es chrome, no contenido, para no arriesgar
+   legibilidad en ningún lado. */
+
+[data-theme="frutiger-aero"] .titlebar,
+[data-theme="frutiger-aero"] .player-bar,
+[data-theme="frutiger-aero"] .sidebar,
+[data-theme="windows-7"] .titlebar,
+[data-theme="windows-7"] .player-bar,
+[data-theme="windows-7"] .sidebar,
+[data-theme="ps2"] .titlebar,
+[data-theme="ps2"] .player-bar,
+[data-theme="ps2"] .sidebar {
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+}
+
+/* ---------- Frutiger Aero: cielo/agua brillante, "gel" en los botones ----------
+   Punto 1 (ronda D): investigado en frutigeraero.fandom.com y afines — la
+   paleta es blanco/verde/celeste con degradés bien saturados, bokeh
+   SUAVE (globos de luz difusos, no puntitos duros), y todo lo que se
+   pueda tocar se ve "prensable" (relieve de vidrio/gel). Antes el bokeh
+   era demasiado chico y nítido para leerse como desenfoque real — ahora
+   son manchas grandes y borrosas de verdad (filter: blur), con un poco
+   de verde mezclado (no solo blanco), más un brillo diagonal de vidrio
+   real sobre las barras "de cristal". */
+
+@keyframes aero-bokeh-drift {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(2%, -3%); }
+}
+[data-theme="frutiger-aero"] body {
+  position: relative;
+  background: linear-gradient(180deg, #eefdff 0%, #cdf0fb 45%, #9fddef 100%);
+  background-attachment: fixed;
+}
+[data-theme="frutiger-aero"] body::before {
+  content: "";
+  position: fixed;
+  inset: -5%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 10% 15%, rgba(255, 255, 255, 0.95), transparent 16%),
+    radial-gradient(circle at 88% 70%, rgba(255, 255, 255, 0.8), transparent 12%),
+    radial-gradient(circle at 45% 88%, rgba(180, 240, 190, 0.7), transparent 10%),
+    radial-gradient(circle at 65% 10%, rgba(160, 235, 180, 0.55), transparent 9%),
+    radial-gradient(circle at 25% 55%, rgba(255, 255, 255, 0.5), transparent 8%);
+  filter: blur(18px);
+  animation: aero-bokeh-drift 14s ease-in-out infinite;
+}
+[data-theme="frutiger-aero"] .titlebar,
+[data-theme="frutiger-aero"] .player-bar,
+[data-theme="frutiger-aero"] .sidebar {
+  position: relative;
+  overflow: hidden;
+}
+/* La franja de brillo diagonal es LA firma del "vidrio" Aero real — una
+   sola pasada de luz cruzando la superficie, no un patrón repetido. */
+[data-theme="frutiger-aero"] .titlebar::before,
+[data-theme="frutiger-aero"] .player-bar::before,
+[data-theme="frutiger-aero"] .sidebar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.45) 48%, transparent 62%);
+}
+[data-theme="frutiger-aero"] .titlebar__brand,
+[data-theme="frutiger-aero"] .sidebar__brand {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+/* Punto 14: botón de play con relieve de "gota de gel" — degradé vertical
+   + brillo interior arriba, la firma visual de esta estética. */
+[data-theme="frutiger-aero"] .transport__play {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(205, 240, 255, 0.55) 55%, rgba(170, 225, 250, 0.55) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 2px 6px rgba(20, 110, 145, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+}
+[data-theme="frutiger-aero"] .transport__play::before {
+  border-color: rgba(255, 255, 255, 0.85);
+}
+[data-theme="frutiger-aero"] .transport__play:hover {
+  box-shadow: 0 5px 16px rgba(20, 140, 180, 0.4), inset 0 1px 1px rgba(255, 255, 255, 1);
+}
+[data-theme="frutiger-aero"] .btn-secondary,
+[data-theme="frutiger-aero"] .nav-item {
+  transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard);
+}
+[data-theme="frutiger-aero"] .btn-secondary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(20, 140, 180, 0.25);
+}
+[data-theme="frutiger-aero"] .nav-item.is-active {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(210, 245, 255, 0.55));
+  box-shadow: inset 2px 0 0 var(--color-accent), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+[data-theme="frutiger-aero"] .nav-item:hover {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+/* ---------- Windows 7: Aero Glass — azul profundo, orbes brillantes ----------
+   Punto 1 (ronda D): según lo investigado (Aero real), el brillo de los
+   botones aparecía puntualmente al pasar el mouse (el orbe de Inicio se
+   "prende" recién ahí), no como un pulso de fondo constante — se cambió el
+   halo de "siempre respirando" a "se enciende al tocar". También se
+   suma la franja diagonal de vidrio (idéntica idea que en Frutiger, es
+   el mismo lenguaje de "cristal"), fiel a las ventanas/taskbar
+   translúcidas reales de Aero. */
+[data-theme="windows-7"] body {
+  background:
+    radial-gradient(ellipse 1100px 650px at 50% -20%, rgba(150, 210, 255, 0.35), transparent 60%),
+    radial-gradient(ellipse 800px 500px at 90% 100%, rgba(20, 60, 95, 0.6), transparent 65%),
+    linear-gradient(160deg, #0d3357 0%, #1c5583 42%, #2c6491 75%, #3e7dae 100%);
+  background-attachment: fixed;
+}
+[data-theme="windows-7"] .titlebar,
+[data-theme="windows-7"] .player-bar,
+[data-theme="windows-7"] .sidebar {
+  position: relative;
+  overflow: hidden;
+}
+[data-theme="windows-7"] .titlebar::before,
+[data-theme="windows-7"] .player-bar::before,
+[data-theme="windows-7"] .sidebar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.16) 48%, transparent 62%);
+}
+[data-theme="windows-7"] .titlebar__brand span {
+  text-shadow: 0 0 8px rgba(120, 210, 255, 0.7);
+}
+/* El botón de play "orbe" — vidrio con brillo interno fijo, sin pulso de
+   fondo; el halo azulado solo aparece al pasar el mouse, como el botón
+   de Inicio real. */
+[data-theme="windows-7"] .transport__play {
+  background: radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.55), rgba(150, 210, 255, 0.18) 60%, rgba(255, 255, 255, 0.08) 100%);
+  border: 1px solid rgba(180, 225, 255, 0.5);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  transition: box-shadow var(--duration-medium) var(--ease-standard);
+}
+[data-theme="windows-7"] .transport__play::before {
+  border-color: rgba(180, 225, 255, 0.6);
+}
+[data-theme="windows-7"] .transport__play:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.6), 0 0 16px rgba(120, 210, 255, 0.7);
+}
+[data-theme="windows-7"] .btn-secondary,
+[data-theme="windows-7"] .titlebar__btn,
+[data-theme="windows-7"] .nav-item {
+  transition: background var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast);
+}
+[data-theme="windows-7"] .btn-secondary:hover,
+[data-theme="windows-7"] .titlebar__btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 10px rgba(120, 210, 255, 0.4);
+}
+[data-theme="windows-7"] .nav-item.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 2px 0 0 var(--color-accent), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+[data-theme="windows-7"] .nav-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ---------- PS2: pantalla de inicio — niebla azul + torres + puntos que orbitan ----------
+   Punto 1 (ronda D): investigado en avid.wiki y afines — la secuencia
+   real NO es "burbujas subiendo": es una niebla azul oscura con TORRES
+   de distinto tamaño como siluetas, y puntos de colores (rosa, verde,
+   rojo, celeste — no solo celeste/blanco) que ORBITAN en círculo
+   alrededor de la escena antes de que la cámara se meta en la niebla.
+   Las torres se simulan con varias franjas verticales de opacidad
+   distinta; los puntos orbitando son un SVG animado de verdad (SMIL,
+   corre igual estando de background-image) en vez de un truco de
+   gradientes — es la única forma de tener 4 colores independientes
+   moviéndose en círculo sin agregar elementos al DOM. */
+[data-theme="ps2"] body {
+  background:
+    linear-gradient(180deg, transparent 55%, rgba(20, 40, 90, 0.55) 55%, transparent 100%) 4% 0 / 7% 100% no-repeat,
+    linear-gradient(180deg, transparent 35%, rgba(20, 40, 90, 0.45) 35%, transparent 100%) 22% 0 / 5% 100% no-repeat,
+    linear-gradient(180deg, transparent 65%, rgba(30, 55, 110, 0.5) 65%, transparent 100%) 48% 0 / 9% 100% no-repeat,
+    linear-gradient(180deg, transparent 25%, rgba(20, 40, 90, 0.4) 25%, transparent 100%) 70% 0 / 6% 100% no-repeat,
+    linear-gradient(180deg, transparent 60%, rgba(30, 55, 110, 0.5) 60%, transparent 100%) 88% 0 / 8% 100% no-repeat,
+    radial-gradient(ellipse 1000px 700px at 50% 30%, rgba(80, 140, 220, 0.4), transparent 65%),
+    linear-gradient(180deg, #020617 0%, #071142 40%, #0c1b4a 70%, #132968 100%);
+  background-attachment: fixed;
+}
+[data-theme="ps2"] .sidebar {
+  position: relative;
+  overflow: hidden;
+}
+[data-theme="ps2"] .sidebar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  width: 110px;
+  height: 110px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: 0.8;
+  mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAgMTIwIj4KPGc+CjxjaXJjbGUgY3g9IjYwIiBjeT0iMTgiIHI9IjUiIGZpbGw9IiNmZjZlYzciPjxhbmltYXRlVHJhbnNmb3JtIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIgdHlwZT0icm90YXRlIiBmcm9tPSIwIDYwIDYwIiB0bz0iMzYwIDYwIDYwIiBkdXI9IjdzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPjwvY2lyY2xlPgo8Y2lyY2xlIGN4PSIxMDIiIGN5PSI2MCIgcj0iNSIgZmlsbD0iIzRjZDk2NCI+PGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJyb3RhdGUiIGZyb209IjAgNjAgNjAiIHRvPSIzNjAgNjAgNjAiIGR1cj0iN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+PC9jaXJjbGU+CjxjaXJjbGUgY3g9IjYwIiBjeT0iMTAyIiByPSI1IiBmaWxsPSIjZmY0ZDRkIj48YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InJvdGF0ZSIgZnJvbT0iMCA2MCA2MCIgdG89IjM2MCA2MCA2MCIgZHVyPSI3cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz48L2NpcmNsZT4KPGNpcmNsZSBjeD0iMTgiIGN5PSI2MCIgcj0iNSIgZmlsbD0iIzRkYTNmZiI+PGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJyb3RhdGUiIGZyb209IjAgNjAgNjAiIHRvPSIzNjAgNjAgNjAiIGR1cj0iN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+PC9jaXJjbGU+CjwvZz4KPC9zdmc+Cg==");
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+@keyframes ps2-logo-pulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(127, 207, 255, 0); }
+  50% { box-shadow: 0 0 22px rgba(127, 207, 255, 0.65); }
+}
+/* Tipografía redondeada y espaciada para la marca — sin usar el logo real
+   de PlayStation (con derechos propios), una evocación tipográfica del
+   look "plateado y curvo" de la época en vez de una copia literal. */
+[data-theme="ps2"] .titlebar__brand,
+[data-theme="ps2"] .sidebar__brand {
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+[data-theme="ps2"] .sidebar__brand {
+  font-size: 17px;
+}
+[data-theme="ps2"] .titlebar__brand span,
+[data-theme="ps2"] .sidebar__brand span {
+  color: var(--color-accent);
+  text-shadow: 0 0 10px rgba(127, 207, 255, 0.8);
+}
+/* El "logo" de la pantalla de inicio pulsando despacio — el botón de play
+   como centro de atención de la interfaz entera, igual que el ícono
+   central de esa pantalla. */
+[data-theme="ps2"] .transport__play {
+  background: radial-gradient(circle at 35% 30%, rgba(220, 245, 255, 0.5), rgba(127, 207, 255, 0.15) 65%, transparent 100%);
+  border: 1px solid rgba(127, 207, 255, 0.5);
+  border-radius: 50%;
+  animation: ps2-logo-pulse 3.2s ease-in-out infinite;
+}
+[data-theme="ps2"] .transport__play::before {
+  border-color: rgba(127, 207, 255, 0.55);
+}
+[data-theme="ps2"] .btn-secondary,
+[data-theme="ps2"] .nav-item {
+  transition: background var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+  border-radius: 999px;
+}
+[data-theme="ps2"] .btn-secondary:hover {
+  background: rgba(127, 207, 255, 0.15);
+  box-shadow: 0 0 12px rgba(127, 207, 255, 0.3);
+}
+[data-theme="ps2"] .nav-item {
+  border-radius: 999px;
+}
+[data-theme="ps2"] .nav-item.is-active {
+  background: rgba(127, 207, 255, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(127, 207, 255, 0.4), 0 0 10px rgba(127, 207, 255, 0.2);
+}
+[data-theme="ps2"] .nav-item:hover {
+  background: rgba(127, 207, 255, 0.08);
+}
+/* Punto 14: acá SÍ se reordenan los controles de la barra de título — el
+   pin (fijar encima) pasa adelante de minimizar/maximizar/cerrar, como
+   para remarcar que es una app "siempre flotando" al estilo consola. Es
+   CSS puro (order en el flex de .titlebar__controls, todos parten de
+   order:0 por default), no cambia el DOM ni el resto del orden entre sí. */
+[data-theme="ps2"] .titlebar__btn--pin {
+  order: -1;
+}
+
+/* ---------- Sonora Unwrapped (punto 8, ronda D) ---------- */
+
+.unwrapped__loading,
+.unwrapped__empty {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  margin-top: 12px;
+}
+.unwrapped__header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+.unwrapped__period-select {
+  padding: 7px 10px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: 12.5px;
+}
+.unwrapped__subtitle {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+.unwrapped__stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.unwrapped__stat-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 18px 16px;
+}
+.unwrapped__stat-value {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-accent);
+  line-height: 1.2;
+}
+.unwrapped__stat-label {
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  margin-top: 4px;
+}
+.unwrapped__columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.unwrapped__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.unwrapped__list-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 4px;
+  border-radius: var(--radius-sm);
+}
+.unwrapped__list-row:hover {
+  background: var(--color-bg);
+}
+.unwrapped__rank {
+  width: 20px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+.unwrapped__cover {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.unwrapped__cover--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+}
+.unwrapped__list-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.unwrapped__list-title {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.unwrapped__list-subtitle {
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.unwrapped__list-count {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+@media (max-width: 760px) {
+  .unwrapped__columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Editor de playlists inteligentes (ronda E) ---------- */
+
+.smart-playlist-editor {
+  width: 520px;
+  max-height: 82vh;
+  overflow-y: auto;
+}
+.sp-group {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  background: var(--color-bg);
+}
+.sp-group__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}

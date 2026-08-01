@@ -1,0 +1,57 @@
+{
+  "name": "Fir Audio Radon 6 (red module)",
+  "preamp_db": -5.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 99.0,
+      "gain_db": -3.6,
+      "q": 0.29
+    },
+    {
+      "hz": 4187.0,
+      "gain_db": 5.1,
+      "q": 2.39
+    },
+    {
+      "hz": 1461.0,
+      "gain_db": 2.8,
+      "q": 0.82
+    },
+    {
+      "hz": 5293.0,
+      "gain_db": -3.2,
+      "q": 4.89
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.1,
+      "q": 0.7
+    },
+    {
+      "hz": 3386.0,
+      "gain_db": 0.4,
+      "q": 2.84
+    },
+    {
+      "hz": 426.0,
+      "gain_db": -0.8,
+      "q": 1.86
+    },
+    {
+      "hz": 210.0,
+      "gain_db": 0.7,
+      "q": 1.97
+    },
+    {
+      "hz": 784.0,
+      "gain_db": 0.5,
+      "q": 2.58
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

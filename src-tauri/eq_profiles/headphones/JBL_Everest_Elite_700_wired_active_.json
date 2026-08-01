@@ -1,0 +1,57 @@
+{
+  "name": "JBL Everest Elite 700 (wired, active)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 5170.0,
+      "gain_db": 9.0,
+      "q": 1.89
+    },
+    {
+      "hz": 3186.0,
+      "gain_db": -5.1,
+      "q": 0.89
+    },
+    {
+      "hz": 36.0,
+      "gain_db": -2.9,
+      "q": 1.46
+    },
+    {
+      "hz": 78.0,
+      "gain_db": 1.2,
+      "q": 1.85
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 9358.0,
+      "gain_db": -4.0,
+      "q": 2.35
+    },
+    {
+      "hz": 405.0,
+      "gain_db": 1.5,
+      "q": 3.34
+    },
+    {
+      "hz": 201.0,
+      "gain_db": -1.1,
+      "q": 4.19
+    },
+    {
+      "hz": 6514.0,
+      "gain_db": 1.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Starfield 2 (bass plug)",
+  "preamp_db": -2.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 792.0,
+      "gain_db": 3.0,
+      "q": 0.8
+    },
+    {
+      "hz": 172.0,
+      "gain_db": -2.8,
+      "q": 0.84
+    },
+    {
+      "hz": 4597.0,
+      "gain_db": -3.1,
+      "q": 2.59
+    },
+    {
+      "hz": 6209.0,
+      "gain_db": 3.1,
+      "q": 5.1
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 1968.0,
+      "gain_db": 0.5,
+      "q": 3.88
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 0.2,
+      "q": 1.9
+    },
+    {
+      "hz": 1298.0,
+      "gain_db": -0.3,
+      "q": 3.62
+    },
+    {
+      "hz": 2718.0,
+      "gain_db": -0.3,
+      "q": 4.31
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

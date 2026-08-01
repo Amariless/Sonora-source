@@ -1,0 +1,57 @@
+{
+  "name": "Skullcandy Sesh Evo",
+  "preamp_db": -7.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.8,
+      "q": 0.7
+    },
+    {
+      "hz": 221.0,
+      "gain_db": -4.8,
+      "q": 0.86
+    },
+    {
+      "hz": 8961.0,
+      "gain_db": 5.9,
+      "q": 1.22
+    },
+    {
+      "hz": 3438.0,
+      "gain_db": 3.9,
+      "q": 0.75
+    },
+    {
+      "hz": 6380.0,
+      "gain_db": -5.0,
+      "q": 3.85
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 748.0,
+      "gain_db": 1.4,
+      "q": 2.89
+    },
+    {
+      "hz": 72.0,
+      "gain_db": 1.0,
+      "q": 1.87
+    },
+    {
+      "hz": 430.0,
+      "gain_db": -0.7,
+      "q": 2.22
+    },
+    {
+      "hz": 123.0,
+      "gain_db": -0.6,
+      "q": 1.9
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

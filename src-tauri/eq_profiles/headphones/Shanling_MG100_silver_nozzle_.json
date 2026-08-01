@@ -1,0 +1,57 @@
+{
+  "name": "Shanling MG100 (silver nozzle)",
+  "preamp_db": -5.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.6,
+      "q": 0.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.8,
+      "q": 0.4
+    },
+    {
+      "hz": 683.0,
+      "gain_db": 3.0,
+      "q": 0.87
+    },
+    {
+      "hz": 96.0,
+      "gain_db": -1.8,
+      "q": 0.37
+    },
+    {
+      "hz": 3739.0,
+      "gain_db": 5.5,
+      "q": 2.41
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 9179.0,
+      "gain_db": -2.9,
+      "q": 2.24
+    },
+    {
+      "hz": 6521.0,
+      "gain_db": 2.8,
+      "q": 5.98
+    },
+    {
+      "hz": 5509.0,
+      "gain_db": -1.7,
+      "q": 6.0
+    },
+    {
+      "hz": 1919.0,
+      "gain_db": -0.4,
+      "q": 2.35
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

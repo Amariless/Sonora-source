@@ -1,0 +1,57 @@
+{
+  "name": "Campfire Audio Trifecta",
+  "preamp_db": -6.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 180.0,
+      "gain_db": -4.7,
+      "q": 0.89
+    },
+    {
+      "hz": 2998.0,
+      "gain_db": 7.3,
+      "q": 2.06
+    },
+    {
+      "hz": 771.0,
+      "gain_db": 2.6,
+      "q": 1.14
+    },
+    {
+      "hz": 1877.0,
+      "gain_db": -5.2,
+      "q": 3.12
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.9,
+      "q": 0.7
+    },
+    {
+      "hz": 8135.0,
+      "gain_db": -2.2,
+      "q": 1.17
+    },
+    {
+      "hz": 5887.0,
+      "gain_db": 3.5,
+      "q": 5.37
+    },
+    {
+      "hz": 4632.0,
+      "gain_db": -4.3,
+      "q": 5.92
+    },
+    {
+      "hz": 3805.0,
+      "gain_db": 2.7,
+      "q": 5.6
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

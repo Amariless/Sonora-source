@@ -1,0 +1,57 @@
+{
+  "name": "Kiwi Ears Aventus (ANC on, double foam)",
+  "preamp_db": -2.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 107.0,
+      "gain_db": -3.0,
+      "q": 1.47
+    },
+    {
+      "hz": 2177.0,
+      "gain_db": 2.7,
+      "q": 1.95
+    },
+    {
+      "hz": 44.0,
+      "gain_db": 2.5,
+      "q": 1.4
+    },
+    {
+      "hz": 3450.0,
+      "gain_db": -2.5,
+      "q": 4.01
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 7452.0,
+      "gain_db": 3.0,
+      "q": 4.01
+    },
+    {
+      "hz": 5584.0,
+      "gain_db": -2.8,
+      "q": 5.08
+    },
+    {
+      "hz": 535.0,
+      "gain_db": -1.4,
+      "q": 2.32
+    },
+    {
+      "hz": 386.0,
+      "gain_db": 2.5,
+      "q": 5.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Campfire Audio Axion v2",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 5039.0,
+      "gain_db": 5.2,
+      "q": 2.17
+    },
+    {
+      "hz": 175.0,
+      "gain_db": -5.9,
+      "q": 0.31
+    },
+    {
+      "hz": 2625.0,
+      "gain_db": 5.1,
+      "q": 1.03
+    },
+    {
+      "hz": 646.0,
+      "gain_db": 3.0,
+      "q": 0.98
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.6,
+      "q": 0.7
+    },
+    {
+      "hz": 6063.0,
+      "gain_db": 1.8,
+      "q": 6.0
+    },
+    {
+      "hz": 38.0,
+      "gain_db": -0.5,
+      "q": 1.96
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 0.4,
+      "q": 1.79
+    },
+    {
+      "hz": 906.0,
+      "gain_db": 0.1,
+      "q": 4.71
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

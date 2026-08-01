@@ -1,0 +1,57 @@
+{
+  "name": "NiceHCK NX7 MK4 (red filter)",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.9,
+      "q": 0.7
+    },
+    {
+      "hz": 5429.0,
+      "gain_db": 6.0,
+      "q": 1.84
+    },
+    {
+      "hz": 166.0,
+      "gain_db": -2.8,
+      "q": 0.77
+    },
+    {
+      "hz": 1614.0,
+      "gain_db": -5.9,
+      "q": 2.97
+    },
+    {
+      "hz": 643.0,
+      "gain_db": 2.1,
+      "q": 1.21
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 2753.0,
+      "gain_db": 4.0,
+      "q": 2.73
+    },
+    {
+      "hz": 3700.0,
+      "gain_db": -3.5,
+      "q": 6.0
+    },
+    {
+      "hz": 1928.0,
+      "gain_db": -2.2,
+      "q": 5.29
+    },
+    {
+      "hz": 8253.0,
+      "gain_db": 2.1,
+      "q": 4.53
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

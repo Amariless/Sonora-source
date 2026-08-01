@@ -1,0 +1,57 @@
+{
+  "name": "Cyberdrive Forte Classic Soprano",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -6.1,
+      "q": 0.7
+    },
+    {
+      "hz": 1721.0,
+      "gain_db": 5.6,
+      "q": 0.38
+    },
+    {
+      "hz": 5687.0,
+      "gain_db": -13.3,
+      "q": 3.43
+    },
+    {
+      "hz": 3622.0,
+      "gain_db": -8.5,
+      "q": 2.88
+    },
+    {
+      "hz": 189.0,
+      "gain_db": -3.4,
+      "q": 1.23
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.2,
+      "q": 0.7
+    },
+    {
+      "hz": 64.0,
+      "gain_db": 1.3,
+      "q": 2.76
+    },
+    {
+      "hz": 9401.0,
+      "gain_db": -1.3,
+      "q": 3.65
+    },
+    {
+      "hz": 1359.0,
+      "gain_db": -1.1,
+      "q": 2.59
+    },
+    {
+      "hz": 2196.0,
+      "gain_db": 1.4,
+      "q": 3.15
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

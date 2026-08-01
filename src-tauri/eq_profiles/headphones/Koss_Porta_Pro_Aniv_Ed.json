@@ -1,0 +1,57 @@
+{
+  "name": "Koss Porta Pro Aniv Ed",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.9,
+      "q": 0.7
+    },
+    {
+      "hz": 95.0,
+      "gain_db": -7.0,
+      "q": 0.38
+    },
+    {
+      "hz": 7105.0,
+      "gain_db": 6.0,
+      "q": 1.77
+    },
+    {
+      "hz": 39.0,
+      "gain_db": 4.4,
+      "q": 0.93
+    },
+    {
+      "hz": 570.0,
+      "gain_db": 2.0,
+      "q": 0.84
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 3154.0,
+      "gain_db": 2.5,
+      "q": 3.15
+    },
+    {
+      "hz": 2167.0,
+      "gain_db": -1.5,
+      "q": 2.96
+    },
+    {
+      "hz": 4957.0,
+      "gain_db": -1.5,
+      "q": 5.98
+    },
+    {
+      "hz": 6537.0,
+      "gain_db": 1.0,
+      "q": 5.97
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

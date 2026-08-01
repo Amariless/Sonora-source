@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic DT 770 Pro (80 Ohm)",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 194.0,
+      "gain_db": 4.1,
+      "q": 3.24
+    },
+    {
+      "hz": 48.0,
+      "gain_db": -4.3,
+      "q": 0.89
+    },
+    {
+      "hz": 85.0,
+      "gain_db": 4.2,
+      "q": 4.49
+    },
+    {
+      "hz": 127.0,
+      "gain_db": -2.3,
+      "q": 2.11
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 6392.0,
+      "gain_db": -3.5,
+      "q": 5.18
+    },
+    {
+      "hz": 3600.0,
+      "gain_db": 3.5,
+      "q": 5.51
+    },
+    {
+      "hz": 4692.0,
+      "gain_db": -2.4,
+      "q": 3.82
+    },
+    {
+      "hz": 1004.0,
+      "gain_db": -1.4,
+      "q": 3.61
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

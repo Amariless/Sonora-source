@@ -1,0 +1,57 @@
+{
+  "name": "Audeze LCD-X (serial number 7454971)",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 225.0,
+      "gain_db": -2.4,
+      "q": 0.38
+    },
+    {
+      "hz": 8183.0,
+      "gain_db": 4.0,
+      "q": 1.64
+    },
+    {
+      "hz": 4933.0,
+      "gain_db": 4.0,
+      "q": 4.76
+    },
+    {
+      "hz": 24.0,
+      "gain_db": 2.4,
+      "q": 2.1
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.4,
+      "q": 0.7
+    },
+    {
+      "hz": 3136.0,
+      "gain_db": 1.7,
+      "q": 2.2
+    },
+    {
+      "hz": 1218.0,
+      "gain_db": -0.6,
+      "q": 2.02
+    },
+    {
+      "hz": 3886.0,
+      "gain_db": -2.1,
+      "q": 6.0
+    },
+    {
+      "hz": 225.0,
+      "gain_db": -0.4,
+      "q": 2.82
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

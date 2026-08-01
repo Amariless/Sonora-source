@@ -1,0 +1,57 @@
+{
+  "name": "Apple AirPods (3rd generation)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1838.0,
+      "gain_db": -3.9,
+      "q": 2.08
+    },
+    {
+      "hz": 3879.0,
+      "gain_db": 2.5,
+      "q": 2.13
+    },
+    {
+      "hz": 64.0,
+      "gain_db": -5.0,
+      "q": 0.96
+    },
+    {
+      "hz": 43.0,
+      "gain_db": 2.7,
+      "q": 3.38
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 9961.0,
+      "gain_db": 2.4,
+      "q": 1.61
+    },
+    {
+      "hz": 6052.0,
+      "gain_db": -2.7,
+      "q": 3.91
+    },
+    {
+      "hz": 724.0,
+      "gain_db": 1.9,
+      "q": 2.8
+    },
+    {
+      "hz": 420.0,
+      "gain_db": -0.6,
+      "q": 1.89
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "AUKEY Latitude (balanced)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.0,
+      "q": 0.7
+    },
+    {
+      "hz": 2565.0,
+      "gain_db": 5.6,
+      "q": 0.22
+    },
+    {
+      "hz": 67.0,
+      "gain_db": -7.6,
+      "q": 0.27
+    },
+    {
+      "hz": 6104.0,
+      "gain_db": -10.0,
+      "q": 1.89
+    },
+    {
+      "hz": 3480.0,
+      "gain_db": -5.8,
+      "q": 3.28
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 1416.0,
+      "gain_db": -1.5,
+      "q": 1.17
+    },
+    {
+      "hz": 2013.0,
+      "gain_db": 2.5,
+      "q": 3.53
+    },
+    {
+      "hz": 754.0,
+      "gain_db": 0.9,
+      "q": 1.78
+    },
+    {
+      "hz": 8888.0,
+      "gain_db": -1.6,
+      "q": 2.79
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

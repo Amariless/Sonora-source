@@ -1,0 +1,57 @@
+{
+  "name": "ZMF Caldera (suede earpads)",
+  "preamp_db": -5.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 177.0,
+      "gain_db": -3.2,
+      "q": 0.6
+    },
+    {
+      "hz": 1418.0,
+      "gain_db": 6.2,
+      "q": 1.62
+    },
+    {
+      "hz": 3440.0,
+      "gain_db": -3.6,
+      "q": 0.95
+    },
+    {
+      "hz": 3687.0,
+      "gain_db": 5.4,
+      "q": 3.22
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.6,
+      "q": 0.7
+    },
+    {
+      "hz": 5303.0,
+      "gain_db": -3.4,
+      "q": 5.99
+    },
+    {
+      "hz": 6274.0,
+      "gain_db": 2.3,
+      "q": 5.88
+    },
+    {
+      "hz": 8579.0,
+      "gain_db": 2.8,
+      "q": 5.46
+    },
+    {
+      "hz": 4259.0,
+      "gain_db": 1.2,
+      "q": 5.83
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "1MORE Triple Driver Over Ear",
+  "preamp_db": -4.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 181.0,
+      "gain_db": -5.9,
+      "q": 0.18
+    },
+    {
+      "hz": 2046.0,
+      "gain_db": 4.9,
+      "q": 2.16
+    },
+    {
+      "hz": 9147.0,
+      "gain_db": 3.0,
+      "q": 3.45
+    },
+    {
+      "hz": 329.0,
+      "gain_db": 7.9,
+      "q": 0.85
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 3886.0,
+      "gain_db": -3.5,
+      "q": 4.92
+    },
+    {
+      "hz": 43.0,
+      "gain_db": -0.3,
+      "q": 1.74
+    },
+    {
+      "hz": 2604.0,
+      "gain_db": 1.4,
+      "q": 5.01
+    },
+    {
+      "hz": 6047.0,
+      "gain_db": -1.6,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

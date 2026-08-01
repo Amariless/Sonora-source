@@ -1,0 +1,57 @@
+{
+  "name": "Rose Technics OpenFree (ANC off, balanced)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 854.0,
+      "gain_db": 5.5,
+      "q": 0.21
+    },
+    {
+      "hz": 9362.0,
+      "gain_db": -12.9,
+      "q": 0.38
+    },
+    {
+      "hz": 2833.0,
+      "gain_db": -13.3,
+      "q": 1.93
+    },
+    {
+      "hz": 1756.0,
+      "gain_db": 5.0,
+      "q": 2.15
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 337.0,
+      "gain_db": -2.5,
+      "q": 1.77
+    },
+    {
+      "hz": 494.0,
+      "gain_db": 2.2,
+      "q": 1.45
+    },
+    {
+      "hz": 139.0,
+      "gain_db": 3.0,
+      "q": 1.82
+    },
+    {
+      "hz": 234.0,
+      "gain_db": -2.1,
+      "q": 1.6
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

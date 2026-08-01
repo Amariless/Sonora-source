@@ -1,0 +1,57 @@
+{
+  "name": "7th Acoustics Proxima",
+  "preamp_db": -6.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.0,
+      "q": 0.7
+    },
+    {
+      "hz": 240.0,
+      "gain_db": -0.7,
+      "q": 1.07
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 1.0,
+      "q": 2.22
+    },
+    {
+      "hz": 1482.0,
+      "gain_db": -1.4,
+      "q": 2.11
+    },
+    {
+      "hz": 3412.0,
+      "gain_db": 1.7,
+      "q": 2.41
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 9676.0,
+      "gain_db": -3.9,
+      "q": 3.02
+    },
+    {
+      "hz": 6181.0,
+      "gain_db": 2.7,
+      "q": 5.22
+    },
+    {
+      "hz": 7382.0,
+      "gain_db": -2.1,
+      "q": 5.96
+    },
+    {
+      "hz": 794.0,
+      "gain_db": 0.4,
+      "q": 2.56
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "KEFINE Klean (black filter)",
+  "preamp_db": -1.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 626.0,
+      "gain_db": 1.8,
+      "q": 1.11
+    },
+    {
+      "hz": 1981.0,
+      "gain_db": -2.6,
+      "q": 2.03
+    },
+    {
+      "hz": 8012.0,
+      "gain_db": 1.8,
+      "q": 1.5
+    },
+    {
+      "hz": 177.0,
+      "gain_db": -1.2,
+      "q": 1.79
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 85.0,
+      "gain_db": 1.0,
+      "q": 1.78
+    },
+    {
+      "hz": 3551.0,
+      "gain_db": 1.4,
+      "q": 3.38
+    },
+    {
+      "hz": 115.0,
+      "gain_db": -1.3,
+      "q": 2.79
+    },
+    {
+      "hz": 95.0,
+      "gain_db": 0.5,
+      "q": 1.66
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

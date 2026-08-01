@@ -1,0 +1,57 @@
+{
+  "name": "Campfire Audio Onyx",
+  "preamp_db": -5.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -5.6,
+      "q": 0.7
+    },
+    {
+      "hz": 196.0,
+      "gain_db": -8.8,
+      "q": 0.6
+    },
+    {
+      "hz": 1115.0,
+      "gain_db": 5.8,
+      "q": 1.23
+    },
+    {
+      "hz": 5199.0,
+      "gain_db": 5.4,
+      "q": 0.73
+    },
+    {
+      "hz": 2227.0,
+      "gain_db": 2.7,
+      "q": 2.21
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 9161.0,
+      "gain_db": -2.0,
+      "q": 2.61
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 0.6,
+      "q": 1.83
+    },
+    {
+      "hz": 135.0,
+      "gain_db": -0.7,
+      "q": 2.07
+    },
+    {
+      "hz": 194.0,
+      "gain_db": 0.5,
+      "q": 2.66
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

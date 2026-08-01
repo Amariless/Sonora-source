@@ -1,0 +1,57 @@
+{
+  "name": "KZ Zenith (on-on-off-off)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 5934.0,
+      "gain_db": 5.9,
+      "q": 1.7
+    },
+    {
+      "hz": 180.0,
+      "gain_db": -2.3,
+      "q": 1.05
+    },
+    {
+      "hz": 2133.0,
+      "gain_db": -2.3,
+      "q": 1.11
+    },
+    {
+      "hz": 4207.0,
+      "gain_db": 2.3,
+      "q": 2.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 770.0,
+      "gain_db": 1.0,
+      "q": 1.66
+    },
+    {
+      "hz": 1241.0,
+      "gain_db": -0.7,
+      "q": 2.32
+    },
+    {
+      "hz": 309.0,
+      "gain_db": -0.4,
+      "q": 2.23
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 0.2,
+      "q": 2.12
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

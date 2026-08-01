@@ -1,0 +1,57 @@
+{
+  "name": "Noontec Zoro II Wireless (passive)",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 193.0,
+      "gain_db": -5.2,
+      "q": 0.6
+    },
+    {
+      "hz": 8626.0,
+      "gain_db": 6.2,
+      "q": 0.74
+    },
+    {
+      "hz": 2223.0,
+      "gain_db": 2.3,
+      "q": 2.8
+    },
+    {
+      "hz": 827.0,
+      "gain_db": 1.4,
+      "q": 1.58
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 4296.0,
+      "gain_db": 3.5,
+      "q": 5.46
+    },
+    {
+      "hz": 5347.0,
+      "gain_db": -3.5,
+      "q": 5.97
+    },
+    {
+      "hz": 3392.0,
+      "gain_db": -2.0,
+      "q": 5.68
+    },
+    {
+      "hz": 6327.0,
+      "gain_db": 1.9,
+      "q": 5.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

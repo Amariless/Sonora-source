@@ -1,0 +1,57 @@
+{
+  "name": "Tanchjim Echo (Tanchjim Echo filter)",
+  "preamp_db": -1.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 226.0,
+      "gain_db": 1.7,
+      "q": 0.23
+    },
+    {
+      "hz": 133.0,
+      "gain_db": -3.2,
+      "q": 1.85
+    },
+    {
+      "hz": 1482.0,
+      "gain_db": -1.0,
+      "q": 1.93
+    },
+    {
+      "hz": 46.0,
+      "gain_db": 3.2,
+      "q": 0.85
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 4071.0,
+      "gain_db": -0.9,
+      "q": 1.71
+    },
+    {
+      "hz": 786.0,
+      "gain_db": 0.6,
+      "q": 2.3
+    },
+    {
+      "hz": 362.0,
+      "gain_db": -0.5,
+      "q": 1.65
+    },
+    {
+      "hz": 218.0,
+      "gain_db": 0.5,
+      "q": 4.59
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

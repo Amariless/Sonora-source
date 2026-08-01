@@ -1,0 +1,57 @@
+{
+  "name": "DUNU Falcon Pro (Atmospheric Immersion filter)",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 166.0,
+      "gain_db": -5.0,
+      "q": 0.22
+    },
+    {
+      "hz": 8942.0,
+      "gain_db": 5.9,
+      "q": 0.95
+    },
+    {
+      "hz": 3239.0,
+      "gain_db": 4.2,
+      "q": 2.41
+    },
+    {
+      "hz": 811.0,
+      "gain_db": 3.0,
+      "q": 0.85
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.0,
+      "q": 0.7
+    },
+    {
+      "hz": 78.0,
+      "gain_db": 0.3,
+      "q": 1.64
+    },
+    {
+      "hz": 181.0,
+      "gain_db": -0.2,
+      "q": 1.16
+    },
+    {
+      "hz": 1958.0,
+      "gain_db": -0.6,
+      "q": 4.07
+    },
+    {
+      "hz": 1140.0,
+      "gain_db": 0.3,
+      "q": 2.05
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

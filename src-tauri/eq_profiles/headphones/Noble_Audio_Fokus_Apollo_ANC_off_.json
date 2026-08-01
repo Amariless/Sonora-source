@@ -1,0 +1,57 @@
+{
+  "name": "Noble Audio Fokus Apollo (ANC off)",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -6.4,
+      "q": 0.7
+    },
+    {
+      "hz": 108.0,
+      "gain_db": -9.1,
+      "q": 1.39
+    },
+    {
+      "hz": 1757.0,
+      "gain_db": 4.8,
+      "q": 1.45
+    },
+    {
+      "hz": 297.0,
+      "gain_db": 3.3,
+      "q": 1.89
+    },
+    {
+      "hz": 6030.0,
+      "gain_db": -6.7,
+      "q": 4.99
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.2,
+      "q": 0.7
+    },
+    {
+      "hz": 3304.0,
+      "gain_db": -5.0,
+      "q": 4.24
+    },
+    {
+      "hz": 2572.0,
+      "gain_db": 2.7,
+      "q": 4.39
+    },
+    {
+      "hz": 59.0,
+      "gain_db": 1.6,
+      "q": 4.34
+    },
+    {
+      "hz": 4372.0,
+      "gain_db": 3.2,
+      "q": 5.92
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

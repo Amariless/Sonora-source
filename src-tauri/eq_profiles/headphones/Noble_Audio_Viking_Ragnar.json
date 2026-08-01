@@ -1,0 +1,57 @@
+{
+  "name": "Noble Audio Viking Ragnar",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 3973.0,
+      "gain_db": 5.6,
+      "q": 3.47
+    },
+    {
+      "hz": 895.0,
+      "gain_db": -3.9,
+      "q": 0.78
+    },
+    {
+      "hz": 79.0,
+      "gain_db": 3.1,
+      "q": 0.44
+    },
+    {
+      "hz": 2638.0,
+      "gain_db": 4.2,
+      "q": 2.0
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 8958.0,
+      "gain_db": -5.5,
+      "q": 1.59
+    },
+    {
+      "hz": 4564.0,
+      "gain_db": 2.2,
+      "q": 4.9
+    },
+    {
+      "hz": 293.0,
+      "gain_db": 0.3,
+      "q": 1.78
+    },
+    {
+      "hz": 1868.0,
+      "gain_db": 0.6,
+      "q": 3.43
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

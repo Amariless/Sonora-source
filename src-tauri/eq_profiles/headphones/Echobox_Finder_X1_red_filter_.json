@@ -1,0 +1,57 @@
+{
+  "name": "Echobox Finder X1 (red filter)",
+  "preamp_db": -4.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2274.0,
+      "gain_db": 20.0,
+      "q": 0.34
+    },
+    {
+      "hz": 190.0,
+      "gain_db": -3.1,
+      "q": 1.04
+    },
+    {
+      "hz": 6298.0,
+      "gain_db": -4.0,
+      "q": 6.0
+    },
+    {
+      "hz": 3371.0,
+      "gain_db": -20.0,
+      "q": 0.34
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 0.7,
+      "q": 2.07
+    },
+    {
+      "hz": 4549.0,
+      "gain_db": 2.1,
+      "q": 3.88
+    },
+    {
+      "hz": 3472.0,
+      "gain_db": -2.1,
+      "q": 5.13
+    },
+    {
+      "hz": 675.0,
+      "gain_db": 0.6,
+      "q": 2.46
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "SteelSeries Flux InEar Pro",
+  "preamp_db": -6.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 200.0,
+      "gain_db": -3.7,
+      "q": 0.52
+    },
+    {
+      "hz": 5918.0,
+      "gain_db": 4.0,
+      "q": 4.71
+    },
+    {
+      "hz": 9004.0,
+      "gain_db": 6.0,
+      "q": 1.13
+    },
+    {
+      "hz": 32.0,
+      "gain_db": -0.4,
+      "q": 1.87
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.0,
+      "q": 0.7
+    },
+    {
+      "hz": 9226.0,
+      "gain_db": -2.4,
+      "q": 3.6
+    },
+    {
+      "hz": 3367.0,
+      "gain_db": 1.5,
+      "q": 3.72
+    },
+    {
+      "hz": 4479.0,
+      "gain_db": -1.9,
+      "q": 5.77
+    },
+    {
+      "hz": 1331.0,
+      "gain_db": -0.5,
+      "q": 2.63
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Corsair HS75 XB WIRELESS",
+  "preamp_db": -7.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 9.8,
+      "q": 0.7
+    },
+    {
+      "hz": 68.0,
+      "gain_db": -14.0,
+      "q": 0.44
+    },
+    {
+      "hz": 1565.0,
+      "gain_db": 4.9,
+      "q": 2.23
+    },
+    {
+      "hz": 4414.0,
+      "gain_db": 6.8,
+      "q": 2.31
+    },
+    {
+      "hz": 719.0,
+      "gain_db": 3.1,
+      "q": 1.69
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.4,
+      "q": 0.7
+    },
+    {
+      "hz": 8469.0,
+      "gain_db": -3.2,
+      "q": 3.32
+    },
+    {
+      "hz": 2994.0,
+      "gain_db": -2.3,
+      "q": 5.46
+    },
+    {
+      "hz": 3599.0,
+      "gain_db": 1.6,
+      "q": 6.0
+    },
+    {
+      "hz": 6692.0,
+      "gain_db": 1.7,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

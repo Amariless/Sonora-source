@@ -1,0 +1,57 @@
+{
+  "name": "Night Oblivion Butastur (on-on)",
+  "preamp_db": -4.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.4,
+      "q": 0.7
+    },
+    {
+      "hz": 2741.0,
+      "gain_db": 4.6,
+      "q": 1.38
+    },
+    {
+      "hz": 167.0,
+      "gain_db": -2.6,
+      "q": 0.71
+    },
+    {
+      "hz": 1454.0,
+      "gain_db": -2.9,
+      "q": 1.95
+    },
+    {
+      "hz": 691.0,
+      "gain_db": 1.8,
+      "q": 1.23
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.3,
+      "q": 0.7
+    },
+    {
+      "hz": 9969.0,
+      "gain_db": -4.0,
+      "q": 0.73
+    },
+    {
+      "hz": 6271.0,
+      "gain_db": 3.7,
+      "q": 5.01
+    },
+    {
+      "hz": 7737.0,
+      "gain_db": -0.1,
+      "q": 5.3
+    },
+    {
+      "hz": 3918.0,
+      "gain_db": 2.1,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

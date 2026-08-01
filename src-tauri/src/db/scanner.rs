@@ -1,0 +1,241 @@
+//! Escaneo de librería pensado para ser rápido con muchos archivos:
+//!
+//! 1. Recorrido con `walkdir` filtrando por extensiones de audio soportadas.
+//! 2. Para cada archivo, se compara (mtime, tamaño) contra lo que ya hay en
+//!    la base de datos. Si coincide, se salta por completo (no se vuelve a
+//!    leer el archivo ni sus tags) — esto es lo que hace que un re-escaneo
+//!    de una librería de 50k+ canciones sea de segundos y no minutos.
+//! 3. Solo los archivos nuevos o modificados pasan por `metadata::read_metadata`.
+//! 4. Los archivos que ya no existen en disco se eliminan de la base.
+//!
+//! El escaneo corre en un hilo aparte (ver `commands.rs`) y reporta progreso
+//! a la UI vía eventos de Tauri, para no bloquear la interfaz.
+
+use crate::library::metadata::{self, TrackMetadata};
+use rusqlite::{params, Connection};
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+use walkdir::WalkDir;
+
+const AUDIO_EXTENSIONS: &[&str] = &[
+    "mp3", "flac", "wav", "aac", "m4a", "ogg", "opus", "wma", "alac", "aiff", "ape", "dsf",
+];
+
+pub struct ScanProgress {
+    pub scanned: usize,
+    pub added_or_updated: usize,
+    pub removed: usize,
+    pub total_candidates: usize,
+}
+
+pub fn scan_library<F: FnMut(ScanProgress)>(
+    conn: &mut Connection,
+    library_roots: &[PathBuf],
+    cover_cache_dir: &Path,
+    // Punto M-1 (segunda ronda): algunos programas de edición de tags
+    // preservan a propósito la fecha de modificación del archivo al
+    // reescribir metadata (para no confundir herramientas de sync/backup) —
+    // en esos casos (mtime, tamaño) sin cambios es una señal falsa de "nada
+    // cambió", y el escaneo incremental normal nunca nota la edición. Esta
+    // opción salta ese atajo e igual relee la metadata de cada archivo.
+    force_full_reread: bool,
+    // Punto 108 (bloque de personalización): archivos por debajo de este
+    // tamaño se ignoran del todo (ni se indexan ni quedan en la base) — 0
+    // desactiva el filtro. Pensado para jingles/efectos/notificaciones
+    // sueltas que a veces terminan en la misma carpeta que la música real.
+    min_file_size_bytes: u64,
+    mut on_progress: F,
+) -> anyhow::Result<()> {
+    // 1) Recolectar candidatos de todas las carpetas raíz configuradas.
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    for root in library_roots {
+        for entry in WalkDir::new(root).into_iter().filter_map(|e| e.ok()) {
+            if !entry.file_type().is_file() {
+                continue;
+            }
+            let ext = entry
+                .path()
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|s| s.to_ascii_lowercase());
+            if let Some(ext) = ext {
+                if AUDIO_EXTENSIONS.contains(&ext.as_str()) {
+                    if min_file_size_bytes > 0 {
+                        let size_ok = entry.metadata().map(|m| m.len() >= min_file_size_bytes).unwrap_or(true);
+                        if !size_ok {
+                            continue;
+                        }
+                    }
+                    candidates.push(entry.path().to_path_buf());
+                }
+            }
+        }
+    }
+
+    let total_candidates = candidates.len();
+    let mut scanned = 0usize;
+    let mut added_or_updated = 0usize;
+
+    let tx = conn.transaction()?;
+    {
+        let mut check_stmt =
+            tx.prepare("SELECT file_mtime, file_size FROM tracks WHERE path = ?1")?;
+        // Punto M-4: antes era un Vec — .contains() sobre él es O(n), así que
+        // el paso de limpieza de abajo (un .contains() por cada fila ya en
+        // la base) terminaba siendo O(n²) sobre el tamaño de la librería.
+        // Con librerías grandes (la razón de ser de este módulo) esto solo
+        // no se notaba porque nada lo había medido — un HashSet lo deja en
+        // O(n) sin cambiar ningún comportamiento.
+        let mut seen_paths: HashSet<String> = HashSet::with_capacity(candidates.len());
+
+        for path in &candidates {
+            scanned += 1;
+            let path_str = path.to_string_lossy().to_string();
+            seen_paths.insert(path_str.clone());
+
+            let fs_meta = match std::fs::metadata(path) {
+                Ok(m) => m,
+                Err(_) => continue, // el archivo desapareció justo ahora, se limpiará en el paso 2
+            };
+            let mtime = fs_meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            let size = fs_meta.len() as i64;
+
+            let existing: Option<(i64, i64)> = check_stmt
+                .query_row(params![path_str], |row| Ok((row.get(0)?, row.get(1)?)))
+                .ok();
+
+            if let Some((db_mtime, db_size)) = existing {
+                if !force_full_reread && db_mtime == mtime && db_size == size {
+                    // Sin cambios, no releer tags.
+                    if scanned % 200 == 0 {
+                        on_progress(ScanProgress {
+                            scanned,
+                            added_or_updated,
+                            removed: 0,
+                            total_candidates,
+                        });
+                    }
+                    continue;
+                }
+            }
+
+            // Nuevo o modificado: leer metadata real.
+            let meta = match metadata::read_metadata(path) {
+                Ok(m) => m,
+                Err(_) => continue, // archivo corrupto/no soportado, se ignora
+            };
+            let cover_path = metadata::extract_cover_to_cache(path, cover_cache_dir)
+                .ok()
+                .flatten()
+                .map(|p| p.to_string_lossy().to_string());
+
+            upsert_track(&tx, &meta, mtime, size, cover_path)?;
+            added_or_updated += 1;
+
+            if scanned % 50 == 0 {
+                on_progress(ScanProgress {
+                    scanned,
+                    added_or_updated,
+                    removed: 0,
+                    total_candidates,
+                });
+            }
+        }
+
+        // 2) Eliminar de la base los que ya no están en disco.
+        let mut existing_paths_stmt = tx.prepare("SELECT path, cover_cache_path FROM tracks")?;
+        let all_db_rows: Vec<(String, Option<String>)> = existing_paths_stmt
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?
+            .filter_map(|r| r.ok())
+            .collect();
+
+        let mut removed = 0usize;
+        for (db_path, cover_cache_path) in all_db_rows {
+            if !seen_paths.contains(&db_path) {
+                tx.execute("DELETE FROM tracks WHERE path = ?1", params![db_path])?;
+                // Punto M-9: la portada en caché de esta pista no tiene otra
+                // fila que la referencie a partir de acá — si no se borra
+                // queda huérfana en disco para siempre (típicamente al mover
+                // o renombrar archivos por fuera de la app, donde esto se ve
+                // como "path viejo desaparecido + path nuevo aparecido").
+                if let Some(cover_path) = cover_cache_path {
+                    let _ = std::fs::remove_file(cover_path);
+                }
+                removed += 1;
+            }
+        }
+
+        on_progress(ScanProgress {
+            scanned,
+            added_or_updated,
+            removed,
+            total_candidates,
+        });
+    }
+    tx.commit()?;
+
+    Ok(())
+}
+
+fn upsert_track(
+    conn: &Connection,
+    meta: &TrackMetadata,
+    mtime: i64,
+    size: i64,
+    cover_path: Option<String>,
+) -> anyhow::Result<()> {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+
+    conn.execute(
+        "INSERT INTO tracks (
+            path, title, artist, album, album_artist, year, genre,
+            track_number, disc_number, duration_secs, sample_rate, bit_depth,
+            channels, bitrate_kbps, has_cover, cover_cache_path,
+            file_mtime, file_size, date_added_at, embedded_rating
+        ) VALUES (
+            ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20
+        )
+        ON CONFLICT(path) DO UPDATE SET
+            title=excluded.title, artist=excluded.artist, album=excluded.album,
+            album_artist=excluded.album_artist, year=excluded.year, genre=excluded.genre,
+            track_number=excluded.track_number, disc_number=excluded.disc_number,
+            duration_secs=excluded.duration_secs, sample_rate=excluded.sample_rate,
+            bit_depth=excluded.bit_depth, channels=excluded.channels,
+            bitrate_kbps=excluded.bitrate_kbps, has_cover=excluded.has_cover,
+            cover_cache_path=excluded.cover_cache_path,
+            file_mtime=excluded.file_mtime, file_size=excluded.file_size,
+            embedded_rating=excluded.embedded_rating",
+        params![
+            meta.path,
+            meta.title,
+            meta.artist,
+            meta.album,
+            meta.album_artist,
+            meta.year,
+            meta.genre,
+            meta.track_number,
+            meta.disc_number,
+            meta.duration_secs,
+            meta.sample_rate,
+            meta.bit_depth,
+            meta.channels,
+            meta.bitrate_kbps,
+            meta.has_embedded_cover as i32,
+            cover_path,
+            mtime,
+            size,
+            now,
+            meta.embedded_rating,
+        ],
+    )?;
+    Ok(())
+}

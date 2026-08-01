@@ -1,0 +1,57 @@
+{
+  "name": "1MORE PistonBuds Pro Q30",
+  "preamp_db": -4.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 62.0,
+      "gain_db": -3.3,
+      "q": 0.39
+    },
+    {
+      "hz": 1889.0,
+      "gain_db": 2.3,
+      "q": 1.22
+    },
+    {
+      "hz": 6546.0,
+      "gain_db": 5.6,
+      "q": 1.84
+    },
+    {
+      "hz": 3234.0,
+      "gain_db": -2.9,
+      "q": 0.88
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 302.0,
+      "gain_db": -0.7,
+      "q": 2.16
+    },
+    {
+      "hz": 136.0,
+      "gain_db": 0.5,
+      "q": 1.56
+    },
+    {
+      "hz": 786.0,
+      "gain_db": 0.3,
+      "q": 1.98
+    },
+    {
+      "hz": 67.0,
+      "gain_db": -0.3,
+      "q": 2.16
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

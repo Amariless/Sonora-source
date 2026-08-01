@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-M20x",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.8,
+      "q": 0.7
+    },
+    {
+      "hz": 4787.0,
+      "gain_db": 8.4,
+      "q": 1.01
+    },
+    {
+      "hz": 9060.0,
+      "gain_db": -4.8,
+      "q": 1.37
+    },
+    {
+      "hz": 69.0,
+      "gain_db": -7.8,
+      "q": 0.96
+    },
+    {
+      "hz": 2370.0,
+      "gain_db": -5.4,
+      "q": 1.08
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.4,
+      "q": 0.7
+    },
+    {
+      "hz": 241.0,
+      "gain_db": 4.1,
+      "q": 2.32
+    },
+    {
+      "hz": 130.0,
+      "gain_db": -2.1,
+      "q": 2.05
+    },
+    {
+      "hz": 606.0,
+      "gain_db": -0.6,
+      "q": 1.26
+    },
+    {
+      "hz": 76.0,
+      "gain_db": 0.6,
+      "q": 2.46
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Shuoer D13 (silver nozzle)",
+  "preamp_db": -4.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 181.0,
+      "gain_db": -2.7,
+      "q": 0.98
+    },
+    {
+      "hz": 2803.0,
+      "gain_db": 11.6,
+      "q": 0.89
+    },
+    {
+      "hz": 2146.0,
+      "gain_db": -10.9,
+      "q": 0.95
+    },
+    {
+      "hz": 775.0,
+      "gain_db": 2.0,
+      "q": 1.02
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 7916.0,
+      "gain_db": -1.5,
+      "q": 1.78
+    },
+    {
+      "hz": 5777.0,
+      "gain_db": 1.6,
+      "q": 4.14
+    },
+    {
+      "hz": 61.0,
+      "gain_db": 0.3,
+      "q": 2.0
+    },
+    {
+      "hz": 4633.0,
+      "gain_db": -0.9,
+      "q": 4.37
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

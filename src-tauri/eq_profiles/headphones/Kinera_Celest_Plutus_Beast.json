@@ -1,0 +1,57 @@
+{
+  "name": "Kinera Celest Plutus Beast",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 1863.0,
+      "gain_db": -5.1,
+      "q": 1.8
+    },
+    {
+      "hz": 645.0,
+      "gain_db": 2.3,
+      "q": 1.12
+    },
+    {
+      "hz": 6164.0,
+      "gain_db": 6.5,
+      "q": 2.27
+    },
+    {
+      "hz": 167.0,
+      "gain_db": -1.7,
+      "q": 2.05
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 5.9,
+      "q": 0.7
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 0.6,
+      "q": 1.91
+    },
+    {
+      "hz": 7311.0,
+      "gain_db": -2.2,
+      "q": 4.77
+    },
+    {
+      "hz": 3764.0,
+      "gain_db": -1.9,
+      "q": 5.98
+    },
+    {
+      "hz": 2912.0,
+      "gain_db": 1.1,
+      "q": 4.13
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

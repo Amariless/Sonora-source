@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop ILLUSTRIOUS",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 158.0,
+      "gain_db": -3.9,
+      "q": 0.3
+    },
+    {
+      "hz": 6642.0,
+      "gain_db": 1.6,
+      "q": 1.71
+    },
+    {
+      "hz": 1239.0,
+      "gain_db": 1.8,
+      "q": 0.31
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 2.3,
+      "q": 5.42
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.2,
+      "q": 0.7
+    },
+    {
+      "hz": 1462.0,
+      "gain_db": -0.9,
+      "q": 2.31
+    },
+    {
+      "hz": 863.0,
+      "gain_db": 0.7,
+      "q": 2.11
+    },
+    {
+      "hz": 9789.0,
+      "gain_db": -2.1,
+      "q": 5.97
+    },
+    {
+      "hz": 2511.0,
+      "gain_db": 0.5,
+      "q": 2.52
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

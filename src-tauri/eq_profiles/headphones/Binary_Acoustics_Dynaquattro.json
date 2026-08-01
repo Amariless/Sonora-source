@@ -1,0 +1,57 @@
+{
+  "name": "Binary Acoustics Dynaquattro",
+  "preamp_db": -4.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.9,
+      "q": 0.7
+    },
+    {
+      "hz": 196.0,
+      "gain_db": -2.4,
+      "q": 1.18
+    },
+    {
+      "hz": 5836.0,
+      "gain_db": 4.8,
+      "q": 3.41
+    },
+    {
+      "hz": 790.0,
+      "gain_db": 1.9,
+      "q": 1.26
+    },
+    {
+      "hz": 9017.0,
+      "gain_db": 2.4,
+      "q": 2.75
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 71.0,
+      "gain_db": 1.0,
+      "q": 1.72
+    },
+    {
+      "hz": 2297.0,
+      "gain_db": 1.1,
+      "q": 2.64
+    },
+    {
+      "hz": 3449.0,
+      "gain_db": -1.0,
+      "q": 3.15
+    },
+    {
+      "hz": 126.0,
+      "gain_db": -0.6,
+      "q": 2.47
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

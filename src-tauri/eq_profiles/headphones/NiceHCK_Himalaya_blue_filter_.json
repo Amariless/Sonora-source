@@ -1,0 +1,57 @@
+{
+  "name": "NiceHCK Himalaya (blue filter)",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.7,
+      "q": 0.7
+    },
+    {
+      "hz": 168.0,
+      "gain_db": -4.2,
+      "q": 0.75
+    },
+    {
+      "hz": 6227.0,
+      "gain_db": 5.2,
+      "q": 1.21
+    },
+    {
+      "hz": 1731.0,
+      "gain_db": -3.7,
+      "q": 3.33
+    },
+    {
+      "hz": 8053.0,
+      "gain_db": 2.9,
+      "q": 3.41
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 3134.0,
+      "gain_db": 3.0,
+      "q": 3.3
+    },
+    {
+      "hz": 821.0,
+      "gain_db": 1.7,
+      "q": 2.07
+    },
+    {
+      "hz": 4326.0,
+      "gain_db": -3.1,
+      "q": 5.02
+    },
+    {
+      "hz": 1302.0,
+      "gain_db": -1.4,
+      "q": 3.07
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

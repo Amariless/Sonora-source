@@ -1,0 +1,57 @@
+{
+  "name": "SoundPeats RunFree Lite",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.5,
+      "q": 0.7
+    },
+    {
+      "hz": 142.0,
+      "gain_db": -12.0,
+      "q": 0.76
+    },
+    {
+      "hz": 776.0,
+      "gain_db": 6.0,
+      "q": 0.32
+    },
+    {
+      "hz": 1795.0,
+      "gain_db": -4.7,
+      "q": 1.9
+    },
+    {
+      "hz": 61.0,
+      "gain_db": 3.7,
+      "q": 1.49
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 5110.0,
+      "gain_db": -6.4,
+      "q": 5.3
+    },
+    {
+      "hz": 3645.0,
+      "gain_db": 4.2,
+      "q": 4.62
+    },
+    {
+      "hz": 1408.0,
+      "gain_db": -1.6,
+      "q": 2.87
+    },
+    {
+      "hz": 1187.0,
+      "gain_db": 2.5,
+      "q": 3.98
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

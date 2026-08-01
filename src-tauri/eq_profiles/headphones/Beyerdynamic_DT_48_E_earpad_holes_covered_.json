@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic DT 48 E (earpad holes covered)",
+  "preamp_db": -7.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.7,
+      "q": 0.7
+    },
+    {
+      "hz": 1410.0,
+      "gain_db": -6.3,
+      "q": 0.72
+    },
+    {
+      "hz": 598.0,
+      "gain_db": 8.8,
+      "q": 1.35
+    },
+    {
+      "hz": 5120.0,
+      "gain_db": 8.0,
+      "q": 1.91
+    },
+    {
+      "hz": 88.0,
+      "gain_db": -8.2,
+      "q": 0.97
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -10.8,
+      "q": 0.7
+    },
+    {
+      "hz": 51.0,
+      "gain_db": 2.5,
+      "q": 3.79
+    },
+    {
+      "hz": 204.0,
+      "gain_db": -1.4,
+      "q": 3.17
+    },
+    {
+      "hz": 74.0,
+      "gain_db": -2.4,
+      "q": 5.46
+    },
+    {
+      "hz": 6551.0,
+      "gain_db": 3.9,
+      "q": 4.89
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Under Armour True Wireless Flash",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.4,
+      "q": 0.7
+    },
+    {
+      "hz": 4941.0,
+      "gain_db": 4.7,
+      "q": 4.11
+    },
+    {
+      "hz": 2125.0,
+      "gain_db": -1.9,
+      "q": 1.54
+    },
+    {
+      "hz": 131.0,
+      "gain_db": -1.5,
+      "q": 1.83
+    },
+    {
+      "hz": 3866.0,
+      "gain_db": 3.7,
+      "q": 3.08
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.5,
+      "q": 0.7
+    },
+    {
+      "hz": 777.0,
+      "gain_db": 1.6,
+      "q": 1.54
+    },
+    {
+      "hz": 1271.0,
+      "gain_db": -1.0,
+      "q": 2.39
+    },
+    {
+      "hz": 337.0,
+      "gain_db": -0.5,
+      "q": 1.78
+    },
+    {
+      "hz": 7053.0,
+      "gain_db": -1.4,
+      "q": 5.58
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

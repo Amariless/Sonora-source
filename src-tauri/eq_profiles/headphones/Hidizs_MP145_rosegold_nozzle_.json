@@ -1,0 +1,57 @@
+{
+  "name": "Hidizs MP145 (rosegold nozzle)",
+  "preamp_db": -4.0,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.3,
+      "q": 0.7
+    },
+    {
+      "hz": 165.0,
+      "gain_db": -2.4,
+      "q": 1.07
+    },
+    {
+      "hz": 6118.0,
+      "gain_db": 3.8,
+      "q": 3.57
+    },
+    {
+      "hz": 637.0,
+      "gain_db": 1.4,
+      "q": 1.91
+    },
+    {
+      "hz": 3519.0,
+      "gain_db": 2.1,
+      "q": 2.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.4,
+      "q": 0.7
+    },
+    {
+      "hz": 1651.0,
+      "gain_db": -1.3,
+      "q": 2.84
+    },
+    {
+      "hz": 8670.0,
+      "gain_db": 2.2,
+      "q": 1.69
+    },
+    {
+      "hz": 873.0,
+      "gain_db": 0.4,
+      "q": 2.93
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 0.3,
+      "q": 2.16
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Sennheiser Momentum True Wireless 3",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.6,
+      "q": 0.7
+    },
+    {
+      "hz": 3907.0,
+      "gain_db": 6.5,
+      "q": 1.46
+    },
+    {
+      "hz": 211.0,
+      "gain_db": -2.7,
+      "q": 0.94
+    },
+    {
+      "hz": 1329.0,
+      "gain_db": -2.9,
+      "q": 1.92
+    },
+    {
+      "hz": 768.0,
+      "gain_db": 2.0,
+      "q": 2.13
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.5,
+      "q": 0.7
+    },
+    {
+      "hz": 5591.0,
+      "gain_db": 3.3,
+      "q": 3.95
+    },
+    {
+      "hz": 65.0,
+      "gain_db": 1.0,
+      "q": 1.83
+    },
+    {
+      "hz": 6721.0,
+      "gain_db": -3.0,
+      "q": 6.0
+    },
+    {
+      "hz": 26.0,
+      "gain_db": -1.1,
+      "q": 2.49
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

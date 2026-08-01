@@ -1,0 +1,57 @@
+{
+  "name": "Logitech G PRO 2 (leather earpads)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 4396.0,
+      "gain_db": 6.7,
+      "q": 2.2
+    },
+    {
+      "hz": 70.0,
+      "gain_db": -3.8,
+      "q": 1.26
+    },
+    {
+      "hz": 647.0,
+      "gain_db": -1.7,
+      "q": 0.54
+    },
+    {
+      "hz": 9982.0,
+      "gain_db": 1.8,
+      "q": 2.14
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 2006.0,
+      "gain_db": 3.3,
+      "q": 4.54
+    },
+    {
+      "hz": 217.0,
+      "gain_db": -0.9,
+      "q": 1.46
+    },
+    {
+      "hz": 361.0,
+      "gain_db": 0.9,
+      "q": 1.94
+    },
+    {
+      "hz": 3001.0,
+      "gain_db": -2.9,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

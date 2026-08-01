@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-CKN50",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.5,
+      "q": 0.7
+    },
+    {
+      "hz": 2557.0,
+      "gain_db": 8.4,
+      "q": 1.63
+    },
+    {
+      "hz": 4137.0,
+      "gain_db": -5.7,
+      "q": 0.56
+    },
+    {
+      "hz": 120.0,
+      "gain_db": -5.6,
+      "q": 0.4
+    },
+    {
+      "hz": 988.0,
+      "gain_db": 4.6,
+      "q": 0.52
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 6764.0,
+      "gain_db": -2.1,
+      "q": 4.76
+    },
+    {
+      "hz": 5020.0,
+      "gain_db": 1.5,
+      "q": 3.96
+    },
+    {
+      "hz": 3794.0,
+      "gain_db": -0.9,
+      "q": 4.94
+    },
+    {
+      "hz": 34.0,
+      "gain_db": 0.5,
+      "q": 4.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

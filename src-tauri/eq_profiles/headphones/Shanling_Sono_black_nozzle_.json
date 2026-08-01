@@ -1,0 +1,57 @@
+{
+  "name": "Shanling Sono (black nozzle)",
+  "preamp_db": -3.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.0,
+      "q": 0.7
+    },
+    {
+      "hz": 785.0,
+      "gain_db": 3.8,
+      "q": 0.71
+    },
+    {
+      "hz": 158.0,
+      "gain_db": -4.2,
+      "q": 0.41
+    },
+    {
+      "hz": 9518.0,
+      "gain_db": -4.7,
+      "q": 1.78
+    },
+    {
+      "hz": 2067.0,
+      "gain_db": 2.3,
+      "q": 1.81
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 4902.0,
+      "gain_db": -3.9,
+      "q": 4.73
+    },
+    {
+      "hz": 6242.0,
+      "gain_db": 3.2,
+      "q": 6.0
+    },
+    {
+      "hz": 2795.0,
+      "gain_db": 0.5,
+      "q": 2.69
+    },
+    {
+      "hz": 38.0,
+      "gain_db": -0.2,
+      "q": 1.97
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

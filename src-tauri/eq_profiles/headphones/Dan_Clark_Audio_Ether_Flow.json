@@ -1,0 +1,57 @@
+{
+  "name": "Dan Clark Audio Ether Flow",
+  "preamp_db": -5.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.7,
+      "q": 0.7
+    },
+    {
+      "hz": 164.0,
+      "gain_db": -3.9,
+      "q": 0.4
+    },
+    {
+      "hz": 523.0,
+      "gain_db": 3.2,
+      "q": 1.09
+    },
+    {
+      "hz": 1596.0,
+      "gain_db": 2.7,
+      "q": 1.55
+    },
+    {
+      "hz": 35.0,
+      "gain_db": 2.7,
+      "q": 1.67
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 3422.0,
+      "gain_db": -3.0,
+      "q": 4.23
+    },
+    {
+      "hz": 2523.0,
+      "gain_db": 1.7,
+      "q": 3.77
+    },
+    {
+      "hz": 6219.0,
+      "gain_db": -2.3,
+      "q": 6.0
+    },
+    {
+      "hz": 4811.0,
+      "gain_db": 0.9,
+      "q": 3.81
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

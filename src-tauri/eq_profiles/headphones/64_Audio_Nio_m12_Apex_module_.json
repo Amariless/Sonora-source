@@ -1,0 +1,57 @@
+{
+  "name": "64 Audio Nio (m12 Apex module)",
+  "preamp_db": -4.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 1.1,
+      "q": 0.7
+    },
+    {
+      "hz": 137.0,
+      "gain_db": -3.2,
+      "q": 0.43
+    },
+    {
+      "hz": 3173.0,
+      "gain_db": 4.8,
+      "q": 1.41
+    },
+    {
+      "hz": 673.0,
+      "gain_db": 1.2,
+      "q": 1.49
+    },
+    {
+      "hz": 4782.0,
+      "gain_db": -3.2,
+      "q": 4.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.0,
+      "q": 0.7
+    },
+    {
+      "hz": 8746.0,
+      "gain_db": 2.7,
+      "q": 3.63
+    },
+    {
+      "hz": 1440.0,
+      "gain_db": -0.5,
+      "q": 2.63
+    },
+    {
+      "hz": 40.0,
+      "gain_db": -0.4,
+      "q": 1.99
+    },
+    {
+      "hz": 74.0,
+      "gain_db": 0.4,
+      "q": 2.02
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

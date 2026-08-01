@@ -1,0 +1,57 @@
+{
+  "name": "Noble Audio Fokus Pro",
+  "preamp_db": -3.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 780.0,
+      "gain_db": 3.6,
+      "q": 0.56
+    },
+    {
+      "hz": 183.0,
+      "gain_db": -3.6,
+      "q": 0.65
+    },
+    {
+      "hz": 8011.0,
+      "gain_db": -2.8,
+      "q": 3.35
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 3.5,
+      "q": 0.75
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.9,
+      "q": 0.7
+    },
+    {
+      "hz": 3258.0,
+      "gain_db": 2.2,
+      "q": 3.5
+    },
+    {
+      "hz": 5895.0,
+      "gain_db": 2.3,
+      "q": 5.94
+    },
+    {
+      "hz": 4660.0,
+      "gain_db": -1.5,
+      "q": 3.76
+    },
+    {
+      "hz": 2258.0,
+      "gain_db": -1.0,
+      "q": 3.63
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Etymotic ER2XR (green filter)",
+  "preamp_db": -2.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -2.7,
+      "q": 0.7
+    },
+    {
+      "hz": 4714.0,
+      "gain_db": 2.6,
+      "q": 1.04
+    },
+    {
+      "hz": 192.0,
+      "gain_db": -2.3,
+      "q": 0.94
+    },
+    {
+      "hz": 1658.0,
+      "gain_db": -2.3,
+      "q": 1.81
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 3.5,
+      "q": 0.75
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.5,
+      "q": 0.7
+    },
+    {
+      "hz": 793.0,
+      "gain_db": 1.0,
+      "q": 1.87
+    },
+    {
+      "hz": 6863.0,
+      "gain_db": 1.8,
+      "q": 4.66
+    },
+    {
+      "hz": 1242.0,
+      "gain_db": -0.8,
+      "q": 3.9
+    },
+    {
+      "hz": 346.0,
+      "gain_db": -0.3,
+      "q": 2.01
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

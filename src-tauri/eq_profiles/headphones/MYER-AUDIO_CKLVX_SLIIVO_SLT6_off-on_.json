@@ -1,0 +1,57 @@
+{
+  "name": "MYER-AUDIO CKLVX SLIIVO SLT6 (off-on)",
+  "preamp_db": -4.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 7.2,
+      "q": 0.7
+    },
+    {
+      "hz": 1386.0,
+      "gain_db": -4.3,
+      "q": 0.83
+    },
+    {
+      "hz": 555.0,
+      "gain_db": 2.5,
+      "q": 0.51
+    },
+    {
+      "hz": 51.0,
+      "gain_db": -5.6,
+      "q": 0.38
+    },
+    {
+      "hz": 3239.0,
+      "gain_db": 2.9,
+      "q": 1.05
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.1,
+      "q": 0.7
+    },
+    {
+      "hz": 5728.0,
+      "gain_db": 3.2,
+      "q": 5.05
+    },
+    {
+      "hz": 4591.0,
+      "gain_db": -2.7,
+      "q": 5.48
+    },
+    {
+      "hz": 6165.0,
+      "gain_db": 1.5,
+      "q": 4.48
+    },
+    {
+      "hz": 3511.0,
+      "gain_db": 0.9,
+      "q": 5.18
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

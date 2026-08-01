@@ -1,0 +1,57 @@
+{
+  "name": "Cambridge Audio Melomania P100 (ANC off)",
+  "preamp_db": -2.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -13.1,
+      "q": 0.7
+    },
+    {
+      "hz": 100.0,
+      "gain_db": -1.9,
+      "q": 3.2
+    },
+    {
+      "hz": 1615.0,
+      "gain_db": 2.4,
+      "q": 1.76
+    },
+    {
+      "hz": 1057.0,
+      "gain_db": -2.5,
+      "q": 2.56
+    },
+    {
+      "hz": 59.0,
+      "gain_db": 5.5,
+      "q": 2.87
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 8224.0,
+      "gain_db": 3.5,
+      "q": 2.44
+    },
+    {
+      "hz": 5696.0,
+      "gain_db": -5.3,
+      "q": 4.48
+    },
+    {
+      "hz": 326.0,
+      "gain_db": 1.1,
+      "q": 2.06
+    },
+    {
+      "hz": 4306.0,
+      "gain_db": 3.0,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

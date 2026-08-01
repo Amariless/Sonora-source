@@ -1,0 +1,57 @@
+{
+  "name": "Yanyin Canon Pro (off-off)",
+  "preamp_db": -3.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 5310.0,
+      "gain_db": 3.4,
+      "q": 1.21
+    },
+    {
+      "hz": 1430.0,
+      "gain_db": -3.2,
+      "q": 1.48
+    },
+    {
+      "hz": 84.0,
+      "gain_db": 3.2,
+      "q": 0.65
+    },
+    {
+      "hz": 332.0,
+      "gain_db": -1.7,
+      "q": 0.68
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.4,
+      "q": 0.7
+    },
+    {
+      "hz": 6862.0,
+      "gain_db": 2.4,
+      "q": 4.95
+    },
+    {
+      "hz": 3403.0,
+      "gain_db": 1.0,
+      "q": 4.04
+    },
+    {
+      "hz": 4509.0,
+      "gain_db": -0.6,
+      "q": 5.06
+    },
+    {
+      "hz": 2418.0,
+      "gain_db": -0.3,
+      "q": 3.57
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Effect Audio X Elysian Pilgrim Noir",
+  "preamp_db": -5.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.1,
+      "q": 0.7
+    },
+    {
+      "hz": 5795.0,
+      "gain_db": 5.7,
+      "q": 1.97
+    },
+    {
+      "hz": 1384.0,
+      "gain_db": -3.1,
+      "q": 1.59
+    },
+    {
+      "hz": 250.0,
+      "gain_db": -1.5,
+      "q": 0.58
+    },
+    {
+      "hz": 2999.0,
+      "gain_db": 2.5,
+      "q": 1.84
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 7980.0,
+      "gain_db": 1.9,
+      "q": 4.43
+    },
+    {
+      "hz": 37.0,
+      "gain_db": -0.4,
+      "q": 2.01
+    },
+    {
+      "hz": 75.0,
+      "gain_db": 0.5,
+      "q": 1.82
+    },
+    {
+      "hz": 140.0,
+      "gain_db": -0.2,
+      "q": 2.03
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

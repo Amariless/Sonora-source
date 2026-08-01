@@ -1,0 +1,57 @@
+{
+  "name": "AKG K3003 (reference filter)",
+  "preamp_db": -6.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 8.0,
+      "q": 0.7
+    },
+    {
+      "hz": 104.0,
+      "gain_db": -5.0,
+      "q": 0.29
+    },
+    {
+      "hz": 3665.0,
+      "gain_db": 4.3,
+      "q": 2.68
+    },
+    {
+      "hz": 1952.0,
+      "gain_db": 1.5,
+      "q": 0.3
+    },
+    {
+      "hz": 4809.0,
+      "gain_db": -3.6,
+      "q": 4.4
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 8806.0,
+      "gain_db": -2.0,
+      "q": 2.18
+    },
+    {
+      "hz": 6527.0,
+      "gain_db": 3.2,
+      "q": 6.0
+    },
+    {
+      "hz": 1250.0,
+      "gain_db": -0.6,
+      "q": 3.34
+    },
+    {
+      "hz": 2271.0,
+      "gain_db": 0.3,
+      "q": 2.94
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

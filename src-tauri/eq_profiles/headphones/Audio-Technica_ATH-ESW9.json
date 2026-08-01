@@ -1,0 +1,57 @@
+{
+  "name": "Audio-Technica ATH-ESW9",
+  "preamp_db": -5.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 5.9,
+      "q": 0.7
+    },
+    {
+      "hz": 1185.0,
+      "gain_db": -5.3,
+      "q": 1.23
+    },
+    {
+      "hz": 515.0,
+      "gain_db": 2.1,
+      "q": 1.96
+    },
+    {
+      "hz": 8920.0,
+      "gain_db": 3.2,
+      "q": 3.05
+    },
+    {
+      "hz": 5294.0,
+      "gain_db": 3.0,
+      "q": 4.22
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.1,
+      "q": 0.7
+    },
+    {
+      "hz": 2709.0,
+      "gain_db": 1.6,
+      "q": 3.15
+    },
+    {
+      "hz": 1693.0,
+      "gain_db": -0.9,
+      "q": 3.8
+    },
+    {
+      "hz": 92.0,
+      "gain_db": -0.6,
+      "q": 2.48
+    },
+    {
+      "hz": 134.0,
+      "gain_db": 1.1,
+      "q": 5.16
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

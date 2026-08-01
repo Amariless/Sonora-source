@@ -1,0 +1,57 @@
+{
+  "name": "Edifier WH950NB (ANC off, customized EQ flat)",
+  "preamp_db": -3.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.3,
+      "q": 0.7
+    },
+    {
+      "hz": 168.0,
+      "gain_db": -4.9,
+      "q": 1.25
+    },
+    {
+      "hz": 7141.0,
+      "gain_db": 3.5,
+      "q": 0.67
+    },
+    {
+      "hz": 1771.0,
+      "gain_db": 2.3,
+      "q": 1.5
+    },
+    {
+      "hz": 501.0,
+      "gain_db": -1.2,
+      "q": 1.11
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.8,
+      "q": 0.7
+    },
+    {
+      "hz": 41.0,
+      "gain_db": -2.1,
+      "q": 3.14
+    },
+    {
+      "hz": 96.0,
+      "gain_db": 1.2,
+      "q": 4.06
+    },
+    {
+      "hz": 3654.0,
+      "gain_db": 2.4,
+      "q": 6.0
+    },
+    {
+      "hz": 3079.0,
+      "gain_db": -2.3,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Tronsmart Apollo Bold (rock)",
+  "preamp_db": -6.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -3.6,
+      "q": 0.7
+    },
+    {
+      "hz": 711.0,
+      "gain_db": 7.1,
+      "q": 0.51
+    },
+    {
+      "hz": 161.0,
+      "gain_db": -5.9,
+      "q": 0.53
+    },
+    {
+      "hz": 4838.0,
+      "gain_db": -7.2,
+      "q": 0.99
+    },
+    {
+      "hz": 1851.0,
+      "gain_db": 2.7,
+      "q": 1.53
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.7,
+      "q": 0.7
+    },
+    {
+      "hz": 6853.0,
+      "gain_db": 3.1,
+      "q": 5.83
+    },
+    {
+      "hz": 85.0,
+      "gain_db": 0.2,
+      "q": 1.86
+    },
+    {
+      "hz": 5235.0,
+      "gain_db": -1.9,
+      "q": 5.97
+    },
+    {
+      "hz": 4164.0,
+      "gain_db": 1.6,
+      "q": 5.33
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

@@ -1,0 +1,57 @@
+{
+  "name": "JBL Tour One M2 (ANC on, studio EQ)",
+  "preamp_db": -3.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 4938.0,
+      "gain_db": 4.8,
+      "q": 2.35
+    },
+    {
+      "hz": 102.0,
+      "gain_db": -4.3,
+      "q": 2.7
+    },
+    {
+      "hz": 7061.0,
+      "gain_db": -3.6,
+      "q": 1.71
+    },
+    {
+      "hz": 1427.0,
+      "gain_db": 1.6,
+      "q": 2.4
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.0,
+      "q": 1.42
+    },
+    {
+      "hz": 2601.0,
+      "gain_db": -2.7,
+      "q": 5.33
+    },
+    {
+      "hz": 829.0,
+      "gain_db": 0.5,
+      "q": 1.99
+    },
+    {
+      "hz": 166.0,
+      "gain_db": 1.0,
+      "q": 4.1
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

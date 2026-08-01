@@ -1,0 +1,57 @@
+{
+  "name": "Plantronics BackBeat Go 600",
+  "preamp_db": -5.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 9.1,
+      "q": 0.7
+    },
+    {
+      "hz": 8889.0,
+      "gain_db": -10.8,
+      "q": 0.88
+    },
+    {
+      "hz": 452.0,
+      "gain_db": 6.5,
+      "q": 1.05
+    },
+    {
+      "hz": 54.0,
+      "gain_db": -10.2,
+      "q": 0.31
+    },
+    {
+      "hz": 3331.0,
+      "gain_db": 4.0,
+      "q": 0.57
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 9107.0,
+      "gain_db": 2.2,
+      "q": 3.21
+    },
+    {
+      "hz": 5600.0,
+      "gain_db": 2.3,
+      "q": 6.0
+    },
+    {
+      "hz": 4421.0,
+      "gain_db": -1.6,
+      "q": 5.69
+    },
+    {
+      "hz": 1818.0,
+      "gain_db": -0.6,
+      "q": 4.11
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

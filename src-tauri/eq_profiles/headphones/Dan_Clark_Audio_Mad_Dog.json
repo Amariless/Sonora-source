@@ -1,0 +1,57 @@
+{
+  "name": "Dan Clark Audio Mad Dog",
+  "preamp_db": -6.5,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 2307.0,
+      "gain_db": 10.2,
+      "q": 1.18
+    },
+    {
+      "hz": 105.0,
+      "gain_db": -5.3,
+      "q": 1.52
+    },
+    {
+      "hz": 2369.0,
+      "gain_db": -5.5,
+      "q": 0.28
+    },
+    {
+      "hz": 4863.0,
+      "gain_db": 7.3,
+      "q": 1.6
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 0.5,
+      "q": 0.7
+    },
+    {
+      "hz": 216.0,
+      "gain_db": -1.1,
+      "q": 2.26
+    },
+    {
+      "hz": 667.0,
+      "gain_db": 1.5,
+      "q": 4.64
+    },
+    {
+      "hz": 867.0,
+      "gain_db": -1.0,
+      "q": 4.25
+    },
+    {
+      "hz": 342.0,
+      "gain_db": 0.6,
+      "q": 2.81
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

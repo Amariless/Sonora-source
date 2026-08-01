@@ -1,0 +1,57 @@
+{
+  "name": "Venture Electronics Asura 2.0",
+  "preamp_db": -6.7,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 6.7,
+      "q": 0.7
+    },
+    {
+      "hz": 141.0,
+      "gain_db": -12.5,
+      "q": 0.38
+    },
+    {
+      "hz": 3644.0,
+      "gain_db": 6.9,
+      "q": 0.21
+    },
+    {
+      "hz": 986.0,
+      "gain_db": -6.0,
+      "q": 1.0
+    },
+    {
+      "hz": 62.0,
+      "gain_db": 7.0,
+      "q": 0.75
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 3.6,
+      "q": 0.7
+    },
+    {
+      "hz": 1991.0,
+      "gain_db": 2.2,
+      "q": 3.66
+    },
+    {
+      "hz": 1463.0,
+      "gain_db": -1.5,
+      "q": 3.93
+    },
+    {
+      "hz": 431.0,
+      "gain_db": -0.9,
+      "q": 2.71
+    },
+    {
+      "hz": 261.0,
+      "gain_db": 1.2,
+      "q": 3.64
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

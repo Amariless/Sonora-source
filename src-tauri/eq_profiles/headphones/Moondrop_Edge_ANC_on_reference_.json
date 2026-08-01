@@ -1,0 +1,57 @@
+{
+  "name": "Moondrop Edge (ANC on, reference)",
+  "preamp_db": -5.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -9.3,
+      "q": 0.7
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 6.0,
+      "q": 0.32
+    },
+    {
+      "hz": 249.0,
+      "gain_db": -4.0,
+      "q": 0.79
+    },
+    {
+      "hz": 1714.0,
+      "gain_db": -3.8,
+      "q": 1.24
+    },
+    {
+      "hz": 48.0,
+      "gain_db": 8.7,
+      "q": 0.59
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.1,
+      "q": 0.7
+    },
+    {
+      "hz": 3636.0,
+      "gain_db": 2.6,
+      "q": 4.48
+    },
+    {
+      "hz": 4821.0,
+      "gain_db": -2.5,
+      "q": 3.61
+    },
+    {
+      "hz": 2677.0,
+      "gain_db": -1.5,
+      "q": 4.74
+    },
+    {
+      "hz": 3486.0,
+      "gain_db": 0.9,
+      "q": 3.03
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

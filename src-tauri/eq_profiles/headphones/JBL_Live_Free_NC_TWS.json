@@ -1,0 +1,57 @@
+{
+  "name": "JBL Live Free NC+ TWS",
+  "preamp_db": -2.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.9,
+      "q": 0.7
+    },
+    {
+      "hz": 53.0,
+      "gain_db": -5.2,
+      "q": 0.59
+    },
+    {
+      "hz": 2168.0,
+      "gain_db": 2.8,
+      "q": 3.81
+    },
+    {
+      "hz": 746.0,
+      "gain_db": 2.1,
+      "q": 3.77
+    },
+    {
+      "hz": 5054.0,
+      "gain_db": 1.6,
+      "q": 4.81
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -6.9,
+      "q": 0.7
+    },
+    {
+      "hz": 6951.0,
+      "gain_db": -2.5,
+      "q": 6.0
+    },
+    {
+      "hz": 202.0,
+      "gain_db": 0.9,
+      "q": 2.46
+    },
+    {
+      "hz": 350.0,
+      "gain_db": -0.7,
+      "q": 2.04
+    },
+    {
+      "hz": 5714.0,
+      "gain_db": 1.8,
+      "q": 5.27
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

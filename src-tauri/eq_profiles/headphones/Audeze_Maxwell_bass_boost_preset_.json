@@ -1,0 +1,57 @@
+{
+  "name": "Audeze Maxwell (bass boost preset)",
+  "preamp_db": -5.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.8,
+      "q": 0.7
+    },
+    {
+      "hz": 8192.0,
+      "gain_db": 6.6,
+      "q": 2.32
+    },
+    {
+      "hz": 35.0,
+      "gain_db": -5.0,
+      "q": 1.51
+    },
+    {
+      "hz": 149.0,
+      "gain_db": -2.2,
+      "q": 1.01
+    },
+    {
+      "hz": 3059.0,
+      "gain_db": -2.9,
+      "q": 2.28
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.3,
+      "q": 0.7
+    },
+    {
+      "hz": 702.0,
+      "gain_db": 1.3,
+      "q": 1.73
+    },
+    {
+      "hz": 59.0,
+      "gain_db": 1.9,
+      "q": 4.87
+    },
+    {
+      "hz": 77.0,
+      "gain_db": -1.1,
+      "q": 3.04
+    },
+    {
+      "hz": 978.0,
+      "gain_db": -1.0,
+      "q": 3.85
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

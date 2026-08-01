@@ -1,0 +1,57 @@
+{
+  "name": "KEFINE Quatio (gold nozzle)",
+  "preamp_db": -4.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.7,
+      "q": 0.7
+    },
+    {
+      "hz": 3589.0,
+      "gain_db": 3.0,
+      "q": 1.81
+    },
+    {
+      "hz": 168.0,
+      "gain_db": -1.9,
+      "q": 1.05
+    },
+    {
+      "hz": 531.0,
+      "gain_db": 0.9,
+      "q": 1.22
+    },
+    {
+      "hz": 4733.0,
+      "gain_db": -2.8,
+      "q": 3.76
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.2,
+      "q": 0.7
+    },
+    {
+      "hz": 1690.0,
+      "gain_db": -1.7,
+      "q": 3.2
+    },
+    {
+      "hz": 7407.0,
+      "gain_db": -1.0,
+      "q": 3.85
+    },
+    {
+      "hz": 2363.0,
+      "gain_db": 1.2,
+      "q": 3.94
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 0.3,
+      "q": 1.96
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

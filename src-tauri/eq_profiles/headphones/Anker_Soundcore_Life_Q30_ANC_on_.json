@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Life Q30 (ANC on)",
+  "preamp_db": -6.3,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 121.0,
+      "gain_db": -5.4,
+      "q": 0.9
+    },
+    {
+      "hz": 567.0,
+      "gain_db": 5.6,
+      "q": 0.83
+    },
+    {
+      "hz": 3625.0,
+      "gain_db": 5.9,
+      "q": 3.15
+    },
+    {
+      "hz": 497.0,
+      "gain_db": -9.2,
+      "q": 2.5
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -9.5,
+      "q": 0.7
+    },
+    {
+      "hz": 7428.0,
+      "gain_db": 2.5,
+      "q": 1.17
+    },
+    {
+      "hz": 2469.0,
+      "gain_db": -1.2,
+      "q": 3.11
+    },
+    {
+      "hz": 33.0,
+      "gain_db": 1.2,
+      "q": 2.8
+    },
+    {
+      "hz": 52.0,
+      "gain_db": -1.0,
+      "q": 2.47
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

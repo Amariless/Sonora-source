@@ -1,0 +1,57 @@
+{
+  "name": "Campfire Audio Honeydew",
+  "preamp_db": -6.1,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -6.4,
+      "q": 0.7
+    },
+    {
+      "hz": 199.0,
+      "gain_db": -5.8,
+      "q": 0.74
+    },
+    {
+      "hz": 2042.0,
+      "gain_db": 6.5,
+      "q": 0.93
+    },
+    {
+      "hz": 3798.0,
+      "gain_db": 4.0,
+      "q": 2.14
+    },
+    {
+      "hz": 1236.0,
+      "gain_db": -2.4,
+      "q": 1.56
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": 4.8,
+      "q": 0.7
+    },
+    {
+      "hz": 8589.0,
+      "gain_db": -2.4,
+      "q": 0.97
+    },
+    {
+      "hz": 68.0,
+      "gain_db": 1.1,
+      "q": 1.89
+    },
+    {
+      "hz": 6191.0,
+      "gain_db": 3.2,
+      "q": 6.0
+    },
+    {
+      "hz": 118.0,
+      "gain_db": -0.8,
+      "q": 2.16
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

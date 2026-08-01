@@ -1,0 +1,57 @@
+{
+  "name": "TaoTronics SoundLiberty 79",
+  "preamp_db": -2.9,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -6.3,
+      "q": 0.7
+    },
+    {
+      "hz": 2111.0,
+      "gain_db": 3.0,
+      "q": 2.18
+    },
+    {
+      "hz": 694.0,
+      "gain_db": 2.1,
+      "q": 1.86
+    },
+    {
+      "hz": 3295.0,
+      "gain_db": -2.2,
+      "q": 3.35
+    },
+    {
+      "hz": 4581.0,
+      "gain_db": 1.5,
+      "q": 3.36
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -7.2,
+      "q": 0.7
+    },
+    {
+      "hz": 67.0,
+      "gain_db": 1.5,
+      "q": 2.06
+    },
+    {
+      "hz": 6840.0,
+      "gain_db": -2.5,
+      "q": 3.58
+    },
+    {
+      "hz": 5434.0,
+      "gain_db": 1.8,
+      "q": 3.74
+    },
+    {
+      "hz": 198.0,
+      "gain_db": -0.7,
+      "q": 2.4
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

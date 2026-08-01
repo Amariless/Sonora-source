@@ -1,0 +1,57 @@
+{
+  "name": "SPC Gear Viro (leather earpads)",
+  "preamp_db": -6.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 20.0,
+      "q": 0.7
+    },
+    {
+      "hz": 320.0,
+      "gain_db": 10.0,
+      "q": 0.59
+    },
+    {
+      "hz": 51.0,
+      "gain_db": -17.9,
+      "q": 0.23
+    },
+    {
+      "hz": 3620.0,
+      "gain_db": -8.1,
+      "q": 0.5
+    },
+    {
+      "hz": 4619.0,
+      "gain_db": 13.2,
+      "q": 1.49
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.3,
+      "q": 0.7
+    },
+    {
+      "hz": 181.0,
+      "gain_db": -1.7,
+      "q": 3.3
+    },
+    {
+      "hz": 249.0,
+      "gain_db": 1.5,
+      "q": 4.68
+    },
+    {
+      "hz": 1191.0,
+      "gain_db": 0.7,
+      "q": 2.41
+    },
+    {
+      "hz": 117.0,
+      "gain_db": 0.9,
+      "q": 3.26
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

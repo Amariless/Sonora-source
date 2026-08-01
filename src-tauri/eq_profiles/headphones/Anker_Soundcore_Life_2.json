@@ -1,0 +1,57 @@
+{
+  "name": "Anker Soundcore Life 2",
+  "preamp_db": -4.4,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -4.0,
+      "q": 0.7
+    },
+    {
+      "hz": 8985.0,
+      "gain_db": -5.5,
+      "q": 1.68
+    },
+    {
+      "hz": 312.0,
+      "gain_db": 4.8,
+      "q": 1.14
+    },
+    {
+      "hz": 87.0,
+      "gain_db": -2.3,
+      "q": 0.81
+    },
+    {
+      "hz": 39.0,
+      "gain_db": 1.9,
+      "q": 2.18
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -2.8,
+      "q": 0.7
+    },
+    {
+      "hz": 3512.0,
+      "gain_db": -2.0,
+      "q": 6.0
+    },
+    {
+      "hz": 646.0,
+      "gain_db": 1.2,
+      "q": 3.75
+    },
+    {
+      "hz": 9217.0,
+      "gain_db": 1.4,
+      "q": 3.5
+    },
+    {
+      "hz": 485.0,
+      "gain_db": -1.0,
+      "q": 4.25
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

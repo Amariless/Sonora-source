@@ -1,0 +1,57 @@
+{
+  "name": "Skullcandy Push Active",
+  "preamp_db": -3.8,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.5,
+      "q": 0.7
+    },
+    {
+      "hz": 187.0,
+      "gain_db": -3.2,
+      "q": 1.09
+    },
+    {
+      "hz": 724.0,
+      "gain_db": 3.5,
+      "q": 1.23
+    },
+    {
+      "hz": 4451.0,
+      "gain_db": 4.5,
+      "q": 3.03
+    },
+    {
+      "hz": 6106.0,
+      "gain_db": -4.5,
+      "q": 2.99
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -0.2,
+      "q": 0.7
+    },
+    {
+      "hz": 2843.0,
+      "gain_db": -1.4,
+      "q": 4.1
+    },
+    {
+      "hz": 2001.0,
+      "gain_db": 0.8,
+      "q": 3.27
+    },
+    {
+      "hz": 63.0,
+      "gain_db": 0.4,
+      "q": 1.89
+    },
+    {
+      "hz": 3723.0,
+      "gain_db": 0.7,
+      "q": 6.0
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

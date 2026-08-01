@@ -1,0 +1,57 @@
+{
+  "name": "Hidizs MP143 (silver nozzle)",
+  "preamp_db": -6.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -1.6,
+      "q": 0.7
+    },
+    {
+      "hz": 3448.0,
+      "gain_db": 6.8,
+      "q": 2.05
+    },
+    {
+      "hz": 172.0,
+      "gain_db": -2.8,
+      "q": 1.07
+    },
+    {
+      "hz": 1709.0,
+      "gain_db": -3.6,
+      "q": 1.88
+    },
+    {
+      "hz": 732.0,
+      "gain_db": 1.9,
+      "q": 1.16
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.1,
+      "q": 0.7
+    },
+    {
+      "hz": 66.0,
+      "gain_db": 0.5,
+      "q": 1.69
+    },
+    {
+      "hz": 5779.0,
+      "gain_db": -1.4,
+      "q": 5.38
+    },
+    {
+      "hz": 4455.0,
+      "gain_db": 1.0,
+      "q": 3.64
+    },
+    {
+      "hz": 111.0,
+      "gain_db": -0.4,
+      "q": 2.58
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

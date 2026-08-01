@@ -1,0 +1,57 @@
+{
+  "name": "Beyerdynamic DT 770 Pro (32 ohm Limited Edition, pleather earpads)",
+  "preamp_db": -3.6,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": -0.6,
+      "q": 0.7
+    },
+    {
+      "hz": 146.0,
+      "gain_db": -7.3,
+      "q": 1.22
+    },
+    {
+      "hz": 1540.0,
+      "gain_db": 3.3,
+      "q": 0.85
+    },
+    {
+      "hz": 84.0,
+      "gain_db": 4.2,
+      "q": 4.57
+    },
+    {
+      "hz": 4240.0,
+      "gain_db": 3.3,
+      "q": 5.78
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -5.6,
+      "q": 0.7
+    },
+    {
+      "hz": 454.0,
+      "gain_db": -3.2,
+      "q": 4.06
+    },
+    {
+      "hz": 546.0,
+      "gain_db": 2.9,
+      "q": 5.51
+    },
+    {
+      "hz": 5525.0,
+      "gain_db": -2.8,
+      "q": 6.0
+    },
+    {
+      "hz": 263.0,
+      "gain_db": 1.7,
+      "q": 4.48
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}

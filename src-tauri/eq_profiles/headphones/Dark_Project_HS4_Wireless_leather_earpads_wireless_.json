@@ -1,0 +1,57 @@
+{
+  "name": "Dark Project HS4 Wireless (leather earpads, wireless)",
+  "preamp_db": -7.2,
+  "bands": [
+    {
+      "hz": 105.0,
+      "gain_db": 3.1,
+      "q": 0.7
+    },
+    {
+      "hz": 3016.0,
+      "gain_db": 7.5,
+      "q": 1.74
+    },
+    {
+      "hz": 910.0,
+      "gain_db": -6.9,
+      "q": 1.23
+    },
+    {
+      "hz": 390.0,
+      "gain_db": 11.6,
+      "q": 1.2
+    },
+    {
+      "hz": 130.0,
+      "gain_db": -5.7,
+      "q": 0.31
+    },
+    {
+      "hz": 10000.0,
+      "gain_db": -8.8,
+      "q": 0.7
+    },
+    {
+      "hz": 8048.0,
+      "gain_db": -5.6,
+      "q": 1.81
+    },
+    {
+      "hz": 4621.0,
+      "gain_db": 4.4,
+      "q": 4.41
+    },
+    {
+      "hz": 5248.0,
+      "gain_db": -4.5,
+      "q": 4.65
+    },
+    {
+      "hz": 4272.0,
+      "gain_db": 2.5,
+      "q": 3.31
+    }
+  ],
+  "source": "AutoEq (github.com/jaakkopasanen/AutoEq)"
+}
