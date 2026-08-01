@@ -44,6 +44,10 @@ export interface CinemaSettings {
   /** Punto 121: evita que Windows dispare el protector de pantalla o apague
    *  la pantalla mientras el modo cine está abierto. */
   preventScreensaver: boolean;
+  /** Punto 114: la portada grande de "Ahora suena" se muestra redonda y
+   *  gira despacio mientras suena la canción (como un vinilo), en vez del
+   *  cuadrado con esquinas redondeadas de siempre. */
+  vinylCoverEnabled: boolean;
 }
 
 export const CINEMA_EXTRA_LABELS: Record<CinemaTransportExtraId, string> = {
@@ -64,6 +68,7 @@ export const DEFAULT_CINEMA_SETTINGS: CinemaSettings = {
   transportSide: "left",
   opacityMode: "hideWithControls",
   preventScreensaver: true,
+  vinylCoverEnabled: false,
 };
 
 const KEY = "sonora:cinemaSettings";

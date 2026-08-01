@@ -1855,6 +1855,29 @@ h2 {
   border-radius: var(--radius-lg);
   box-shadow: 0 32px 96px rgba(0, 0, 0, 0.55);
 }
+/* Punto 114: portada como vinilo — redonda y girando despacio mientras
+   suena. La animación queda pausada (no en 0) al pausar la canción, para
+   que retome desde donde iba en vez de saltar al arrancar de nuevo. */
+.cinema__cover-stage-art.is-vinyl {
+  border-radius: 50%;
+  animation: cinema-vinyl-spin 16s linear infinite;
+  animation-play-state: paused;
+  box-shadow:
+    0 32px 96px rgba(0, 0, 0, 0.55),
+    0 0 0 6px rgba(0, 0, 0, 0.35),
+    0 0 0 8px rgba(255, 255, 255, 0.08);
+}
+.cinema__cover-stage-art.is-vinyl.is-playing {
+  animation-play-state: running;
+}
+@keyframes cinema-vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
 .cinema__lyrics {
   position: absolute;
   inset: 0;

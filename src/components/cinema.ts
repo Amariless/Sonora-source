@@ -110,6 +110,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const bg = el?.querySelector<HTMLDivElement>("#cinema-cover-bg");
     const art = el?.querySelector<HTMLImageElement>("#cinema-cover-art");
     if (!bg || !art) return;
+    art.classList.toggle("is-vinyl", getCinemaSettings().vinylCoverEnabled);
     if (!track?.cover_cache_path) {
       bg.style.backgroundImage = "";
       art.src = "";
@@ -215,6 +216,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     cinemaUnsubscribe = store.subscribe((s) => {
       const playBtn = el?.querySelector<HTMLButtonElement>("#cinema-play");
       if (playBtn) playBtn.innerHTML = icon(s.isPlaying ? "pause" : "play", 18);
+      el?.querySelector<HTMLImageElement>("#cinema-cover-art")?.classList.toggle("is-playing", s.isPlaying);
 
       const shuffleBtn = el?.querySelector<HTMLButtonElement>("#cinema-shuffle");
       shuffleBtn?.classList.toggle("is-active", s.shuffleEnabled);
@@ -235,6 +237,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const initialPlayBtn = el.querySelector<HTMLButtonElement>("#cinema-play")!;
     initialPlayBtn.innerHTML = icon(store.get().isPlaying ? "pause" : "play", 18);
     updateNowPlayingLabel();
+    el.querySelector<HTMLImageElement>("#cinema-cover-art")?.classList.toggle("is-playing", store.get().isPlaying);
     el.querySelector("#cinema-shuffle")?.classList.toggle("is-active", store.get().shuffleEnabled);
     const initialRepeatBtn = el.querySelector<HTMLButtonElement>("#cinema-repeat");
     if (initialRepeatBtn) {

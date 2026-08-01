@@ -367,6 +367,16 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <label class="switch"><input type="checkbox" id="cinema-prevent-screensaver" /><span></span></label>
       </div>
+      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
+        <div style="max-width:440px;">
+          <h2 style="margin-bottom:4px;">Portada como vinilo</h2>
+          <div style="color:var(--color-text-secondary); font-size:12.5px;">
+            En "Ahora suena" (modo cine sin visualizador), la portada grande se muestra redonda y
+            gira despacio mientras la canción suena — se detiene al pausar.
+          </div>
+        </div>
+        <label class="switch"><input type="checkbox" id="cinema-vinyl-cover" /><span></span></label>
+      </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Comportamiento frente al auto-ocultado</h2>
         <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
@@ -1573,6 +1583,7 @@ export function renderSettingsPage(container: HTMLElement) {
     const extraRepeat = container.querySelector<HTMLInputElement>("#cinema-extra-repeat")!;
     const transportSide = container.querySelector<HTMLSelectElement>("#cinema-transport-side")!;
     const preventScreensaver = container.querySelector<HTMLInputElement>("#cinema-prevent-screensaver")!;
+    const vinylCover = container.querySelector<HTMLInputElement>("#cinema-vinyl-cover")!;
 
     autoHideSecs.value = String(s.autoHideSecs);
     wakeMode.value = s.wakeMode;
@@ -1597,6 +1608,7 @@ export function renderSettingsPage(container: HTMLElement) {
     extraRepeat.checked = s.transportExtras.includes("repeat");
     transportSide.value = s.transportSide;
     preventScreensaver.checked = s.preventScreensaver;
+    vinylCover.checked = s.vinylCoverEnabled;
 
     autoHideSecs.addEventListener("change", () => {
       saveCinemaSettings({ autoHideSecs: Math.max(0, Number(autoHideSecs.value) || 0) });
@@ -1627,6 +1639,9 @@ export function renderSettingsPage(container: HTMLElement) {
     });
     preventScreensaver.addEventListener("change", () => {
       saveCinemaSettings({ preventScreensaver: preventScreensaver.checked });
+    });
+    vinylCover.addEventListener("change", () => {
+      saveCinemaSettings({ vinylCoverEnabled: vinylCover.checked });
     });
     const syncTransportExtras = () => {
       // El orden fijo shuffle -> repeat alcanza para el caso de uso (dos
