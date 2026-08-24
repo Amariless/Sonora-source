@@ -1241,6 +1241,7 @@ pub fn taskbar_media_set_action_states(app: tauri::AppHandle, shuffle_active: bo
 // native_fullscreen::target_webview_bounds) — ya confirmado exacto contra
 // el monitor real en un diagnóstico anterior, a diferencia de
 // GetClientRect.
+#[cfg(windows)]
 pub(crate) fn resync_webview_bounds(window: &tauri::WebviewWindow, hwnd: windows::Win32::Foundation::HWND) {
     let Ok(rect) = crate::native_fullscreen::target_webview_bounds(hwnd) else {
         return;
@@ -1253,6 +1254,13 @@ pub(crate) fn resync_webview_bounds(window: &tauri::WebviewWindow, hwnd: windows
     });
 }
 
+// Parche Linux: toda la pelea de arriba (franja negra, WebView2 sin
+// resincronizar, márgenes invisibles de WM_NCCALCSIZE) es específica del
+// manejo de ventana sin bordes de Windows/WRY — en Linux (X11/Wayland) el
+// `window.set_fullscreen()` de Tauri de siempre funciona bien sin ninguno
+// de esos problemas, así que ahí no hace falta nada del hack de
+// `native_fullscreen.rs`: se delega directo a la API cruzada de Tauri.
+#[cfg(windows)]
 #[tauri::command]
 pub fn native_fullscreen_toggle(app: tauri::AppHandle) -> Result<(), String> {
     let Some(window) = app.get_webview_window("main") else {
@@ -1279,6 +1287,17 @@ pub fn native_fullscreen_toggle(app: tauri::AppHandle) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn native_fullscreen_toggle(app: tauri::AppHandle) -> Result<(), String> {
+    let Some(window) = app.get_webview_window("main") else {
+        return Err("No se encontró la ventana principal".to_string());
+    };
+    let current = window.is_fullscreen().map_err(|e| e.to_string())?;
+    window.set_fullscreen(!current).map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
 #[tauri::command]
 pub fn native_fullscreen_exit(app: tauri::AppHandle) -> Result<(), String> {
     let Some(window) = app.get_webview_window("main") else {
@@ -1296,9 +1315,27 @@ pub fn native_fullscreen_exit(app: tauri::AppHandle) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn native_fullscreen_exit(app: tauri::AppHandle) -> Result<(), String> {
+    let Some(window) = app.get_webview_window("main") else {
+        return Err("No se encontró la ventana principal".to_string());
+    };
+    window.set_fullscreen(false).map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
 #[tauri::command]
 pub fn native_fullscreen_is_active() -> bool {
     crate::native_fullscreen::is_active()
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn native_fullscreen_is_active(app: tauri::AppHandle) -> bool {
+    app.get_webview_window("main")
+        .and_then(|w| w.is_fullscreen().ok())
+        .unwrap_or(false)
 }
 
 #[derive(Serialize)]

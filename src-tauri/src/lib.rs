@@ -6,6 +6,11 @@ pub mod dev_updater;
 pub mod legacy_wmp;
 pub mod library;
 pub mod lyrics;
+// Parche Linux: entero Win32 puro (HWND, WM_NCCALCSIZE, DWM...), sin
+// sentido/sin compilar fuera de Windows — en Linux, `native_fullscreen_*`
+// (comandos.rs) usa directo la API de pantalla completa de Tauri en vez de
+// esto.
+#[cfg(windows)]
 pub mod native_fullscreen;
 pub mod playlist;
 pub mod screensaver_block;
@@ -204,6 +209,7 @@ pub fn run() {
             // ventanas destruidas, la app termina sola como corresponde.
             if let Some(main_window) = app.get_webview_window("main") {
                 let app_handle_for_close = app.handle().clone();
+                #[cfg(windows)]
                 let window_for_resize = main_window.clone();
                 main_window.on_window_event(move |event| {
                     match event {
@@ -225,6 +231,11 @@ pub fn run() {
                         // Reaplicarla en CADA evento `Resized` (no solo una vez)
                         // asegura que la nuestra sea siempre la última palabra,
                         // sin importar qué dispare el resize de WRY.
+                        // Parche Linux: todo esto es un hack específico del
+                        // manejo de ventana sin bordes de Windows/WRY — en
+                        // Linux, `window.set_fullscreen()` de Tauri ya
+                        // resincroniza el contenido solo, no hace falta nada.
+                        #[cfg(windows)]
                         tauri::WindowEvent::Resized(_) => {
                             if crate::native_fullscreen::is_active() {
                                 if let Ok(hwnd) = window_for_resize.hwnd() {

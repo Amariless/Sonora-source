@@ -138,15 +138,6 @@ struct WhisperOffsets {
 }
 
 fn run_whisper(dir: &Path, wav_path: &Path) -> anyhow::Result<Vec<AsrSegment>> {
-    use std::os::windows::process::CommandExt;
-    // Bug real (reporte del usuario): "abre un CMD para eso en vez de
-    // hacerlo todo dentro de la app" — whisper-cli.exe es un programa de
-    // consola; lanzado desde una app de ventanas (sin consola propia),
-    // Windows le abre una consola nueva y VISIBLE por default.
-    // CREATE_NO_WINDOW se la saca — sigue corriendo igual, solo que sin
-    // ventana.
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-
     let exe = whisper_exe_path(dir);
     let model = model_path(dir);
     // Sin extensión — whisper.cpp le agrega ".json" solo (-of = "output
@@ -154,9 +145,25 @@ fn run_whisper(dir: &Path, wav_path: &Path) -> anyhow::Result<Vec<AsrSegment>> {
     let out_base = wav_path.with_extension("");
     let exe_dir = exe.parent().unwrap_or(dir);
 
-    let status = Command::new(&exe)
-        .current_dir(exe_dir)
-        .creation_flags(CREATE_NO_WINDOW)
+    let mut cmd = Command::new(&exe);
+    cmd.current_dir(exe_dir);
+    // Bug real (reporte del usuario): "abre un CMD para eso en vez de
+    // hacerlo todo dentro de la app" — whisper-cli.exe es un programa de
+    // consola; lanzado desde una app de ventanas (sin consola propia),
+    // Windows le abre una consola nueva y VISIBLE por default.
+    // CREATE_NO_WINDOW se la saca — sigue corriendo igual, solo que sin
+    // ventana. Es una bandera exclusiva de Windows (`CommandExt` de
+    // `std::os::windows`, que ni siquiera EXISTE al compilar para otro
+    // sistema) — en Linux no hace falta nada de esto: lanzar un proceso
+    // desde una app de ventanas ahí no abre ninguna terminal visible.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let status = cmd
         .arg("-m")
         .arg(&model)
         .arg("-f")
