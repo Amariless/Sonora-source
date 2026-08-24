@@ -3,7 +3,19 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { api, type SkinControl } from "../lib/invoke";
-import { store, nextQueueTrack, prevQueueTrack, setKnownPosition, getInterpolatedPositionSecs, setShuffleEnabled } from "../lib/store";
+import {
+  store,
+  nextQueueTrack,
+  prevQueueTrack,
+  peekNextQueueTrack,
+  setKnownPosition,
+  getInterpolatedPositionSecs,
+  setShuffleEnabled,
+} from "../lib/store";
+import { getWaveformPeaksCached } from "../lib/waveform-cache";
+import { getReactiveVizSettings, computeBarCount } from "../lib/reactive-viz-config";
+import { getWaveformVizSettings } from "../lib/waveform-viz-config";
+import { applyLineVizSettings } from "../lib/line-viz-config";
 import { icon } from "../lib/icons";
 import { renderEqualizerPage } from "../pages/equalizer";
 import {
@@ -19,11 +31,12 @@ import { coverImageSrc } from "../lib/cover-src";
 import { getTaskbarExtraButtons } from "../lib/taskbar-buttons-config";
 import { getCrossfadeOnManualSkip } from "../lib/crossfade-config";
 import { getRepeatButtonMode } from "../lib/repeat-config";
-import { getShortcutMap, comboFromEvent, isTypingTarget } from "../lib/shortcuts-config";
+import { getShortcutMap, comboFromEvent, isTypingTarget, type ShortcutActionId } from "../lib/shortcuts-config";
+import { getBluetoothGestures, type SmtcButtonId } from "../lib/bluetooth-gestures-config";
 import { toggleAppFullscreen } from "../lib/fullscreen";
 import { openCoverLightbox } from "./cover-lightbox";
 import { showTrackContextMenu } from "./track-context-menu";
-import { setRating } from "./track-table";
+import { setRating } from "../lib/ratings";
 import { getCurrentTheme, findAssetImage } from "../lib/theme-engine";
 import { getOutputDevice } from "../lib/output-device-config";
 import { reapplyPersistedEq, savePersistedEqProfile, getPersistedEqActive, savePersistedEqActive } from "../lib/eq-store";
@@ -128,6 +141,7 @@ export function createPlayerBar(): HTMLElement {
           <div class="seek-bar__handle" id="seek-handle"></div>
         </div>
         <canvas class="seek-waveform" id="seek-waveform" height="24"></canvas>
+        <canvas class="seek-waveform seek-reactive" id="seek-reactive" height="24" style="display:none;"></canvas>
         <span class="seek-time mono" id="seek-total">0:00</span>
       </div>
     </div>
@@ -167,28 +181,38 @@ export function createPlayerBar(): HTMLElement {
   const seekTotal = el.querySelector<HTMLSpanElement>("#seek-total")!;
   const seekWaveform = el.querySelector<HTMLCanvasElement>("#seek-waveform")!;
   const waveformCtx = seekWaveform.getContext("2d")!;
+  const seekReactive = el.querySelector<HTMLCanvasElement>("#seek-reactive")!;
+  const reactiveCtx = seekReactive.getContext("2d")!;
 
   function activeSeekElement(): HTMLElement {
-    return getSeekBarStyle() === "waveform" ? seekWaveform : seekBar;
+    const style = getSeekBarStyle();
+    if (style === "waveform") return seekWaveform;
+    if (style === "reactive") return seekReactive;
+    return seekBar;
   }
   function applySeekBarStyle() {
-    const isWaveform = getSeekBarStyle() === "waveform";
-    seekBar.style.display = isWaveform ? "none" : "";
-    seekWaveform.style.display = isWaveform ? "" : "none";
-    if (isWaveform) {
+    const style = getSeekBarStyle();
+    seekBar.style.display = style === "line" ? "" : "none";
+    seekWaveform.style.display = style === "waveform" ? "" : "none";
+    seekReactive.style.display = style === "reactive" ? "" : "none";
+    if (style === "waveform") {
       resizeWaveformCanvas();
       const track = store.get().currentTrack;
       if (track) loadWaveformFor(track);
     }
+    syncReactiveViz();
   }
   window.addEventListener("sonora:seek-bar-style-changed", applySeekBarStyle);
+  window.addEventListener("sonora:reactive-viz-changed", syncReactiveViz);
   window.addEventListener("sonora:appearance-var-changed", (e) => {
-    if ((e as CustomEvent).detail === "seekBarThickness" && getSeekBarStyle() === "waveform") {
-      resizeWaveformCanvas();
+    if ((e as CustomEvent).detail === "seekBarThickness") {
+      if (getSeekBarStyle() === "waveform") resizeWaveformCanvas();
+      if (getSeekBarStyle() === "reactive") resizeReactiveCanvas();
     }
   });
   window.addEventListener("resize", () => {
     if (getSeekBarStyle() === "waveform") resizeWaveformCanvas();
+    if (getSeekBarStyle() === "reactive") resizeReactiveCanvas();
   });
   // Punto 7 (reporte del usuario): "resize" de la ventana no alcanza — el
   // ancho real de esta barra también cambia cuando el panel lateral se
@@ -204,15 +228,41 @@ export function createPlayerBar(): HTMLElement {
   new ResizeObserver(() => {
     if (getSeekBarStyle() === "waveform") resizeWaveformCanvas();
   }).observe(seekWaveform);
+  new ResizeObserver(() => {
+    if (getSeekBarStyle() === "reactive") resizeReactiveCanvas();
+  }).observe(seekReactive);
 
   // --- Punto 10: onda de la canción en vez de una línea lisa. Los picos
   // se piden al backend una sola vez por canción (se cachean por path acá
   // mismo) y, al cambiar de canción, se anima una transición suave desde
   // la forma vieja a la nueva en vez de un cambio de golpe. ---
-  let waveformPeaksDisplay: number[] = new Array(200).fill(0);
+  let waveformPeaksDisplay: number[] = new Array(computeBarCount(seekWaveform.clientWidth, getWaveformVizSettings().barWidthPx)).fill(0);
   let waveformTrackPath: string | null = null;
   let waveformAnimHandle: number | undefined;
   let lastWaveformPct = 0;
+  // Punto 7 (reporte del usuario): el backend siempre manda 200 picos fijos
+  // (get_waveform_peaks) — la cantidad de barras que se ven es puro
+  // remuestreo acá, agrupando de a varios picos por barra (tomando el
+  // máximo del grupo, mismo criterio que ya usa el backend para bajar de
+  // la resolución cruda a esos 200). Guardar el crudo aparte permite
+  // re-remuestrear al toque si el usuario cambia la cantidad de barras
+  // desde Configuración sin tener que volver a decodificar el archivo.
+  let lastRawWaveformPeaks: number[] = new Array(200).fill(0);
+  function resampleWaveformPeaks(raw: number[], targetCount: number): number[] {
+    if (raw.length === 0 || targetCount <= 0) return new Array(Math.max(0, targetCount)).fill(0);
+    if (targetCount >= raw.length) {
+      return Array.from({ length: targetCount }, (_, i) => raw[Math.floor((i / targetCount) * raw.length)] ?? 0);
+    }
+    const out: number[] = [];
+    for (let i = 0; i < targetCount; i++) {
+      const start = Math.floor((i * raw.length) / targetCount);
+      const end = Math.max(start + 1, Math.min(raw.length, Math.floor(((i + 1) * raw.length) / targetCount)));
+      let max = 0;
+      for (let j = start; j < end; j++) max = Math.max(max, raw[j]);
+      out.push(max);
+    }
+    return out;
+  }
 
   function resizeWaveformCanvas() {
     const rect = seekWaveform.getBoundingClientRect();
@@ -220,6 +270,16 @@ export function createPlayerBar(): HTMLElement {
     seekWaveform.width = Math.max(1, Math.round(rect.width * dpr));
     seekWaveform.height = Math.max(1, Math.round(rect.height * dpr));
     waveformCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Punto (pedido del usuario): la cantidad de barras se deriva del
+    // ancho real disponible (ver computeBarCount) — cualquier cambio de
+    // tamaño (ventana, panel lateral, resolución) tiene que volver a
+    // remuestrear los picos a la cantidad que le toca AHORA, no solo
+    // redimensionar el lienzo, para que el ancho de cada barra se
+    // mantenga consistente en vez de romperse.
+    const targetCount = computeBarCount(rect.width, getWaveformVizSettings().barWidthPx);
+    if (waveformPeaksDisplay.length !== targetCount) {
+      waveformPeaksDisplay = resampleWaveformPeaks(lastRawWaveformPeaks, targetCount);
+    }
     drawWaveform();
   }
 
@@ -237,14 +297,19 @@ export function createPlayerBar(): HTMLElement {
     const peaks = waveformPeaksDisplay;
     const barCount = peaks.length;
     if (barCount === 0 || w === 0) return;
-    const gap = 1;
-    const barWidth = Math.max(1, w / barCount - gap);
+    // Punto 7 (reporte del usuario): antes el espacio entre barras era un
+    // gap fijo de 1px y el alto siempre iba directo a `h - 4` sin forma de
+    // ajustarlo — ahora ambos salen de la configuración (Configuración →
+    // Extras), mismo criterio que ya tiene el mini-visualizador reactivo.
+    const { amplitude, gapRatio } = getWaveformVizSettings();
+    const slot = w / barCount;
+    const barWidth = Math.max(1, slot * (1 - gapRatio));
     const styles = getComputedStyle(document.documentElement);
     const accentColor = styles.getPropertyValue("--color-accent-secondary").trim() || "#5ec8e0";
     const trackColor = styles.getPropertyValue("--color-border").trim() || "#33343a";
     for (let i = 0; i < barCount; i++) {
-      const x = i * (w / barCount);
-      const barH = Math.max(2, peaks[i] * (h - 4));
+      const x = i * slot;
+      const barH = Math.max(2, Math.min(h - 2, peaks[i] * amplitude * (h - 4)));
       const y = (h - barH) / 2;
       waveformCtx.fillStyle = i / barCount <= pct ? accentColor : trackColor;
       waveformCtx.fillRect(x, y, barWidth, barH);
@@ -267,6 +332,133 @@ export function createPlayerBar(): HTMLElement {
     waveformAnimHandle = requestAnimationFrame(step);
   }
 
+  // --- Punto 115: mini-visualizador reactivo — tercer estilo de barra de
+  // progreso (no un overlay aparte de la línea clásica): las barras
+  // reaccionan al audio real (mismo comando `get_visualizer_samples` que ya
+  // usa el visualizador del modo cine, acá con picos por balde en vez de
+  // análisis de frecuencia de verdad, que no hace falta para un efecto tan
+  // chico) Y muestran el progreso con color, igual que la onda.
+  let reactiveBars: number[] = [];
+  let reactiveRafHandle: number | undefined;
+  let lastReactiveFetchMs = 0;
+  let lastReactivePct = 0;
+
+  function reactiveVizShouldRun(): boolean {
+    return getSeekBarStyle() === "reactive" && store.get().isPlaying;
+  }
+
+  function resizeReactiveCanvas() {
+    const rect = seekReactive.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    seekReactive.width = Math.max(1, Math.round(rect.width * dpr));
+    seekReactive.height = Math.max(1, Math.round(rect.height * dpr));
+    reactiveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Punto (pedido del usuario): mismo criterio que la onda estática —
+    // la cantidad de barras se deriva del ancho real disponible en vez de
+    // ser un número fijo, así el aspecto se mantiene consistente entre
+    // distintos tamaños de ventana/resolución.
+    const targetCount = computeBarCount(rect.width, getReactiveVizSettings().barWidthPx);
+    if (reactiveBars.length !== targetCount) reactiveBars = new Array(targetCount).fill(0);
+    drawReactive();
+  }
+
+  function drawReactive(pct: number = lastReactivePct) {
+    if (getSeekBarStyle() !== "reactive") return;
+    lastReactivePct = pct;
+    const w = seekReactive.clientWidth;
+    const h = seekReactive.clientHeight || 24;
+    reactiveCtx.clearRect(0, 0, w, h);
+    const barCount = reactiveBars.length;
+    if (barCount === 0 || w === 0) return;
+    const gap = 1.5;
+    const barWidth = Math.max(1, w / barCount - gap);
+    const styles = getComputedStyle(document.documentElement);
+    const accentColor = styles.getPropertyValue("--color-accent-secondary").trim() || "#5ec8e0";
+    const trackColor = styles.getPropertyValue("--color-border").trim() || "#33343a";
+    for (let i = 0; i < barCount; i++) {
+      const x = i * (w / barCount);
+      const barH = Math.max(2, reactiveBars[i] * (h - 4));
+      const y = (h - barH) / 2;
+      reactiveCtx.fillStyle = i / barCount <= pct ? accentColor : trackColor;
+      reactiveCtx.fillRect(x, y, barWidth, barH);
+    }
+  }
+
+  function reactiveFrame(now: number) {
+    if (!reactiveVizShouldRun()) {
+      reactiveRafHandle = undefined;
+      return;
+    }
+    const { barWidthPx, sensitivity, decaySpeed } = getReactiveVizSettings();
+    // Recalculado cada cuadro (barato — drawReactive ya lee clientWidth
+    // igual, ver más abajo) para que un cambio de tamaño o de la
+    // configuración se refleje al toque, sin esperar a que se dispare
+    // resizeReactiveCanvas() por separado.
+    const barCount = computeBarCount(seekReactive.clientWidth, barWidthPx);
+    if (reactiveBars.length !== barCount) reactiveBars = new Array(barCount).fill(0);
+    // El audio real se pide más despacio (~30/s) que el dibujado (hasta
+    // 60/s) — entre pedidos, las barras siguen animando su decaimiento
+    // hacia el último valor conocido en vez de quedarse congeladas.
+    if (now - lastReactiveFetchMs >= 33) {
+      lastReactiveFetchMs = now;
+      api
+        .getVisualizerSamples()
+        .then((samples) => {
+          if (samples.length === 0 || reactiveBars.length !== barCount) return;
+          const perBar = Math.max(1, Math.floor(samples.length / barCount));
+          for (let i = 0; i < barCount; i++) {
+            let peak = 0;
+            const start = i * perBar;
+            for (let j = start; j < start + perBar && j < samples.length; j++) {
+              peak = Math.max(peak, Math.abs(samples[j]));
+            }
+            const target = Math.min(1, peak * sensitivity);
+            // Ataque fijo y rápido, decaimiento configurable — look de
+            // VU-metro en vez de un temblor nervioso.
+            reactiveBars[i] += (target - reactiveBars[i]) * (target > reactiveBars[i] ? 0.6 : decaySpeed);
+          }
+        })
+        .catch(() => {
+          /* sin reproducción activa todavía */
+        });
+    }
+    drawReactive();
+    reactiveRafHandle = requestAnimationFrame(reactiveFrame);
+  }
+
+  function syncReactiveViz() {
+    if (reactiveVizShouldRun()) {
+      if (reactiveRafHandle === undefined) {
+        resizeReactiveCanvas();
+        reactiveRafHandle = requestAnimationFrame(reactiveFrame);
+      }
+    } else {
+      if (reactiveRafHandle !== undefined) {
+        cancelAnimationFrame(reactiveRafHandle);
+        reactiveRafHandle = undefined;
+      }
+      // Bug real (reporte del usuario): el mini-visualizador reactivo queda
+      // invisible al abrir la app (o con la canción en pausa) hasta que
+      // arranca una reproducción de verdad — este "else" antes solo hacía
+      // algo si YA se había arrancado el loop de animación una vez
+      // (`reactiveRafHandle !== undefined`), así que en frío (recién
+      // montado, todavía sin sonar nada) no se llamaba a
+      // resizeReactiveCanvas() NUNCA: el <canvas> se quedaba con su tamaño
+      // nativo de HTML (300x24, sin relación al ancho real en pantalla) y
+      // sin dibujar ni una sola vez. Además `reactiveBars` arranca como un
+      // array VACÍO (recién se llena adentro de reactiveFrame, que nunca
+      // llegaba a correr) — sin longitud no hay nada que dibujar aunque se
+      // llame a drawReactive(). Ahora, en reposo, se arma un array del
+      // tamaño configurado en cero (mismo aspecto "en descanso" que ya
+      // tiene la onda estática) y se fuerza un resize+dibujo real, en vez
+      // de dejar el canvas sin tocar hasta el primer play.
+      const barCount = computeBarCount(seekReactive.clientWidth, getReactiveVizSettings().barWidthPx);
+      if (reactiveBars.length !== barCount) reactiveBars = new Array(barCount).fill(0);
+      else reactiveBars.fill(0);
+      resizeReactiveCanvas();
+    }
+  }
+
   let waveformDebounceHandle: number | undefined;
   function loadWaveformFor(track: NonNullable<ReturnType<typeof store.get>["currentTrack"]>) {
     if (waveformTrackPath === track.path) return;
@@ -279,14 +471,36 @@ export function createPlayerBar(): HTMLElement {
     waveformDebounceHandle = window.setTimeout(async () => {
       const fromPeaks = waveformPeaksDisplay;
       try {
-        const peaks = await api.getWaveformPeaks(track.path);
+        const rawPeaks = await getWaveformPeaksCached(track.path);
         if (waveformTrackPath !== track.path) return; // cambió de canción de nuevo mientras esperábamos
-        animateWaveformTransition(fromPeaks, peaks);
+        lastRawWaveformPeaks = rawPeaks;
+        const targetCount = computeBarCount(seekWaveform.clientWidth, getWaveformVizSettings().barWidthPx);
+        animateWaveformTransition(fromPeaks, resampleWaveformPeaks(rawPeaks, targetCount));
       } catch {
-        if (waveformTrackPath === track.path) animateWaveformTransition(fromPeaks, new Array(200).fill(0));
+        if (waveformTrackPath === track.path) {
+          lastRawWaveformPeaks = new Array(200).fill(0);
+          const targetCount = computeBarCount(seekWaveform.clientWidth, getWaveformVizSettings().barWidthPx);
+          animateWaveformTransition(fromPeaks, new Array(targetCount).fill(0));
+        }
       }
     }, 250);
   }
+  // Punto 7 (reporte del usuario): si el usuario cambia la cantidad de
+  // barras (u otro ajuste) desde Configuración mientras ya hay una onda en
+  // pantalla, se re-remuestrea al toque a partir de los picos crudos ya
+  // decodificados — sin esto, el cambio recién se veía en la SIGUIENTE
+  // canción.
+  window.addEventListener("sonora:waveform-viz-changed", () => {
+    const targetCount = computeBarCount(seekWaveform.clientWidth, getWaveformVizSettings().barWidthPx);
+    waveformPeaksDisplay = resampleWaveformPeaks(lastRawWaveformPeaks, targetCount);
+    drawWaveform();
+  });
+  // Punto 7 (reporte del usuario): manija/glow/redondez de la línea
+  // clásica — aplicados como variables CSS en esta misma ventana (la única
+  // que dibuja la barra de progreso de verdad).
+  applyLineVizSettings();
+  window.addEventListener("sonora:line-viz-changed", () => applyLineVizSettings());
+
   const seekDial = el.querySelector<HTMLDivElement>("#seek-dial")!;
   window.addEventListener("sonora:seek-dial-config-changed", () => {
     seekDial.style.display = getShowSeekDial() ? "" : "none";
@@ -344,6 +558,7 @@ export function createPlayerBar(): HTMLElement {
     seekCurrent.textContent = formatTime(positionSecs);
     paintDial(pct);
     drawWaveform(pct);
+    drawReactive(pct);
   }
 
   function renderVolume(volume: number) {
@@ -752,6 +967,7 @@ export function createPlayerBar(): HTMLElement {
   window.addEventListener("sonora:theme-applied", applyFlatSkinLayout);
 
   function renderTransport(state: ReturnType<typeof store.get>) {
+    syncReactiveViz();
     updateSkinPlayPauseVisibility(state.isPlaying);
     updateSkinToggleVisuals();
     const playSkin = skinAssetHtml(state.isPlaying ? "pause_button" : "play_button");
@@ -787,7 +1003,16 @@ export function createPlayerBar(): HTMLElement {
       // (competía por CPU con la reproducción real y llegaba a colgar la
       // app al cambiar de canción) — solo vale la pena pagarlo si la onda
       // está realmente activada.
-      if (getSeekBarStyle() === "waveform") loadWaveformFor(track);
+      if (getSeekBarStyle() === "waveform") {
+        loadWaveformFor(track);
+        // Punto 123 (precarga): mientras suena esta, ya se pide (sin
+        // esperar el resultado) la onda de la que sigue — mismo patrón que
+        // la letra (peekNextQueueTrack) más abajo. Para cuando de verdad se
+        // vuelva la actual, ya está en el cache y no hay que esperar los
+        // 1-2 segundos de decodificar el archivo entero.
+        const next = peekNextQueueTrack();
+        if (next) getWaveformPeaksCached(next.path).catch(() => {});
+      }
     } else {
       npTitle.textContent = "Nada reproduciéndose";
       npArtist.textContent = "";
@@ -1144,9 +1369,11 @@ export function createPlayerBar(): HTMLElement {
     seekHandle.style.left = `${pct * 100}%`;
     paintDial(pct);
     drawWaveform(pct);
+    drawReactive(pct);
   }
   seekBar.addEventListener("mousedown", beginSeekDrag);
   seekWaveform.addEventListener("mousedown", beginSeekDrag);
+  seekReactive.addEventListener("mousedown", beginSeekDrag);
   window.addEventListener("mousemove", (e) => {
     if (!draggingSeekBar) return;
     const pct = pctFromEvent(e, activeSeekElement());
@@ -1154,6 +1381,7 @@ export function createPlayerBar(): HTMLElement {
     seekHandle.style.left = `${pct * 100}%`;
     paintDial(pct);
     drawWaveform(pct);
+    drawReactive(pct);
     const track = store.get().currentTrack;
     if (track) seekCurrent.textContent = formatTime(pct * track.duration_secs);
   });
@@ -1316,7 +1544,13 @@ export function createPlayerBar(): HTMLElement {
 
   async function runPositionTick() {
     const s = store.get();
-    if (!s.currentTrack) return;
+    // Bug real (reporte del usuario): faltaba este chequeo — con la
+    // canción actual cargada pero en pausa (ej. al restaurar la sesión con
+    // "retomar reproducción" desactivado), este poll de todos modos seguía
+    // corriendo cada 500ms y llegaba hasta la detección de fin de canción /
+    // disparo de crossfade más abajo, que si se cumplía arrancaba la
+    // reproducción de la próxima canción sin que nadie lo pidiera.
+    if (!s.currentTrack || !s.isPlaying) return;
     if (!anySeekDragging()) {
       try {
         // Punto #22: medimos el viaje de ida y vuelta del IPC y asumimos
@@ -1379,24 +1613,11 @@ export function createPlayerBar(): HTMLElement {
     else if (event.payload === "repeat") repeatBtn.click();
   });
 
-  // --- Punto 101: atajos de teclado configurables (Configuración →
-  // Atajos). Un solo listener global — arma el mapa combo->acción una vez
-  // por tecla apretada (getShortcutMap ya resuelve los defaults si el
-  // usuario no reasignó nada), y no dispara nada mientras se está
-  // escribiendo en un campo de texto.
-  window.addEventListener("keydown", (e) => {
-    if (isTypingTarget(e.target)) return;
-    // El modo cine ya tiene sus propios atajos de flechas/Escape (cambiar
-    // de preset, cerrar) sobre los mismos códigos de tecla que varios
-    // defaults de acá (ArrowLeft/ArrowRight) — sin este freno, una sola
-    // tecla dispararía las DOS cosas a la vez mientras está abierto. Ahí
-    // ya tiene su propia barra de transporte en pantalla para lo demás.
-    if (document.querySelector(".cinema")) return;
-    const combo = comboFromEvent(e);
-    if (!combo) return;
-    const action = getShortcutMap().get(combo);
-    if (!action) return;
-    e.preventDefault();
+  // Punto 133: la misma tabla de acciones (ShortcutActionId) que ya usan los
+  // atajos de teclado configurables ahora también la usan los gestos de
+  // audífonos Bluetooth (ver el listener de "smtc-button" más abajo) — se
+  // separó del listener de teclado para no duplicar el switch entero.
+  function runShortcutAction(action: ShortcutActionId) {
     switch (action) {
       case "playPause":
         playBtn.click();
@@ -1476,6 +1697,56 @@ export function createPlayerBar(): HTMLElement {
         break;
       }
     }
+  }
+
+  // Punto 101: atajos de teclado configurables (Configuración → Atajos). Un
+  // solo listener global — arma el mapa combo->acción una vez por tecla
+  // apretada (getShortcutMap ya resuelve los defaults si el usuario no
+  // reasignó nada), y no dispara nada mientras se está escribiendo en un
+  // campo de texto.
+  window.addEventListener("keydown", (e) => {
+    if (isTypingTarget(e.target)) return;
+    const combo = comboFromEvent(e);
+    if (!combo) return;
+    // Bug real (reporte del usuario): el sincronizador de letra a pantalla
+    // completa (lyrics-sync-editor.ts) usa Espacio/M/P/flechas para sus
+    // propias acciones (marcar renglón, instrumental, pausa, avanzar) —
+    // pero este listener se registra ACÁ, al arrancar toda la app, mucho
+    // antes de que el sincronizador exista. Como los dos escuchan
+    // "keydown" en `window`, este corre SIEMPRE primero (los listeners
+    // del mismo target/fase se disparan en el orden en que se agregaron)
+    // — Espacio ya pausaba/reanudaba el reproductor DE VERDAD, y M ya lo
+    // muteaba, antes de que el handler propio del sincronizador llegara
+    // a enterarse. Se cede el control ACÁ (este listener entero, no solo
+    // 2-3 combos puntuales como con el modo cine de abajo) mientras el
+    // sincronizador esté abierto — él ya maneja sus propias teclas de
+    // punta a punta, incluido Escape para cerrar.
+    if (document.querySelector(".lyrics-sync")) return;
+    // Punto 3 (reporte del usuario): esto antes cortaba TODOS los atajos
+    // configurables mientras el modo cine estaba abierto — Espacio, M,
+    // volumen, F11, calificar con números, nada funcionaba ahí. El modo
+    // cine solo maneja por su cuenta Escape/flechas sin modificador (para
+    // cerrar/cambiar de preset, ver cinema.ts), así que solo esas 3 combos
+    // puntuales se ceden acá para no disparar las dos cosas a la vez; el
+    // resto de atajos (incluido el que abre/cierra el propio modo cine)
+    // sigue andando igual que en la ventana normal.
+    if (document.querySelector(".cinema") && (combo === "Escape" || combo === "ArrowLeft" || combo === "ArrowRight")) return;
+    const action = getShortcutMap().get(combo);
+    if (!action) return;
+    e.preventDefault();
+    runShortcutAction(action);
+  });
+
+  // Punto 133: gestos de audífonos Bluetooth (y cualquier otro control AVRCP
+  // que Windows traduzca a SMTC) — configurables en Configuración → Atajos,
+  // reusando la misma tabla de acciones que los atajos de teclado. Ver
+  // smtc.rs (evento "smtc-button", separado de "media-key" para no chocar
+  // con las teclas multimedia globales / botones de la barra de tareas, que
+  // siguen su camino de siempre sin pasar por acá).
+  listen<string>("smtc-button", (event) => {
+    const button = event.payload as SmtcButtonId;
+    const action = getBluetoothGestures()[button];
+    if (action) runShortcutAction(action);
   });
 
   // Punto 120: aplica una sola vez al arrancar la ventana principal cuáles
@@ -1569,8 +1840,15 @@ export function createPlayerBar(): HTMLElement {
     // dos veces y la canción quedaba pegada al dispositivo viejo hasta que,
     // de pura casualidad, pasaba tiempo suficiente (cambiar de canción,
     // que dispara su propio play_file desde cero) para que ya estuviera
-    // listo. Ahora reintenta varias veces a lo largo de unos ~6s, ventana
-    // más que de sobra para que cualquier negociación real termine.
+    // listo.
+    // Bug real (reporte del usuario): con la ventana de ~6s de antes,
+    // algunos auriculares seguían sin estar listos a tiempo — la canción
+    // quedaba pegada al dispositivo viejo hasta el próximo cambio de
+    // canción (que arranca de cero, sin límite de reintentos). El camino de
+    // "reabrir" y el de "canción nueva" abren el dispositivo exactamente
+    // igual del lado de Rust (misma resolución de "cuál es el default
+    // real"), así que no es una rama de código distinta — es pura
+    // negociación A2DP lenta. Ventana bastante más generosa, ~19s en total.
     async function tryReopen(): Promise<boolean> {
       try {
         await api.reopenOutputStream(s.currentTrack!.path, s.volume);
@@ -1586,7 +1864,7 @@ export function createPlayerBar(): HTMLElement {
         return false;
       }
     }
-    const RETRY_DELAYS_MS = [500, 800, 1200, 1800, 1800];
+    const RETRY_DELAYS_MS = [500, 800, 1200, 1800, 2500, 3000, 3000, 3000, 3000];
     for (const delayMs of RETRY_DELAYS_MS) {
       if (await tryReopen()) return;
       await new Promise((resolve) => setTimeout(resolve, delayMs));

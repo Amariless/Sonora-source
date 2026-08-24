@@ -1,12 +1,21 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { api, type TrackRow } from "../lib/invoke";
-import { createTrackTable, loadVisibleColumns, getColumnOrder, getRating, type VisibleColumns } from "../components/track-table";
+import { createTrackTable, loadVisibleColumns, getColumnOrder, type VisibleColumns } from "../components/track-table";
+import { getRating } from "../lib/ratings";
 import { icon } from "../lib/icons";
 import { getVisiblePlaylists } from "../lib/playlists-store";
 import { getBrowseFieldDef } from "../lib/browse-categories-config";
 import { setupViewOptionsMenu } from "../components/view-options-menu";
-import { getViewColumns, getViewColumnOrder, getViewFilters, matchesViewFilters, type ViewFilters } from "../lib/view-options-store";
-import { getBackendDefaultSort } from "../lib/library-sort-config";
+import {
+  getViewColumns,
+  getViewColumnOrder,
+  getViewFilters,
+  matchesViewFilters,
+  getViewSort,
+  defaultLibrarySort,
+  viewSortToBackendString,
+  type ViewFilters,
+} from "../lib/view-options-store";
 import { getSmartPlaylistDef } from "../lib/smart-playlist-store";
 import { getScrollPosition, saveScrollPosition } from "../lib/scroll-position-store";
 
@@ -155,6 +164,7 @@ async function renderSmartPlaylistView(
   const table = createTrackTable(
     tableContainer,
     getViewColumns(viewKey, loadVisibleColumns()),
+    viewKey,
     async (search) => {
       const base = tracks.filter((t) => matchesViewFilters(t, filters));
       if (!search) return base;
@@ -187,28 +197,19 @@ async function renderSmartPlaylistView(
     table.refresh(searchInput.value);
   });
 
-  // Punto 5 (ronda H): "Redescubrimientos" es un cálculo en vivo tomado
-  // UNA vez al entrar a la vista — sin esto, una canción recién
-  // reproducida (que ya dejó de ser "olvidada") se quedaba en la lista
-  // hasta el próximo reescaneo completo, sin importar desde dónde se
-  // hubiera llegado a esta vista.
-  let onPlayed: ((e: Event) => void) | null = null;
-  if (kind === "forgotten") {
-    onPlayed = (e: Event) => {
-      const played = (e as CustomEvent<TrackRow>).detail;
-      if (!played) return;
-      const idx = tracks.findIndex((t) => t.path === played.path);
-      if (idx !== -1) {
-        tracks.splice(idx, 1);
-        table.refresh(searchInput.value);
-      }
-    };
-    window.addEventListener("sonora:play-track-request", onPlayed);
-  }
-
+  // Punto (pedido del usuario): "las playlists inteligentes... solo se
+  // actualicen cuando el usuario se sale de ellas... como en varias uno
+  // elige una canción y... la saca apenas darle clic" — antes,
+  // "Redescubrimientos" sacaba la canción de la lista EN VIVO apenas se
+  // le hacía clic (ya no es "olvidada" al elegirla) — la lista se movía
+  // debajo tuyo mientras la estabas mirando. Ahora se deja el snapshot
+  // tal como se calculó al entrar a la vista: `meta.fetch()` ya se vuelve
+  // a llamar solo la próxima vez que se entra de nuevo a esta vista (ver
+  // el `let tracks = await meta.fetch()` de arriba, que corre en cada
+  // montaje), así que "actualizar recién al salir y volver a entrar" sale
+  // gratis con solo sacar el splice en vivo de acá.
   return () => {
     searchInput.removeEventListener("input", onSearchInput);
-    if (onPlayed) window.removeEventListener("sonora:play-track-request", onPlayed);
     unwireViewOptions();
     void unlistenScan.then((fn) => fn());
   };
@@ -260,6 +261,10 @@ function wireViewOptions(
       setFilters(f);
       table.refresh(searchInput.value);
     },
+    // Punto 2 (reporte del usuario): cambiar el orden por defecto de esta
+    // vista desde el propio menú "⋮" — mismo criterio que un filtro nuevo,
+    // se refleja al toque volviendo a pedir/reordenar la página actual.
+    onSortChanged: () => table.refresh(searchInput.value),
   });
   return () => {};
 }
@@ -280,8 +285,9 @@ async function renderFlatView(container: HTMLElement): Promise<() => void> {
   const table = createTrackTable(
     tableContainer,
     getViewColumns(viewKey, loadVisibleColumns()),
+    viewKey,
     async (search) => {
-      const base = await api.listTracks(search, 200, 0, getBackendDefaultSort());
+      const base = await api.listTracks(search, 200, 0, viewSortToBackendString(getViewSort(viewKey, defaultLibrarySort())));
       return base.filter((t) => matchesViewFilters(t, filters));
     },
     undefined,
@@ -446,6 +452,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   const table = createTrackTable(
     tableContainer,
     getViewColumns(viewKey, loadVisibleColumns()),
+    viewKey,
     async (search) => {
       let base = activeGroup === null ? allTracks : allTracks.filter((t) => (fieldValueAsString(t, field) ?? "(Desconocido)") === activeGroup);
       base = base.filter((t) => matchesViewFilters(t, filters));
@@ -624,6 +631,7 @@ async function renderPlaylistView(container: HTMLElement, playlistId: string): P
   const table = createTrackTable(
     tableContainer,
     getViewColumns(viewKey, loadVisibleColumns()),
+    viewKey,
     async (search) => {
       const base = playlistTracks.filter((t) => matchesViewFilters(t, filters));
       if (!search) return base;

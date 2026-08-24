@@ -59,7 +59,12 @@ thiserror = "1"
 log = "0.4"
 env_logger = "0.11"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# "blocking": usado por auto_sync/download.rs para bajar el binario de
+# whisper.cpp + el modelo (~1.5GB) con progreso real leyendo el body de a
+# pedazos — se corre siempre desde un hilo aparte (spawn_blocking), nunca
+# en el loop async principal, así que un cliente bloqueante es más simple
+# acá que manejar streams async.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "blocking"] }
 # Punto 23: para regenerar icons/*.png + icon.ico en varias resoluciones a
 # partir de la imagen que el usuario elige como ícono de la app.
 image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "bmp"] }
@@ -100,12 +105,23 @@ windows = { version = "0.61", features = [
     # pueda avisarle a Windows que no active el protector de pantalla / no
     # apague la pantalla mientras está abierto ---
     "Win32_System_Power",
+    # --- Bug real (reporte del usuario, con captura): en pantalla completa
+    # nativa, un pedacito de la barra de título vieja de Sonora seguía
+    # visible en la esquina superior izquierda — DwmSetWindowAttribute con
+    # DWMWA_WINDOW_CORNER_PREFERENCE=DWMWCP_DONOTROUND, ver native_fullscreen.rs ---
+    "Win32_Graphics_Dwm",
     # --- Punto 3 (ronda H, continuación): pantalla completa manual vía
     # Win32 puro (ver native_fullscreen.rs) — MonitorFromWindow/
     # GetMonitorInfoW para el rectángulo REAL del monitor (incluye el área
     # de la barra de tareas), evitando el bug de franja negra del
     # setFullscreen() de tao/Tauri al venir de una ventana maximizada.
     "Win32_Graphics_Gdi",
+    # --- Punto 1 (ronda I): salida bit-perfecta real (WASAPI modo exclusivo,
+    # ver audio/wasapi_exclusive.rs) — cpal en Windows solo abre modo
+    # compartido (ver README), así que esto va directo sobre IAudioClient/
+    # IAudioRenderClient del crate `windows`, sin pasar por cpal.
+    "Win32_System_Threading",     # CreateEventW/WaitForSingleObject (buffering por evento) + SetThreadPriority
+    "Win32_Security",             # requerido por la firma de CreateEventW aunque se le pase None
 ] }
 
 [features]

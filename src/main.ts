@@ -9,7 +9,7 @@ import { renderSettingsPage } from "./pages/settings";
 import { createSidePanel } from "./components/side-panel";
 import { getVisiblePlaylists } from "./lib/playlists-store";
 import { setAppearanceVar, loadAllCustomFontFaces } from "./lib/appearance-store";
-import { store, setKnownPosition } from "./lib/store";
+import { store, setKnownPosition, recomputeShuffleOrderIfActive } from "./lib/store";
 import { startSessionAutoSave, loadSession, getRememberSession, getAutoResumePlayback } from "./lib/session-store";
 import { reapplyPersistedEq } from "./lib/eq-store";
 import { getBrowseCategories, getBrowseFieldDef } from "./lib/browse-categories-config";
@@ -155,9 +155,14 @@ async function bootstrap() {
     const track = savedSession.queue[savedSession.queueIndex];
     const autoResume = getAutoResumePlayback();
     store.set({ queue: savedSession.queue, queueIndex: savedSession.queueIndex, currentTrack: track, isPlaying: autoResume });
+    // Bug real (reporte del usuario): esto antes arrancaba SIEMPRE sonando
+    // y recién después mandaba un `setPaused` aparte — como el audio ya
+    // sale por el dispositivo real apenas play_track termina de abrir el
+    // stream (antes de que el frontend se entere), se llegaba a escuchar
+    // un instante de audio real incluso con "retomar reproducción"
+    // desactivado. Ahora arranca directo en el estado correcto.
     api
-      .playTrack(track.path, store.get().volume)
-      .then(() => api.setPaused(!autoResume))
+      .playTrack(track.path, store.get().volume, !autoResume)
       .then(() => api.seekTo(savedSession.positionSecs))
       .then(() => setKnownPosition(savedSession.positionSecs))
       .then(() => reapplyPersistedEq())
@@ -214,14 +219,14 @@ async function bootstrap() {
   const libraryBtn = document.createElement("button");
   libraryBtn.className = "nav-item";
   libraryBtn.dataset.navId = "library";
-  libraryBtn.innerHTML = `${icon("layoutGrid", 16)}<span>Biblioteca</span>`;
+  libraryBtn.innerHTML = `${icon("layoutGrid", 18)}<span>Biblioteca</span>`;
   libraryBtn.addEventListener("click", () => renderView("library"));
   navContainer.appendChild(libraryBtn);
 
   const settingsBtn = document.createElement("button");
   settingsBtn.className = "nav-item";
   settingsBtn.dataset.navId = "settings";
-  settingsBtn.innerHTML = `${icon("settings", 16)}<span>Configuración</span>`;
+  settingsBtn.innerHTML = `${icon("settings", 18)}<span>Configuración</span>`;
   settingsBtn.addEventListener("click", () => api.openSettingsWindow());
   settingsNavSlot.appendChild(settingsBtn);
 
@@ -240,7 +245,7 @@ async function bootstrap() {
       const btn = document.createElement("button");
       btn.className = "nav-item nav-item--sub";
       btn.dataset.navId = `smart:${id}`;
-      btn.innerHTML = `${icon(def.icon, 15)}<span>${def.label}</span>`;
+      btn.innerHTML = `${icon(def.icon, 17)}<span>${def.label}</span>`;
       btn.addEventListener("click", () => renderView(`smart:${id}`));
       smartNavContainer.appendChild(btn);
     }
@@ -262,7 +267,7 @@ async function bootstrap() {
       const btn = document.createElement("button");
       btn.className = "nav-item nav-item--sub";
       btn.dataset.navId = `by:${field}`;
-      btn.innerHTML = `${icon(def.icon, 15)}<span>${def.label}</span>`;
+      btn.innerHTML = `${icon(def.icon, 17)}<span>${def.label}</span>`;
       btn.addEventListener("click", () => renderView(`by:${field}`));
       metadataNavContainer.appendChild(btn);
     }
@@ -284,7 +289,7 @@ async function bootstrap() {
       btn.className = "nav-item nav-item--playlist";
       btn.dataset.navId = `playlist:${pl.id}`;
       btn.innerHTML = `<span class="nav-item__playlist-icon" style="color:${pl.color ?? "var(--color-accent)"}">${
-        pl.iconName ? icon(pl.iconName, 15) : `<span class="nav-item__playlist-dot" style="background:${pl.color ?? "var(--color-accent)"}"></span>`
+        pl.iconName ? icon(pl.iconName, 17) : `<span class="nav-item__playlist-dot" style="background:${pl.color ?? "var(--color-accent)"}"></span>`
       }</span><span>${pl.name}</span>`;
       btn.addEventListener("click", () => renderView({ playlistId: pl.id }));
       playlistNavContainer.appendChild(btn);
@@ -353,6 +358,14 @@ async function bootstrap() {
 
   let cinema: { open: () => void; close: () => void } | null = null;
   window.addEventListener("sonora:open-cinema", async () => {
+    // Punto 3 (reporte del usuario): el mismo atajo que abre el modo cine
+    // ahora también lo cierra si ya está abierto, en vez de ser solo
+    // Escape — mismo criterio "toggle" que otros atajos de la app (ej.
+    // mini-reproductor).
+    if (document.querySelector(".cinema")) {
+      cinema?.close();
+      return;
+    }
     if (!cinema) {
       const { createCinemaMode } = await import("./components/cinema");
       cinema = createCinemaMode();
@@ -384,6 +397,23 @@ async function bootstrap() {
       window.dispatchEvent(new CustomEvent("sonora:button-visibility-changed"));
     } else if (e.key === "sonora:seekBarStyle") {
       window.dispatchEvent(new CustomEvent("sonora:seek-bar-style-changed"));
+    } else if (e.key === "sonora:reactiveVizSettings") {
+      window.dispatchEvent(new CustomEvent("sonora:reactive-viz-changed"));
+    } else if (e.key === "sonora:waveformVizSettings") {
+      // Bug real (reporte del usuario): los sliders de la onda de la
+      // canción no hacían nada — Configuración vive en su PROPIA ventana,
+      // así que el CustomEvent que disparaba saveWaveformVizSettings()
+      // corría ahí adentro nomás, nunca llegaba a esta ventana (la única
+      // que de verdad dibuja la onda). Mismo puente que ya usa
+      // reactiveVizSettings acá arriba.
+      window.dispatchEvent(new CustomEvent("sonora:waveform-viz-changed"));
+    } else if (e.key === "sonora:lineVizSettings") {
+      window.dispatchEvent(new CustomEvent("sonora:line-viz-changed"));
+    } else if (e.key === "sonora:smartShuffleSettings") {
+      // Punto 127: si el aleatorio "sin repetir" ya está armado en esta
+      // ventana, se re-arma al toque con la config nueva que se acaba de
+      // guardar desde Configuración (otra ventana).
+      recomputeShuffleOrderIfActive();
     } else if (e.key === "sonora:miniPlayerConfig") {
       window.dispatchEvent(new CustomEvent("sonora:mini-player-config-changed"));
     } else if (e.key === "sonora:playlists") {

@@ -1,0 +1,31 @@
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <dependency>
+    <dependentAssembly>
+      <assemblyIdentity
+        type="win32"
+        name="Microsoft.Windows.Common-Controls"
+        version="6.0.0.0"
+        processorArchitecture="*"
+        publicKeyToken="6595b64144ccf1df"
+        language="*"
+      />
+    </dependentAssembly>
+  </dependency>
+  <!-- See build.rs for why this file exists: declares Per-Monitor-V2 DPI
+       awareness in the embedded manifest instead of relying only on tao's
+       runtime SetProcessDpiAwarenessContext call, so native fullscreen
+       (native_fullscreen.rs) sizes to the real physical monitor rect.
+       Keep this file plain ASCII, no accented characters or em-dashes -
+       tauri-winres writes the manifest into the generated .rc file as
+       ANSI string literals (one 8-bit char per byte, one quoted line per
+       source line), and non-ASCII UTF-8 bytes get mangled through that
+       path, corrupting the embedded resource (breaks activation with
+       "the application configuration is incorrect" / "invalid XML syntax
+       at line 1", already hit once - see build.rs history). -->
+  <asmv3:application xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
+    <asmv3:windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+    </asmv3:windowsSettings>
+  </asmv3:application>
+</assembly>

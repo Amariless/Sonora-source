@@ -20,7 +20,7 @@ export type SidePanelTab = "lyrics" | "queue";
 // ordenada: los campos activos, en el orden en que se muestran.
 const FIELDS_KEY = "sonora:sidePanelFieldOrder";
 const LEGACY_INFO_KEY = "sonora:sidePanelInfoFields";
-const DEFAULT_ORDER: SidePanelInfoField[] = ["album"];
+export const DEFAULT_SIDE_PANEL_FIELD_ORDER: SidePanelInfoField[] = ["album"];
 
 function isValidField(f: string): f is SidePanelInfoField {
   return (ALL_SIDE_PANEL_FIELDS as string[]).includes(f);
@@ -48,7 +48,7 @@ export function getSidePanelFieldOrder(): SidePanelInfoField[] {
       /* cae al default de abajo */
     }
   }
-  return [...DEFAULT_ORDER];
+  return [...DEFAULT_SIDE_PANEL_FIELD_ORDER];
 }
 
 export function saveSidePanelFieldOrder(order: SidePanelInfoField[]) {

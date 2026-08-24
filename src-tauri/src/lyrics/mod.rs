@@ -14,10 +14,55 @@ pub fn find_local_lrc(audio_path: &Path) -> Option<std::path::PathBuf> {
     }
 }
 
+/// Bug real (reporte del usuario): letras puestas por un editor de
+/// metadata EXTERNO (no Sonora) — que las escribe embebidas en el propio
+/// archivo, tag `ItemKey::Lyrics` (USLT en ID3, campo "LYRICS" en Vorbis,
+/// etc.) — nunca se veían, ni recién editadas ni después de un reescaneo
+/// completo o de reiniciar la app entera. La causa: `metadata.rs` extrae
+/// esa letra embebida al escanear (`TrackMetadata::embedded_lyrics`), pero
+/// ese valor nunca se guardaba en ningún lado ni lo consultaba nada acá —
+/// se descartaba apenas se leía. Este camino de lectura (.lrc primero,
+/// esto como respaldo) es la pieza que faltaba.
+pub fn load_embedded_lyrics(audio_path: &Path) -> Option<lrc::SyncedLyrics> {
+    use lofty::file::{AudioFile, TaggedFileExt};
+    use lofty::probe::Probe;
+
+    let tagged = Probe::open(audio_path).ok()?.read().ok()?;
+    let duration_secs = tagged.properties().duration().as_secs_f64();
+    let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
+    let raw = tag.get_string(&lofty::tag::ItemKey::Lyrics)?;
+    if raw.trim().is_empty() {
+        return None;
+    }
+    Some(parse_lyrics_text(raw, Some(duration_secs)))
+}
+
+/// El texto puede venir con marcas de tiempo LRC de verdad (algunos
+/// editores las escriben así, embebidas igual que en un .lrc) o como texto
+/// plano sin ninguna sincronía (lo más común en un tag USLT) — mismo
+/// criterio que ya usa `to_synced_lyrics` más abajo para LRCLIB: si el
+/// parseo LRC no encuentra ninguna línea de verdad, se trata como texto
+/// plano y se reparten tiempos sintéticos parejos a lo largo de la
+/// duración real de la canción.
+fn parse_lyrics_text(raw: &str, duration_secs: Option<f64>) -> lrc::SyncedLyrics {
+    let parsed = lrc::parse(raw);
+    if !parsed.lines.is_empty() {
+        return parsed;
+    }
+    let split = split_plain_lyrics(raw);
+    lrc::SyncedLyrics {
+        lines: build_synthetic_lines(split, duration_secs),
+        has_word_level_sync: false,
+        is_synthetic_sync: true,
+    }
+}
+
 pub fn load_local_lyrics(audio_path: &Path) -> Option<lrc::SyncedLyrics> {
-    let path = find_local_lrc(audio_path)?;
-    let raw = std::fs::read_to_string(path).ok()?;
-    Some(lrc::parse(&raw))
+    if let Some(path) = find_local_lrc(audio_path) {
+        let raw = std::fs::read_to_string(path).ok()?;
+        return Some(lrc::parse(&raw));
+    }
+    load_embedded_lyrics(audio_path)
 }
 
 #[derive(Deserialize)]
@@ -140,6 +185,7 @@ fn to_synced_lyrics(parsed: LrcLibResult) -> Option<lrc::SyncedLyrics> {
             return Some(lrc::SyncedLyrics {
                 lines: build_synthetic_lines(split_lines, parsed.duration),
                 has_word_level_sync: false,
+                is_synthetic_sync: true,
             });
         }
     }
@@ -199,19 +245,44 @@ fn split_by_capitalization_heuristic(text: &str) -> Vec<String> {
     result
 }
 
-/// Reparte timestamps sintéticos uniformes a lo largo de la duración real
-/// (o una estimación de ~3s por línea si no la tenemos), para que la letra
-/// sin sincronía real igual avance línea por línea en vez de quedar fija.
+/// Reparte timestamps sintéticos a lo largo de la duración real (o una
+/// estimación de ~3s por línea si no la tenemos), para que la letra sin
+/// sincronía real igual avance línea por línea en vez de quedar fija.
+///
+/// Punto (reporte del usuario): "falla especialmente con canciones que no
+/// empiezan directamente con la letra, y aun así empieza a scrollear sola".
+/// La versión anterior repartía las líneas PAREJO de punta a punta (línea 1
+/// en el segundo 0 exacto) — para una canción con cualquier intro
+/// instrumental, eso hace que la letra arranque a moverse ANTES de que
+/// empiece a cantarse de verdad, sin importar cuán largo sea el intro. Esto
+/// es inevitable sin saber de verdad cuándo empiezan las voces (no hay
+/// forma de detectarlo sin analizar el audio) — pero se puede mitigar: la
+/// gran mayoría de canciones con intro tienen entre unos pocos segundos y
+/// ~15-20s antes de la voz, y muy pocas tienen instrumental de cierre más
+/// largo que eso. Reservar un margen chico al principio Y al final (en vez
+/// de ocupar el 0%-100% completo) acerca la primera línea a un punto de
+/// partida más realista para el caso común, sin inventar nada — para una
+/// canción SIN intro, el costo es que la letra arranca uno o dos segundos
+/// tarde en vez de exactamente a tiempo, un error mucho más chico e inocuo
+/// que arrancar minutos antes de que se cante nada. Esto sigue siendo una
+/// aproximación, no una sincronía real — la única forma de que quede
+/// perfecta es con timestamps por línea de verdad (ver el editor de letra
+/// numerado, para eso está).
 fn build_synthetic_lines(texts: Vec<String>, duration_secs: Option<f64>) -> Vec<lrc::LyricLine> {
     let n = texts.len().max(1) as f64;
     let total_ms = duration_secs
         .map(|d| (d * 1000.0) as u32)
         .unwrap_or((n * 3000.0) as u32);
+    // Margen reservado en cada punta: 4% de la duración total, con un tope
+    // de 12s — para una canción de 3-4 minutos da ~7-10s de intro asumido,
+    // razonable sin pasarse para canciones cortas.
+    let margin_ms = ((total_ms as f64 * 0.04) as u32).min(12_000);
+    let usable_ms = total_ms.saturating_sub(margin_ms * 2);
     texts
         .into_iter()
         .enumerate()
         .map(|(i, text)| lrc::LyricLine {
-            start_ms: ((i as f64 / n) * total_ms as f64) as u32,
+            start_ms: margin_ms + ((i as f64 / n) * usable_ms as f64) as u32,
             text,
             words: None,
         })

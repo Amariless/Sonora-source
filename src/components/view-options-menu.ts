@@ -11,7 +11,13 @@ import {
   getViewFilters,
   saveViewFilters,
   hasActiveFilters,
+  getViewSort,
+  saveViewSort,
+  clearViewSortOverride,
+  defaultLibrarySort,
+  defaultPlaylistSort,
   type ViewFilters,
+  type ViewSort,
 } from "../lib/view-options-store";
 import { getAllGenres, isCustomGenre, addCustomGenre, removeCustomGenre } from "../lib/genre-catalog";
 
@@ -23,6 +29,7 @@ export interface ViewOptionsMenuOptions {
   onColumnsChanged: (columns: VisibleColumns) => void;
   onOrderChanged: (order: (keyof VisibleColumns)[]) => void;
   onFiltersChanged: (filters: ViewFilters) => void;
+  onSortChanged: (sort: ViewSort) => void;
 }
 
 let openPanel: HTMLElement | null = null;
@@ -41,7 +48,14 @@ function closeOpenPanel() {
 // toque (nada de "Aplicar"), consistente con el punto 4: los cambios se
 // ven de inmediato.
 export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
-  const { anchorBtn, viewKey, fallbackColumns, fallbackOrder, onColumnsChanged, onOrderChanged, onFiltersChanged } = opts;
+  const { anchorBtn, viewKey, fallbackColumns, fallbackOrder, onColumnsChanged, onOrderChanged, onFiltersChanged, onSortChanged } =
+    opts;
+  // Mismo criterio de naming que track-table.ts usa para elegir entre
+  // defaultLibrarySort/defaultPlaylistSort (viewKey "playlist:<id>" vs.
+  // "library"/"smart:*"/"by:*") — acá no llega el playlistContext real,
+  // pero el prefijo del viewKey alcanza para saber cuál fallback/UI mostrar.
+  const isPlaylistView = viewKey.startsWith("playlist:");
+  const fallbackSort = isPlaylistView ? defaultPlaylistSort() : defaultLibrarySort();
 
   function updateBadge(filters: ViewFilters) {
     anchorBtn.classList.toggle("has-active-filters", hasActiveFilters(filters));
@@ -64,7 +78,18 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     openPanel.style.top = `${rect.bottom + 6}px`;
 
     const onDocClick = (ev: MouseEvent) => {
-      if (openPanel && !openPanel.contains(ev.target as Node) && ev.target !== anchorBtn) closeOpenPanel();
+      // Bug real (reporte del usuario): el botón "⋮" tiene un ícono SVG
+      // adentro — un clic ahí tiene `ev.target` apuntando al SVG/path, no al
+      // <button> en sí. Comparar con `!== anchorBtn` dejaba pasar ESE clic
+      // como "de afuera": este listener (en fase de captura, así que corre
+      // ANTES que el propio click del botón) cerraba el panel, y el handler
+      // del botón, al ver `openPanel` ya en null, lo volvía a abrir en el
+      // mismo click — el panel quedaba "trabado" abierto, sin forma de
+      // cerrarlo tocando el botón de nuevo. `contains()` excluye cualquier
+      // hijo del botón, no solo el elemento exacto.
+      if (openPanel && !openPanel.contains(ev.target as Node) && !anchorBtn.contains(ev.target as Node)) {
+        closeOpenPanel();
+      }
     };
     // Punto 5 (ronda H): el menú de visualizadores (otro dropdown de la
     // app) tenía este mismo problema — no se cerraba al clickear afuera
@@ -127,6 +152,64 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     }
     renderColumnsList();
     panel.appendChild(columnsSection);
+
+    // Punto 2 (reporte del usuario): orden por defecto de esta vista puntual
+    // — solo entra en juego cuando no hay una columna de tabla clickeada
+    // (columnKey null); un clic en un encabezado de columna sigue mandando
+    // por encima de esto, igual que siempre.
+    const sort = getViewSort(viewKey, fallbackSort);
+    const sortSection = document.createElement("div");
+    sortSection.className = "view-options-panel__section";
+    sortSection.innerHTML = `
+      <div class="view-options-panel__title">Orden por defecto</div>
+      <div class="view-options-panel__hint">Se usa cuando no hay una columna elegida como orden (clic en un encabezado).</div>
+    `;
+
+    if (!isPlaylistView) {
+      const fieldRow = document.createElement("div");
+      fieldRow.className = "view-options-panel__filter-row";
+      fieldRow.innerHTML = `
+        <span>Ordenar por</span>
+        <select id="vop-sort-field">
+          <option value="mtime">Fecha de modificación</option>
+          <option value="added">Fecha agregada a la biblioteca</option>
+        </select>
+      `;
+      const fieldSelect = fieldRow.querySelector<HTMLSelectElement>("#vop-sort-field")!;
+      fieldSelect.value = sort.defaultField;
+      fieldSelect.addEventListener("change", () => {
+        sort.defaultField = fieldSelect.value as ViewSort["defaultField"];
+        applySort();
+      });
+      sortSection.appendChild(fieldRow);
+    }
+
+    const dirRow = document.createElement("div");
+    dirRow.className = "view-options-panel__filter-row";
+    dirRow.innerHTML = `
+      <span>Dirección</span>
+      <select id="vop-sort-dir">
+        ${
+          isPlaylistView
+            ? `<option value="asc">Orden de agregado</option><option value="desc">Invertido</option>`
+            : `<option value="desc">Más reciente primero</option><option value="asc">Más antiguo primero</option>`
+        }
+      </select>
+    `;
+    const dirSelect = dirRow.querySelector<HTMLSelectElement>("#vop-sort-dir")!;
+    dirSelect.value = sort.defaultDir;
+    dirSelect.addEventListener("change", () => {
+      sort.defaultDir = dirSelect.value as ViewSort["defaultDir"];
+      applySort();
+    });
+    sortSection.appendChild(dirRow);
+
+    function applySort() {
+      saveViewSort(viewKey, sort);
+      onSortChanged(sort);
+    }
+
+    panel.appendChild(sortSection);
 
     const filtersSection = document.createElement("div");
     filtersSection.className = "view-options-panel__section";
@@ -247,10 +330,13 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     resetBtn.addEventListener("click", () => {
       clearViewColumnsOverride(viewKey);
       clearViewColumnOrderOverride(viewKey);
+      clearViewSortOverride(viewKey);
       const resetCols = getViewColumns(viewKey, fallbackColumns);
       Object.assign(columns, resetCols);
       onColumnsChanged(columns);
       onOrderChanged(getViewColumnOrder(viewKey, fallbackOrder));
+      Object.assign(sort, fallbackSort);
+      onSortChanged(sort);
       filters.minRating = 0;
       filters.genre = null;
       filters.yearFrom = null;

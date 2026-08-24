@@ -6,6 +6,7 @@ import { getMiniPlayerConfig } from "../lib/mini-player-config";
 import { applyMiniPlayerTheme, reapplyMainTheme, getCurrentTheme, getMiniPlayerSkinWmzPath } from "../lib/theme-engine";
 import { api } from "../lib/invoke";
 import { store } from "../lib/store";
+import { getTitlebarConfig, type TitlebarExtraId } from "../lib/titlebar-config";
 
 const NORMAL_SIZE = { width: 1280, height: 800 };
 
@@ -49,22 +50,38 @@ function compactSizeForConfig(): { width: number; height: number } {
   return { width: COMPACT_WIDTH, height: Math.max(height, MIN_HEIGHT) };
 }
 
+// Punto 103: HTML de cada botón opcional de la barra de título — separado
+// del template principal para poder armar solo los que estén activos en
+// getTitlebarConfig().visible.
+const TITLEBAR_EXTRA_HTML: Record<TitlebarExtraId, string> = {
+  pin: `<button class="titlebar__btn titlebar__btn--pin" id="tb-pin" title="Mantener siempre visible">${icon("pin", 14)}</button>`,
+  settings: `<button class="titlebar__btn" id="tb-settings" title="Configuración">${icon("settings", 14)}</button>`,
+  cinema: `<button class="titlebar__btn" id="tb-cinema-shortcut" title="Modo cine">${icon("maximize", 14)}</button>`,
+};
+
 export function createTitleBar(): HTMLElement {
   const appWindow = getCurrentWindow();
+  const { visible: titlebarExtras } = getTitlebarConfig();
+  const extrasHtml = titlebarExtras.map((id) => TITLEBAR_EXTRA_HTML[id]).join("");
   const el = document.createElement("div");
   el.className = "titlebar";
   el.innerHTML = `
     <div class="titlebar__brand" data-tauri-drag-region>Sonora<span>.</span></div>
     <div class="titlebar__spacer" data-tauri-drag-region></div>
     <div class="titlebar__controls">
-      <button class="titlebar__btn titlebar__btn--pin" id="tb-pin" title="Mantener siempre visible">
-        ${icon("pin", 14)}
-      </button>
+      ${extrasHtml}
       <button class="titlebar__btn" id="tb-minimize" title="Minimizar">${icon("minus", 14)}</button>
       <button class="titlebar__btn" id="tb-maximize" title="Maximizar">${icon("square", 13)}</button>
       <button class="titlebar__btn titlebar__btn--close" id="tb-close" title="Cerrar">${icon("x", 14)}</button>
     </div>
   `;
+
+  el.querySelector("#tb-settings")?.addEventListener("click", () => {
+    void api.openSettingsWindow();
+  });
+  el.querySelector("#tb-cinema-shortcut")?.addEventListener("click", () => {
+    window.dispatchEvent(new CustomEvent("sonora:open-cinema"));
+  });
 
   const maximizeBtn = el.querySelector<HTMLButtonElement>("#tb-maximize")!;
 
@@ -76,11 +93,11 @@ export function createTitleBar(): HTMLElement {
   updateMaximizeIcon();
   appWindow.onResized(() => updateMaximizeIcon());
 
-  const pinBtn = el.querySelector<HTMLButtonElement>("#tb-pin")!;
+  const pinBtn = el.querySelector<HTMLButtonElement>("#tb-pin");
   let pinned = false;
   let inCompactMode = false;
 
-  pinBtn.addEventListener("click", async () => {
+  pinBtn?.addEventListener("click", async () => {
     pinned = !pinned;
     pinBtn.classList.toggle("is-active", pinned);
     try {

@@ -17,7 +17,7 @@ export interface MiniPlayerConfig {
 
 const KEY = "sonora:miniPlayerConfig";
 
-const DEFAULT_CONFIG: MiniPlayerConfig = {
+export const DEFAULT_MINI_PLAYER_CONFIG: MiniPlayerConfig = {
   showCover: true,
   showTitle: true,
   showArtist: true,
@@ -27,9 +27,9 @@ const DEFAULT_CONFIG: MiniPlayerConfig = {
 
 export function getMiniPlayerConfig(): MiniPlayerConfig {
   try {
-    return { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    return { ...DEFAULT_MINI_PLAYER_CONFIG, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
   } catch {
-    return { ...DEFAULT_CONFIG };
+    return { ...DEFAULT_MINI_PLAYER_CONFIG };
   }
 }
 

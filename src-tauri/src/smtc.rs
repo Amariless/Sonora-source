@@ -60,24 +60,41 @@ mod win {
         smtc.SetIsPauseEnabled(true)?;
         smtc.SetIsNextEnabled(true)?;
         smtc.SetIsPreviousEnabled(true)?;
+        // Punto 133: sin esto, Windows no le avisa a Sonora si un auricular
+        // Bluetooth manda estos tres botones (algunos earbuds los usan para
+        // "mantener presionado" o gestos de 3+ toques) — quedarían mudos.
+        smtc.SetIsStopEnabled(true)?;
+        smtc.SetIsFastForwardEnabled(true)?;
+        smtc.SetIsRewindEnabled(true)?;
 
-        // Botones de play/pausa/siguiente/anterior: reusamos EXACTAMENTE el
-        // mismo evento "media-key" que ya emiten las teclas multimedia
-        // globales (ver lib.rs) — el frontend ya lo escucha en
-        // player-bar.ts, no hace falta nada nuevo de ese lado.
+        // Punto 133: botones de SMTC — esto es también el canal por el que
+        // llegan los gestos de audífonos Bluetooth (Windows traduce cada
+        // gesto AVRCP a uno de estos botones ANTES de que llegue acá, ya
+        // separados). Antes esto emitía directo al mismo "media-key" fijo
+        // que usan las teclas multimedia del teclado (play-pause/next/prev,
+        // sin más), lo cual funcionaba pero no dejaba elegir qué hace cada
+        // botón. Ahora emite a un evento aparte ("smtc-button", con el id
+        // "en bruto" del botón) para que el frontend decida la acción según
+        // lo que el usuario configuró en Configuración → Atajos — sin tocar
+        // el canal "media-key" original, que las teclas multimedia globales
+        // y los botones de la vista previa de la barra de tareas siguen
+        // usando tal cual (ver lib.rs y taskbar_media.rs).
         let app_for_buttons = app_handle.clone();
         smtc.ButtonPressed(&TypedEventHandler::new(
             move |_sender, args: windows::core::Ref<'_, SystemMediaTransportControlsButtonPressedEventArgs>| {
                 let Some(args) = args.as_ref() else { return Ok(()) };
-                let action = match args.Button() {
-                    Ok(SystemMediaTransportControlsButton::Play) => Some("play-pause"),
-                    Ok(SystemMediaTransportControlsButton::Pause) => Some("play-pause"),
+                let button = match args.Button() {
+                    Ok(SystemMediaTransportControlsButton::Play) => Some("playPause"),
+                    Ok(SystemMediaTransportControlsButton::Pause) => Some("playPause"),
                     Ok(SystemMediaTransportControlsButton::Next) => Some("next"),
                     Ok(SystemMediaTransportControlsButton::Previous) => Some("prev"),
+                    Ok(SystemMediaTransportControlsButton::Stop) => Some("stop"),
+                    Ok(SystemMediaTransportControlsButton::FastForward) => Some("fastForward"),
+                    Ok(SystemMediaTransportControlsButton::Rewind) => Some("rewind"),
                     _ => None,
                 };
-                if let Some(action) = action {
-                    let _ = app_for_buttons.emit("media-key", action);
+                if let Some(button) = button {
+                    let _ = app_for_buttons.emit("smtc-button", button);
                 }
                 Ok(())
             },

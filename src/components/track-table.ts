@@ -1,8 +1,17 @@
 import { api, type TrackRow } from "../lib/invoke";
 import { store, playFromQueue } from "../lib/store";
 import { icon } from "../lib/icons";
+import { getRating, setRating } from "../lib/ratings";
 import { showTrackContextMenu } from "./track-context-menu";
-import { getLibrarySortField, getLibrarySortDir, getBackendDefaultSort, getPlaylistSortDir } from "../lib/library-sort-config";
+import {
+  getViewSort,
+  saveViewSort,
+  defaultLibrarySort,
+  defaultPlaylistSort,
+  viewSortToBackendString,
+  type SortKey,
+  type ViewSort,
+} from "../lib/view-options-store";
 
 export interface VisibleColumns {
   title: boolean;
@@ -14,8 +23,6 @@ export interface VisibleColumns {
   quality: boolean;
   rating: boolean;
 }
-
-type SortKey = "title" | "artist" | "album" | "year" | "genre" | "duration_secs";
 
 export const COLUMN_LABELS: [keyof VisibleColumns, string][] = [
   ["title", "Título"],
@@ -107,7 +114,19 @@ const DEFAULT_COLUMN_WEIGHTS: Record<keyof VisibleColumns, number> = {
   genre: 1.3,
   duration: 1,
   quality: 1.6,
-  rating: 1.2,
+  // Bug real (reporte del usuario, con captura, dos rondas): probé con un
+  // peso relativo normal (como el resto de las columnas) y también con uno
+  // chico — ninguno de los dos anda bien, porque el sistema de "pesos" solo
+  // puede repartir espacio SOBRANTE entre columnas de texto que sí lo
+  // aprovechan (más ancho = más lugar para texto largo). El contenido de
+  // acá SIEMPRE mide lo mismo (5 estrellas fijas): con pocas columnas
+  // visibles un peso normal deja un hueco enorme al lado; con un peso
+  // chico, en una ventana con MUCHAS columnas visibles el reparto le toca
+  // tan poco que las estrellas quedan recortadas. Este valor quedó sin
+  // usar — el ancho real ahora es FIJO en píxeles (ver
+  // getRatingColumnWidthPx más abajo), no relativo a las demás columnas.
+  // Se deja en el record solo porque el tipo lo pide.
+  rating: 1,
 };
 const COLUMN_WEIGHTS_KEY = "sonora:columnWeights";
 
@@ -120,6 +139,26 @@ function getColumnWeights(): Record<keyof VisibleColumns, number> {
 }
 function saveColumnWeights(weights: Record<keyof VisibleColumns, number>) {
   localStorage.setItem(COLUMN_WEIGHTS_KEY, JSON.stringify(weights));
+}
+
+// Ancho FIJO en píxeles de la columna de rating (no un peso relativo — ver
+// el comentario grande arriba de por qué). 5 estrellas de 13px + 4 huecos
+// de 1px + el padding de celda (12px a cada lado) necesitan ~93px; el
+// mínimo/default de acá le dan un poco de aire sin importar cuántas otras
+// columnas estén visibles ni cuán ancha sea la ventana.
+const RATING_COLUMN_WIDTH_KEY = "sonora:ratingColumnWidthPx";
+const RATING_COLUMN_MIN_PX = 94;
+const RATING_COLUMN_DEFAULT_PX = 104;
+const RATING_COLUMN_MAX_PX = 220;
+
+function getRatingColumnWidthPx(): number {
+  const saved = Number(localStorage.getItem(RATING_COLUMN_WIDTH_KEY));
+  return Number.isFinite(saved) && saved > 0
+    ? Math.min(RATING_COLUMN_MAX_PX, Math.max(RATING_COLUMN_MIN_PX, saved))
+    : RATING_COLUMN_DEFAULT_PX;
+}
+function saveRatingColumnWidthPx(px: number) {
+  localStorage.setItem(RATING_COLUMN_WIDTH_KEY, String(Math.round(px)));
 }
 
 function formatDuration(secs: number): string {
@@ -136,35 +175,6 @@ function formatQuality(t: TrackRow): string {
   return parts.join(" · ");
 }
 
-// Punto M-6: antes esto se guardaba por `t.id` — el id autoincremental de
-// la base de datos, que cambia si la canción se borra y se vuelve a
-// escanear (ej. "eliminar archivo" + rescan). Eso perdía el rating sin
-// aviso. Ahora se guarda por ruta de archivo, que es estable. `getRating`
-// migra sola la primera vez que lee una calificación vieja.
-function ratingKey(t: TrackRow): string {
-  return `sonora:rating:path:${t.path}`;
-}
-export function getRating(t: TrackRow): number {
-  const byPath = localStorage.getItem(ratingKey(t));
-  if (byPath !== null) return Number(byPath);
-  const legacyKey = `sonora:rating:${t.id}`;
-  const legacy = localStorage.getItem(legacyKey);
-  if (legacy !== null) {
-    localStorage.setItem(ratingKey(t), legacy);
-    localStorage.removeItem(legacyKey);
-    return Number(legacy);
-  }
-  // Punto 5 (ronda H, continuación): sin ningún rating puesto a mano
-  // TODAVÍA dentro de Sonora, cae al que ya traía el archivo (otro
-  // reproductor, ver embedded_rating en el escaneo) en vez de mostrar
-  // vacío. En cuanto el usuario califica algo desde acá, esa calificación
-  // manual pasa a mandar (arriba) y esta rama deja de consultarse para esa
-  // canción.
-  return t.embedded_rating ?? 0;
-}
-export function setRating(t: TrackRow, stars: number) {
-  localStorage.setItem(ratingKey(t), String(stars));
-}
 
 // Solo una tabla de canciones está visible a la vez (la de la página
 // actual). Sin esto, cada navegación a Biblioteca/playlist/"ver por"
@@ -177,7 +187,13 @@ let activeTableCleanup: (() => void) | null = null;
 export function createTrackTable(
   container: HTMLElement,
   columns: VisibleColumns,
-  fetchTracks: (search: string) => Promise<TrackRow[]> = (search) => api.listTracks(search, 200, 0, getBackendDefaultSort()),
+  // Punto 2 (reporte del usuario): identifica esta vista puntual para el
+  // orden (ver más abajo) — mismo `viewKey` que ya usan columnas/filtros
+  // (setupViewOptionsMenu). Va ANTES de `fetchTracks` porque su valor por
+  // defecto lo necesita.
+  viewKey: string,
+  fetchTracks: (search: string) => Promise<TrackRow[]> = (search) =>
+    api.listTracks(search, 200, 0, viewSortToBackendString(getViewSort(viewKey, defaultLibrarySort()))),
   playlistContext?: { path: string; siblingPath?: string; playlistId?: string },
   // Punto 2 (ronda H, continuación): antes el orden de columnas era un
   // único ajuste global (`getColumnOrder()`, leído directo acá) — ahora
@@ -196,11 +212,75 @@ export function createTrackTable(
 
   let order: (keyof VisibleColumns)[] = initialOrder ?? getColumnOrder();
   let lastTracks: TrackRow[] = [];
-  // sortKey === null significa "sin filtro" -> orden por defecto
-  // (cronológico, canción modificada más recientemente arriba).
-  const storedSortKey = localStorage.getItem("sonora:sortKey");
-  let sortKey: SortKey | null = storedSortKey && storedSortKey !== "null" ? (storedSortKey as SortKey) : null;
-  let sortDir: "asc" | "desc" = (localStorage.getItem("sonora:sortDir") as "asc" | "desc") ?? "asc";
+  // Punto 2 (reporte del usuario): el orden (clic en columna + el "sin
+  // filtro" cronológico/de agregado) pasa a guardarse por vista, no en un
+  // único par de claves global compartido por toda la app — así cada
+  // playlist puede quedar ordenada distinto sin afectar a las demás.
+  const fallbackSort = playlistContext ? defaultPlaylistSort() : defaultLibrarySort();
+  const initialSort = getViewSort(viewKey, fallbackSort);
+  let sortKey: SortKey | null = initialSort.columnKey;
+  let sortDir: "asc" | "desc" = initialSort.columnDir;
+
+  function currentViewSort(): ViewSort {
+    const s = getViewSort(viewKey, fallbackSort);
+    s.columnKey = sortKey;
+    s.columnDir = sortDir;
+    return s;
+  }
+
+  // Bug real (reporte del usuario: "no puedo mover las columnas con el |,
+  // solo la de rating"): las columnas que NO son rating usaban un ancho
+  // `calc((100% - Xpx) * peso)` puesto directo en `th.style.width`. En
+  // table-layout:fixed, el algoritmo que reparte el ancho de columnas
+  // (distinto del cálculo normal de `width` de un elemento cualquiera) NO
+  // entiende `calc()` acá — lo trata como si no tuviera ancho especificado
+  // y reparte TODAS las columnas en ese caso por igual, sin importar el
+  // peso. Confirmado a mano: seis columnas con pesos 0.8/0.05/etc todas
+  // terminaban con el mismo ancho renderizado. Como "rating" sí usa un
+  // valor `px` plano (sin calc), es la única que quedaba respondiendo al
+  // arrastre. Arreglo: calcular el ancho en PÍXELES acá mismo en JS (nunca
+  // calc()) y volver a calcularlo con un ResizeObserver cuando cambia el
+  // ancho disponible, en vez de depender de que el navegador resuelva un
+  // porcentaje/calc por su cuenta.
+  function computeColumnWidthsPx(headers: [keyof VisibleColumns, string][]): Partial<Record<keyof VisibleColumns, number>> {
+    const weights = getColumnWeights();
+    const hasRating = headers.some(([key]) => key === "rating");
+    const ratingWidthPx = getRatingColumnWidthPx();
+    const totalWeight = headers.reduce((sum, [key]) => sum + weights[key], 0);
+    const nonRatingWeightTotal = headers.filter(([key]) => key !== "rating").reduce((sum, [key]) => sum + weights[key], 0);
+    const tableWidthPx = wrapper.getBoundingClientRect().width;
+    const remainingPx = hasRating ? Math.max(0, tableWidthPx - ratingWidthPx) : tableWidthPx;
+    const result: Partial<Record<keyof VisibleColumns, number>> = {};
+    for (const [key] of headers) {
+      if (key === "rating") {
+        result[key] = ratingWidthPx;
+      } else if (hasRating) {
+        result[key] = remainingPx * (weights[key] / nonRatingWeightTotal);
+      } else {
+        result[key] = tableWidthPx * (weights[key] / totalWeight);
+      }
+    }
+    return result;
+  }
+
+  // Vuelve a repartir el ancho de las columnas visibles ante un cambio de
+  // tamaño del contenedor (ventana, panel lateral, etc.) — reemplaza la
+  // elasticidad que antes daban los porcentajes/calc() de CSS "gratis".
+  function reflowColumnWidths() {
+    const theadEl = table.querySelector("thead");
+    if (!theadEl) return;
+    const ths = [...theadEl.querySelectorAll<HTMLElement>("th")];
+    if (!ths.length) return;
+    const headers = ths.map((th) => [th.dataset.columnKey as keyof VisibleColumns, ""] as [keyof VisibleColumns, string]);
+    const widths = computeColumnWidthsPx(headers);
+    ths.forEach((th) => {
+      const key = th.dataset.columnKey as keyof VisibleColumns;
+      const px = widths[key];
+      if (px != null) th.style.width = `${px}px`;
+    });
+  }
+
+  let resizeObserver: ResizeObserver | null = null;
 
   function renderHeader() {
     const labels: Record<keyof VisibleColumns, string> = {
@@ -217,14 +297,17 @@ export function createTrackTable(
       .map((key) => [key, labels[key]] as [keyof VisibleColumns, string])
       .filter(([key]) => columns[key]);
     const weights = getColumnWeights();
-    const totalWeight = headers.reduce((sum, [key]) => sum + weights[key], 0);
+    const widthsPx = computeColumnWidthsPx(headers);
+    function widthStyleFor(key: keyof VisibleColumns): string {
+      return `${widthsPx[key] ?? 0}px`;
+    }
 
     const thead = document.createElement("thead");
     const tr = document.createElement("tr");
     headers.forEach(([key, label], i) => {
       const th = document.createElement("th");
       th.dataset.columnKey = key;
-      th.style.width = `${(weights[key] / totalWeight) * 100}%`;
+      th.style.width = widthStyleFor(key);
       const sortableKey = COLUMN_TO_SORT_KEY[key];
       if (sortableKey) {
         th.classList.add("is-sortable");
@@ -242,8 +325,7 @@ export function createTrackTable(
           } else {
             sortKey = null;
           }
-          localStorage.setItem("sonora:sortKey", sortKey ?? "null");
-          localStorage.setItem("sonora:sortDir", sortDir);
+          saveViewSort(viewKey, currentViewSort());
           thead.replaceWith(renderHeader());
           renderRows(lastSearch);
         });
@@ -273,20 +355,42 @@ export function createTrackTable(
           const nextTh = tr.children[i + 1] as HTMLElement;
           const startWidthB = nextTh.getBoundingClientRect().width;
           const pairWeight = weights[key] + weights[nextKey];
+          // "rating" no tiene peso relativo (ancho fijo en px) — si es una
+          // de las dos columnas del par, arrastrar cambia ese ancho fijo
+          // directamente en vez de repartir pesos.
+          const draggingRating = key === "rating" || nextKey === "rating";
+          // Ancho de tabla + suma de pesos "no rating" al empezar el
+          // arrastre — se usan para el lado no-rating del par (siempre en
+          // PX literales, ver comentario grande junto a computeColumnWidthsPx
+          // más arriba: calc() no anda para esto).
+          const dragTableWidthPx = wrapper.getBoundingClientRect().width;
+          const dragNonRatingWeightTotal = headers.filter(([k]) => k !== "rating").reduce((sum, [k]) => sum + weights[k], 0);
           handle.setPointerCapture(e.pointerId);
           handle.classList.add("is-dragging");
 
           const onMove = (ev: PointerEvent) => {
             const delta = ev.clientX - startX;
             const minPx = 40;
-            const widthA = Math.max(minPx, Math.min(startWidthA + startWidthB - minPx, startWidthA + delta));
-            const widthB = startWidthA + startWidthB - widthA;
-            const newWeightA = pairWeight * (widthA / (widthA + widthB));
-            const newWeightB = pairWeight - newWeightA;
-            weights[key] = newWeightA;
-            weights[nextKey] = newWeightB;
-            th.style.width = `${(newWeightA / totalWeight) * 100}%`;
-            nextTh.style.width = `${(newWeightB / totalWeight) * 100}%`;
+            if (key === "rating") {
+              const px = Math.max(RATING_COLUMN_MIN_PX, Math.min(RATING_COLUMN_MAX_PX, startWidthA + delta));
+              th.style.width = `${px}px`;
+              const remaining = Math.max(0, dragTableWidthPx - px);
+              nextTh.style.width = `${remaining * (weights[nextKey] / dragNonRatingWeightTotal)}px`;
+            } else if (nextKey === "rating") {
+              const px = Math.max(RATING_COLUMN_MIN_PX, Math.min(RATING_COLUMN_MAX_PX, startWidthB - delta));
+              nextTh.style.width = `${px}px`;
+              const remaining = Math.max(0, dragTableWidthPx - px);
+              th.style.width = `${remaining * (weights[key] / dragNonRatingWeightTotal)}px`;
+            } else {
+              const widthA = Math.max(minPx, Math.min(startWidthA + startWidthB - minPx, startWidthA + delta));
+              const widthB = startWidthA + startWidthB - widthA;
+              const newWeightA = pairWeight * (widthA / (widthA + widthB));
+              const newWeightB = pairWeight - newWeightA;
+              weights[key] = newWeightA;
+              weights[nextKey] = newWeightB;
+              th.style.width = `${widthA}px`;
+              nextTh.style.width = `${widthB}px`;
+            }
           };
           const onUp = () => {
             handle.classList.remove("is-dragging");
@@ -294,6 +398,15 @@ export function createTrackTable(
             handle.removeEventListener("pointerup", onUp);
             handle.removeEventListener("pointercancel", onUp);
             saveColumnWeights(weights);
+            if (draggingRating) {
+              const finalPx = parseFloat((key === "rating" ? th : nextTh).style.width);
+              saveRatingColumnWidthPx(finalPx);
+              // Las demás columnas quedaron con el `calc()` de ANTES del
+              // arrastre embebido en su propio string — se re-arma el
+              // header entero para que todas vuelvan a sumar 100% de
+              // verdad contra el ancho fijo nuevo.
+              thead.replaceWith(renderHeader());
+            }
           };
           handle.addEventListener("pointermove", onMove);
           handle.addEventListener("pointerup", onUp);
@@ -310,19 +423,20 @@ export function createTrackTable(
 
   function sortTracks(tracks: TrackRow[]): TrackRow[] {
     if (sortKey === null) {
+      const viewSort = getViewSort(viewKey, fallbackSort);
       if (playlistContext) {
-        // Punto 13/7: en una playlist, "sin filtro" es el orden de adición
-        // a ESA playlist — tal cual el orden en que ya vienen (ver
+        // Punto 13/7/2: en una playlist, "sin filtro" es el orden de
+        // adición a ESA playlist — tal cual el orden en que ya vienen (ver
         // renderPlaylistView en library.ts). Solo la dirección es
-        // configurable (punto 7): "desc" la muestra al revés.
-        return getPlaylistSortDir() === "desc" ? [...tracks].reverse() : tracks;
+        // configurable, y por vista (punto 2): "desc" la muestra al revés.
+        return viewSort.defaultDir === "desc" ? [...tracks].reverse() : tracks;
       }
-      // Punto 7: por defecto es cronológico (canción modificada más
+      // Punto 7/2: por defecto es cronológico (canción modificada más
       // recientemente arriba), pero el campo (modificación de archivo vs.
       // fecha de adición a la biblioteca) y la dirección son configurables
-      // desde Configuración → Biblioteca.
-      const field = getLibrarySortField() === "added" ? "date_added_at" : "file_mtime";
-      const dir = getLibrarySortDir();
+      // por vista, desde el menú "⋮" junto al buscador.
+      const field = viewSort.defaultField === "added" ? "date_added_at" : "file_mtime";
+      const dir = viewSort.defaultDir;
       const sorted = [...tracks].sort((a, b) => a[field] - b[field]);
       return dir === "asc" ? sorted : sorted.reverse();
     }
@@ -422,19 +536,47 @@ export function createTrackTable(
         duration: () => cell(formatDuration(t.duration_secs), "track-row__secondary mono"),
         quality: () => cell(formatQuality(t), "track-row__secondary mono"),
         rating: () => {
+          // Bug real (reporte del usuario, con captura: "la línea se corta
+          // al llegar a rating" — confirmado que las estrellas en sí NO se
+          // ven cortadas, es puntualmente el borde inferior de la fila el
+          // que desaparece bajo esta columna): el <td> tenía `display:
+          // flex` puesto DIRECTAMENTE — cambiarle el display a una celda
+          // de tabla es un patrón con soporte inconsistente entre
+          // navegadores para el algoritmo de tablas (altura de fila,
+          // bordes), a diferencia de las demás celdas de la fila que
+          // quedan como `table-cell` normal vía la hoja de estilos. El
+          // <td> ahora es una celda de tabla común y silvestre (sin
+          // display propio) — el `flex` para acomodar las 5 estrellas se
+          // mueve a un <div> ADENTRO, que no tiene ningún rol especial
+          // para el layout de la tabla.
           const td = document.createElement("td");
           td.className = "track-row__rating";
+          const starsWrap = document.createElement("div");
+          starsWrap.className = "track-row__rating-stars";
+          td.appendChild(starsWrap);
           const rating = getRating(t);
           for (let i = 1; i <= 5; i++) {
             const starEl = document.createElement("span");
             starEl.className = "star-btn" + (i <= rating ? " is-filled" : "");
-            starEl.innerHTML = icon("star", 10);
+            // Bug real (reporte del usuario): este "10" nunca se había
+            // aplicado de verdad — el bug de icon() (ver icons.ts) hacía
+            // que TODOS los íconos de la app quedaran en su tamaño nativo
+            // de archivo (24px) sin importar el número pedido acá. El
+            // ancho de la columna "rating" (DEFAULT_COLUMN_WEIGHTS.rating
+            // más abajo) se terminó calibrando a ojo contra esas estrellas
+            // de 24px reales. Ahora que icon() sí respeta el tamaño
+            // pedido, un "10" de golpe se ve DIMINUTO adentro de una
+            // columna pensada para algo mucho más grande. 13px iguala el
+            // font-size de la fila (.track-row td, 13px) — con eso el
+            // ancho de columna existente vuelve a quedar proporcionado sin
+            // tener que tocarlo también.
+            starEl.innerHTML = icon("star", 13);
             starEl.addEventListener("click", (e) => {
               e.stopPropagation();
               setRating(t, i === rating ? 0 : i); // clic en la misma estrella = quitar rating
               renderRows(lastSearch);
             });
-            td.appendChild(starEl);
+            starsWrap.appendChild(starEl);
           }
           return td;
         },
@@ -482,9 +624,16 @@ export function createTrackTable(
   activeTableCleanup?.(); // saca los del árbol anterior antes de agregar los nuevos
   document.addEventListener("click", onDocumentClick);
   const unsubscribeStore = store.subscribe(refreshPlayingHighlight);
+  // Los anchos de columna ahora se calculan en px (ver computeColumnWidthsPx
+  // más arriba) en vez de %/calc() de CSS — hay que volver a calcularlos a
+  // mano cuando cambia el ancho disponible (ventana, panel lateral, etc.),
+  // algo que antes el navegador daba gratis con porcentajes.
+  resizeObserver = new ResizeObserver(() => reflowColumnWidths());
+  resizeObserver.observe(wrapper);
   activeTableCleanup = () => {
     document.removeEventListener("click", onDocumentClick);
     unsubscribeStore();
+    resizeObserver?.disconnect();
   };
 
   table.appendChild(renderHeader());

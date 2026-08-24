@@ -12,6 +12,7 @@ import {
   saveSidePanelWidth,
 } from "../lib/side-panel-config";
 import { openCoverLightbox } from "./cover-lightbox";
+import { driveMelodyDots } from "../lib/melody-dots-viz";
 
 export function createSidePanel(): HTMLElement {
   const el = document.createElement("aside");
@@ -205,7 +206,7 @@ export function createSidePanel(): HTMLElement {
 
   function renderLyricsTab() {
     if (isLoadingLyrics) {
-      body.innerHTML = `<div class="side-panel__empty">Buscando letra…</div>`;
+      body.innerHTML = `<div class="side-panel__empty"><div class="loading-spinner"></div></div>`;
       return;
     }
     if (!currentLyrics || currentLyrics.lines.length === 0) {
@@ -216,29 +217,31 @@ export function createSidePanel(): HTMLElement {
       lyricsMode === "synced"
         ? buildLyricsDisplayLines(currentLyrics.lines, store.get().currentTrack?.duration_secs)
         : currentLyrics.lines.map((line): LyricsDisplayLine => ({ kind: "line", line, startMs: line.start_ms }));
+    // Punto (pedido del usuario): "permíteme elegir esa línea con el clic
+    // para ir allá" — un tramo de instrumental ahora es clickeable igual
+    // que una línea de letra real (misma clase --clickable, mismo salto).
+    const clickableCls = lyricsMode === "synced" ? " side-panel__lyric-line--clickable" : "";
     body.innerHTML =
       `<div class="side-panel__lyrics">` +
       lyricsDisplayLines
         .map((dl) =>
           dl.kind === "gap"
-            ? `<div class="side-panel__lyric-line side-panel__lyric-line--gap"><span class="side-panel__gap-wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span></div>`
-            : `<div class="side-panel__lyric-line${lyricsMode === "synced" ? " side-panel__lyric-line--clickable" : ""}">${dl.line.text}</div>`
+            ? `<div class="side-panel__lyric-line side-panel__lyric-line--gap${clickableCls}"><span class="side-panel__gap-wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span></div>`
+            : `<div class="side-panel__lyric-line${clickableCls}">${dl.line.text}</div>`
         )
         .join("") +
       `</div>`;
     lastActiveLyricIdx = -1;
 
-    // Punto 3: clic en una línea (sincronizada) salta ahí en la canción —
-    // no tiene sentido en modo "percent" (sin timestamps reales por línea).
-    // `lineEls` no incluye los marcadores de instrumental (no tienen la
-    // clase --clickable), así que se cuenta aparte para no desalinearse
-    // con las posiciones de `lyricsDisplayLines` (que sí los incluye).
+    // Punto 3: clic en una línea (sincronizada, letra o tramo de
+    // instrumental) salta ahí en la canción — no tiene sentido en modo
+    // "percent" (sin timestamps reales por línea). Como AMBOS tipos de fila
+    // llevan la clase --clickable ahora, `lineEls` queda alineado 1 a 1 con
+    // `lyricsDisplayLines` sin tener que filtrar por tipo.
     if (lyricsMode === "synced") {
       const lineEls = body.querySelectorAll<HTMLDivElement>(".side-panel__lyric-line--clickable");
-      let lineElIdx = 0;
-      lyricsDisplayLines.forEach((dl) => {
-        if (dl.kind !== "line") return;
-        const lineEl = lineEls[lineElIdx++];
+      lyricsDisplayLines.forEach((dl, i) => {
+        const lineEl = lineEls[i];
         lineEl?.addEventListener("click", async () => {
           const secs = dl.startMs / 1000;
           setKnownPosition(secs);
@@ -336,6 +339,18 @@ export function createSidePanel(): HTMLElement {
 
   renderInfo();
   void loadLyrics();
+
+  // Punto (pedido del usuario): los puntos de instrumental funcionan como
+  // un mini visualizador real — ver driveMelodyDots. El panel lateral vive
+  // toda la sesión de la app (no tiene su propio open/close), así que
+  // arranca acá una sola vez y no hace falta pararlo nunca.
+  driveMelodyDots(() => {
+    const isPlaying = body.classList.contains("is-playing");
+    return Array.from(body.querySelectorAll<HTMLElement>(".side-panel__lyric-line--gap")).map((line) => ({
+      dots: line.querySelectorAll<HTMLElement>(".side-panel__gap-wave span"),
+      active: isPlaying && line.classList.contains("is-active"),
+    }));
+  });
 
   return el;
 }

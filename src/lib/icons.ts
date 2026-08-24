@@ -26,8 +26,10 @@ import panelRight from "lucide-static/icons/panel-right.svg?raw";
 import panelLeft from "lucide-static/icons/panel-left.svg?raw";
 import music from "lucide-static/icons/music.svg?raw";
 import star from "lucide-static/icons/star.svg?raw";
+import starOff from "lucide-static/icons/star-off.svg?raw";
 import heart from "lucide-static/icons/heart.svg?raw";
 import search from "lucide-static/icons/search.svg?raw";
+import externalLink from "lucide-static/icons/external-link.svg?raw";
 import settings from "lucide-static/icons/settings.svg?raw";
 import pin from "lucide-static/icons/pin.svg?raw";
 import minus from "lucide-static/icons/minus.svg?raw";
@@ -72,6 +74,9 @@ import rotateCcw from "lucide-static/icons/rotate-ccw.svg?raw";
 import lock from "lucide-static/icons/lock.svg?raw";
 import listVideo from "lucide-static/icons/list-video.svg?raw";
 import scissors from "lucide-static/icons/scissors.svg?raw";
+import barChart2 from "lucide-static/icons/bar-chart-2.svg?raw";
+import audioWaveform from "lucide-static/icons/audio-waveform.svg?raw";
+import contrast from "lucide-static/icons/contrast.svg?raw";
 
 // Punto 4: set "situacional" para playlists (entrenar, relajarse, estudiar,
 // fiesta, viajar, etc.) — antes solo había un puñado de íconos genéricos.
@@ -102,6 +107,7 @@ import film from "lucide-static/icons/film.svg?raw";
 import flame from "lucide-static/icons/flame.svg?raw";
 import moreVertical from "lucide-static/icons/more-vertical.svg?raw";
 import sunrise from "lucide-static/icons/sunrise.svg?raw";
+import info from "lucide-static/icons/info.svg?raw";
 
 export const ICONS = {
   play,
@@ -122,8 +128,10 @@ export const ICONS = {
   panelLeft,
   music,
   star,
+  starOff,
   heart,
   search,
+  externalLink,
   settings,
   pin,
   minus,
@@ -195,15 +203,32 @@ export const ICONS = {
   flame,
   sunrise,
   moreVertical,
+  info,
+  barChart2,
+  audioWaveform,
+  contrast,
 } as const;
 
 export type IconName = keyof typeof ICONS;
 
 /// Devuelve el markup del ícono ya ajustado a `sizePx` (width/height del
 /// propio <svg>, no depende de CSS externo para el tamaño base).
+///
+/// Bug real (reporte del usuario: ícono de "Letra" en modo cine se veía
+/// corrido): los .svg de lucide-static vienen con un salto de línea justo
+/// después de `<svg` (no un espacio) antes del siguiente atributo — el
+/// `.replace("<svg ", ...)` de acá nunca encontraba ese literal exacto, así
+/// que NUNCA insertaba el width/height nuevos. Todos los íconos de la app
+/// quedaban en su tamaño nativo del archivo (24x24), sin importar qué
+/// `sizePx` se pidiera — mitigado la mayoría de las veces porque 24x24 dentro
+/// de un contenedor centrado igual queda razonable, pero rompía cualquier
+/// composición que dependiera de tamaños relativos distintos entre íconos
+/// vecinos. La regex de acá matchea `<svg` seguido de CUALQUIER espacio en
+/// blanco (space o salto de línea), sin importar el formato exacto del
+/// archivo de origen.
 export function icon(name: IconName, sizePx = 18): string {
   return ICONS[name].replace(
-    "<svg ",
+    /<svg\s/,
     `<svg width="${sizePx}" height="${sizePx}" style="display:block;flex-shrink:0;" `
   );
 }

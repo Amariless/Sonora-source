@@ -49,7 +49,7 @@ export const ALWAYS_VISIBLE_BUTTONS: TransportButtonId[] = ["prev", "play", "nex
 export type TransportButtonVisibility = Record<TransportButtonId, boolean>;
 
 const VISIBILITY_KEY = "sonora:playerBarButtonVisibility";
-const DEFAULT_VISIBILITY: TransportButtonVisibility = {
+export const DEFAULT_VISIBILITY: TransportButtonVisibility = {
   sleep: true,
   shuffle: true,
   prev: true,
@@ -83,7 +83,7 @@ export interface ExtraInfoFields {
 }
 
 const EXTRA_INFO_KEY = "sonora:nowPlayingExtraInfo";
-const DEFAULT_EXTRA_INFO: ExtraInfoFields = { album: false, year: false, genre: false, quality: false };
+export const DEFAULT_EXTRA_INFO: ExtraInfoFields = { album: false, year: false, genre: false, quality: false };
 
 export function getExtraInfoFields(): ExtraInfoFields {
   try {
@@ -109,10 +109,11 @@ export function saveShowSeekDial(show: boolean) {
 }
 
 const SEEK_BAR_STYLE_KEY = "sonora:seekBarStyle";
-export type SeekBarStyle = "line" | "waveform";
+export type SeekBarStyle = "line" | "waveform" | "reactive";
 
 export function getSeekBarStyle(): SeekBarStyle {
-  return localStorage.getItem(SEEK_BAR_STYLE_KEY) === "waveform" ? "waveform" : "line";
+  const raw = localStorage.getItem(SEEK_BAR_STYLE_KEY);
+  return raw === "waveform" || raw === "reactive" ? raw : "line";
 }
 
 export function saveSeekBarStyle(style: SeekBarStyle) {

@@ -525,13 +525,16 @@ pub fn play_track(
     path: String,
     volume: f32,
     output_device: Option<String>,
+    bit_perfect: bool,
+    start_paused: bool,
 ) -> Result<(), String> {
     let mut playback = state.playback.lock().map_err(|e| e.to_string())?;
     if let Some(old) = playback.take() {
         old.stop();
     }
-    let handle = engine::play_file_on_device(PathBuf::from(path.clone()), volume, output_device)
-        .map_err(|e| e.to_string())?;
+    let handle =
+        engine::play_file_on_device(PathBuf::from(path.clone()), volume, output_device, bit_perfect, start_paused)
+            .map_err(|e| e.to_string())?;
     *playback = Some(handle);
     drop(playback);
 
@@ -555,6 +558,17 @@ pub fn play_track(
         );
     }
     Ok(())
+}
+
+/// Punto 1 (ronda I): estado REAL del modo bit-perfecto para la canción que
+/// suena ahora — puede ser `false` aunque el usuario lo tenga prendido en
+/// Configuración, si el archivo no calificaba (no es lossless de 16/24 bit)
+/// o el dispositivo no soportó el formato exacto (ver
+/// `PlaybackHandle::bit_perfect_active` en engine.rs).
+#[tauri::command]
+pub fn is_bit_perfect_active(state: State<'_, AppState>) -> Result<bool, String> {
+    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    Ok(playback.as_ref().map(|h| h.bit_perfect_active).unwrap_or(false))
 }
 
 /// Punto 55: reabre el stream de salida (que ya quedó atado para siempre
@@ -637,7 +651,12 @@ pub fn crossfade_to(
     };
 
     let new_handle =
-        engine::play_file_on_device(PathBuf::from(path), 0.0, output_device).map_err(|e| e.to_string())?;
+        // Punto 1 (ronda I): el crossfade mezcla DOS streams superpuestos —
+        // eso es, por definición, lo opuesto a bit-perfecto (que exige que
+        // lo único que suene sea la fuente sin tocar). Nunca pasa por acá,
+        // sin importar la config del usuario; sigue sonando bien, solo no
+        // "bit-perfecto" durante el instante del cruce.
+        engine::play_file_on_device(PathBuf::from(path), 0.0, output_device, false, false).map_err(|e| e.to_string())?;
     let new_volume_arc = new_handle.volume.clone();
 
     let old_handle = {
@@ -1047,6 +1066,38 @@ pub fn save_local_lyrics(audio_path: String, lrc_text: String) -> Result<(), Str
     std::fs::write(&lrc_path, lrc_text).map_err(|e| format!("No se pudo guardar el .lrc: {e}"))
 }
 
+/// Punto (pedido del usuario): "implementa el sistema que detecta de
+/// manera correcta la letra y las sincroniza" — ver auto_sync/mod.rs para
+/// cómo funciona de verdad. Solo avisa si el binario de whisper.cpp y el
+/// modelo YA están descargados (para que el frontend sepa si al apretar
+/// "Sincronizar automáticamente" hace falta avisar de la descarga primero).
+#[tauri::command]
+pub fn auto_sync_status(state: State<'_, AppState>) -> bool {
+    crate::auto_sync::is_ready(&state.data_dir)
+}
+
+/// Corre el pipeline entero (descargar lo que falte, preparar el audio,
+/// transcribir, alinear) — bloqueante y potencialmente largo (minutos, en
+/// la primera vez con la descarga incluida), por eso corre en un hilo
+/// aparte (`spawn_blocking`) en vez de trabar el resto de comandos
+/// mientras tanto. Progreso real vía el evento "auto-sync-progress" (ver
+/// auto_sync/download.rs), no en el valor de retorno.
+#[tauri::command]
+pub async fn auto_sync_lyrics(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    audio_path: String,
+    reference_text: String,
+) -> Result<crate::lyrics::lrc::SyncedLyrics, String> {
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::auto_sync::run(&app, &data_dir, &PathBuf::from(audio_path), &reference_text)
+    })
+    .await
+    .map_err(|e| format!("Falló el hilo de sincronización automática: {e}"))?
+    .map_err(|e| e.to_string())
+}
+
 // Punto 23: `Window::set_icon` de Tauri solo cambia el ícono EN VIVO de esta
 // sesión — no toca los archivos que usa `tauri build`, así que la próxima
 // vez que se compilara (o la próxima vez que se abriera esta MISMA sesión
@@ -1167,6 +1218,41 @@ pub fn taskbar_media_set_action_states(app: tauri::AppHandle, shuffle_active: bo
 // varias rondas intentando arreglar la franja negra del lado de JS no
 // alcanzaron, así que se cambia de método entero. Solo tiene sentido en la
 // ventana principal (la única con modo cine/F11).
+//
+// Bug real (reporte del usuario, diagnosticado con números reales): la
+// ventana NATIVA queda perfecta — pixel exacto contra el monitor completo
+// (confirmado con GetWindowRect/GetMonitorInfo desde afuera) — pero el
+// VIEWPORT DEL NAVEGADOR (window.innerWidth/innerHeight, confirmado desde
+// la consola de F12) quedaba más chico (16px/9px menos) Y corrido, no
+// pegado al borde — el control de WebView2 no se pone al día con el
+// tamaño real cuando la ventana se mueve con SetWindowPos por afuera del
+// camino normal de Tauri/WRY. Se probó primero "avisarle" a Tauri con
+// window.set_size()/set_position() (leyendo su propio outer_size() y
+// devolviéndoselo) para que WRY notara el cambio solo — CONTRAPRODUCENTE:
+// hizo crecer la ventana NATIVA más allá del monitor (tao debe calcular
+// ese tamaño con algo tipo AdjustWindowRectEx asumiendo un marco normal
+// que ya no existe) y ni siquiera cambió el hueco. Se probó después fijar
+// el tamaño del control a mano con `ICoreWebView2Controller::SetBounds`,
+// pero usando `GetClientRect` para saber cuánto pedirle — TAMPOCO cambió
+// nada (mismos 3424x1431 de siempre): `GetClientRect`/el cálculo de
+// WM_NCCALCSIZE de Tauri/WRY debe seguir descontando margen de un marco
+// que ya no existe, sin enterarse de que se lo sacamos en caliente. Ahora
+// se usa `GetWindowRect` como fuente del tamaño a pedir (ver
+// native_fullscreen::target_webview_bounds) — ya confirmado exacto contra
+// el monitor real en un diagnóstico anterior, a diferencia de
+// GetClientRect.
+pub(crate) fn resync_webview_bounds(window: &tauri::WebviewWindow, hwnd: windows::Win32::Foundation::HWND) {
+    let Ok(rect) = crate::native_fullscreen::target_webview_bounds(hwnd) else {
+        return;
+    };
+    let _ = window.with_webview(move |webview| {
+        #[cfg(windows)]
+        unsafe {
+            let _ = webview.controller().SetBounds(rect);
+        }
+    });
+}
+
 #[tauri::command]
 pub fn native_fullscreen_toggle(app: tauri::AppHandle) -> Result<(), String> {
     let Some(window) = app.get_webview_window("main") else {
@@ -1177,6 +1263,7 @@ pub fn native_fullscreen_toggle(app: tauri::AppHandle) -> Result<(), String> {
     // pasar entre hilos como valor (no se derefencia, solo se le pasa a
     // llamadas de la API) — se cruza como isize y se reconstruye adentro.
     let hwnd_raw = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    let window_for_thread = window.clone();
     app.run_on_main_thread(move || {
         let hwnd = windows::Win32::Foundation::HWND(hwnd_raw as *mut std::ffi::c_void);
         let result = if crate::native_fullscreen::is_active() {
@@ -1184,8 +1271,9 @@ pub fn native_fullscreen_toggle(app: tauri::AppHandle) -> Result<(), String> {
         } else {
             crate::native_fullscreen::enter(hwnd)
         };
-        if let Err(e) = result {
-            log::warn!("Pantalla completa nativa falló: {e}");
+        match result {
+            Ok(()) => resync_webview_bounds(&window_for_thread, hwnd),
+            Err(e) => log::warn!("Pantalla completa nativa falló: {e}"),
         }
     })
     .map_err(|e| e.to_string())
@@ -1197,10 +1285,12 @@ pub fn native_fullscreen_exit(app: tauri::AppHandle) -> Result<(), String> {
         return Err("No se encontró la ventana principal".to_string());
     };
     let hwnd_raw = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    let window_for_thread = window.clone();
     app.run_on_main_thread(move || {
         let hwnd = windows::Win32::Foundation::HWND(hwnd_raw as *mut std::ffi::c_void);
-        if let Err(e) = crate::native_fullscreen::exit(hwnd) {
-            log::warn!("Pantalla completa nativa (salir) falló: {e}");
+        match crate::native_fullscreen::exit(hwnd) {
+            Ok(()) => resync_webview_bounds(&window_for_thread, hwnd),
+            Err(e) => log::warn!("Pantalla completa nativa (salir) falló: {e}"),
         }
     })
     .map_err(|e| e.to_string())
@@ -1209,4 +1299,49 @@ pub fn native_fullscreen_exit(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub fn native_fullscreen_is_active() -> bool {
     crate::native_fullscreen::is_active()
+}
+
+#[derive(Serialize)]
+pub struct VisualizerPresetFile {
+    pub name: String,
+    pub json: String,
+}
+
+// Punto 126 (reporte del usuario): botón "abrir carpeta de visualizadores"
+// en la config general del modo cine — le pasa el mando al explorador de
+// archivos del sistema, igual que si el usuario la abriera a mano, para
+// que pueda soltar ahí presets ya convertidos al formato de Butterchurn.
+#[tauri::command]
+pub fn open_visualizer_presets_folder(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    use tauri_plugin_shell::ShellExt;
+    let dir = state.data_dir.join("visualizer_presets");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.shell().open(dir.to_string_lossy().to_string(), None).map_err(|e| e.to_string())
+}
+
+// Lee los .json que el usuario haya sumado a mano a esa carpeta — tienen
+// que venir ya en el formato que espera Butterchurn (los .milk crudos de
+// MilkDrop necesitarían un conversor aparte, que no es lo que hay acá). Se
+// devuelve el texto sin parsear: un JSON suelto inválido no tiene que
+// tirar abajo el comando entero, alcanza con que el frontend lo descarte.
+#[tauri::command]
+pub fn list_visualizer_preset_files(state: State<'_, AppState>) -> Result<Vec<VisualizerPresetFile>, String> {
+    let dir = state.data_dir.join("visualizer_presets");
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Ok(out);
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if let Ok(json) = std::fs::read_to_string(&path) {
+            out.push(VisualizerPresetFile { name: stem.to_string(), json });
+        }
+    }
+    Ok(out)
 }

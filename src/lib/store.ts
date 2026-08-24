@@ -1,4 +1,6 @@
 import type { TrackRow } from "./invoke";
+import { getSmartShuffleSettings, type SmartShuffleSettings } from "./smart-shuffle-config";
+import { getRating } from "./ratings";
 
 export interface PlayerState {
   currentTrack: TrackRow | null;
@@ -124,15 +126,83 @@ export function getInterpolatedPositionSecs(): number {
   return Math.min(Math.max(0, corrected), state.currentTrack.duration_secs);
 }
 
-/// Arma un orden aleatorio de los índices de `queue` (Fisher-Yates), con la
-/// pista que está sonando ahora puesta primera — así al armar la cola
-/// aleatoria no se "pierde" lo que ya se estaba escuchando en este momento.
-function computeShuffleOrder(): number[] {
-  const indices = state.queue.map((_, i) => i);
-  for (let i = indices.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [indices[i], indices[j]] = [indices[j], indices[i]];
+// Punto 127 (reporte del usuario): "aleatorio inteligente" — cuánto pesa
+// cada canción antes de barajar. 1 = peso neutro (igual que el azar
+// puro de siempre). Combina las prioridades activas en un puntaje 0..1 y
+// lo escala por la intensidad configurada.
+function trackShuffleWeight(t: TrackRow, settings: SmartShuffleSettings): number {
+  let score = 0;
+  let count = 0;
+  if (settings.favorLessPlayed) {
+    // Escala logarítmica: 0 reproducciones pesa como 1 reproducción casi
+    // igual (ambas "poco escuchadas"), pero aplasta fuerte a partir de
+    // decenas de reproducciones — sin esto una canción con 1 play y otra
+    // con 500 quedarían casi igual de "poco escuchadas" en escala lineal.
+    score += 1 / (1 + Math.log2(1 + t.play_count));
+    count++;
   }
+  if (settings.favorHigherRated) {
+    score += getRating(t) / 5;
+    count++;
+  }
+  if (count === 0) return 1;
+  return 1 + settings.intensity * (score / count) * 3;
+}
+
+/// Mejor esfuerzo, no una garantía matemática (punto 127, "evitar mismo
+/// artista seguido"): recorre la cola una vez y, cada vez que dos canciones
+/// consecutivas comparten artista, busca en una ventana chica más adelante
+/// una candidata de un tercer artista para intercambiar. La ventana está
+/// acotada a propósito — nada de buscar en toda la cola restante, que en
+/// una biblioteca grande sería carísimo repetir en cada canción.
+function spreadOutArtists(indices: number[]): number[] {
+  const artistOf = (idx: number) => state.queue[idx]?.artist ?? "";
+  const WINDOW = 12;
+  for (let i = 1; i < indices.length; i++) {
+    const prevArtist = artistOf(indices[i - 1]);
+    const curArtist = artistOf(indices[i]);
+    if (!curArtist || !prevArtist || curArtist !== prevArtist) continue;
+    const end = Math.min(indices.length, i + WINDOW);
+    for (let j = i + 1; j < end; j++) {
+      const candidate = artistOf(indices[j]);
+      if (candidate && candidate !== curArtist) {
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+        break;
+      }
+    }
+  }
+  return indices;
+}
+
+/// Arma un orden aleatorio de los índices de `queue`, con la pista que está
+/// sonando ahora puesta primera — así al armar la cola aleatoria no se
+/// "pierde" lo que ya se estaba escuchando en este momento. Sin "aleatorio
+/// inteligente" (o con una cola más grande que el umbral configurado, punto
+/// 129) es un Fisher-Yates uniforme de siempre; con él activo, pesa cada
+/// canción según las prioridades activas antes de barajar (punto 127).
+function computeShuffleOrder(): number[] {
+  const smart = getSmartShuffleSettings();
+  const useSmart = smart.enabled && state.queue.length <= smart.largeQueueThreshold;
+
+  let indices: number[];
+  if (!useSmart) {
+    indices = state.queue.map((_, i) => i);
+    for (let i = indices.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+  } else {
+    // Permutación pesada (algoritmo de Efraimidis-Spirakis): cada canción
+    // saca una clave al azar elevada a 1/peso; ordenar de mayor a menor por
+    // esa clave da un muestreo sin reemplazo proporcional al peso, sin el
+    // costo de ir sacando una por una de una lista que se achica.
+    indices = state.queue
+      .map((t, i) => ({ i, key: Math.pow(Math.random(), 1 / trackShuffleWeight(t, smart)) }))
+      .sort((a, b) => b.key - a.key)
+      .map((e) => e.i);
+    if (smart.avoidSameArtistBackToBack) indices = spreadOutArtists(indices);
+  }
+
   if (state.queueIndex >= 0) {
     const curPos = indices.indexOf(state.queueIndex);
     if (curPos > 0) {
@@ -141,6 +211,17 @@ function computeShuffleOrder(): number[] {
     }
   }
   return indices;
+}
+
+/// Si el aleatorio "sin repetir" ya está armado, lo vuelve a calcular con
+/// la configuración actual de aleatorio inteligente — para que un cambio
+/// desde Configuración (otra ventana) se note ya mismo en vez de recién en
+/// la próxima vez que se prenda el aleatorio.
+export function recomputeShuffleOrderIfActive() {
+  if (!(state.shuffleEnabled && state.shuffleStyle === "noRepeat")) return;
+  const newOrder = computeShuffleOrder();
+  const pos = newOrder.indexOf(state.queueIndex);
+  store.set({ shuffleOrder: newOrder, shufflePos: pos >= 0 ? pos : 0 });
 }
 
 /// Prende/apaga el aleatorio, armando (o limpiando) la cola real que lo

@@ -17,6 +17,14 @@ body {
   font-size: 14px;
   overflow: hidden; /* la app maneja su propio scroll interno por panel */
   user-select: none;
+  /* Bug real (reporte del usuario): el popup nativo de <select> (la lista
+     de opciones al abrirlo) NO sigue el CSS de la app — solo el color de
+     texto se hereda (por eso lo pintábamos blanco), pero el fondo del
+     popup lo decide el navegador según este color-scheme. Sin esto,
+     quedaba fondo blanco por defecto + texto blanco heredado = ilegible.
+     Aplica a TODOS los <select> de la app, no solo al de auto-cambio de
+     visualizador donde se notó. */
+  color-scheme: dark;
 }
 
 :focus-visible {
@@ -424,6 +432,23 @@ body.side-panel-hidden .side-panel__resize-handle {
   text-align: center;
   padding: 24px 8px;
 }
+/* Punto 3 (reporte del usuario): "Buscando letra…" como texto fijo se
+   sentía como que la app se había colgado — un círculo girando comunica
+   "esto sigue en marcha" mucho mejor que una frase estática. */
+.loading-spinner {
+  width: 22px;
+  height: 22px;
+  margin: 0 auto;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: loading-spinner-spin 0.7s linear infinite;
+}
+@keyframes loading-spinner-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .side-panel__lyrics {
   display: flex;
   flex-direction: column;
@@ -458,42 +483,39 @@ body.side-panel-hidden .side-panel__resize-handle {
   align-items: center;
   gap: 5px;
   height: 20px;
-  /* Punto 6: al dejar de estar activa (se pasa a una línea de letra real),
-     el indicador entero se apaga despacio en vez de cortarse de golpe. */
-  opacity: 1;
-  transition: opacity var(--duration-medium) var(--ease-standard);
 }
-.side-panel__lyric-line--gap:not(.is-active) .side-panel__gap-wave {
-  opacity: 0;
-}
-/* Punto 2 (ronda C): esto eran barras (2.5px de ancho, 100% de alto,
-   escalando en Y) — el nombre decía "puntos" pero visualmente era un
-   ecualizador de barras, que es justo lo que se pidió dejar de parecer.
-   Ahora son círculos de verdad, chicos y separados, que se mueven de
-   arriba a abajo (no que se estiran clavados en el piso). */
+/* Bug real (reporte del usuario): antes esto se escondía del todo
+   (opacity: 0) mientras la fila no fuera la activa — junto con el driver
+   viejo (que solo tocaba los puntos del tramo activo), eso hacía que los
+   puntos "aparecieran" de golpe ya animados al entrar y "desaparecieran"
+   de golpe al salir en vez de apagarse despacio. Ahora quedan SIEMPRE
+   visibles, quietos y tenues por default — el `--dot-level` de abajo
+   (puesto en cuadro a cuadro por driveMelodyDots para TODOS los tramos,
+   no solo el activo) es lo único que los prende/apaga, de forma gradual. */
+/* Punto (pedido del usuario): "en vez de una animación haz que las bolas
+   funcionen como un mini visualizador también" — cada punto refleja el
+   audio real sonando en ese instante (ver driveMelodyDots en
+   lib/melody-dots-viz.ts, arrancado una vez desde createSidePanel) a
+   través de la variable `--dot-level` (0..1, puesta a mano por JS cuadro a
+   cuadro). Sin ese valor puesto queda en 0 por el default de abajo, o sea
+   en reposo. */
 .side-panel__gap-wave span {
+  --dot-level: 0;
   width: 4.5px;
   height: 4.5px;
   border-radius: 50%;
   background: currentColor;
-  opacity: 0.35;
-  transform: translateY(3px) scale(0.7);
-  transition: opacity var(--duration-medium) var(--ease-standard), transform var(--duration-medium) var(--ease-standard);
+  opacity: calc(0.35 + var(--dot-level) * 0.65);
+  transform: translateY(calc(3px - var(--dot-level) * 7px)) scale(calc(0.7 + var(--dot-level) * 0.5));
 }
-#sp-body.is-playing .side-panel__lyric-line--gap.is-active .side-panel__gap-wave span {
-  opacity: 1;
-  animation: lyrics-melody-wave 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-  box-shadow: 0 0 3px 0 var(--color-accent);
+/* Bug real (reporte del usuario): "todavía se siente el salto al
+   entrar/salir" — este brillo estaba condicionado a `.is-active` (toggle
+   instantáneo, sin transición), así que aparecía/desaparecía de un salto
+   aunque el tamaño de arriba se apagara despacio. Ahora depende SOLO de
+   `--dot-level` — a nivel 0 el blur da 0 (invisible de verdad). */
+.side-panel__gap-wave span {
+  box-shadow: 0 0 calc(var(--dot-level) * 4px) 0 var(--color-accent);
 }
-.side-panel__gap-wave span:nth-child(1) { animation-delay: 0s; }
-.side-panel__gap-wave span:nth-child(2) { animation-delay: 0.08s; }
-.side-panel__gap-wave span:nth-child(3) { animation-delay: 0.16s; }
-.side-panel__gap-wave span:nth-child(4) { animation-delay: 0.24s; }
-.side-panel__gap-wave span:nth-child(5) { animation-delay: 0.32s; }
-.side-panel__gap-wave span:nth-child(6) { animation-delay: 0.4s; }
-.side-panel__gap-wave span:nth-child(7) { animation-delay: 0.48s; }
-.side-panel__gap-wave span:nth-child(8) { animation-delay: 0.56s; }
-.side-panel__gap-wave span:nth-child(9) { animation-delay: 0.64s; }
 .side-panel__queue-item {
   display: flex;
   align-items: center;
@@ -765,7 +787,14 @@ h2 {
   border-radius: var(--radius);
   padding: 6px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-  z-index: 500;
+  /* Bug real (reporte del usuario): clic derecho en el visualizador (modo
+     cine, z-index 1000) abría el menú de verdad, pero quedaba tapado
+     detrás de la pantalla negra del visualizador — z-index 500 no le
+     alcanzaba para ganarle. Por encima de cualquier pantalla que pueda
+     disparar este menú (cine, el sincronizador de letra a pantalla
+     completa y sus popovers), por debajo solo del lightbox de portada
+     (2000, donde no tiene sentido abrir esto igual). */
+  z-index: 1800;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -1030,26 +1059,34 @@ h2 {
   right: 0;
   height: var(--seek-bar-thickness);
   background: var(--color-border);
-  border-radius: 3px;
+  border-radius: var(--line-seek-radius, 3px);
 }
+/* Punto 115 (repesca): mini-visualizador reactivo — tercer estilo de barra
+   de progreso (junto a "línea"/"onda"), no un overlay aparte — reusa el
+   mismo tamaño/cursor que `.seek-waveform` (ver esa clase, que ya trae todo
+   lo necesario). Oculto por defecto vía `style="display:none"` en el HTML
+   (igual que el resto de los controles opcionales de esta barra) — JS
+   alterna cuál de las tres barras está visible con `display`, igual que ya
+   hacía entre línea y onda. Las barras en sí muestran el progreso con
+   color (tocadas vs. no), igual que la onda. */
 .seek-bar__fill {
   position: absolute;
   left: 0;
   height: var(--seek-bar-thickness);
   background: var(--color-accent-secondary);
-  border-radius: 3px;
-  box-shadow: 0 0 8px var(--color-accent-secondary-glow);
+  border-radius: var(--line-seek-radius, 3px);
+  box-shadow: 0 0 var(--line-seek-glow, 8px) var(--color-accent-secondary-glow);
 }
 .seek-bar__handle {
   position: absolute;
-  width: 12px;
-  height: 12px;
+  width: var(--line-seek-handle-size, 12px);
+  height: var(--line-seek-handle-size, 12px);
   border-radius: 50%;
   background: var(--color-text-primary);
   transform: translateX(-50%);
   opacity: 0.85;
   box-shadow: 0 0 0 4px var(--color-accent-secondary-glow);
-  transition: opacity var(--duration-fast), transform var(--duration-fast);
+  transition: opacity var(--duration-fast), transform var(--duration-fast), width var(--duration-fast), height var(--duration-fast);
 }
 .seek-bar:hover .seek-bar__handle {
   opacity: 1;
@@ -1235,8 +1272,21 @@ h2 {
   background: color-mix(in srgb, var(--color-accent) 20%, var(--color-surface-elevated));
 }
 .track-row td {
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--color-border);
+  /* Bug real (reporte del usuario): "Padding de filas en la biblioteca"
+     (Configuración → Apariencia → Ajustes finos) guardaba y aplicaba
+     --row-padding de verdad (ver appearance-store.ts), pero ninguna regla
+     de CSS lo leía — quedaba puesto en el elemento raíz sin que nada lo
+     usara nunca. Acá es donde tiene que entrar: el padding VERTICAL de
+     cada celda (el horizontal, 12px, no es lo que ese control describe). */
+  padding: var(--row-padding, 9px) 12px;
+  /* Reporte del usuario: el divisor entre filas se ve bien al lado de
+     texto brillante (el texto de al lado "ancla" el ojo), pero en zonas
+     sin texto (ej. la columna de rating, con estrellas del mismo tono
+     apagado que el propio borde) se leía como si la línea directamente
+     desapareciera, aunque el borde se sigue dibujando igual en todos
+     lados. Un poco más de contraste para que se note consistente en toda
+     la fila, no solo donde hay texto claro cerca. */
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border), var(--color-text-secondary) 30%);
   font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
@@ -1258,6 +1308,56 @@ h2 {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   padding: 20px;
+}
+/* Punto 138 (rediseño completo, ronda final): el centrado forzado a nivel
+   global de la vuelta anterior (`.tab-panel {text-align:center}` +
+   `.tab-panel [style*="display:flex"] {justify-content:center !important}`
+   + botones sueltos forzados a bloque centrado) quedó mal — el usuario lo
+   reportó explícitamente ("se ve horrible") y pidió un rework visual
+   completo, aunque eso signifique pisar el pedido anterior de "centra
+   TODO". Centrar cada fila dispersaba la mirada en vez de guiarla: un
+   título pegado a un control en el medio de una fila ancha, con espacio
+   vacío parejo a los dos lados, no lee como una lista prolija — lee como
+   que algo está mal alineado.
+
+   El patrón correcto (el que usan Windows Settings, macOS, y toda UI de
+   configuración seria) es previsible por tipo de fila, no un centrado
+   universal:
+   - Fila "toggle": título+descripción pegados al borde izquierdo, control
+     (switch/botón/select) pegado al derecho — `justify-content:
+     space-between`. Cada fila de settings.ts que sigue este patrón ya
+     trae ese valor a mano.
+   - Fila "control chico" (una etiqueta corta + un drag-scrubber, ej.
+     "Cantidad de barras"): los dos pegados entre sí en el borde
+     izquierdo, no separados a lo ancho de todo el panel —
+     `justify-content: flex-start`.
+   - Filas de lista (carpetas, playlists, atajos, gestos de Bluetooth):
+     nombre/etiqueta a la izquierda, acción(es) a la derecha — también
+     `space-between`.
+   - Checkboxes, filas ícono+texto, y grupos de botones: sin
+     `justify-content` puesto (default `flex-start`, que es lo correcto
+     para una lista de opciones que se lee de arriba a abajo).
+
+   Nada de esto necesita una regla global — cada fila ya trae el valor
+   correcto puesto a mano en settings.ts. Acá solo queda un tope de ancho
+   razonable para que un párrafo de descripción no se estire de punta a
+   punta de la ventana (ver `.settings-desc` más abajo). */
+.tab-panel h2 {
+  text-align: left;
+}
+/* Punto 138 (reporte del usuario, "rediseño de Configuración"): el texto
+   explicativo debajo de cada título repetía el mismo `style="..."` inline
+   (color+tamaño) en decenas de lugares por todo settings.ts, con solo el
+   margen variando — acá queda UNA sola definición para reusar (los
+   márgenes puntuales de cada caso siguen viviendo como inline por ahora,
+   no vale la pena una clase por cada combinación). El max-width evita que
+   una descripción larga se estire como una sola línea gigante de punta a
+   punta de la ventana — la corta a un ancho legible, como un párrafo. */
+.settings-desc {
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  max-width: 480px;
+  line-height: 1.5;
 }
 
 .grid-cards {
@@ -1297,11 +1397,20 @@ h2 {
 
 /* ---------- Tabs (Configuración) ---------- */
 
+/* Punto 132 (reporte del usuario): botón de "restablecer pestaña" al fondo
+   de cada una, chico — no compite en jerarquía visual con el resto de los
+   controles de la página. */
+.reset-tab-btn {
+  font-size: 11px;
+  padding: 4px 8px;
+  color: var(--color-text-secondary);
+}
 .tabs {
   display: flex;
   gap: 4px;
   border-bottom: 1px solid var(--color-border);
   margin-bottom: 24px;
+  flex-wrap: wrap;
 }
 .tab {
   padding: 10px 16px;
@@ -1351,6 +1460,59 @@ h2 {
   opacity: 1;
   transform: translate(-50%, -100%);
   pointer-events: auto;
+}
+
+/* Punto 138 (reporte del usuario, "rediseño de Configuración"): para
+   descripciones largas que antes vivían como un párrafo fijo debajo del
+   título de cada panel — un ícono (i) al lado del título, con la
+   explicación completa en una burbuja al pasar el mouse (o al enfocarlo
+   con teclado), en vez de ocupar espacio permanente. A diferencia de
+   `.tooltip-wrapper`/`.tooltip-bubble` (arriba, bandas del ecualizador,
+   que necesitan `position:fixed` + JS porque cada banda puede estar en
+   cualquier punto de una fila que no tiene overflow visible), acá el
+   ícono vive en un `<h2>` normal sin ningún contenedor con scroll/overflow
+   de por medio — un simple `position:absolute` relativo al ícono alcanza,
+   con hover/focus en CSS puro, sin JS. */
+.info-tooltip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  color: var(--color-text-secondary);
+  cursor: help;
+  vertical-align: middle;
+}
+.info-tooltip:hover,
+.info-tooltip:focus-visible {
+  color: var(--color-accent);
+}
+.info-tooltip__bubble {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  width: 280px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--color-text-primary);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
+  z-index: 60;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.info-tooltip:hover .info-tooltip__bubble,
+.info-tooltip:focus-visible .info-tooltip__bubble {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
 }
 
 /* ---------- Volumen: solo ícono + popover con dial vertical, en vez de
@@ -1793,16 +1955,24 @@ h2 {
   overflow: hidden;
 }
 .cinema__drag-region {
-  /* Punto 11: sin maximizar, el modo cine no tiene barra de título nativa
-     para mover la ventana — esta franja invisible permite arrastrarla
-     igual desde arriba. Va primero en el DOM (pinta por debajo de
-     .cinema__controls, que se agrega después), así que no le tapa los
-     clics a esos botones. */
+  /* Punto 11 (reporte del usuario, repesca): sin maximizar, el modo cine no
+     tiene barra de título nativa para mover la ventana — esta franja
+     invisible permite arrastrarla igual desde arriba. El comentario viejo
+     de acá decía que ir primero en el DOM alcanzaba para no taparle los
+     clics a los botones de arriba (.cinema__controls, .cinema__now-playing)
+     — cierto para ESOS, pero no contaba con que .cinema__visualizer (el
+     <canvas> del visualizador, que sí ocupa toda esta franja) viene
+     DESPUÉS en el DOM y por lo tanto pinta ENCIMA, tapando el arrastre por
+     completo (el canvas se queda con el mousedown antes de que llegue a
+     esta franja). z-index explícito: la franja de arrastre queda arriba
+     del canvas, pero los botones de esta misma franja (con z-index más
+     alto todavía, ver sus reglas) se lo siguen ganando a ella. */
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 64px;
+  z-index: 1;
 }
 .cinema__visualizer {
   flex: 1;
@@ -1933,63 +2103,42 @@ h2 {
   align-items: center;
   gap: 8px;
   height: 34px;
-  opacity: 1;
-  transition: opacity var(--duration-medium) var(--ease-standard);
 }
-.cinema__lyric-line--gap:not(.is-active) .cinema__gap-wave {
-  opacity: 0;
-}
-/* Punto 2 (ronda C): mismo cambio que en el panel lateral — círculos que
-   viajan de arriba a abajo en vez de barras que se estiran en el lugar. */
+/* Bug real (reporte del usuario): antes esto se escondía del todo
+   (opacity: 0) mientras la fila no fuera la activa — junto con el driver
+   viejo (que solo tocaba los puntos del tramo activo), eso hacía que los
+   puntos "aparecieran" de golpe ya animados al entrar y "desaparecieran"
+   de golpe al salir. Ahora quedan SIEMPRE visibles (acá no se toca más su
+   opacity), quietos y tenues por default — el `--dot-level` de abajo
+   (puesto en cuadro a cuadro por driveMelodyDots para TODOS los tramos,
+   no solo el activo) es lo único que los prende/apaga, de forma gradual. */
+/* Punto (pedido del usuario): "en vez de una animación haz que las bolas
+   funcionen como un mini visualizador también" — cada punto refleja el
+   audio real sonando en ese instante (ver driveMelodyDots en
+   lib/melody-dots-viz.ts, arrancado desde open() en cinema.ts) a través de
+   la variable `--dot-level` (0..1, puesta a mano por JS cuadro a cuadro).
+   Sin ese valor puesto queda en 0 por el default de abajo, o sea en reposo. */
 .cinema__gap-wave span {
+  --dot-level: 0;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: currentColor;
-  opacity: 0.3;
-  transform: translateY(5px) scale(0.7);
-  transition: opacity var(--duration-medium) var(--ease-standard), transform var(--duration-medium) var(--ease-standard);
+  opacity: calc(0.3 + var(--dot-level) * 0.7);
+  transform: translateY(calc(5px - var(--dot-level) * 11px)) scale(calc(0.7 + var(--dot-level) * 0.55));
 }
-/* Solo se anima mientras esta fila está activa Y la canción está sonando —
-   quieta en pausa, o antes/después de llegar a este tramo. */
-#cinema-lyrics.is-playing .cinema__lyric-line--gap.is-active .cinema__gap-wave span {
-  opacity: 1;
-  animation: lyrics-melody-wave 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-  box-shadow: 0 0 5px 0 var(--color-accent);
-}
-.cinema__gap-wave span:nth-child(1) { animation-delay: 0s; }
-.cinema__gap-wave span:nth-child(2) { animation-delay: 0.08s; }
-.cinema__gap-wave span:nth-child(3) { animation-delay: 0.16s; }
-.cinema__gap-wave span:nth-child(4) { animation-delay: 0.24s; }
-.cinema__gap-wave span:nth-child(5) { animation-delay: 0.32s; }
-.cinema__gap-wave span:nth-child(6) { animation-delay: 0.4s; }
-.cinema__gap-wave span:nth-child(7) { animation-delay: 0.48s; }
-.cinema__gap-wave span:nth-child(8) { animation-delay: 0.56s; }
-.cinema__gap-wave span:nth-child(9) { animation-delay: 0.64s; }
-/* Punto 2 (ronda C): antes era una barra escalando en Y en el lugar (0%
-   -> 100% -> 0%, dos paradas, "late" pero no "ondea"). Con 5 paradas y un
-   trayecto real de traslación (sube, pasa por el medio, baja) más tamaño
-   y brillo que acompañan la altura, cada punto traza un arco parecido a
-   una onda de seno de verdad — y con 9 puntos desfasados en secuencia,
-   se ve como una onda viajando de izquierda a derecha, no un parpadeo. */
-@keyframes lyrics-melody-wave {
-  0%,
-  100% {
-    transform: translateY(5px) scale(0.7);
-    opacity: 0.3;
-  }
-  25% {
-    transform: translateY(1px) scale(0.85);
-    opacity: 0.55;
-  }
-  50% {
-    transform: translateY(-6px) scale(1.2);
-    opacity: 1;
-  }
-  75% {
-    transform: translateY(1px) scale(0.85);
-    opacity: 0.55;
-  }
+/* Bug real (reporte del usuario): "todavía se siente el salto al
+   entrar/salir" — el tamaño/opacidad de arriba SÍ seguían `--dot-level`
+   de forma continua, pero este brillo estaba condicionado a la clase
+   `.is-active` — que es un toggle instantáneo (sin transición), así que
+   aunque el punto se fuera apagando despacio en tamaño, el brillo
+   desaparecía de un salto justo al dejar de ser la fila activa (y
+   aparecía de un salto al empezar a serlo). Ahora depende SOLO de
+   `--dot-level` (sin filtro por `.is-active`) — a nivel 0 el radio de
+   blur da 0 (brillo invisible de verdad, no un halo tenue permanente), y
+   crece/decrece exactamente al mismo ritmo que el tamaño. */
+.cinema__gap-wave span {
+  box-shadow: 0 0 calc(var(--dot-level) * 7px) 0 var(--color-accent);
 }
 .cinema__controls {
   position: absolute;
@@ -1998,11 +2147,15 @@ h2 {
   display: flex;
   gap: 10px;
   transition: opacity var(--duration-medium) var(--ease-standard);
+  /* Por encima de .cinema__drag-region (z-index 1) — si no, arrastrar
+     agarraría estos botones en vez de hacerles clic. */
+  z-index: 2;
 }
 .cinema__now-playing {
   position: absolute;
   top: 24px;
   left: 28px;
+  z-index: 2;
   max-width: 40vw;
   transition: opacity var(--duration-medium) var(--ease-standard);
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
@@ -2135,6 +2288,173 @@ h2 {
 }
 .cinema__preset-list-item.is-active {
   color: var(--color-accent);
+}
+/* Punto 6 (reporte del usuario): botón fijo al fondo del panel — entra/sale
+   del modo "ver lista negra" (visualizadores ocultos con clic derecho). */
+.cinema__preset-list-blacklist-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+.cinema__preset-list-blacklist-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+.cinema__preset-list-blacklist-btn:disabled {
+  opacity: 0.4;
+}
+.cinema__preset-list-blacklist-btn.is-active {
+  background: var(--color-accent);
+  color: #fff;
+}
+/* Punto 126 (reporte del usuario): botón junto al buscador que entra a la
+   config general del visualizador (colecciones, auto-cambio, resumen). */
+.cinema__preset-list-settings-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+}
+.cinema__preset-list-settings-btn:hover {
+  color: #fff;
+}
+
+/* Menú contextual chico del clic derecho sobre un visualizador — antes el
+   clic derecho ocultaba directo, ahora abre esto con las acciones. */
+.cinema__preset-context-menu {
+  position: fixed;
+  z-index: 2100;
+  min-width: 200px;
+  background: rgba(24, 24, 27, 0.97);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+.cinema__preset-context-menu-title {
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+.cinema__preset-context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  text-align: left;
+}
+.cinema__preset-context-menu button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Config general del visualizador — reemplaza el tramo de resultados del
+   panel de presets (mismo lugar, "← Volver" en el botón del fondo). */
+.cinema__preset-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 6px;
+  overflow-y: auto;
+}
+.cinema__preset-settings-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.45);
+  margin-top: 10px;
+}
+.cinema__preset-settings-title:first-child {
+  margin-top: 0;
+}
+.cinema__preset-settings-hint {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  margin-bottom: 2px;
+}
+.cinema__preset-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 4px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.cinema__preset-settings-row span:nth-child(2) {
+  flex: 1;
+}
+.cinema__preset-settings-count {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 11px;
+}
+.cinema__preset-settings-row input[type="number"] {
+  padding: 5px 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-sm);
+  color: #fff;
+  font-size: 12px;
+  width: 60px;
+}
+/* Bug real (reporte del usuario): el <select> nativo de acá se veía blanco
+   e ilegible en la app real — WebView2 dibuja el popup de opciones con un
+   control nativo de Windows que ignora el CSS de la página. Reemplazado
+   por un botón + menú propio (ver openAutoSwitchModeMenu en cinema.ts),
+   así que esto ya no es un <select> — mismo look que los demás campos. */
+.cinema__preset-settings-select-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-sm);
+  color: #fff;
+  font-size: 12px;
+  text-align: left;
+}
+.cinema__preset-settings-select-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.cinema__preset-settings-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.cinema__preset-settings-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 11.5px;
+}
+.cinema__preset-settings-link:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
 }
 #cinema-canvas.is-blurred {
   filter: blur(24px) brightness(0.6);
@@ -2279,8 +2599,17 @@ input[type="range"]::-webkit-slider-thumb:hover {
   padding: 12px 16px;
   color: var(--color-text-secondary);
   width: 100%;
-  max-width: 560px;
-  margin-bottom: 18px;
+  /* Bug real (reporte del usuario): sin margen automático a los costados,
+     un bloque más angosto que su contenedor (por el max-width de abajo)
+     queda pegado al borde IZQUIERDO en vez de centrado — y en una ventana
+     maximizada, con `main-view` mucho más ancho que 560px, esto se nota
+     mucho: la caja de búsqueda queda como flotando a un costado en vez de
+     ocupar su lugar central. `margin: 0 auto` la centra horizontalmente;
+     el max-width también se subió un poco para que aproveche mejor
+     ventanas grandes sin dejar de tener un límite razonable (una caja de
+     búsqueda demasiado ancha se ve rara). */
+  max-width: 720px;
+  margin: 0 auto 18px;
 }
 .search-bar input {
   flex: 1;
@@ -2381,6 +2710,21 @@ input[type="range"]::-webkit-slider-thumb:hover {
   border-radius: var(--radius-sm);
   color: var(--color-text-primary);
   font-size: 12.5px;
+}
+.view-options-panel__filter-row > select {
+  padding: 5px 7px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: 12.5px;
+  max-width: 160px;
+}
+.view-options-panel__hint {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+  margin-top: -4px;
 }
 .view-options-panel__reset {
   margin-top: 2px;
@@ -2485,8 +2829,13 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 .drag-scrubber {
   position: relative;
-  width: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 88px;
+  width: max-content;
   height: 28px;
+  padding: 0 10px;
   border-radius: var(--radius-sm);
   background: var(--color-bg);
   border: 1px solid var(--color-border);
@@ -2517,6 +2866,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   font-family: var(--font-mono);
   color: var(--color-text-primary);
   pointer-events: none;
+  white-space: nowrap;
 }
 .drag-scrubber input {
   width: 100%;
@@ -2528,6 +2878,37 @@ input[type="range"]::-webkit-slider-thumb:hover {
   color: var(--color-text-primary);
   font-size: 12px;
   font-family: var(--font-mono);
+}
+/* Punto 132 (reporte del usuario): ícono chico de "restablecer este
+   control" al lado de cualquier drag-scrubber que traiga defaultValue. */
+.drag-scrubber-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.drag-scrubber-reset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+/* Bug real (reporte del usuario): la unidad ("canciones", "px", "ms") vivía
+   pegada al número DENTRO de la cajita arrastrable — con una unidad larga
+   se envolvía en dos líneas. Ahora es su propio texto, afuera de la caja. */
+.drag-scrubber-unit {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.drag-scrubber-reset:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-elevated);
 }
 .settings-group-label {
   font-size: 11px;
@@ -2575,11 +2956,11 @@ input[type="range"]::-webkit-slider-thumb:hover {
   justify-content: center;
   flex-shrink: 0;
   /* Extra: caja de tamaño fijo (igual al de los íconos normales del nav)
-     para que el punto de color (7px) y un ícono elegido (15px) ocupen el
+     para que el punto de color (7px) y un ícono elegido (17px) ocupen el
      mismo espacio — si no, la fila de esa playlist quedaba más alta que
      las demás apenas se le ponía un ícono. */
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
 }
 .sidebar__empty-hint {
   padding: 6px 22px;
@@ -2662,7 +3043,14 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 .grouped-browser__content-header .search-bar {
   flex: 1;
-  margin-bottom: 0;
+  /* Acá va al lado de un botón en una fila (`.grouped-browser__toggle`),
+     no sola en medio de la página — el `margin: 0 auto` de la regla base
+     (pensado para centrarla cuando está sola) tiene que anularse del todo
+     acá, no solo el margin-bottom: con `flex:1` Y márgenes automáticos a
+     los costados a la vez, los automáticos se comen el espacio libre
+     ANTES de que el flex-grow pueda usarlo — la caja dejaría de estirarse
+     de verdad. */
+  margin: 0;
 }
 .grouped-browser__toggle {
   display: flex;
@@ -3053,18 +3441,39 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 /* Punto 3 (ronda H): `.track-row td` (más arriba) le pone max-width:1px +
    overflow:hidden a TODAS las celdas para forzar el "…" en texto largo con
-   table-layout:fixed — pero esta celda no tiene texto, tiene 5 íconos en
-   flex, y esa misma regla la recortaba a casi nada (se veía una sola
-   estrella y después un hueco vacío). Necesita más especificidad que
-   ".track-row td" (que ya suma clase+tag) para ganarle: se agrega el
-   propio tag "td" a la clase.*/
+   table-layout:fixed — pero esta celda no tiene texto, tiene 5 íconos, y
+   esa misma regla la recortaba a casi nada (se veía una sola estrella y
+   después un hueco vacío). Necesita más especificidad que ".track-row td"
+   (que ya suma clase+tag) para ganarle: se agrega el propio tag "td" a la
+   clase.
+   El ancho real de esta columna es FIJO en px (ver getRatingColumnWidthPx
+   en track-table.ts) — no depende de cuántas otras columnas estén
+   visibles.
+   Bug real (reporte del usuario, con captura: "la línea se corta al
+   llegar a rating", confirmado que las estrellas en sí no se ven
+   recortadas — es el borde inferior de la FILA el que desaparece bajo
+   esta celda puntual): este `<td>` tenía `display: flex` puesto
+   directamente sobre la celda de tabla — es un patrón con soporte
+   inconsistente entre navegadores/motores para el algoritmo de layout de
+   tablas (altura de fila, bordes), a diferencia de cualquier otra celda
+   de la fila, que queda como `table-cell` normal. Ahora el `<td>` es una
+   celda de tabla común (sin display propio) — el flex vive en el
+   `.track-row__rating-stars` de adentro (ver más abajo), que no tiene
+   ningún rol especial en el layout de la tabla. */
 td.track-row__rating {
-  display: flex;
-  align-items: center;
-  gap: 1px;
   overflow: visible;
   max-width: none;
   white-space: normal;
+  vertical-align: middle;
+}
+.track-row__rating-stars {
+  display: flex;
+  align-items: center;
+  /* Reparte cualquier espacio sobrante en partes iguales a los dos lados
+     de las estrellas (reporte del usuario) en vez de dejarlo todo junto a
+     la derecha, que se leía como un hueco vacío/roto. */
+  justify-content: center;
+  gap: 1px;
 }
 .star-btn {
   color: var(--color-border);
@@ -3137,7 +3546,659 @@ body.burn-in-shift .app-shell {
 /* ---------- Color wheel (personalización de temas, punto 43) ---------- */
 
 .edit-track-dialog {
+  /* Extra: 420px alcanzaba para los campos de arriba (grilla 2 columnas)
+     pero dejaba la caja de letra angosta — ensanchado un poco para que el
+     editor con numeración de renglones tenga aire de verdad. */
+  width: 480px;
+}
+/* Bug real (reporte del usuario): la caja de letra era un <textarea> sin
+   ningún estilo propio — quedaba con la apariencia por defecto del
+   navegador (blanca, manija de resize nativa), completamente desconectada
+   del resto del diálogo oscuro. Este bloque le da el mismo tratamiento
+   visual que ya tienen los inputs de arriba (`--color-bg`/`--color-border`/
+   `--radius-sm`), más una columna de numeración de renglones al estilo del
+   editor de letra de Alejo Tools. */
+.edit-track-dialog__lyrics-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-bottom: 4px;
+}
+.edit-track-dialog__lyrics-hint {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  opacity: 0.75;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.edit-track-dialog__lyrics-editor {
+  display: flex;
+  /* Extra: alto fijo generoso (no "rows" del textarea, que dejaba una caja
+     chica que había que agrandar a mano con la manija nativa) — a este
+     tamaño entra una letra típica sin scroll, y si hace falta más el
+     textarea de adentro sigue permitiendo resize vertical. */
+  height: 280px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.edit-track-dialog__lyrics-gutter {
+  flex-shrink: 0;
+  width: 40px;
+  padding: 10px 8px 10px 0;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: right;
+  overflow: hidden;
+  user-select: none;
+  color: var(--color-text-secondary);
+}
+.edit-track-dialog__lyrics-gutter-line.current {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+/* Fila con el botón que abre el sincronizador de pantalla completa (ver
+   lyrics-sync-editor.ts / showEditModal en track-context-menu.ts). */
+.edit-track-dialog__sync-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+/* Punto (pedido del usuario): "implementa el sistema que detecta de manera
+   correcta la letra y las sincroniza" — diálogo de progreso mientras corre
+   whisper.cpp (reconocimiento de voz local) + la alineación contra la
+   letra real (ver runAutoSync en track-context-menu.ts). */
+.auto-sync-progress-dialog {
   width: 420px;
+}
+.auto-sync-progress__bar-track {
+  width: 100%;
+  height: 8px;
+  background: var(--color-bg);
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 4px 0 8px;
+}
+.auto-sync-progress__bar-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--color-accent);
+  border-radius: 4px;
+  transition: width 0.3s var(--ease-standard);
+}
+/* Sin porcentaje real (preparar audio / transcribir / alinear): una franja
+   que se desliza en vez de una barra clavada en 0%, para que no parezca
+   trabado. */
+.auto-sync-progress__bar-fill.is-indeterminate {
+  width: 40% !important;
+  background: linear-gradient(90deg, transparent, var(--color-accent), transparent);
+  animation: auto-sync-indeterminate 1.4s ease-in-out infinite;
+}
+@keyframes auto-sync-indeterminate {
+  0% {
+    margin-left: -40%;
+  }
+  100% {
+    margin-left: 100%;
+  }
+}
+.auto-sync-progress__detail {
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+}
+/* Punto (pedido del usuario): "permite ajustar cuanto quiero que se
+   retroceda/avance" — configura el salto de los botones de flecha del
+   sincronizador, guardado en localStorage (ver lyrics-sync-config.ts). */
+.edit-track-dialog__seek-config {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.edit-track-dialog__seek-config input {
+  width: 46px;
+  padding: 3px 5px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Sincronizador de letra — pantalla completa (lyrics-sync-editor.ts)
+   Pedido explícito del usuario: no una caja chica, toda la pantalla, con
+   la onda avanzando y marcadores arrastrables. z-index por encima de
+   TODO (incluido el modo cine, 1000) porque se abre desde arriba del
+   diálogo "Editar canción".
+   ══════════════════════════════════════════════════════════════════════ */
+.lyrics-sync {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lyrics-sync__header {
+  display: flex;
+  align-items: center;
+  /* Sin "justify-content: space-between": ahora quien empuja el botón de
+     cerrar hacia la derecha es `.lyrics-sync__header-spacer` (flex:1),
+     igual que `.titlebar__spacer` en la barra de título real — necesario
+     para que ese espacio vacío sea "data-tauri-drag-region" y sirva para
+     arrastrar la ventana (pedido del usuario: esta cabecera funciona como
+     una barra de título, así que debería arrastrar igual que una). */
+  padding: 16px 24px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.lyrics-sync__header-spacer {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+}
+.lyrics-sync__title-main {
+  font-weight: 600;
+  font-size: 15px;
+}
+.lyrics-sync__title-sub {
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+.lyrics-sync__close {
+  color: var(--color-text-secondary);
+  padding: 6px;
+  border-radius: var(--radius-sm);
+}
+.lyrics-sync__close:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+}
+
+.lyrics-sync__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 20px 40px;
+  overflow: hidden;
+}
+/* Punto (pedido del usuario): "ver las letras que vienen desde abajo y las
+   que se van hacia arriba, igual que en el visualizador" — mismo patrón
+   que el modo cine (ver .cinema__lyrics-track): un solo carril vertical
+   con TODAS las filas (lo ya marcado + una fila más al final con el texto
+   pendiente), centrado con `transform: translateY(...)` en vez de scroll
+   nativo — eso es lo que permite animar con una transición CSS en vez de
+   un salto seco cada vez que se marca un renglón nuevo. */
+.lyrics-sync__lyrics {
+  position: relative;
+  width: 100%;
+  max-width: 780px;
+  height: 46vh;
+  max-height: 440px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, transparent, black 15%, black 85%, transparent);
+}
+.lyrics-sync__lyrics-track {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  transition: transform 0.35s var(--ease-standard);
+}
+.lyrics-sync__line {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+  text-align: center;
+  transition: color 0.2s, font-size 0.2s;
+}
+.lyrics-sync__line.is-active {
+  color: var(--color-text-primary);
+  font-size: 27px;
+}
+/* Punto (pedido del usuario): "hacer clic en una línea de renglón/
+   instrumental para seleccionarla... y poder hacer clic en del o supr para
+   eliminarla" — solo las filas ya marcadas (`data-committed-idx`, tanto
+   texto como el indicador de instrumental) son clickeables para esto; la
+   fila pendiente de abajo tiene su propio gesto de clic por palabra. */
+.lyrics-sync__line[data-committed-idx] {
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  padding: 2px 10px;
+  transition: background var(--duration-fast);
+}
+.lyrics-sync__line[data-committed-idx]:hover {
+  background: var(--color-surface);
+}
+.lyrics-sync__line.is-selected-row {
+  outline: 1.5px dashed var(--color-accent);
+  outline-offset: 3px;
+}
+.lyrics-sync__line--gap {
+  display: flex;
+  justify-content: center;
+}
+/* Punto (pedido del usuario): "en vez de una animación haz que las bolas
+   funcionen como un mini visualizador también" — cada punto refleja el
+   audio real sonando en ese instante (ver driveMelodyDots en
+   lib/melody-dots-viz.ts), no una animación CSS de siempre. El nivel
+   0..1 que calcula ese driver llega como la variable `--dot-level`
+   (puesta a mano por JS en cada punto, cuadro a cuadro); acá solo se
+   traduce ese número en tamaño/altura/brillo con calc(). Sin
+   `--dot-level` puesto (línea inactiva o en pausa) vale 0 por el valor
+   por defecto de abajo, así que el punto queda en su reposo de siempre. */
+.lyrics-sync__gap-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+}
+/* Bug real (reporte del usuario): "todavía se siente el salto al
+   entrar/salir" — el color de fondo y el brillo estaban condicionados a
+   `.is-active` (toggle instantáneo, sin transición real: la de acá abajo
+   competía cuadro a cuadro contra el `--dot-level` que pone JS y perdía),
+   así que cambiaban de golpe aunque el tamaño se apagara despacio. Ahora
+   los tres (tamaño, color, brillo) dependen SOLO de `--dot-level`:
+   `color-mix()` mezcla gris→acento en la misma proporción que ya define
+   la opacidad/escala, y el blur del brillo da 0 en reposo (invisible de
+   verdad, no un halo tenue permanente). */
+.lyrics-sync__gap-dot {
+  --dot-level: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-text-secondary), var(--color-accent) calc(var(--dot-level) * 100%));
+  opacity: calc(0.3 + var(--dot-level) * 0.7);
+  transform: translateY(calc(3px - var(--dot-level) * 9px)) scale(calc(0.7 + var(--dot-level) * 0.55));
+  box-shadow: 0 0 calc(var(--dot-level) * 6px) 0 var(--color-accent);
+}
+/* La fila de texto pendiente (lo que todavía no se marcó) NUNCA toma el
+   estilo ".is-active" — se queda siempre chica y tenue a propósito, para
+   que se note de un vistazo que todavía no tiene marca de tiempo. Cada
+   palabra es clickeable para elegir a mano dónde corta el renglón (letra
+   pegada sin separar, "decidir los cortes en vivo") — sin hacer clic,
+   "Renglón" simplemente toma el trozo pendiente entero (el caso normal:
+   la letra ya venía separada línea por línea). */
+.lyrics-sync__line--pending {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  opacity: 0.7;
+  line-height: 1.7;
+}
+.lyrics-sync__pending-empty {
+  font-size: 13px;
+  opacity: 0.7;
+}
+.lyrics-sync__word {
+  cursor: pointer;
+  border-radius: 3px;
+  padding: 1px 2px;
+  transition: background var(--duration-fast);
+}
+.lyrics-sync__word:hover {
+  background: var(--color-surface);
+}
+.lyrics-sync__word.is-selected {
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  color: var(--color-text-primary);
+}
+
+/* Punto (pedido del usuario): "hacer zoom en la barra con el scroll para
+   poder hacer cambios más finos" — la onda ahora vive en dos capas: un
+   visor de ancho fijo que scrollea horizontal (esta clase, `-outer`) y un
+   contenido adentro cuyo ancho crece con el zoom (`.lyrics-sync__waveform-
+   wrap`, ver lyrics-sync-editor.ts para la rueda del mouse). El scroll
+   horizontal nativo (con su barra ya finita, ver ::-webkit-scrollbar más
+   arriba) permite recorrer la onda una vez que está más ancha que el
+   visor — Shift+rueda para paneo, la rueda sola es zoom. */
+.lyrics-sync__waveform-outer {
+  position: relative;
+  /* Bug real (reporte del usuario): "width: 100%" ACÁ, sumado a los 40px
+     de margen a cada lado, hacía que la caja se desbordara del contenedor
+     por 80px totales (el 100% ya reclama el ancho entero, y el margen se
+     suma aparte) — con "overflow-x: auto" ese desborde se notaba como
+     contenido empujado hacia la derecha y cortado por el borde de la
+     pantalla. Sin "width" explícito, el ancho automático de un bloque ya
+     descuenta sus propios márgenes solo. */
+  /* 90px de onda + 42px libres arriba: espacio para los circulitos
+     numerados de los marcadores (`::before`, top:-24px respecto de la
+     onda) MÁS el grosor de la scrollbar horizontal (hasta 10px, ver
+     ::-webkit-scrollbar) que le come alto real a esta caja cuando aparece
+     al hacer zoom — antes el margen alcanzaba sin scrollbar pero se
+     quedaba corto apenas aparecía (bug real, reporte del usuario: "al
+     hacer zoom se cortan los circulitos"). `overflow-y` no puede quedar en
+     "visible" al lado de un `overflow-x: auto`, así que el margen tiene
+     que estar dentro de la propia caja en vez de desbordarla. */
+  height: 132px;
+  margin: 0 40px;
+  flex-shrink: 0;
+  background: var(--color-surface);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.lyrics-sync__waveform-wrap {
+  position: relative;
+  height: 100%;
+  min-width: 100%;
+  /* Punto (pedido del usuario): poder mover la posición con el mouse
+     directo sobre la onda, no solo con los botones de retroceder/avanzar
+     — ver el listener de pointerdown en lyrics-sync-editor.ts. */
+  cursor: pointer;
+}
+.lyrics-sync__waveform-surface {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 90px;
+}
+.lyrics-sync__waveform {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* Barra chica arriba de la onda: pista de que la rueda del mouse hace zoom
+   + control de amplitud (pedido del usuario: "aumentar/disminuir el
+   tamaño de la onda, para cuando las ondas superan el tamaño de
+   visualización... se ven cuadradas" — canciones muy "calientes" en
+   volumen pintan casi todos los picos al tope del alto disponible; esto
+   deja bajarles la escala vertical para volver a distinguir el detalle). */
+.lyrics-sync__wave-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Mismo motivo que en `.lyrics-sync__waveform-outer` — sin "width", el
+     ancho automático ya descuenta los márgenes de al lado solo. */
+  margin: 0 40px 6px;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  /* Bug real (reporte del usuario): sin esto, en una ventana con poco alto
+     vertical el layout de flex-column podía comprimir esta fila (a
+     diferencia de sus vecinas `.lyrics-sync__waveform-outer`/`__transport`,
+     que ya tenían flex-shrink:0) — el texto terminaba pintándose fuera de
+     su propia caja, tapado por el fondo opaco de la onda que se dibuja
+     justo después en el DOM. */
+  flex-shrink: 0;
+}
+.lyrics-sync__wave-hint {
+  opacity: 0.8;
+}
+.lyrics-sync__wave-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* Punto (pedido del usuario): botón para cambiar el tipo de onda (barras
+   vs. contorno continuo), a la izquierda del control de alto de la onda. */
+.lyrics-sync__wave-type-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-sm);
+  transition: background var(--duration-fast), color var(--duration-fast);
+}
+.lyrics-sync__wave-type-btn:hover {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+/* Punto (pedido del usuario): "realzar detalle" (contraste local) queda
+   prendido/apagado — necesita distinguirse de un simple hover. */
+.lyrics-sync__wave-type-btn.is-active {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  color: var(--color-accent);
+}
+.lyrics-sync__wave-scale {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lyrics-sync__wave-scale input[type="range"] {
+  width: 90px;
+}
+.lyrics-sync__playhead {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--color-text-primary);
+  pointer-events: none;
+  transform: translateX(-1px);
+}
+.lyrics-sync__markers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lyrics-sync__marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  margin-left: -6px;
+  cursor: ew-resize;
+  pointer-events: all;
+  touch-action: none;
+}
+/* Bug real (visto al probar): el naranja de acento es el MISMO color que
+   ya usa la onda para pintar el tramo "ya reproducido" — un marcador color
+   acento se volvía invisible apenas el cabezal de reproducción lo pasaba
+   de largo. Blanco con un borde oscuro alrededor (el mismo truco que usa
+   el cabezal de reproducción, ver `.lyrics-sync__playhead`) se ve parejo
+   sin importar qué haya pintado atrás. */
+.lyrics-sync__marker::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  left: 5px;
+  width: 2px;
+  background: var(--color-text-primary);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  border-radius: 1px;
+}
+/* Punto (pedido del usuario): poder diferenciar los marcadores entre sí —
+   un circulito arriba de cada uno con su número de orden (1º, 2º, 3º...),
+   en un color distinto según sea salto de letra (acento) o instrumental
+   (el mismo tono apagado que usan los puntitos de melodía). `data-order`
+   lo pone renderMarkers() en lyrics-sync-editor.ts; `attr(data-order)`
+   lee ese número directo en el CSS, sin duplicar nada en JS. */
+.lyrics-sync__marker::before {
+  content: attr(data-order);
+  position: absolute;
+  top: -24px;
+  left: 6px;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.lyrics-sync__marker--melodic::before {
+  background: var(--color-text-secondary);
+}
+.lyrics-sync__marker:hover::after,
+.lyrics-sync__marker:active::after {
+  width: 3px;
+  left: 4.5px;
+  background: var(--color-accent);
+}
+/* Punto (pedido del usuario): "cuando retrocedo hacia un punto en el que ya
+   he puesto marcadores, que se muestre el marcador en el que estaría en ese
+   momento" — se prende sola según la posición de reproducción, ver
+   updateCurrentMarkerHighlight() en lyrics-sync-editor.ts. */
+.lyrics-sync__marker.is-current::after {
+  width: 3px;
+  left: 4.5px;
+  background: var(--color-accent);
+}
+.lyrics-sync__marker.is-current::before {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 0 2px var(--color-accent);
+  transform: translateX(-50%) scale(1.15);
+}
+
+.lyrics-sync__transport {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 24px 22px;
+}
+.lyrics-sync__time {
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+}
+.lyrics-sync__buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.lyrics-sync__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  transition: background var(--duration-fast), border-color var(--duration-fast);
+}
+.lyrics-sync__btn:hover {
+  background: var(--color-surface);
+}
+.lyrics-sync__btn--accent {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.lyrics-sync__btn--danger {
+  color: var(--color-danger);
+}
+.lyrics-sync__btn--danger:hover {
+  border-color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+}
+.lyrics-sync__btn-key {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--color-text-secondary);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  padding: 1px 5px;
+  margin-left: 2px;
+}
+.lyrics-sync__done {
+  margin-left: 6px;
+}
+
+.lyrics-sync__rebind-popover {
+  position: fixed;
+  right: 24px;
+  bottom: 90px;
+  z-index: 1600;
+  width: 300px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.lyrics-sync__rebind-popover.hidden {
+  display: none;
+}
+.lyrics-sync__rebind-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary);
+  margin-bottom: 10px;
+}
+.lyrics-sync__rebind-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 12.5px;
+}
+.lyrics-sync__rebind-key {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 4px 8px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.lyrics-sync__rebind-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+.edit-track-dialog__lyrics-area {
+  flex: 1;
+  padding: 10px 12px;
+  /* `resize` queda apagado a propósito (mismo motivo que en el editor de
+     letra de Alejo Tools): el contenedor de al lado tiene alto fijo +
+     overflow:hidden para que la numeración de renglones pueda scrollear
+     pegada al texto — un textarea resizeable adentro rompería eso (el
+     contenedor no crece con él, así que el resize quedaría recortado sin
+     efecto visible). El alto de 280px ya alcanza para una letra típica sin
+     tener que tocar nada. */
+  resize: none;
+  outline: none;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-y: auto;
+  min-height: 100%;
 }
 .cut-track-dialog {
   width: 560px;

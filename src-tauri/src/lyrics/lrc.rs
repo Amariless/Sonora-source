@@ -26,6 +26,22 @@ pub struct SyncedLyrics {
     pub lines: Vec<LyricLine>,
     /// true si al menos una línea tiene timestamps por palabra.
     pub has_word_level_sync: bool,
+    /// Bug real (reporte del usuario): "antes sentía que la mayoría de
+    /// canciones estaban muy bien sincronizadas de manera predeterminada,
+    /// ahora es como que ninguna lo está sin hacerlo manual". Causa: se
+    /// había agregado letra embebida (tag del archivo) como respaldo de
+    /// letra LOCAL, consultada ANTES que LRCLIB — pero la letra embebida
+    /// casi siempre es texto plano sin sincronía real (viene de un editor
+    /// de metadata externo), así que terminaba tapando la sincronía DE
+    /// VERDAD que LRCLIB sí tenía para la mayoría de canciones, apenas
+    /// hubiera algo (lo que sea) escrito en el tag. `false` cuando los
+    /// timestamps son reales (parseados de un LRC de verdad, local o de
+    /// LRCLIB); `true` cuando son inventados por `build_synthetic_lines`
+    /// (repartidos parejo a lo largo de la duración) — el frontend usa
+    /// esto para no dejar que una sincronía inventada le gane el paso a
+    /// una de verdad todavía no consultada (ver `lyrics-loader.ts`).
+    #[serde(default)]
+    pub is_synthetic_sync: bool,
 }
 
 fn parse_timestamp(s: &str) -> Option<u32> {
@@ -128,6 +144,7 @@ pub fn parse(raw: &str) -> SyncedLyrics {
     SyncedLyrics {
         lines,
         has_word_level_sync,
+        is_synthetic_sync: false,
     }
 }
 

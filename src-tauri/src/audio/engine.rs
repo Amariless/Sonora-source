@@ -17,6 +17,7 @@
 
 use crate::audio::decoder::DecodedSource;
 use crate::audio::eq::{EqEngine, EqProfile};
+use crate::audio::wasapi_exclusive::{self, ExclusiveStream};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::SampleRate;
 use rtrb::RingBuffer;
@@ -48,6 +49,14 @@ pub struct PlaybackHandle {
     /// verdad en vez de a silencio. Se sobreescribe en cada callback de
     /// audio; el frontend la lee periódicamente (ver `get_visualizer_samples`).
     pub visualizer_samples: Arc<Mutex<Vec<f32>>>,
+    /// Punto 1 (ronda I): si se pidió bit-perfecto (WASAPI exclusivo) Y
+    /// efectivamente se consiguió para ESTE archivo puntual — puede ser
+    /// `false` aunque se haya pedido, si el archivo no calificaba (no es
+    /// FLAC/WAV/ALAC/AIFF de 16/24 bit) o el dispositivo no soportó el
+    /// formato exacto, en cuyo caso se cayó de vuelta al modo compartido de
+    /// siempre sin cortar la reproducción. El frontend lo usa para mostrar
+    /// el estado real, no solo lo que el usuario pidió.
+    pub bit_perfect_active: bool,
     stop_flag: Arc<AtomicBool>,
     seek_request: Arc<Mutex<Option<f64>>>,
     seek_epoch: Arc<AtomicU64>,
@@ -117,7 +126,7 @@ impl PlaybackHandle {
 }
 
 enum SetupResult {
-    Ok { output_rate: u32, channels: u16 },
+    Ok { output_rate: u32, channels: u16, bit_perfect_active: bool },
     Err(String),
 }
 
@@ -126,7 +135,7 @@ enum SetupResult {
 /// el dispositivo, no en decodificar el archivo completo) hasta confirmar
 /// que el stream arrancó, y devuelve el handle de control.
 pub fn play_file(path: PathBuf, initial_volume: f32) -> anyhow::Result<PlaybackHandle> {
-    play_file_on_device(path, initial_volume, None)
+    play_file_on_device(path, initial_volume, None, false, false)
 }
 
 /// Punto 2 (novena ronda): igual que `play_file`, pero permite fijar a mano
@@ -135,15 +144,33 @@ pub fn play_file(path: PathBuf, initial_volume: f32) -> anyhow::Result<PlaybackH
 /// una selección explícita. `None` (o un nombre que ya no exista, ej. un
 /// USB desconectado) cae de vuelta al predeterminado del sistema en vez de
 /// fallar.
+///
+/// Punto 1 (ronda I): `bit_perfect` pide salida bit-perfecta real (WASAPI
+/// modo exclusivo, ver `wasapi_exclusive.rs`) en vez del modo compartido de
+/// siempre — solo tiene efecto si el archivo califica (sin pérdida, 16/24
+/// bit) Y el dispositivo soporta ese formato exacto; si no, sigue con el
+/// camino de siempre sin fallar la reproducción por eso (ver
+/// `PlaybackHandle::bit_perfect_active` para saber si de verdad se logró).
 pub fn play_file_on_device(
     path: PathBuf,
     initial_volume: f32,
     output_device_name: Option<String>,
+    bit_perfect: bool,
+    start_paused: bool,
 ) -> anyhow::Result<PlaybackHandle> {
     let stop_flag = Arc::new(AtomicBool::new(false));
     let volume = Arc::new(AtomicU32::new(initial_volume.clamp(0.0, 1.0).to_bits()));
     let eq = Arc::new(Mutex::new(EqEngine::new(44_100.0))); // sample rate real se fija apenas se conoce, abajo
-    let is_paused = Arc::new(AtomicBool::new(false));
+    // Bug real (reporte del usuario): al restaurar la sesión guardada con
+    // "retomar reproducción" desactivado, esto antes SIEMPRE arrancaba en
+    // false (sonando) y recién un comando `set_paused` aparte lo pausaba —
+    // ese comando es un viaje de ida y vuelta (IPC) DESPUÉS de que el
+    // stream de audio ya está sonando de verdad (`stream.play()` corre
+    // antes de siquiera avisarle al frontend que terminó de abrir), así que
+    // se alcanzaba a escuchar un instante de audio real antes de que la
+    // pausa surtiera efecto. Arrancar directo en el estado correcto evita
+    // esa ventana por completo.
+    let is_paused = Arc::new(AtomicBool::new(start_paused));
     let position_samples_played = Arc::new(AtomicU64::new(0));
     let seek_request: Arc<Mutex<Option<f64>>> = Arc::new(Mutex::new(None));
     let seek_epoch = Arc::new(AtomicU64::new(0));
@@ -169,6 +196,7 @@ pub fn play_file_on_device(
                 run_audio_thread(
                     path,
                     output_device_name,
+                    bit_perfect,
                     stop_flag,
                     volume,
                     eq,
@@ -184,7 +212,7 @@ pub fn play_file_on_device(
     }
 
     match setup_rx.recv_timeout(Duration::from_secs(10)) {
-        Ok(SetupResult::Ok { output_rate, channels }) => Ok(PlaybackHandle {
+        Ok(SetupResult::Ok { output_rate, channels, bit_perfect_active }) => Ok(PlaybackHandle {
             volume,
             eq,
             is_paused,
@@ -193,6 +221,7 @@ pub fn play_file_on_device(
             channels,
             ended,
             visualizer_samples,
+            bit_perfect_active,
             stop_flag,
             seek_request,
             seek_epoch,
@@ -210,6 +239,7 @@ pub fn play_file_on_device(
 fn run_audio_thread(
     path: PathBuf,
     output_device_name: Option<String>,
+    bit_perfect: bool,
     stop_flag: Arc<AtomicBool>,
     volume: Arc<AtomicU32>,
     eq: Arc<Mutex<EqEngine>>,
@@ -228,6 +258,44 @@ fn run_audio_thread(
             return;
         }
     };
+
+    // Punto 1 (ronda I): si se pidió bit-perfecto y el archivo califica
+    // (sin pérdida, 16/24 bit conocido), se intenta el camino WASAPI
+    // exclusivo ANTES de tocar cpal para nada — si funciona, este hilo
+    // termina acá adentro (nunca llega al código de cpal de más abajo). Si
+    // no califica o el dispositivo no soporta el formato exacto, sigue de
+    // largo hacia el camino de siempre sin haber tocado nada del estado de
+    // cpal todavía.
+    if bit_perfect {
+        let channels = source.spec.channels.count() as u16;
+        if let Some(fmt) =
+            wasapi_exclusive::native_format_for(&path, source.spec.rate, channels, source.source_bit_depth)
+        {
+            match ExclusiveStream::open(output_device_name.as_deref(), fmt) {
+                Ok(exclusive) => {
+                    run_audio_thread_exclusive(
+                        source,
+                        exclusive,
+                        stop_flag,
+                        is_paused,
+                        position_samples_played,
+                        seek_request,
+                        seek_epoch,
+                        ended,
+                        visualizer_samples,
+                        setup_tx,
+                    );
+                    return;
+                }
+                Err(e) => {
+                    log::warn!(
+                        "No se pudo abrir modo exclusivo bit-perfecto para '{}' ({e}) — se usa modo compartido normal",
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
 
     let host = cpal::default_host();
     // Punto 2 (novena ronda): si el usuario fijó un dispositivo de salida a
@@ -309,11 +377,25 @@ fn run_audio_thread(
     let (mut producer, mut consumer) = RingBuffer::<f32>::new(RING_CAPACITY_SAMPLES);
 
     // --- Hilo hijo de decodificación (productor) ---
+    // Punto 125 (evaluar remuestrador): solo se construye si de verdad hace
+    // falta (el dispositivo no soporta el sample rate nativo del archivo —
+    // caso poco común). `rubato::SincFixedIn` puede fallar a construirse
+    // con parámetros inválidos (no debería pasar con los fijos de acá,
+    // pero por las dudas cae de vuelta a NO remuestrear antes que fallar
+    // toda la reproducción por esto).
+    let mut resampler = if needs_resample {
+        match crate::audio::resampler::StreamResampler::new(desired_rate, output_rate, channels) {
+            Ok(r) => Some(r),
+            Err(e) => {
+                log::error!("No se pudo crear el remuestreador ({e}), sigue sin remuestrear");
+                None
+            }
+        }
+    } else {
+        None
+    };
     let decode_stop_flag = stop_flag.clone();
     let decode_thread = thread::Builder::new().name("sonora-decode".into()).spawn(move || {
-        let resample_ratio = output_rate as f64 / desired_rate as f64;
-        let mut resample_acc: f64 = 0.0;
-
         loop {
             if decode_stop_flag.load(Ordering::SeqCst) {
                 break;
@@ -323,15 +405,16 @@ fn run_audio_thread(
                 if let Err(e) = source.seek(target_secs) {
                     log::error!("Error haciendo seek: {e}");
                 }
-                resample_acc = 0.0;
+                if let Some(r) = resampler.as_mut() {
+                    r.reset();
+                }
             }
 
             match source.next_block() {
                 Ok(Some(block)) => {
-                    let block = if needs_resample {
-                        linear_resample(&block, channels, resample_ratio, &mut resample_acc)
-                    } else {
-                        block
+                    let block = match resampler.as_mut() {
+                        Some(r) => r.push(&block),
+                        None => block,
                     };
                     let mut idx = 0;
                     while idx < block.len() {
@@ -361,6 +444,25 @@ fn run_audio_thread(
                     }
                 }
                 Ok(None) => {
+                    // Punto 125: si se estaba remuestreando, puede quedar
+                    // menos de un chunk sin procesar en el buffer interno
+                    // del resampler — sin esto se perdía la colita final de
+                    // la canción (hasta ~23ms).
+                    if let Some(r) = resampler.as_mut() {
+                        let tail = r.flush();
+                        let mut idx = 0;
+                        while idx < tail.len() {
+                            match producer.push(tail[idx]) {
+                                Ok(()) => idx += 1,
+                                Err(_) => {
+                                    if decode_stop_flag.load(Ordering::SeqCst) {
+                                        return;
+                                    }
+                                    thread::sleep(Duration::from_millis(5));
+                                }
+                            }
+                        }
+                    }
                     ended.store(true, Ordering::SeqCst);
                     break;
                 }
@@ -443,6 +545,7 @@ fn run_audio_thread(
     let _ = setup_tx.send(SetupResult::Ok {
         output_rate,
         channels: config.channels,
+        bit_perfect_active: false,
     });
 
     // Mantener el stream (y este hilo) vivo hasta que se pida detener.
@@ -456,28 +559,134 @@ fn run_audio_thread(
     }
 }
 
-/// Resampleo lineal simple (fallback para cuando el dispositivo no soporta
-/// el sample rate nativo del archivo). Ver nota en el README sobre
-/// reemplazarlo por `rubato::SincFixedIn` si se necesita más fidelidad en
-/// ese caso puntual.
-fn linear_resample(input: &[f32], channels: usize, ratio: f64, acc: &mut f64) -> Vec<f32> {
-    if channels == 0 || input.is_empty() {
-        return Vec::new();
-    }
-    let frames_in = input.len() / channels;
-    let frames_out = ((frames_in as f64) * ratio) as usize;
-    let mut out = Vec::with_capacity(frames_out * channels);
+/// Punto 1 (ronda I): cuerpo del hilo de audio cuando se consiguió abrir
+/// modo exclusivo bit-perfecto — reemplaza por completo la sección de cpal
+/// de `run_audio_thread` de más arriba (nunca se llega a esa parte si esta
+/// función corre). El hilo hijo de decodificación es CASI idéntico al del
+/// camino compartido (mismo ring buffer, mismo manejo de seek) — la única
+/// diferencia real es que acá NUNCA se resamplea: bit-perfecto exige el
+/// sample rate nativo exacto, no uno "parecido".
+///
+/// Deliberadamente NO se aplica `eq` ni `volume` acá — ver el comentario
+/// grande al principio de `wasapi_exclusive.rs` sobre por qué cualquier
+/// procesamiento por software rompería la promesa de "bit-perfecto". El
+/// volumen/EQ de Sonora quedan sin efecto mientras suena así (documentado
+/// en Configuración).
+fn run_audio_thread_exclusive(
+    mut source: DecodedSource,
+    exclusive: ExclusiveStream,
+    stop_flag: Arc<AtomicBool>,
+    is_paused: Arc<AtomicBool>,
+    position_samples_played: Arc<AtomicU64>,
+    seek_request: Arc<Mutex<Option<f64>>>,
+    seek_epoch: Arc<AtomicU64>,
+    ended: Arc<AtomicBool>,
+    visualizer_samples: Arc<Mutex<Vec<f32>>>,
+    setup_tx: mpsc::Sender<SetupResult>,
+) {
+    let channels = exclusive.channels as usize;
+    let (mut producer, mut consumer) = RingBuffer::<f32>::new(RING_CAPACITY_SAMPLES);
 
-    for i in 0..frames_out {
-        let src_pos = *acc + (i as f64) / ratio;
-        let idx = src_pos.floor() as usize;
-        let frac = src_pos.fract() as f32;
-        for ch in 0..channels {
-            let i0 = (idx * channels + ch).min(input.len() - 1);
-            let i1 = ((idx + 1) * channels + ch).min(input.len() - 1);
-            out.push(input[i0] * (1.0 - frac) + input[i1] * frac);
+    let decode_stop_flag = stop_flag.clone();
+    let decode_thread = thread::Builder::new().name("sonora-decode-exclusive".into()).spawn(move || loop {
+        if decode_stop_flag.load(Ordering::SeqCst) {
+            break;
+        }
+        if let Some(target_secs) = seek_request.lock().unwrap().take() {
+            if let Err(e) = source.seek(target_secs) {
+                log::error!("Error haciendo seek: {e}");
+            }
+        }
+        match source.next_block() {
+            Ok(Some(block)) => {
+                let mut idx = 0;
+                while idx < block.len() {
+                    if seek_request.lock().unwrap().is_some() {
+                        break;
+                    }
+                    match producer.push(block[idx]) {
+                        Ok(()) => idx += 1,
+                        Err(_) => {
+                            if decode_stop_flag.load(Ordering::SeqCst) {
+                                return;
+                            }
+                            thread::sleep(Duration::from_millis(5));
+                        }
+                    }
+                }
+            }
+            Ok(None) => {
+                ended.store(true, Ordering::SeqCst);
+                break;
+            }
+            Err(_) => {
+                ended.store(true, Ordering::SeqCst);
+                break;
+            }
+        }
+    });
+
+    if let Err(e) = exclusive.start() {
+        let _ = setup_tx.send(SetupResult::Err(format!("No se pudo iniciar el modo exclusivo: {e}")));
+        stop_flag.store(true, Ordering::SeqCst);
+        let _ = decode_thread.map(|h| h.join());
+        return;
+    }
+
+    let _ = setup_tx.send(SetupResult::Ok {
+        output_rate: exclusive.sample_rate,
+        channels: exclusive.channels,
+        bit_perfect_active: true,
+    });
+
+    ExclusiveStream::boost_current_thread_priority();
+
+    let bits = exclusive.bits_per_sample;
+    let bytes_per_sample = (bits / 8) as usize;
+    let mut last_seen_seek_epoch = seek_epoch.load(Ordering::SeqCst);
+    let mut scratch: Vec<f32> = vec![0.0; exclusive.buffer_frame_count() as usize * channels];
+
+    while !stop_flag.load(Ordering::SeqCst) {
+        let current_seek_epoch = seek_epoch.load(Ordering::SeqCst);
+        if current_seek_epoch != last_seen_seek_epoch {
+            last_seen_seek_epoch = current_seek_epoch;
+            while consumer.pop().is_ok() {}
+        }
+
+        let paused = is_paused.load(Ordering::Relaxed);
+        let result = exclusive.wait_and_fill(|ptr, frames| {
+            let total_samples = frames as usize * channels;
+            if scratch.len() != total_samples {
+                scratch.resize(total_samples, 0.0);
+            }
+            for sample in scratch.iter_mut() {
+                *sample = if paused { 0.0 } else { consumer.pop().unwrap_or(0.0) };
+            }
+            if !paused {
+                position_samples_played.fetch_add(total_samples as u64, Ordering::Relaxed);
+            }
+            // SAFETY: `ptr` viene de `IAudioRenderClient::GetBuffer(frames)`,
+            // que garantiza espacio para `frames * channels * bytes_per_sample`
+            // bytes — exactamente `total_samples * bytes_per_sample`.
+            let dst = unsafe { std::slice::from_raw_parts_mut(ptr, total_samples * bytes_per_sample) };
+            for (i, s) in scratch.iter().enumerate() {
+                wasapi_exclusive::write_sample_bytes(&mut dst[i * bytes_per_sample..(i + 1) * bytes_per_sample], *s, bits);
+            }
+            if let Ok(mut buf) = visualizer_samples.try_lock() {
+                buf.clear();
+                buf.extend_from_slice(&scratch);
+            }
+        });
+
+        if let Err(e) = result {
+            log::error!("Error en el stream exclusivo: {e}");
+            break;
         }
     }
-    *acc = 0.0;
-    out
+
+    drop(exclusive);
+    if let Ok(handle) = decode_thread {
+        let _ = handle.join();
+    }
 }
+

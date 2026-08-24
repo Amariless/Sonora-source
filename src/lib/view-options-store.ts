@@ -1,5 +1,6 @@
 import type { TrackRow } from "./invoke";
-import { type VisibleColumns, getRating } from "../components/track-table";
+import type { VisibleColumns } from "../components/track-table";
+import { getRating } from "./ratings";
 
 // Punto 3/4 (ronda H): antes la visibilidad de columnas era un único ajuste
 // GLOBAL en Configuración → Biblioteca, compartido por biblioteca, "ver
@@ -93,6 +94,76 @@ export function saveViewFilters(viewKey: string, filters: ViewFilters): void {
 
 export function hasActiveFilters(filters: ViewFilters): boolean {
   return filters.minRating > 0 || filters.genre !== null || filters.yearFrom !== null || filters.yearTo !== null;
+}
+
+// Punto 2 (reporte del usuario): el orden de canciones (clic en columna,
+// más el "sin filtro" cronológico de la biblioteca / de agregado de las
+// playlists) era otro ajuste GLOBAL más — en Configuración → Biblioteca, o
+// un único par de claves `sonora:sortKey`/`sonora:sortDir` compartido por
+// TODA la app. Mismo criterio que columnas/filtros arriba: pasa a ser por
+// vista (`viewKey`), así cada playlist puede quedar ordenada como el
+// usuario quiera sin afectar a las demás.
+export type SortKey = "title" | "artist" | "album" | "year" | "genre" | "duration_secs";
+export type SortDir = "asc" | "desc";
+export type LibrarySortField = "mtime" | "added";
+
+export interface ViewSort {
+  /** null = "sin filtro" -> usa defaultField/defaultDir (biblioteca) o el
+   *  orden de agregado a la playlist (afuera de acá, ver track-table.ts). */
+  columnKey: SortKey | null;
+  columnDir: SortDir;
+  /** Solo aplica a la vista "library" cuando columnKey es null. */
+  defaultField: LibrarySortField;
+  /** Biblioteca: asc/desc de defaultField. Playlists: asc = orden de
+   *  agregado tal cual, desc = invertido. */
+  defaultDir: SortDir;
+}
+
+// Los defaults difieren entre biblioteca (cronológico, más reciente
+// primero) y playlists (orden de agregado tal cual) — mismo comportamiento
+// de siempre que tenían como global, ahora como valor por defecto por vista.
+export function defaultLibrarySort(): ViewSort {
+  return { columnKey: null, columnDir: "asc", defaultField: "mtime", defaultDir: "desc" };
+}
+export function defaultPlaylistSort(): ViewSort {
+  return { columnKey: null, columnDir: "asc", defaultField: "mtime", defaultDir: "asc" };
+}
+
+function sortKeyStorageKey(viewKey: string): string {
+  return `sonora:viewSort:${viewKey}`;
+}
+
+export function getViewSort(viewKey: string, fallback: ViewSort): ViewSort {
+  try {
+    const raw = localStorage.getItem(sortKeyStorageKey(viewKey));
+    if (!raw) return { ...fallback };
+    return { ...fallback, ...JSON.parse(raw) };
+  } catch {
+    return { ...fallback };
+  }
+}
+
+export function saveViewSort(viewKey: string, sort: ViewSort): void {
+  localStorage.setItem(sortKeyStorageKey(viewKey), JSON.stringify(sort));
+}
+
+export function hasViewSortOverride(viewKey: string): boolean {
+  return localStorage.getItem(sortKeyStorageKey(viewKey)) !== null;
+}
+
+export function clearViewSortOverride(viewKey: string): void {
+  localStorage.removeItem(sortKeyStorageKey(viewKey));
+}
+
+/// Traduce a la cadena que espera `list_tracks` en Rust (solo tiene sentido
+/// para la vista "library" — la única que pasa por ese comando). Un orden
+/// por COLUMNA (título/artista/etc) no tiene equivalente indexado ahí — el
+/// backend sigue trayendo por orden cronológico como aproximación (mismo
+/// comportamiento de siempre: el reorden real por columna ya lo hacía el
+/// cliente sobre la página ya traída, no el backend).
+export function viewSortToBackendString(sort: ViewSort): string {
+  if (sort.columnKey !== null) return "mtime_desc";
+  return `${sort.defaultField === "added" ? "added" : "mtime"}_${sort.defaultDir}`;
 }
 
 export function matchesViewFilters(t: TrackRow, filters: ViewFilters): boolean {

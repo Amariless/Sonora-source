@@ -110,11 +110,25 @@ export function loadLyricsForTrack(
   return promise;
 }
 
+// Bug real (reporte del usuario): "antes sentía que la mayoría de
+// canciones estaban muy bien sincronizadas de manera predeterminada, ahora
+// es como que ninguna lo está sin hacerlo manual". Causa: `getLocalLyrics`
+// empezó a devolver también letra EMBEBIDA en el archivo (tag del editor
+// de metadata externo) como respaldo del .lrc local — pero esa letra casi
+// siempre es texto plano sin ninguna sincronía real, y como esto se
+// consultaba ANTES que LRCLIB y cortaba la búsqueda ahí apenas hubiera
+// ALGO en el tag, tapaba la sincronía DE VERDAD que LRCLIB sí tenía para
+// la mayoría de canciones. Ahora: una sincronía local REAL (.lrc de
+// verdad, o un tag embebido con timestamps de verdad) se sigue usando de
+// una — no hace falta salir a la red para algo ya confiable. Pero una
+// local SINTÉTICA (inventada, `is_synthetic_sync`) ya no corta el camino:
+// se prueba LRCLIB igual, y solo si LRCLIB no tiene nada se cae de vuelta
+// a esa sintética local (mejor que nada, pero como último recurso).
 async function fetchLyricsUncached(
   track: Pick<TrackRow, "path" | "artist" | "title" | "album" | "duration_secs">
 ): Promise<LyricsLoadResult> {
   const local = await api.getLocalLyrics(track.path);
-  if (local && local.lines.length > 0) {
+  if (local && local.lines.length > 0 && !local.is_synthetic_sync) {
     return { lyrics: local, mode: local.lines.length > 1 ? "synced" : "percent" };
   }
 
@@ -123,6 +137,13 @@ async function fetchLyricsUncached(
     if (remote && remote.lines.length > 0) {
       return { lyrics: remote, mode: remote.lines.length > 1 ? "synced" : "percent" };
     }
+  }
+
+  // LRCLIB no tuvo nada (o la canción no tiene artista/título para
+  // buscar): la sintética local, si había una, sigue siendo mejor que
+  // texto plano sin avanzar en absoluto.
+  if (local && local.lines.length > 0) {
+    return { lyrics: local, mode: local.lines.length > 1 ? "synced" : "percent" };
   }
   return { lyrics: null, mode: "none" };
 }

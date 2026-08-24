@@ -20,12 +20,35 @@ import {
   getShortcutKeys,
   addShortcutKey,
   removeShortcutKey,
+  resetShortcut,
   findConflict,
   comboFromEvent,
   comboToDisplay,
+  type ShortcutActionId,
 } from "../lib/shortcuts-config";
+import {
+  SMTC_BUTTON_LABELS,
+  getBluetoothGestures,
+  setBluetoothGesture,
+  resetBluetoothGesture,
+  type SmtcButtonId,
+} from "../lib/bluetooth-gestures-config";
+import {
+  TITLEBAR_EXTRA_LABELS,
+  getTitlebarConfig,
+  saveTitlebarConfig,
+  DEFAULT_TITLEBAR_CONFIG,
+  type TitlebarExtraId,
+} from "../lib/titlebar-config";
+import { getBitPerfectEnabled, setBitPerfectEnabled } from "../lib/bit-perfect-config";
+import { getReactiveVizSettings, saveReactiveVizSettings, DEFAULT_REACTIVE_VIZ_SETTINGS } from "../lib/reactive-viz-config";
+import { getWaveformVizSettings, saveWaveformVizSettings, DEFAULT_WAVEFORM_VIZ_SETTINGS } from "../lib/waveform-viz-config";
+import { getLineVizSettings, saveLineVizSettings, DEFAULT_LINE_VIZ_SETTINGS } from "../lib/line-viz-config";
+import { getSmartShuffleSettings, saveSmartShuffleSettings, DEFAULT_SMART_SHUFFLE_SETTINGS } from "../lib/smart-shuffle-config";
 import { store, setShuffleStyle, getLyricsSyncOffsetMs, setLyricsSyncOffsetMs } from "../lib/store";
 import { icon } from "../lib/icons";
+import { loadLyricsForTrack } from "../lib/lyrics-loader";
+import { onAutoSyncProgress, syncedLyricsToLrc, isAutoSyncDone, markAutoSyncDone, AUTO_SYNC_STAGE_LABELS, type AutoSyncProgress } from "../lib/auto-sync";
 import {
   addPlaylist,
   getVisiblePlaylists,
@@ -42,6 +65,7 @@ import {
 import {
   getCinemaSettings,
   saveCinemaSettings,
+  DEFAULT_CINEMA_SETTINGS,
   type CinemaTransportExtraId,
 } from "../lib/cinema-config";
 import {
@@ -65,34 +89,30 @@ import {
   createSmartPlaylist,
 } from "../lib/smart-playlist-store";
 import { renderUnwrappedPage } from "./unwrapped";
-import {
-  getLibrarySortField,
-  setLibrarySortField,
-  getLibrarySortDir,
-  setLibrarySortDir,
-  getPlaylistSortDir,
-  setPlaylistSortDir,
-} from "../lib/library-sort-config";
 import { getOutputDevice, setOutputDevice } from "../lib/output-device-config";
 import {
   getSidePanelFieldOrder,
   saveSidePanelFieldOrder,
   ALL_SIDE_PANEL_FIELDS,
   SIDE_PANEL_FIELD_LABELS,
+  DEFAULT_SIDE_PANEL_FIELD_ORDER,
 } from "../lib/side-panel-config";
 import {
   getMiniPlayerConfig,
   saveMiniPlayerConfig,
+  DEFAULT_MINI_PLAYER_CONFIG,
   type MiniPlayerConfig,
 } from "../lib/mini-player-config";
 import {
   BUTTON_LABELS,
   DEFAULT_BUTTON_ORDER,
+  DEFAULT_VISIBILITY,
   getButtonOrder,
   getButtonVisibility,
   saveButtonVisibility,
   ALWAYS_VISIBLE_BUTTONS,
   getExtraInfoFields,
+  DEFAULT_EXTRA_INFO,
   saveButtonOrder,
   saveExtraInfoFields,
   getShowSeekDial,
@@ -101,6 +121,7 @@ import {
   saveSeekBarStyle,
   type ExtraInfoFields,
   type TransportButtonId,
+  type SeekBarStyle,
 } from "../lib/player-bar-config";
 import {
   FONT_OPTIONS,
@@ -136,10 +157,26 @@ function storeRoots(roots: string[]) {
 // importar en qué estado estuviera — más para leer que la mitad no aplica
 // ahora mismo. Esto muestra solo la mitad relevante al estado actual, y se
 // actualiza sola al tocar el switch.
+// Punto 132 (reporte del usuario): un botón "Restablecer pestaña" al fondo
+// de cada una (no junto a las solapas) — ver el bloque `reset-tab-footer`
+// al final del template de renderSettingsPage, uno por grupo, mostrado u
+// ocultado por el mismo mecanismo genérico que ya alterna el resto de los
+// paneles con `data-tab-group`.
+const TAB_GROUPS = ["library", "playlists", "playback", "sound", "appearance", "cinema", "shortcuts", "qol"];
+
 function wireStateDescription(checkbox: HTMLInputElement, descEl: HTMLElement, onText: string, offText: string) {
   const sync = () => (descEl.textContent = checkbox.checked ? onText : offText);
   sync();
   checkbox.addEventListener("change", sync);
+}
+
+// Punto 138 (reporte del usuario, "rediseño de Configuración"): para un
+// título con una explicación demasiado larga para vivir siempre visible
+// debajo — un (i) al lado que muestra el texto completo en una burbuja al
+// pasar el mouse o enfocarlo. `tabindex="0"` para que también funcione con
+// teclado (`:focus-visible` en el CSS), no solo con mouse.
+function infoTooltip(html: string): string {
+  return `<span class="info-tooltip" tabindex="0">${icon("info", 13)}<span class="info-tooltip__bubble">${html}</span></span>`;
 }
 
 export function renderSettingsPage(container: HTMLElement) {
@@ -174,7 +211,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>"Ver por" (barra lateral)</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Qué categorías aparecen en la barra lateral para navegar la biblioteca, y en qué orden.
         </div>
         <div id="browse-categories-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;"></div>
@@ -185,56 +222,30 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Comportamiento al iniciar</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:6px;">
+        <div class="settings-desc" style="margin-bottom:6px;">
           Qué se muestra al abrir la app.
         </div>
         <select id="startup-view" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); margin-bottom:14px;">
           <option value="library">Biblioteca completa</option>
         </select>
         <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-top:1px solid var(--color-border);">
-          <div style="max-width:420px;">
+          <div>
             <span style="font-size:12.5px;">Recordar canción y cola entre sesiones</span>
             <div id="remember-session-desc" style="color:var(--color-text-secondary); font-size:12px; margin-top:2px;"></div>
           </div>
           <label class="switch"><input type="checkbox" id="remember-session-toggle" /><span></span></label>
         </div>
-        <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
-          <div style="max-width:420px;">
+        <div id="auto-resume-wrap" style="display:none; align-items:center; justify-content:space-between; padding:8px 0;">
+          <div>
             <span style="font-size:12.5px;">Reanudar reproducción sola al abrir</span>
             <div id="auto-resume-desc" style="color:var(--color-text-secondary); font-size:12px; margin-top:2px;"></div>
           </div>
           <label class="switch"><input type="checkbox" id="auto-resume-toggle" /><span></span></label>
         </div>
       </div>
-      <div class="panel" style="margin-bottom:16px;">
-        <h2>Orden por defecto</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
-          Cómo se ordena la biblioteca (y las playlists) cuando no hay ninguna columna ordenada a mano.
-        </div>
-        <div style="display:flex; flex-direction:column; gap:12px;">
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <span style="font-size:12.5px; width:120px;">Biblioteca por</span>
-            <select id="library-sort-field" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);">
-              <option value="mtime">Cualquier cambio del archivo</option>
-              <option value="added">Fecha de adición a la biblioteca</option>
-            </select>
-            <select id="library-sort-dir" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);">
-              <option value="desc">Más reciente primero</option>
-              <option value="asc">Más vieja primero</option>
-            </select>
-          </div>
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <span style="font-size:12.5px; width:120px;">Playlists por</span>
-            <select id="playlist-sort-dir" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);">
-              <option value="asc">Orden de adición a la playlist</option>
-              <option value="desc">Al revés</option>
-            </select>
-          </div>
-        </div>
-      </div>
       <div class="panel">
         <h2>Revisar cambios en la carpeta de música</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Además de "Reescanear" manual, la app puede fijarse sola si agregaste o quitaste archivos.
         </div>
         <div style="display:flex; align-items:center; gap:10px;">
@@ -244,8 +255,30 @@ export function renderSettingsPage(container: HTMLElement) {
           </select>
           <span id="rescan-interval-wrap" style="display:flex; align-items:center; gap:10px;">
             <input type="number" id="rescan-interval" min="10" step="10" value="120" style="width:80px; padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
-            <span style="color:var(--color-text-secondary); font-size:12.5px;">segundos</span>
+            <span class="settings-desc">segundos</span>
           </span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Sincronizar letras automáticamente</h2>
+        <div class="settings-desc" style="margin-bottom:10px;">
+          Reconoce la voz de cada canción y alinea su letra sola (necesita que la canción ya tenga letra encontrada, local o de internet — a las que no tengan ninguna se las salta). Puede tardar bastante en una biblioteca grande, sobre todo la primera vez (descarga el motor de reconocimiento, ~1.5 GB, una sola vez).
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:12.5px;">
+          <input type="checkbox" id="auto-sync-batch-pending-only" checked />
+          Solo las canciones a las que no se les hizo esto todavía
+        </label>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button id="auto-sync-batch-start" class="btn-secondary">${icon("sparkles", 15)} Sincronizar todas</button>
+          <button id="auto-sync-batch-stop" class="btn-secondary" style="display:none;">${icon("x", 15)} Detener</button>
+        </div>
+        <div id="auto-sync-batch-status" class="mono" style="color:var(--color-text-secondary); font-size:12px; margin-top:10px; min-height:32px; line-height:1.6;">
+          <div id="auto-sync-batch-main"></div>
+          <div class="auto-sync-progress__bar-track" id="auto-sync-batch-bar-track" style="display:none;">
+            <div class="auto-sync-progress__bar-fill" id="auto-sync-batch-bar-fill"></div>
+          </div>
+          <div id="auto-sync-batch-stage" style="opacity:0.75;"></div>
         </div>
       </div>
 
@@ -254,7 +287,7 @@ export function renderSettingsPage(container: HTMLElement) {
     <div id="tab-playlists" class="tab-panel" data-tab-group="playlists" style="display:none;">
       <div class="panel" style="margin-bottom:16px;">
         <h2>Auto-playlists (barra lateral)</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Cuáles de las playlists calculadas automáticamente aparecen en la barra lateral, y en qué orden.
           Tildá las que querés ver y arrastrá para ordenarlas.
         </div>
@@ -262,7 +295,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Carpetas de playlists</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Sonora guarda cada playlist en dos formatos a la vez, una .mbp local y una .m3u8 externa,
           y sincroniza cualquier cambio en ambas. Si ya había playlists con el mismo nombre en las dos
           carpetas, se emparejan solas.
@@ -305,7 +338,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel">
         <h2>Playlists inteligentes</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Playlists de verdad (con su propio archivo) armadas con reglas en vez de a mano. Se recalculan solas
           al reescanear la biblioteca.
         </div>
@@ -322,7 +355,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="display:flex; align-items:center; justify-content:space-between;">
         <div>
           <div style="font-weight:600;">Scroll automático de la letra</div>
-          <div style="color:var(--color-text-secondary); font-size:12.5px; max-width:480px; margin-top:4px;">
+          <div class="settings-desc" style="margin-top:4px;">
             Si la canción tiene letra sincronizada, se resalta línea por línea. Si no hay sincronía
             disponible, cae a un scroll estimado por porcentaje de la canción.
           </div>
@@ -332,7 +365,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-top:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
           <div style="font-weight:600;">Sincronía de la letra</div>
-          <div style="color:var(--color-text-secondary); font-size:12.5px; max-width:480px; margin-top:4px;">
+          <div class="settings-desc" style="margin-top:4px;">
             Si la letra se ve sistemáticamente adelantada o atrasada respecto al audio, corregilo acá
             (el desfase depende del dispositivo de salida, no hay forma de calcularlo solo).
           </div>
@@ -344,23 +377,25 @@ export function renderSettingsPage(container: HTMLElement) {
     <div id="tab-cinema" class="tab-panel" data-tab-group="cinema" style="display:none;">
       <div class="panel" style="margin-bottom:16px;">
         <h2>Ocultar controles</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Los controles del modo cine se ocultan solos tras un tiempo sin actividad. 0 = nunca ocultar.
         </div>
         <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
           <input type="number" id="cinema-autohide-secs" min="0" max="60" step="1" style="width:70px; padding:6px 8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
           <span style="font-size:12.5px; color:var(--color-text-secondary);">segundos</span>
         </div>
-        <div style="font-size:12.5px; margin-bottom:6px;">Vuelven a aparecer con</div>
-        <select id="cinema-wake-mode" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:280px;">
-          <option value="move">Mover el mouse</option>
-          <option value="click">Hacer clic</option>
-        </select>
+        <div id="cinema-wake-mode-wrap" style="display:none;">
+          <div style="font-size:12.5px; margin-bottom:6px;">Vuelven a aparecer con</div>
+          <select id="cinema-wake-mode" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:280px;">
+            <option value="move">Mover el mouse</option>
+            <option value="click">Hacer clic</option>
+          </select>
+        </div>
       </div>
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
-        <div style="max-width:440px;">
+        <div>
           <h2 style="margin-bottom:4px;">Evitar protector de pantalla</h2>
-          <div style="color:var(--color-text-secondary); font-size:12.5px;">
+          <div class="settings-desc">
             Mientras el modo cine está abierto, evita que Windows apague la pantalla o dispare el
             protector de pantalla — igual que un reproductor de video en pantalla completa.
           </div>
@@ -368,18 +403,18 @@ export function renderSettingsPage(container: HTMLElement) {
         <label class="switch"><input type="checkbox" id="cinema-prevent-screensaver" /><span></span></label>
       </div>
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
-        <div style="max-width:440px;">
+        <div>
           <h2 style="margin-bottom:4px;">Portada como vinilo</h2>
-          <div style="color:var(--color-text-secondary); font-size:12.5px;">
+          <div class="settings-desc">
             En "Ahora suena" (modo cine sin visualizador), la portada grande se muestra redonda y
             gira despacio mientras la canción suena — se detiene al pausar.
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="cinema-vinyl-cover" /><span></span></label>
       </div>
-      <div class="panel" style="margin-bottom:16px;">
+      <div class="panel" id="cinema-opacity-panel" style="margin-bottom:16px; display:none;">
         <h2>Comportamiento frente al auto-ocultado</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Además de esconderse del todo, los controles pueden quedar siempre semi-transparentes o
           siempre opacos, ignorando el auto-ocultado.
         </div>
@@ -390,20 +425,8 @@ export function renderSettingsPage(container: HTMLElement) {
         </select>
       </div>
       <div class="panel" style="margin-bottom:16px;">
-        <h2>Auto-cambio de visualizador</h2>
-        <select id="cinema-autoswitch-mode" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:280px; margin-bottom:12px;">
-          <option value="manual">Manual (no cambia solo)</option>
-          <option value="time">Por tiempo</option>
-          <option value="track">Con cada canción</option>
-        </select>
-        <div id="cinema-autoswitch-interval-wrap" style="display:flex; align-items:center; gap:10px;">
-          <input type="number" id="cinema-autoswitch-interval" min="5" max="600" step="5" style="width:70px; padding:6px 8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
-          <span style="font-size:12.5px; color:var(--color-text-secondary);">segundos entre cambios</span>
-        </div>
-      </div>
-      <div class="panel" style="margin-bottom:16px;">
         <h2>Desvanecido de la letra</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           A cuántas líneas de distancia de la que se está cantando, el resto de la letra desaparece
           del todo. 0 = nunca desaparece (todas quedan tenues pero visibles).
         </div>
@@ -415,14 +438,14 @@ export function renderSettingsPage(container: HTMLElement) {
           <input type="checkbox" id="cinema-lyrics-blur-enabled" />
           <span>Difuminar cuanto más lejos de la línea activa (no solo apagar el color)</span>
         </label>
-        <div id="cinema-lyrics-blur-wrap" style="display:flex; align-items:center; justify-content:space-between; margin-top:10px;">
+        <div id="cinema-lyrics-blur-wrap" style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-top:10px;">
           <span style="font-size:12.5px; color:var(--color-text-secondary);">Desenfoque máximo</span>
           <div id="cinema-lyrics-blur-slot"></div>
         </div>
       </div>
       <div class="panel">
         <h2>Botones extra en el transporte</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Aparte de anterior/pausa/siguiente, qué más mostrar y de qué lado agruparlo.
         </div>
         <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
@@ -446,9 +469,22 @@ export function renderSettingsPage(container: HTMLElement) {
 
     <div id="tab-audio" class="tab-panel" data-tab-group="sound" style="display:none;">
       <div class="settings-group-label">Audio</div>
+      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+        <h2 style="margin-bottom:0; display:flex; align-items:center;">Salida bit-perfecta (experimental)${infoTooltip(
+          `Le pide el dispositivo de salida en EXCLUSIVA, con el formato exacto del archivo — sin
+          pasar por el mezclador de Windows. Mientras suena así: el ecualizador y la normalización
+          de volumen quedan sin efecto (no son "bit-perfectos"), el volumen lo maneja el
+          dispositivo/hardware, no Sonora, y ninguna otra app puede sonar a la vez. Solo aplica a
+          FLAC/WAV/ALAC/AIFF de 16 o 24 bit — para MP3/AAC y demás no cambia nada. Si el dispositivo
+          no soporta el formato exacto de una canción puntual, esa canción suena igual, solo que sin
+          bit-perfecto (no se corta la reproducción). El crossfade tampoco es bit-perfecto por
+          naturaleza (mezcla dos canciones a la vez).`
+        )}</h2>
+        <label class="switch"><input type="checkbox" id="bit-perfect-toggle" /><span></span></label>
+      </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Dispositivo de salida</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Por defecto, Sonora sigue el dispositivo predeterminado del sistema. También se puede fijar uno a mano.
         </div>
         <select id="output-device-select" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:340px; margin-bottom:14px;">
@@ -471,12 +507,12 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Normalización de volumen</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Evita el salto de volumen entre canciones muy comprimidas y muy dinámicas.
         </div>
         <label class="switch"><input type="checkbox" id="volume-normalization" /><span></span></label>
-        <div style="margin-top:14px;">
-          <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:8px;">
+        <div id="volume-normalization-gain-wrap" style="display:none; margin-top:14px;">
+          <div class="settings-desc" style="margin-bottom:8px;">
             Ganancia extra (además de la normalización automática) — subir o bajar todo en general.
           </div>
           <div id="volume-normalization-gain-slot"></div>
@@ -484,10 +520,10 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel">
         <h2>Crossfade entre canciones</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">0 = desactivado</div>
+        <div class="settings-desc" style="margin-bottom:10px;">0 = desactivado</div>
         <div id="crossfade-scrubber-slot" style="margin-bottom:14px;"></div>
-        <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-top:1px solid var(--color-border);">
-          <div style="max-width:420px;">
+        <div id="crossfade-manual-wrap" style="display:none; align-items:center; justify-content:space-between; padding:8px 0; border-top:1px solid var(--color-border);">
+          <div>
             <span style="font-size:12.5px;">Aplicar también al saltar a mano</span>
             <div id="crossfade-manual-desc" style="color:var(--color-text-secondary); font-size:12px; margin-top:2px;"></div>
           </div>
@@ -514,7 +550,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel">
         <h2>Ajustes finos</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:12px;">
+        <div class="settings-desc" style="margin-bottom:12px;">
           Anulan lo que define el tema activo. Arrastrá para cambiar el valor, o hacé clic para escribirlo.
         </div>
         <div id="fine-tune-rows" style="display:flex; flex-direction:column; gap:2px;"></div>
@@ -530,6 +566,13 @@ export function renderSettingsPage(container: HTMLElement) {
           <label class="switch"><input type="checkbox" id="thin-scrollbars-toggle" /><span></span></label>
         </div>
       </div>
+      <div class="panel" style="margin-top:16px;">
+        <h2>Botones extra en la barra de título</h2>
+        <div class="settings-desc" style="margin-bottom:10px;">
+          Minimizar, maximizar y cerrar siempre están. Estos son opcionales.
+        </div>
+        <div id="titlebar-extras-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
     </div>
 
     <div id="tab-player" class="tab-panel" data-tab-group="playback" style="display:none;">
@@ -537,17 +580,53 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px;">
         <h2>Modo de aleatorio</h2>
         <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
-          <div style="max-width:440px;">
+          <div>
             <span style="font-size:12.5px;">No reorganizar la cola</span>
             <div id="shuffle-no-reorder-desc" style="color:var(--color-text-secondary); font-size:12px; margin-top:2px;"></div>
           </div>
           <label class="switch"><input type="checkbox" id="shuffle-no-reorder-toggle" /><span></span></label>
         </div>
       </div>
+      <div class="panel" id="smart-shuffle-panel" style="margin-bottom:16px; display:none;">
+        <div style="display:flex; align-items:center; justify-content:space-between; padding-bottom:8px;">
+          <div>
+            <h2 style="margin-bottom:4px;">Aleatorio inteligente</h2>
+            <div style="color:var(--color-text-secondary); font-size:12px;">
+              Pesa qué canción sale antes en vez de un azar parejo.
+            </div>
+          </div>
+          <label class="switch"><input type="checkbox" id="smart-shuffle-enabled" /><span></span></label>
+        </div>
+        <div id="smart-shuffle-config-wrap" style="display:none; padding-top:8px; border-top:1px solid var(--color-border);">
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Intensidad</span>
+            <div id="smart-shuffle-intensity-slot"></div>
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px; padding:4px 0;">
+            <input type="checkbox" id="smart-shuffle-less-played" />
+            <span>Priorizar canciones menos escuchadas</span>
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px; padding:4px 0;">
+            <input type="checkbox" id="smart-shuffle-higher-rated" />
+            <span>Priorizar canciones mejor calificadas</span>
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px; padding:4px 0;">
+            <input type="checkbox" id="smart-shuffle-avoid-artist" />
+            <span>Evitar el mismo artista dos veces seguidas</span>
+          </label>
+          <div style="margin-top:10px;">
+            <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
+              <span style="font-size:12.5px;">Sin efecto en colas de más de</span>
+              <div id="smart-shuffle-threshold-slot"></div>
+            </div>
+            <div class="settings-desc" style="font-size:11px; margin-top:4px;">Colas muy grandes usan el azar de siempre, sin pesar.</div>
+          </div>
+        </div>
+      </div>
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
-        <div style="max-width:440px;">
+        <div>
           <h2 style="margin-bottom:4px;">Modo de repetir (botón)</h2>
-          <div id="repeat-button-mode-desc" style="color:var(--color-text-secondary); font-size:12.5px;"></div>
+          <div id="repeat-button-mode-desc" class="settings-desc"></div>
           <div style="color:var(--color-text-secondary); font-size:11px; margin-top:4px;">
             Aplica acá y en la vista previa de la barra de tareas. El atajo de teclado configurable
             sigue alternando los tres modos como siempre, sin importar esto.
@@ -561,7 +640,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Vista previa en la barra de tareas (Windows)</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Anterior/pausa/siguiente siempre aparecen ahí. Además, se pueden mostrar estos dos.
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; padding:6px 0;">
@@ -576,31 +655,75 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
           <div style="font-weight:600;">Círculo para mover la canción</div>
-          <div style="color:var(--color-text-secondary); font-size:12.5px; margin-top:4px;">
+          <div class="settings-desc" style="margin-top:4px;">
             Dial circular junto a la barra de progreso para arrastrar y cambiar la posición.
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="show-seek-dial" /><span></span></label>
       </div>
-      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
-        <div>
-          <div style="font-weight:600;">Barra de progreso con onda</div>
-          <div style="color:var(--color-text-secondary); font-size:12.5px; margin-top:4px;">
-            Muestra la forma de la canción en vez de una línea lisa.
+      <div class="panel" style="margin-bottom:16px;">
+        <h2>Estilo de la barra de progreso</h2>
+        <div class="settings-desc" style="margin-bottom:10px;">
+          Cómo se ve mientras avanza la canción.
+        </div>
+        <select id="seek-bar-style-select" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:300px;">
+          <option value="line">Línea clásica</option>
+          <option value="waveform">Onda de la canción</option>
+          <option value="reactive">Mini-visualizador reactivo</option>
+        </select>
+        <div id="reactive-viz-config-wrap" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border); display:none;">
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);" title="La cantidad de barras se calcula sola según el ancho disponible, así se ve igual sin importar el tamaño de la ventana.">Ancho de las barras</span>
+            <div id="reactive-viz-bars-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Sensibilidad</span>
+            <div id="reactive-viz-sensitivity-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Velocidad de caída</span>
+            <div id="reactive-viz-decay-slot"></div>
           </div>
         </div>
-        <label class="switch"><input type="checkbox" id="show-waveform" /><span></span></label>
+        <div id="waveform-viz-config-wrap" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border); display:none;">
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);" title="La cantidad de barras se calcula sola según el ancho disponible, así se ve igual sin importar el tamaño de la ventana.">Ancho de las barras</span>
+            <div id="waveform-viz-bars-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Amplitud</span>
+            <div id="waveform-viz-amplitude-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Espacio entre barras</span>
+            <div id="waveform-viz-gap-slot"></div>
+          </div>
+        </div>
+        <div id="line-viz-config-wrap" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border); display:none;">
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Tamaño de la manija (0 = oculta)</span>
+            <div id="line-viz-handle-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Resplandor</span>
+            <div id="line-viz-glow-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Redondez de las puntas</span>
+            <div id="line-viz-radius-slot"></div>
+          </div>
+        </div>
       </div>
       <div class="panel">
         <h2>Info extra junto a la portada</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Además de título y artista, qué más mostrar debajo (año, álbum, género, calidad).
         </div>
         <div id="extra-info-list" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
       <div class="panel" style="margin-top:16px;">
         <h2>Info en el panel lateral</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Qué mostrar arriba del panel lateral nuevo (además de título y artista), y en qué orden —
           tildá y arrastrá para ordenar.
         </div>
@@ -608,7 +731,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-top:16px;">
         <h2>Mini-reproductor</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:10px;">
+        <div class="settings-desc" style="margin-bottom:10px;">
           Qué mostrar al minimizar a mini-reproductor (punto 10). La ventana se agranda un poco sola
           si elegís mostrar algo, para que no se corte.
         </div>
@@ -619,11 +742,20 @@ export function renderSettingsPage(container: HTMLElement) {
     <div id="tab-shortcuts" class="tab-panel" data-tab-group="shortcuts" style="display:none;">
       <div class="settings-group-label">Atajos de teclado</div>
       <div class="panel">
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:12px;">
+        <div class="settings-desc" style="margin-bottom:12px;">
           Una misma acción puede tener varias teclas asignadas a la vez. No se disparan mientras
           estás escribiendo en un campo de texto.
         </div>
         <div id="shortcuts-list"></div>
+      </div>
+      <div class="settings-group-label" style="margin-top:20px;">Reasignar gestos de audífonos</div>
+      <div class="panel">
+        <div class="settings-desc" style="margin-bottom:12px;">
+          Windows no le pasa a Sonora el gesto en sí (toque, doble toque, mantener presionado, ni de
+          qué lado) — cada auricular ya lo traduce a uno de estos 6 comandos antes de que llegue.
+          Acá se elige qué hace cada comando en Sonora.
+        </div>
+        <div id="bluetooth-gestures-list" style="display:flex; flex-direction:column; gap:10px;"></div>
       </div>
     </div>
 
@@ -632,7 +764,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div style="display:flex; align-items:center; justify-content:space-between;">
           <div>
             <div style="font-weight:600;">Ícono de la app</div>
-            <div style="color:var(--color-text-secondary); font-size:12.5px; margin-top:4px; max-width:420px;">
+            <div class="settings-desc" style="margin-top:4px; max-width:420px;">
               Se aplica al momento en esta ventana. El ícono del .exe (el que se ve en el explorador o
               anclado a la barra de tareas) recién cambia después de compilar de nuevo — un clic alcanza.
             </div>
@@ -647,7 +779,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
           <div style="font-weight:600;">Al minimizar, convertir en mini-reproductor</div>
-          <div style="color:var(--color-text-secondary); font-size:12.5px; margin-top:4px;">
+          <div class="settings-desc" style="margin-top:4px;">
             Ventana compacta flotante con transporte básico en vez de minimizar a la barra de tareas.
           </div>
         </div>
@@ -656,7 +788,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
           <div style="font-weight:600;">Confirmar antes de eliminar</div>
-          <div style="color:var(--color-text-secondary); font-size:12.5px; margin-top:4px; max-width:420px;">
+          <div class="settings-desc" style="margin-top:4px; max-width:420px;">
             Pedir confirmación al eliminar una playlist inteligente, un tema importado o una plantilla
             de colores guardada. No afecta a "eliminar archivo del disco", que siempre confirma.
           </div>
@@ -665,7 +797,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Actualizar desde el build de desarrollo</h2>
-        <div id="dev-update-status" style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:12px;">
+        <div id="dev-update-status" class="settings-desc" style="margin-bottom:12px;">
           Sin revisar todavía.
         </div>
         <div style="display:flex; gap:8px;">
@@ -677,7 +809,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div style="display:flex; align-items:center; justify-content:space-between;">
           <div>
             <div style="font-weight:600;">Prevención de burn-in</div>
-            <div style="color:var(--color-text-secondary); font-size:12.5px; margin-top:4px; max-width:420px;">
+            <div class="settings-desc" style="margin-top:4px; max-width:420px;">
               Después de 5 minutos sin actividad, la interfaz se desplaza unos píxeles muy despacio para no
               dejar la pantalla quemada.
             </div>
@@ -687,13 +819,20 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel">
         <h2>Sonora Unwrapped</h2>
-        <div style="color:var(--color-text-secondary); font-size:12.5px; margin-top:4px; margin-bottom:12px; max-width:420px;">
+        <div class="settings-desc" style="margin-top:4px; margin-bottom:12px; max-width:420px;">
           Un resumen de tus hábitos de escucha: canciones y artistas más reproducidos, tiempo total y más.
         </div>
         <button class="btn-secondary" id="btn-open-unwrapped">${icon("sparkles", 15)} Ver mi Unwrapped</button>
         <div id="unwrapped-embed" style="margin-top:24px; padding-top:20px; border-top:1px solid var(--color-border); display:none;"></div>
       </div>
     </div>
+
+    ${TAB_GROUPS.map(
+      (group) => `
+    <div class="tab-panel reset-tab-footer" data-tab-group="${group}" style="${group === "library" ? "" : "display:none;"} margin-top:20px; text-align:right;">
+      <button class="btn-secondary reset-tab-btn" data-group="${group}" title="Restablecer esta pestaña a sus valores por defecto">${icon("rotateCcw", 11)} Restablecer pestaña</button>
+    </div>`
+    ).join("")}
   `;
 
   const tabs = container.querySelectorAll<HTMLButtonElement>(".tab");
@@ -711,18 +850,47 @@ export function renderSettingsPage(container: HTMLElement) {
     });
   });
 
+  // Punto 132 (reporte del usuario): "restablecer esta pestaña" — cada
+  // control de esta página, al armarse más abajo, registra acá cómo
+  // volver a su valor por defecto (mismo criterio que ya usa cada
+  // drag-scrubber individual para su propio ícono de reset, ver
+  // drag-scrubber.ts). Un botón al fondo de CADA pestaña (no uno solo
+  // junto a las solapas) dispara todos los registrados para su grupo.
+  const tabResets = new Map<string, Array<() => void>>();
+  function registerReset(group: string, fn: () => void) {
+    if (!tabResets.has(group)) tabResets.set(group, []);
+    tabResets.get(group)!.push(fn);
+  }
+  container.querySelectorAll<HTMLButtonElement>(".reset-tab-btn").forEach((btn) => {
+    const group = btn.dataset.group!;
+    btn.addEventListener("click", async () => {
+      const label = container.querySelector<HTMLButtonElement>(`.tab[data-tab="${group}"]`)!.textContent ?? "esta pestaña";
+      const ok = await confirmDestructiveAction(
+        `¿Restablecer "${label}"?`,
+        "Todos los ajustes de esta pestaña vuelven a su valor por defecto. No afecta a las otras pestañas.",
+        "Restablecer"
+      );
+      if (!ok) return;
+      tabResets.get(group)?.forEach((fn) => fn());
+    });
+  });
+
   const rootsList = container.querySelector<HTMLDivElement>("#roots-list")!;
   const scanStatus = container.querySelector<HTMLDivElement>("#scan-status")!;
 
   const minFileSizeInput = container.querySelector<HTMLInputElement>("#min-file-size-kb")!;
   minFileSizeInput.value = String(getMinFileSizeKb());
   minFileSizeInput.addEventListener("change", () => setMinFileSizeKb(Number(minFileSizeInput.value) || 0));
+  registerReset("library", () => {
+    setMinFileSizeKb(0);
+    minFileSizeInput.value = "0";
+  });
 
   function renderRoots() {
     const roots = getStoredRoots();
     rootsList.innerHTML =
       roots.length === 0
-        ? `<div style="color:var(--color-text-secondary); font-size:12.5px;">Sin carpetas agregadas todavía.</div>`
+        ? `<div class="settings-desc">Sin carpetas agregadas todavía.</div>`
         : roots
             .map(
               (r) => `<div style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px;
@@ -794,12 +962,129 @@ export function renderSettingsPage(container: HTMLElement) {
     scanStatus.textContent = `Escaneando: ${p.scanned}/${p.totalCandidates} · ${p.addedOrUpdated} nuevas/actualizadas`;
   });
 
+  // ── Punto (pedido del usuario): "añade un botón que haga eso a todas
+  // las canciones, y que tenga otro modo que sea solo a las canciones a
+  // las que no se les ha hecho eso" — corre "Sincronizar automáticamente"
+  // (ver track-context-menu.ts / auto_sync en el backend) canción por
+  // canción sobre toda la biblioteca, en vez de tener que abrir "Editar
+  // canción" una por una. ──
+  const autoSyncBatchStart = container.querySelector<HTMLButtonElement>("#auto-sync-batch-start")!;
+  const autoSyncBatchStop = container.querySelector<HTMLButtonElement>("#auto-sync-batch-stop")!;
+  const autoSyncBatchPendingOnly = container.querySelector<HTMLInputElement>("#auto-sync-batch-pending-only")!;
+  const autoSyncBatchMain = container.querySelector<HTMLDivElement>("#auto-sync-batch-main")!;
+  const autoSyncBatchStage = container.querySelector<HTMLDivElement>("#auto-sync-batch-stage")!;
+  const autoSyncBatchBarTrack = container.querySelector<HTMLDivElement>("#auto-sync-batch-bar-track")!;
+  const autoSyncBatchBarFill = container.querySelector<HTMLDivElement>("#auto-sync-batch-bar-fill")!;
+  let autoSyncBatchCancelled = false;
+
+  async function fetchAllTracks() {
+    const all: Awaited<ReturnType<typeof api.listTracks>> = [];
+    const pageSize = 500;
+    let offset = 0;
+    for (;;) {
+      const page = await api.listTracks("", pageSize, offset);
+      all.push(...page);
+      if (page.length < pageSize) break;
+      offset += pageSize;
+    }
+    return all;
+  }
+
+  // Bug real (reporte del usuario): "Detener" sí cortaba, pero recién
+  // cuando terminaba la canción actual (no hay forma de interrumpir a
+  // media transcripción una vez que arrancó) — sin ningún aviso de por
+  // medio, parecía que el botón no hacía nada. Ahora avisa de una que el
+  // corte va a tardar hasta que termine la canción en curso, y se
+  // deshabilita para no acumular clics de más.
+  autoSyncBatchStop.addEventListener("click", () => {
+    autoSyncBatchCancelled = true;
+    autoSyncBatchStop.disabled = true;
+    autoSyncBatchStop.textContent = "Deteniendo...";
+    autoSyncBatchStage.textContent = "Se corta apenas termine la canción actual (no se puede interrumpir a mitad de una transcripción en curso).";
+  });
+
+  autoSyncBatchStart.addEventListener("click", async () => {
+    autoSyncBatchMain.textContent = "Juntando la lista de canciones...";
+    autoSyncBatchStage.textContent = "";
+    const tracks = await fetchAllTracks();
+    const pendingOnly = autoSyncBatchPendingOnly.checked;
+    const targets = pendingOnly ? tracks.filter((t) => !isAutoSyncDone(t.path)) : tracks;
+    if (targets.length === 0) {
+      autoSyncBatchMain.textContent = pendingOnly ? "No queda ninguna canción pendiente." : "No hay canciones en la biblioteca.";
+      return;
+    }
+
+    autoSyncBatchCancelled = false;
+    autoSyncBatchStart.style.display = "none";
+    autoSyncBatchStop.style.display = "";
+    autoSyncBatchStop.disabled = false;
+    autoSyncBatchStop.innerHTML = `${icon("x", 15)} Detener`;
+    // Punto (pedido del usuario): "eso puede tomar tanto tiempo, que tenga
+    // una barra de progreso con las canciones que ha completado" — barra
+    // aparte de la del progreso de CADA canción (esa es indeterminada,
+    // ver .is-indeterminate): esta sí tiene un total real conocido de
+    // antemano (cuántas canciones hay que procesar).
+    autoSyncBatchBarTrack.style.display = "";
+    autoSyncBatchBarFill.style.width = "0%";
+    let processed = 0;
+    let skippedNoLyrics = 0;
+    let failed = 0;
+
+    for (const track of targets) {
+      if (autoSyncBatchCancelled) break;
+      processed += 1;
+      autoSyncBatchBarFill.style.width = `${((processed - 1) / targets.length) * 100}%`;
+      autoSyncBatchMain.textContent = `Canción ${processed}/${targets.length}: ${track.title ?? track.path.split(/[\\/]/).pop()}`;
+      autoSyncBatchStage.textContent = "Buscando la letra...";
+      const unlisten = await onAutoSyncProgress((p: AutoSyncProgress) => {
+        autoSyncBatchStage.textContent = `${AUTO_SYNC_STAGE_LABELS[p.stage] ?? p.stage}${p.detail ? " — " + p.detail : ""}`;
+      });
+      try {
+        const loaded = await loadLyricsForTrack(track).catch(() => null);
+        const referenceText = (loaded?.lyrics?.lines ?? [])
+          .map((l) => l.text)
+          .filter((t) => t.trim().length > 0)
+          .join("\n");
+        if (!referenceText.trim()) {
+          skippedNoLyrics += 1;
+          continue;
+        }
+        const result = await api.autoSyncLyrics(track.path, referenceText);
+        await api.saveLocalLyrics(track.path, syncedLyricsToLrc(result));
+        markAutoSyncDone(track.path);
+      } catch (err) {
+        failed += 1;
+        console.error(`Sincronización automática por lote: falló para "${track.path}":`, err);
+      } finally {
+        unlisten();
+      }
+    }
+
+    autoSyncBatchStart.style.display = "";
+    autoSyncBatchStop.style.display = "none";
+    autoSyncBatchStage.textContent = "";
+    autoSyncBatchBarFill.style.width = `${(processed / targets.length) * 100}%`;
+    autoSyncBatchMain.textContent = `${autoSyncBatchCancelled ? "Detenido" : "Listo"} — ${processed}/${targets.length} procesadas (${skippedNoLyrics} sin letra encontrada, ${failed} con error).`;
+  });
+
   const startupView = container.querySelector<HTMLSelectElement>("#startup-view")!;
   startupView.addEventListener("change", () => localStorage.setItem("sonora:startupView", startupView.value));
+  registerReset("library", () => {
+    startupView.value = "library";
+    startupView.dispatchEvent(new Event("change"));
+  });
 
   const rememberSessionToggle = container.querySelector<HTMLInputElement>("#remember-session-toggle")!;
+  const autoResumeWrap = container.querySelector<HTMLDivElement>("#auto-resume-wrap")!;
   rememberSessionToggle.checked = getRememberSession();
-  rememberSessionToggle.addEventListener("change", () => setRememberSession(rememberSessionToggle.checked));
+  autoResumeWrap.style.display = rememberSessionToggle.checked ? "flex" : "none";
+  rememberSessionToggle.addEventListener("change", () => {
+    setRememberSession(rememberSessionToggle.checked);
+    // Punto (reporte del usuario): sin sesión recordada no hay nada que
+    // "reanudar" — ver main.ts, que ni siquiera lee este ajuste si
+    // getRememberSession() está apagado.
+    autoResumeWrap.style.display = rememberSessionToggle.checked ? "flex" : "none";
+  });
   wireStateDescription(
     rememberSessionToggle,
     container.querySelector<HTMLDivElement>("#remember-session-desc")!,
@@ -816,6 +1101,14 @@ export function renderSettingsPage(container: HTMLElement) {
     "Sigue reproduciendo sola apenas se abre, justo donde se había quedado.",
     "Arranca en pausa donde se dejó, para no reproducir de golpe apenas se abre."
   );
+  registerReset("library", () => {
+    setRememberSession(true);
+    rememberSessionToggle.checked = true;
+    rememberSessionToggle.dispatchEvent(new Event("change"));
+    setAutoResumePlayback(false);
+    autoResumeToggle.checked = false;
+    autoResumeToggle.dispatchEvent(new Event("change"));
+  });
 
   // Punto 4 (ronda C): "ver por" configurable — el usuario elige qué
   // categorías (artista, álbum, género, y ahora también artista del álbum
@@ -936,15 +1229,10 @@ export function renderSettingsPage(container: HTMLElement) {
   }
   renderSmartNavConfig();
 
-  const librarySortField = container.querySelector<HTMLSelectElement>("#library-sort-field")!;
-  const librarySortDir = container.querySelector<HTMLSelectElement>("#library-sort-dir")!;
-  const playlistSortDir = container.querySelector<HTMLSelectElement>("#playlist-sort-dir")!;
-  librarySortField.value = getLibrarySortField();
-  librarySortDir.value = getLibrarySortDir();
-  playlistSortDir.value = getPlaylistSortDir();
-  librarySortField.addEventListener("change", () => setLibrarySortField(librarySortField.value as ReturnType<typeof getLibrarySortField>));
-  librarySortDir.addEventListener("change", () => setLibrarySortDir(librarySortDir.value as ReturnType<typeof getLibrarySortDir>));
-  playlistSortDir.addEventListener("change", () => setPlaylistSortDir(playlistSortDir.value as ReturnType<typeof getPlaylistSortDir>));
+  // Punto 2 (reporte del usuario): el orden por defecto (biblioteca y
+  // playlists) que vivía acá quedó redundante, mismo criterio que columnas
+  // arriba — cada vista ahora elige el suyo desde su propio menú "⋮" (ver
+  // view-options-menu.ts), así cada playlist puede quedar ordenada distinto.
 
   const rescanMode = container.querySelector<HTMLSelectElement>("#rescan-mode")!;
   const rescanInterval = container.querySelector<HTMLInputElement>("#rescan-interval")!;
@@ -959,6 +1247,12 @@ export function renderSettingsPage(container: HTMLElement) {
   rescanInterval.addEventListener("change", () =>
     localStorage.setItem("sonora:rescanIntervalSecs", rescanInterval.value)
   );
+  registerReset("library", () => {
+    rescanMode.value = "startup";
+    rescanMode.dispatchEvent(new Event("change"));
+    rescanInterval.value = "120";
+    rescanInterval.dispatchEvent(new Event("change"));
+  });
 
   // Punto 3 (ronda H, continuación): la config global de columnas visibles
   // y orden que vivía acá quedó redundante — cada vista/playlist ahora
@@ -979,10 +1273,10 @@ export function renderSettingsPage(container: HTMLElement) {
     const playlists = getVisiblePlaylists();
     playlistsManageList.innerHTML =
       playlists.length === 0
-        ? `<div style="color:var(--color-text-secondary); font-size:12.5px;">Sin playlists agregadas.</div>`
+        ? `<div class="settings-desc">Sin playlists agregadas.</div>`
         : playlists
             .map(
-              (p) => `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px;
+              (p) => `<div style="display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 12px;
                 background:var(--color-bg); border-radius:var(--radius-sm); font-size:12.5px;">
                 <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">${p.name}${
                   p.siblingPath ? ` <span style="color:var(--color-text-secondary); font-size:11px;">(local + externa)</span>` : ""
@@ -1373,12 +1667,12 @@ export function renderSettingsPage(container: HTMLElement) {
     const defs = getSmartPlaylistDefs();
     smartPlaylistsListEl.innerHTML =
       defs.length === 0
-        ? `<div style="color:var(--color-text-secondary); font-size:12.5px;">Sin playlists inteligentes todavía.</div>`
+        ? `<div class="settings-desc">Sin playlists inteligentes todavía.</div>`
         : "";
     defs.forEach((def) => {
       const row = document.createElement("div");
       row.style.cssText =
-        "display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; background:var(--color-bg); border-radius:var(--radius-sm); font-size:12.5px;";
+        "display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 12px; background:var(--color-bg); border-radius:var(--radius-sm); font-size:12.5px;";
       row.innerHTML = `
         <span style="overflow:hidden; flex:1; min-width:0;">
           <span style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${def.name}</span>
@@ -1433,6 +1727,10 @@ export function renderSettingsPage(container: HTMLElement) {
   preferredSourceSelect.value = getPlaylistPreferredSource();
   preferredSourceSelect.addEventListener("change", () => {
     savePlaylistPreferredSource(preferredSourceSelect.value as "local" | "external");
+  });
+  registerReset("playlists", () => {
+    preferredSourceSelect.value = "local";
+    preferredSourceSelect.dispatchEvent(new Event("change"));
   });
 
   // Punto 14: cuando ya están las dos carpetas elegidas, empareja por
@@ -1517,6 +1815,10 @@ export function renderSettingsPage(container: HTMLElement) {
     store.set({ lyricsAutoScrollEnabled: lyricsToggle.checked });
     localStorage.setItem("sonora:lyricsAutoScroll", String(lyricsToggle.checked));
   });
+  registerReset("playback", () => {
+    lyricsToggle.checked = true;
+    lyricsToggle.dispatchEvent(new Event("change"));
+  });
 
   container.querySelector<HTMLDivElement>("#lyrics-sync-offset-slot")!.appendChild(
     createDragScrubber({
@@ -1525,14 +1827,28 @@ export function renderSettingsPage(container: HTMLElement) {
       step: 10,
       unit: "ms",
       value: getLyricsSyncOffsetMs(),
+      defaultValue: 0,
       onChange: (v) => setLyricsSyncOffsetMs(v),
+      onReady: ({ reset }) => registerReset("playback", reset),
     })
   );
+
+  // Punto 127/129 (reporte del usuario): "aleatorio inteligente" — pesa el
+  // orden que arma "no reorganizar la cola" de acá en vez de tocar nada
+  // del modo "100% aleatorio" (que no tiene cola persistente que pesar) —
+  // por eso el panel entero queda oculto mientras ese modo esté apagado,
+  // no solo grisado ni con una aclaración de texto. Mismo criterio para
+  // cualquier otro control que solo tenga sentido con algo más prendido.
+  const smartShufflePanel = container.querySelector<HTMLDivElement>("#smart-shuffle-panel")!;
+  function syncSmartShufflePanelVisibility() {
+    smartShufflePanel.style.display = store.get().shuffleStyle === "noRepeat" ? "block" : "none";
+  }
 
   const shuffleNoReorderToggle = container.querySelector<HTMLInputElement>("#shuffle-no-reorder-toggle")!;
   shuffleNoReorderToggle.checked = store.get().shuffleStyle === "noRepeat";
   shuffleNoReorderToggle.addEventListener("change", () => {
     setShuffleStyle(shuffleNoReorderToggle.checked ? "noRepeat" : "full");
+    syncSmartShufflePanelVisibility();
   });
   wireStateDescription(
     shuffleNoReorderToggle,
@@ -1540,6 +1856,72 @@ export function renderSettingsPage(container: HTMLElement) {
     "Arma el orden aleatorio una sola vez y lo recorre — anterior/siguiente se mueven de verdad por lo que ya sonó y lo que falta.",
     'Tira un número al azar en cada canción, sin memoria ("100% aleatorio") — puede repetir.'
   );
+  registerReset("playback", () => {
+    shuffleNoReorderToggle.checked = true;
+    shuffleNoReorderToggle.dispatchEvent(new Event("change"));
+  });
+
+  const smartShuffle = getSmartShuffleSettings();
+  const smartShuffleEnabledToggle = container.querySelector<HTMLInputElement>("#smart-shuffle-enabled")!;
+  const smartShuffleConfigWrap = container.querySelector<HTMLDivElement>("#smart-shuffle-config-wrap")!;
+  smartShuffleEnabledToggle.checked = smartShuffle.enabled;
+  smartShuffleConfigWrap.style.display = smartShuffle.enabled ? "block" : "none";
+  smartShuffleEnabledToggle.addEventListener("change", () => {
+    saveSmartShuffleSettings({ enabled: smartShuffleEnabledToggle.checked });
+    smartShuffleConfigWrap.style.display = smartShuffleEnabledToggle.checked ? "block" : "none";
+  });
+  syncSmartShufflePanelVisibility();
+
+  let resetSmartShuffleIntensity = () => {};
+  container.querySelector<HTMLDivElement>("#smart-shuffle-intensity-slot")!.appendChild(
+    createDragScrubber({
+      min: 0,
+      max: 1,
+      step: 0.1,
+      decimals: 1,
+      value: smartShuffle.intensity,
+      defaultValue: DEFAULT_SMART_SHUFFLE_SETTINGS.intensity,
+      onChange: (v) => saveSmartShuffleSettings({ intensity: v }),
+      onReady: ({ reset }) => (resetSmartShuffleIntensity = reset),
+    })
+  );
+  const lessPlayedToggle = container.querySelector<HTMLInputElement>("#smart-shuffle-less-played")!;
+  lessPlayedToggle.checked = smartShuffle.favorLessPlayed;
+  lessPlayedToggle.addEventListener("change", () => saveSmartShuffleSettings({ favorLessPlayed: lessPlayedToggle.checked }));
+
+  const higherRatedToggle = container.querySelector<HTMLInputElement>("#smart-shuffle-higher-rated")!;
+  higherRatedToggle.checked = smartShuffle.favorHigherRated;
+  higherRatedToggle.addEventListener("change", () => saveSmartShuffleSettings({ favorHigherRated: higherRatedToggle.checked }));
+
+  const avoidArtistToggle = container.querySelector<HTMLInputElement>("#smart-shuffle-avoid-artist")!;
+  avoidArtistToggle.checked = smartShuffle.avoidSameArtistBackToBack;
+  avoidArtistToggle.addEventListener("change", () =>
+    saveSmartShuffleSettings({ avoidSameArtistBackToBack: avoidArtistToggle.checked })
+  );
+
+  let resetSmartShuffleThreshold = () => {};
+  container.querySelector<HTMLDivElement>("#smart-shuffle-threshold-slot")!.appendChild(
+    createDragScrubber({
+      min: 50,
+      max: 5000,
+      step: 50,
+      unit: " canciones",
+      value: smartShuffle.largeQueueThreshold,
+      defaultValue: DEFAULT_SMART_SHUFFLE_SETTINGS.largeQueueThreshold,
+      onChange: (v) => saveSmartShuffleSettings({ largeQueueThreshold: v }),
+      onReady: ({ reset }) => (resetSmartShuffleThreshold = reset),
+    })
+  );
+  registerReset("playback", () => {
+    saveSmartShuffleSettings({ ...DEFAULT_SMART_SHUFFLE_SETTINGS });
+    smartShuffleEnabledToggle.checked = DEFAULT_SMART_SHUFFLE_SETTINGS.enabled;
+    smartShuffleConfigWrap.style.display = DEFAULT_SMART_SHUFFLE_SETTINGS.enabled ? "block" : "none";
+    lessPlayedToggle.checked = DEFAULT_SMART_SHUFFLE_SETTINGS.favorLessPlayed;
+    higherRatedToggle.checked = DEFAULT_SMART_SHUFFLE_SETTINGS.favorHigherRated;
+    avoidArtistToggle.checked = DEFAULT_SMART_SHUFFLE_SETTINGS.avoidSameArtistBackToBack;
+    resetSmartShuffleIntensity();
+    resetSmartShuffleThreshold();
+  });
 
   const repeatButtonModeToggle = container.querySelector<HTMLInputElement>("#repeat-button-mode")!;
   repeatButtonModeToggle.checked = getRepeatButtonMode() === "one";
@@ -1552,6 +1934,10 @@ export function renderSettingsPage(container: HTMLElement) {
     "Repite la canción actual una sola vez y sigue.",
     "Repite la canción actual en loop constante."
   );
+  registerReset("playback", () => {
+    repeatButtonModeToggle.checked = false;
+    repeatButtonModeToggle.dispatchEvent(new Event("change"));
+  });
 
   const taskbarShuffleToggle = container.querySelector<HTMLInputElement>("#taskbar-btn-shuffle")!;
   const taskbarRepeatToggle = container.querySelector<HTMLInputElement>("#taskbar-btn-repeat")!;
@@ -1566,15 +1952,19 @@ export function renderSettingsPage(container: HTMLElement) {
   }
   taskbarShuffleToggle.addEventListener("change", syncTaskbarExtraButtons);
   taskbarRepeatToggle.addEventListener("change", syncTaskbarExtraButtons);
+  registerReset("playback", () => {
+    taskbarShuffleToggle.checked = false;
+    taskbarRepeatToggle.checked = false;
+    syncTaskbarExtraButtons();
+  });
 
   {
     const s = getCinemaSettings();
     const autoHideSecs = container.querySelector<HTMLInputElement>("#cinema-autohide-secs")!;
     const wakeMode = container.querySelector<HTMLSelectElement>("#cinema-wake-mode")!;
+    const wakeModeWrap = container.querySelector<HTMLDivElement>("#cinema-wake-mode-wrap")!;
     const opacityMode = container.querySelector<HTMLSelectElement>("#cinema-opacity-mode")!;
-    const autoSwitchMode = container.querySelector<HTMLSelectElement>("#cinema-autoswitch-mode")!;
-    const autoSwitchInterval = container.querySelector<HTMLInputElement>("#cinema-autoswitch-interval")!;
-    const autoSwitchIntervalWrap = container.querySelector<HTMLDivElement>("#cinema-autoswitch-interval-wrap")!;
+    const opacityPanel = container.querySelector<HTMLDivElement>("#cinema-opacity-panel")!;
     const fadeLines = container.querySelector<HTMLInputElement>("#cinema-lyrics-fade-lines")!;
     const blurEnabled = container.querySelector<HTMLInputElement>("#cinema-lyrics-blur-enabled")!;
     const blurWrap = container.querySelector<HTMLDivElement>("#cinema-lyrics-blur-wrap")!;
@@ -1588,12 +1978,19 @@ export function renderSettingsPage(container: HTMLElement) {
     autoHideSecs.value = String(s.autoHideSecs);
     wakeMode.value = s.wakeMode;
     opacityMode.value = s.opacityMode;
-    autoSwitchMode.value = s.autoSwitchMode;
-    autoSwitchInterval.value = String(s.autoSwitchIntervalSecs);
-    autoSwitchIntervalWrap.style.display = s.autoSwitchMode === "time" ? "flex" : "none";
+    // Punto (reporte del usuario): con "ocultar controles" en 0 (nunca se
+    // ocultan) no hay nada que "reaparecer" ni ningún auto-ocultado del
+    // que comportarse distinto — ambos controles quedan sin sentido.
+    const syncAutoHideDependents = () => {
+      const active = Math.max(0, Number(autoHideSecs.value) || 0) > 0;
+      wakeModeWrap.style.display = active ? "block" : "none";
+      opacityPanel.style.display = active ? "block" : "none";
+    };
+    syncAutoHideDependents();
     fadeLines.value = String(s.lyricsFadeLines);
     blurEnabled.checked = s.lyricsBlurEnabled;
     blurWrap.style.display = s.lyricsBlurEnabled ? "flex" : "none";
+    let resetBlurMaxPx = () => {};
     blurSlot.appendChild(
       createDragScrubber({
         min: 1,
@@ -1601,7 +1998,9 @@ export function renderSettingsPage(container: HTMLElement) {
         step: 1,
         unit: "px",
         value: s.lyricsBlurMaxPx,
+        defaultValue: DEFAULT_CINEMA_SETTINGS.lyricsBlurMaxPx,
         onChange: (v) => saveCinemaSettings({ lyricsBlurMaxPx: v }),
+        onReady: ({ reset }) => (resetBlurMaxPx = reset),
       })
     );
     extraShuffle.checked = s.transportExtras.includes("shuffle");
@@ -1612,20 +2011,13 @@ export function renderSettingsPage(container: HTMLElement) {
 
     autoHideSecs.addEventListener("change", () => {
       saveCinemaSettings({ autoHideSecs: Math.max(0, Number(autoHideSecs.value) || 0) });
+      syncAutoHideDependents();
     });
     wakeMode.addEventListener("change", () => {
       saveCinemaSettings({ wakeMode: wakeMode.value as "move" | "click" });
     });
     opacityMode.addEventListener("change", () => {
       saveCinemaSettings({ opacityMode: opacityMode.value as "hideWithControls" | "semiAlways" | "opaqueAlways" });
-    });
-    autoSwitchMode.addEventListener("change", () => {
-      const mode = autoSwitchMode.value as "manual" | "time" | "track";
-      autoSwitchIntervalWrap.style.display = mode === "time" ? "flex" : "none";
-      saveCinemaSettings({ autoSwitchMode: mode });
-    });
-    autoSwitchInterval.addEventListener("change", () => {
-      saveCinemaSettings({ autoSwitchIntervalSecs: Math.max(5, Number(autoSwitchInterval.value) || 30) });
     });
     fadeLines.addEventListener("change", () => {
       saveCinemaSettings({ lyricsFadeLines: Math.max(0, Number(fadeLines.value) || 0) });
@@ -1654,6 +2046,23 @@ export function renderSettingsPage(container: HTMLElement) {
     };
     extraShuffle.addEventListener("change", syncTransportExtras);
     extraRepeat.addEventListener("change", syncTransportExtras);
+
+    registerReset("cinema", () => {
+      saveCinemaSettings({ ...DEFAULT_CINEMA_SETTINGS });
+      autoHideSecs.value = String(DEFAULT_CINEMA_SETTINGS.autoHideSecs);
+      wakeMode.value = DEFAULT_CINEMA_SETTINGS.wakeMode;
+      opacityMode.value = DEFAULT_CINEMA_SETTINGS.opacityMode;
+      syncAutoHideDependents();
+      fadeLines.value = String(DEFAULT_CINEMA_SETTINGS.lyricsFadeLines);
+      blurEnabled.checked = DEFAULT_CINEMA_SETTINGS.lyricsBlurEnabled;
+      blurWrap.style.display = DEFAULT_CINEMA_SETTINGS.lyricsBlurEnabled ? "flex" : "none";
+      resetBlurMaxPx();
+      extraShuffle.checked = DEFAULT_CINEMA_SETTINGS.transportExtras.includes("shuffle");
+      extraRepeat.checked = DEFAULT_CINEMA_SETTINGS.transportExtras.includes("repeat");
+      transportSide.value = DEFAULT_CINEMA_SETTINGS.transportSide;
+      preventScreensaver.checked = DEFAULT_CINEMA_SETTINGS.preventScreensaver;
+      vinylCover.checked = DEFAULT_CINEMA_SETTINGS.vinylCoverEnabled;
+    });
   }
 
   const outputDeviceSelect = container.querySelector<HTMLSelectElement>("#output-device-select")!;
@@ -1714,21 +2123,204 @@ export function renderSettingsPage(container: HTMLElement) {
     localStorage.setItem("sonora:onDeviceDisconnect", onDeviceDisconnectSelect.value)
   );
   syncOnDeviceChangeAvailability();
+  registerReset("sound", () => {
+    setOutputDevice(null);
+    outputDeviceSelect.value = "";
+    syncOnDeviceChangeAvailability();
+    onDeviceConnectSelect.value = "follow";
+    onDeviceConnectSelect.dispatchEvent(new Event("change"));
+    onDeviceDisconnectSelect.value = "follow";
+    onDeviceDisconnectSelect.dispatchEvent(new Event("change"));
+  });
+
   const showSeekDialToggle = container.querySelector<HTMLInputElement>("#show-seek-dial")!;
   showSeekDialToggle.checked = getShowSeekDial();
   showSeekDialToggle.addEventListener("change", () => saveShowSeekDial(showSeekDialToggle.checked));
+  registerReset("playback", () => {
+    showSeekDialToggle.checked = true;
+    showSeekDialToggle.dispatchEvent(new Event("change"));
+  });
 
-  const showWaveformToggle = container.querySelector<HTMLInputElement>("#show-waveform")!;
-  showWaveformToggle.checked = getSeekBarStyle() === "waveform";
-  showWaveformToggle.addEventListener("change", () =>
-    saveSeekBarStyle(showWaveformToggle.checked ? "waveform" : "line")
+  const seekBarStyleSelect = container.querySelector<HTMLSelectElement>("#seek-bar-style-select")!;
+  const reactiveVizConfigWrap = container.querySelector<HTMLDivElement>("#reactive-viz-config-wrap")!;
+  const waveformVizConfigWrap = container.querySelector<HTMLDivElement>("#waveform-viz-config-wrap")!;
+  const lineVizConfigWrap = container.querySelector<HTMLDivElement>("#line-viz-config-wrap")!;
+  seekBarStyleSelect.value = getSeekBarStyle();
+  reactiveVizConfigWrap.style.display = getSeekBarStyle() === "reactive" ? "block" : "none";
+  waveformVizConfigWrap.style.display = getSeekBarStyle() === "waveform" ? "block" : "none";
+  lineVizConfigWrap.style.display = getSeekBarStyle() === "line" ? "block" : "none";
+  seekBarStyleSelect.addEventListener("change", () => {
+    const style = seekBarStyleSelect.value as SeekBarStyle;
+    saveSeekBarStyle(style);
+    reactiveVizConfigWrap.style.display = style === "reactive" ? "block" : "none";
+    waveformVizConfigWrap.style.display = style === "waveform" ? "block" : "none";
+    lineVizConfigWrap.style.display = style === "line" ? "block" : "none";
+  });
+  registerReset("playback", () => {
+    seekBarStyleSelect.value = "line";
+    seekBarStyleSelect.dispatchEvent(new Event("change"));
+  });
+
+  const reactiveViz = getReactiveVizSettings();
+  let resetReactiveBars = () => {};
+  container.querySelector<HTMLDivElement>("#reactive-viz-bars-slot")!.appendChild(
+    createDragScrubber({
+      min: 3,
+      max: 16,
+      step: 1,
+      unit: "px",
+      value: reactiveViz.barWidthPx,
+      defaultValue: DEFAULT_REACTIVE_VIZ_SETTINGS.barWidthPx,
+      onChange: (v) => saveReactiveVizSettings({ barWidthPx: v }),
+      onReady: ({ reset }) => (resetReactiveBars = reset),
+    })
   );
+  let resetReactiveSensitivity = () => {};
+  container.querySelector<HTMLDivElement>("#reactive-viz-sensitivity-slot")!.appendChild(
+    createDragScrubber({
+      min: 0.5,
+      max: 4,
+      step: 0.1,
+      decimals: 1,
+      value: reactiveViz.sensitivity,
+      defaultValue: DEFAULT_REACTIVE_VIZ_SETTINGS.sensitivity,
+      onChange: (v) => saveReactiveVizSettings({ sensitivity: v }),
+      onReady: ({ reset }) => (resetReactiveSensitivity = reset),
+    })
+  );
+  let resetReactiveDecay = () => {};
+  container.querySelector<HTMLDivElement>("#reactive-viz-decay-slot")!.appendChild(
+    createDragScrubber({
+      min: 0.05,
+      max: 0.4,
+      step: 0.01,
+      decimals: 2,
+      value: reactiveViz.decaySpeed,
+      defaultValue: DEFAULT_REACTIVE_VIZ_SETTINGS.decaySpeed,
+      onChange: (v) => saveReactiveVizSettings({ decaySpeed: v }),
+      onReady: ({ reset }) => (resetReactiveDecay = reset),
+    })
+  );
+  registerReset("playback", () => {
+    resetReactiveBars();
+    resetReactiveSensitivity();
+    resetReactiveDecay();
+  });
+
+  // Punto 7 (reporte del usuario): mismos 3 sliders que el visualizador
+  // reactivo de arriba, pero para el otro estilo de barra ("onda de la
+  // canción") — antes no tenía ningún ajuste propio.
+  const waveformViz = getWaveformVizSettings();
+  let resetWaveformBars = () => {};
+  container.querySelector<HTMLDivElement>("#waveform-viz-bars-slot")!.appendChild(
+    createDragScrubber({
+      min: 2,
+      max: 12,
+      step: 1,
+      unit: "px",
+      value: waveformViz.barWidthPx,
+      defaultValue: DEFAULT_WAVEFORM_VIZ_SETTINGS.barWidthPx,
+      onChange: (v) => saveWaveformVizSettings({ barWidthPx: v }),
+      onReady: ({ reset }) => (resetWaveformBars = reset),
+    })
+  );
+  let resetWaveformAmplitude = () => {};
+  container.querySelector<HTMLDivElement>("#waveform-viz-amplitude-slot")!.appendChild(
+    createDragScrubber({
+      min: 0.5,
+      max: 2.5,
+      step: 0.1,
+      decimals: 1,
+      value: waveformViz.amplitude,
+      defaultValue: DEFAULT_WAVEFORM_VIZ_SETTINGS.amplitude,
+      onChange: (v) => saveWaveformVizSettings({ amplitude: v }),
+      onReady: ({ reset }) => (resetWaveformAmplitude = reset),
+    })
+  );
+  let resetWaveformGap = () => {};
+  container.querySelector<HTMLDivElement>("#waveform-viz-gap-slot")!.appendChild(
+    createDragScrubber({
+      min: 0,
+      max: 0.6,
+      step: 0.05,
+      decimals: 2,
+      value: waveformViz.gapRatio,
+      defaultValue: DEFAULT_WAVEFORM_VIZ_SETTINGS.gapRatio,
+      onChange: (v) => saveWaveformVizSettings({ gapRatio: v }),
+      onReady: ({ reset }) => (resetWaveformGap = reset),
+    })
+  );
+  registerReset("playback", () => {
+    resetWaveformBars();
+    resetWaveformAmplitude();
+    resetWaveformGap();
+  });
+
+  // Punto 7 (continuación, reporte del usuario): la línea clásica ahora
+  // también tiene sus propios 3 ajustes, mismo criterio que arriba.
+  const lineViz = getLineVizSettings();
+  let resetLineHandle = () => {};
+  container.querySelector<HTMLDivElement>("#line-viz-handle-slot")!.appendChild(
+    createDragScrubber({
+      min: 0,
+      max: 20,
+      step: 1,
+      value: lineViz.handleSize,
+      defaultValue: DEFAULT_LINE_VIZ_SETTINGS.handleSize,
+      onChange: (v) => saveLineVizSettings({ handleSize: v }),
+      onReady: ({ reset }) => (resetLineHandle = reset),
+    })
+  );
+  let resetLineGlow = () => {};
+  container.querySelector<HTMLDivElement>("#line-viz-glow-slot")!.appendChild(
+    createDragScrubber({
+      min: 0,
+      max: 20,
+      step: 1,
+      value: lineViz.glowStrength,
+      defaultValue: DEFAULT_LINE_VIZ_SETTINGS.glowStrength,
+      onChange: (v) => saveLineVizSettings({ glowStrength: v }),
+      onReady: ({ reset }) => (resetLineGlow = reset),
+    })
+  );
+  let resetLineRadius = () => {};
+  container.querySelector<HTMLDivElement>("#line-viz-radius-slot")!.appendChild(
+    createDragScrubber({
+      min: 0,
+      max: 12,
+      step: 1,
+      value: lineViz.roundness,
+      defaultValue: DEFAULT_LINE_VIZ_SETTINGS.roundness,
+      onChange: (v) => saveLineVizSettings({ roundness: v }),
+      onReady: ({ reset }) => (resetLineRadius = reset),
+    })
+  );
+  registerReset("playback", () => {
+    resetLineHandle();
+    resetLineGlow();
+    resetLineRadius();
+  });
+
+  const bitPerfectToggle = container.querySelector<HTMLInputElement>("#bit-perfect-toggle")!;
+  bitPerfectToggle.checked = getBitPerfectEnabled();
+  bitPerfectToggle.addEventListener("change", () => setBitPerfectEnabled(bitPerfectToggle.checked));
+  registerReset("sound", () => {
+    bitPerfectToggle.checked = false;
+    bitPerfectToggle.dispatchEvent(new Event("change"));
+  });
 
   const volNorm = container.querySelector<HTMLInputElement>("#volume-normalization")!;
+  const volNormGainWrap = container.querySelector<HTMLDivElement>("#volume-normalization-gain-wrap")!;
   volNorm.checked = localStorage.getItem("sonora:volumeNormalization") === "true";
+  volNormGainWrap.style.display = volNorm.checked ? "block" : "none";
   volNorm.addEventListener("change", () => {
     localStorage.setItem("sonora:volumeNormalization", String(volNorm.checked));
     api.setVolumeNormalization(volNorm.checked);
+    // Punto (reporte del usuario): la ganancia extra es "además de la
+    // normalización automática" — sin la normalización prendida no hace
+    // nada (ver process() en eq.rs, corta antes de tocar ese gain), así
+    // que no tiene sentido dejarla a la vista mientras está apagada.
+    volNormGainWrap.style.display = volNorm.checked ? "block" : "none";
   });
 
   // Punto 124 (ronda H): además de prender/apagar la normalización
@@ -1736,6 +2328,7 @@ export function renderSettingsPage(container: HTMLElement) {
   // todo en general) para quien la sienta pareja pero le queda floja o
   // fuerte en su equipo.
   const volNormGainSlot = container.querySelector<HTMLDivElement>("#volume-normalization-gain-slot")!;
+  let resetVolNormGain = () => {};
   volNormGainSlot.appendChild(
     createDragScrubber({
       min: -12,
@@ -1743,14 +2336,28 @@ export function renderSettingsPage(container: HTMLElement) {
       step: 0.5,
       unit: "dB",
       value: Number(localStorage.getItem("sonora:volumeNormalizationGainDb") ?? "0"),
+      defaultValue: 0,
       onChange: (v) => {
         localStorage.setItem("sonora:volumeNormalizationGainDb", String(v));
         api.setVolumeNormalizationGain(v);
       },
+      onReady: ({ reset }) => (resetVolNormGain = reset),
     })
   );
+  registerReset("sound", () => {
+    volNorm.checked = false;
+    volNorm.dispatchEvent(new Event("change"));
+    resetVolNormGain();
+  });
 
+  const crossfadeManualWrap = container.querySelector<HTMLDivElement>("#crossfade-manual-wrap")!;
+  function syncCrossfadeManualWrapVisibility(secs: number) {
+    crossfadeManualWrap.style.display = secs > 0 ? "flex" : "none";
+  }
   const crossfadeSlot = container.querySelector<HTMLDivElement>("#crossfade-scrubber-slot")!;
+  const initialCrossfadeSecs = Number(localStorage.getItem("sonora:crossfadeSecs") ?? "0");
+  syncCrossfadeManualWrapVisibility(initialCrossfadeSecs);
+  let resetCrossfadeSecs = () => {};
   crossfadeSlot.appendChild(
     createDragScrubber({
       min: 0,
@@ -1758,8 +2365,15 @@ export function renderSettingsPage(container: HTMLElement) {
       step: 0.5,
       decimals: 1,
       unit: "s",
-      value: Number(localStorage.getItem("sonora:crossfadeSecs") ?? "0"),
-      onChange: (v) => localStorage.setItem("sonora:crossfadeSecs", String(v)),
+      value: initialCrossfadeSecs,
+      defaultValue: 0,
+      onChange: (v) => {
+        localStorage.setItem("sonora:crossfadeSecs", String(v));
+        // Punto (reporte del usuario): con crossfade en 0 (desactivado)
+        // "aplicar también al saltar a mano" no tiene nada que aplicar.
+        syncCrossfadeManualWrapVisibility(v);
+      },
+      onReady: ({ reset }) => (resetCrossfadeSecs = reset),
     })
   );
 
@@ -1772,24 +2386,41 @@ export function renderSettingsPage(container: HTMLElement) {
     "Siguiente/Anterior también cruzan el audio con crossfade, igual que la transición automática entre canciones.",
     "Siguiente/Anterior cortan seco, y el crossfade queda solo para la transición automática entre canciones."
   );
+  registerReset("sound", () => {
+    resetCrossfadeSecs();
+    crossfadeOnManualSkip.checked = false;
+    crossfadeOnManualSkip.dispatchEvent(new Event("change"));
+  });
 
   const minimizeToMini = container.querySelector<HTMLInputElement>("#minimize-to-mini")!;
   minimizeToMini.checked = localStorage.getItem("sonora:minimizeToMini") === "true";
   minimizeToMini.addEventListener("change", () =>
     localStorage.setItem("sonora:minimizeToMini", String(minimizeToMini.checked))
   );
+  registerReset("qol", () => {
+    minimizeToMini.checked = false;
+    minimizeToMini.dispatchEvent(new Event("change"));
+  });
 
   const confirmDestructiveToggle = container.querySelector<HTMLInputElement>("#confirm-destructive-actions")!;
   confirmDestructiveToggle.checked = getConfirmDestructiveActions();
   confirmDestructiveToggle.addEventListener("change", () =>
     setConfirmDestructiveActions(confirmDestructiveToggle.checked)
   );
+  registerReset("qol", () => {
+    confirmDestructiveToggle.checked = true;
+    confirmDestructiveToggle.dispatchEvent(new Event("change"));
+  });
 
   const burnInPrevention = container.querySelector<HTMLInputElement>("#burn-in-prevention")!;
   burnInPrevention.checked = localStorage.getItem("sonora:burnInPrevention") !== "false";
   burnInPrevention.addEventListener("change", () =>
     localStorage.setItem("sonora:burnInPrevention", String(burnInPrevention.checked))
   );
+  registerReset("qol", () => {
+    burnInPrevention.checked = true;
+    burnInPrevention.dispatchEvent(new Event("change"));
+  });
 
   // Punto (ronda E): "Sonora Unwrapped" vivía como ítem de la barra
   // lateral principal — el usuario lo prefiere acá, dentro de Extras, en
@@ -1958,9 +2589,10 @@ export function renderSettingsPage(container: HTMLElement) {
     { key: "transitionSpeed", label: "Velocidad de transiciones", min: 40, max: 300, step: 10, fallback: 120, unit: "ms" },
     { key: "rowFadePx", label: "Difuminado en los bordes de cada canción", min: 0, max: 40, step: 2, fallback: 16, unit: "px" },
   ];
+  const fineTuneResets: Array<() => void> = [];
   for (const def of fineTuneDefs) {
     const row = document.createElement("div");
-    row.style.cssText = "display:flex; align-items:center; justify-content:space-between; padding:8px 0; font-size:12.5px;";
+    row.style.cssText = "display:flex; align-items:center; justify-content:flex-start; gap:10px; padding:8px 0; font-size:12.5px;";
     const label = document.createElement("span");
     label.textContent = def.label;
     row.appendChild(label);
@@ -1970,19 +2602,63 @@ export function renderSettingsPage(container: HTMLElement) {
       step: def.step,
       value: getAppearanceVar(def.key, def.fallback),
       unit: def.unit,
+      defaultValue: def.fallback,
       onChange: (v) => setAppearanceVar(def.key, v),
+      onReady: ({ reset }) => fineTuneResets.push(reset),
     });
     row.appendChild(scrubber);
     fineTuneRows.appendChild(row);
   }
+  registerReset("appearance", () => fineTuneResets.forEach((reset) => reset()));
 
   // Punto 119/113 (bloque de personalización): negrita y scrollbars finas.
   const boldFontToggle = container.querySelector<HTMLInputElement>("#bold-font-toggle")!;
   boldFontToggle.checked = getBoldFontEnabled();
   boldFontToggle.addEventListener("change", () => setBoldFontEnabled(boldFontToggle.checked));
+  registerReset("appearance", () => {
+    boldFontToggle.checked = false;
+    boldFontToggle.dispatchEvent(new Event("change"));
+  });
   const thinScrollbarsToggle = container.querySelector<HTMLInputElement>("#thin-scrollbars-toggle")!;
   thinScrollbarsToggle.checked = getThinScrollbarsEnabled();
   thinScrollbarsToggle.addEventListener("change", () => setThinScrollbarsEnabled(thinScrollbarsToggle.checked));
+  registerReset("appearance", () => {
+    thinScrollbarsToggle.checked = false;
+    thinScrollbarsToggle.dispatchEvent(new Event("change"));
+  });
+
+  // Punto 103: botones opcionales de la barra de título.
+  const titlebarExtrasList = container.querySelector<HTMLDivElement>("#titlebar-extras-list")!;
+  {
+    const current = new Set(getTitlebarConfig().visible);
+    const checkboxes: HTMLInputElement[] = [];
+    (Object.keys(TITLEBAR_EXTRA_LABELS) as TitlebarExtraId[]).forEach((id) => {
+      const row = document.createElement("label");
+      row.style.cssText = "display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = current.has(id);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) current.add(id);
+        else current.delete(id);
+        saveTitlebarConfig({ visible: (Object.keys(TITLEBAR_EXTRA_LABELS) as TitlebarExtraId[]).filter((k) => current.has(k)) });
+      });
+      checkboxes.push(checkbox);
+      const span = document.createElement("span");
+      span.textContent = TITLEBAR_EXTRA_LABELS[id];
+      row.appendChild(checkbox);
+      row.appendChild(span);
+      titlebarExtrasList.appendChild(row);
+    });
+    registerReset("appearance", () => {
+      current.clear();
+      DEFAULT_TITLEBAR_CONFIG.visible.forEach((id) => current.add(id));
+      saveTitlebarConfig({ visible: [...DEFAULT_TITLEBAR_CONFIG.visible] });
+      (Object.keys(TITLEBAR_EXTRA_LABELS) as TitlebarExtraId[]).forEach((id, i) => {
+        checkboxes[i].checked = current.has(id);
+      });
+    });
+  }
 
   // --- Reproductor (orden de botones + info extra, punto 45) ---
   const buttonOrderList = container.querySelector<HTMLDivElement>("#button-order-list")!;
@@ -2021,6 +2697,13 @@ export function renderSettingsPage(container: HTMLElement) {
     buttonOrderList.appendChild(hint);
   }
   renderButtonOrderList();
+  registerReset("playback", () => {
+    buttonOrder = [...DEFAULT_BUTTON_ORDER];
+    saveButtonOrder(buttonOrder);
+    Object.assign(buttonVisibility, DEFAULT_VISIBILITY);
+    saveButtonVisibility(buttonVisibility);
+    renderButtonOrderList();
+  });
 
   const extraInfoList = container.querySelector<HTMLDivElement>("#extra-info-list")!;
   const extraFields = getExtraInfoFields();
@@ -2030,16 +2713,24 @@ export function renderSettingsPage(container: HTMLElement) {
     ["genre", "Género"],
     ["quality", "Calidad (sample rate / bit / bitrate)"],
   ];
+  const extraInfoCheckboxes: [keyof ExtraInfoFields, HTMLInputElement][] = [];
   for (const [key, label] of EXTRA_INFO_LABELS) {
     const row = document.createElement("label");
     row.style.cssText = "display:flex; align-items:center; gap:10px; cursor:pointer;";
     row.innerHTML = `<input type="checkbox" ${extraFields[key] ? "checked" : ""} /><span>${label}</span>`;
-    row.querySelector("input")!.addEventListener("change", (e) => {
+    const input = row.querySelector("input")!;
+    input.addEventListener("change", (e) => {
       extraFields[key] = (e.target as HTMLInputElement).checked;
       saveExtraInfoFields(extraFields);
     });
+    extraInfoCheckboxes.push([key, input]);
     extraInfoList.appendChild(row);
   }
+  registerReset("playback", () => {
+    Object.assign(extraFields, DEFAULT_EXTRA_INFO);
+    saveExtraInfoFields(extraFields);
+    extraInfoCheckboxes.forEach(([key, input]) => (input.checked = extraFields[key]));
+  });
 
   // Punto 100 (ronda H): mismo patrón que la lista de auto-playlists de
   // arriba — una sola lista con TODOS los campos posibles, cada uno con su
@@ -2074,6 +2765,10 @@ export function renderSettingsPage(container: HTMLElement) {
     });
   }
   renderSidePanelFieldsConfig();
+  registerReset("playback", () => {
+    saveSidePanelFieldOrder([...DEFAULT_SIDE_PANEL_FIELD_ORDER]);
+    renderSidePanelFieldsConfig();
+  });
 
   // Punto 101 (ronda H): lista completa de atajos de teclado, agrupada. Cada
   // acción muestra sus teclas asignadas (puede tener varias a la vez) como
@@ -2150,11 +2845,61 @@ export function renderSettingsPage(container: HTMLElement) {
           window.addEventListener("keydown", onKey, true);
         });
         keysWrap.appendChild(addBtn);
+        // Punto 132 (reporte del usuario): reset por control puntual —
+        // vuelve esta acción sola a su tecla/combo por defecto.
+        const resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.title = "Restablecer a la tecla por defecto";
+        resetBtn.style.cssText = "color:var(--color-text-secondary); display:flex; align-items:center; padding:2px;";
+        resetBtn.innerHTML = icon("rotateCcw", 13);
+        resetBtn.addEventListener("click", () => {
+          resetShortcut(def.id);
+          renderShortcutsList();
+        });
+        keysWrap.appendChild(resetBtn);
         shortcutsList.appendChild(row);
       }
     }
   }
   renderShortcutsList();
+  registerReset("shortcuts", () => {
+    for (const def of SHORTCUT_ACTIONS) resetShortcut(def.id);
+    renderShortcutsList();
+  });
+
+  // Punto 133: un <select> por botón SMTC (los que Windows ya separó de los
+  // gestos del auricular Bluetooth), reusando el mismo catálogo de acciones
+  // que los atajos de teclado.
+  const bluetoothGesturesList = container.querySelector<HTMLDivElement>("#bluetooth-gestures-list")!;
+  function renderBluetoothGesturesList() {
+    bluetoothGesturesList.innerHTML = "";
+    const gestures = getBluetoothGestures();
+    (Object.keys(SMTC_BUTTON_LABELS) as SmtcButtonId[]).forEach((button) => {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:12px;";
+      row.innerHTML = `<span style="font-size:12.5px;">${SMTC_BUTTON_LABELS[button]}</span>`;
+      const select = document.createElement("select");
+      select.style.cssText =
+        "padding:6px 8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); max-width:260px;";
+      for (const def of SHORTCUT_ACTIONS) {
+        const opt = document.createElement("option");
+        opt.value = def.id;
+        opt.textContent = def.label;
+        select.appendChild(opt);
+      }
+      select.value = gestures[button];
+      select.addEventListener("change", () => {
+        setBluetoothGesture(button, select.value as ShortcutActionId);
+      });
+      row.appendChild(select);
+      bluetoothGesturesList.appendChild(row);
+    });
+  }
+  renderBluetoothGesturesList();
+  registerReset("shortcuts", () => {
+    (Object.keys(SMTC_BUTTON_LABELS) as SmtcButtonId[]).forEach((button) => resetBluetoothGesture(button));
+    renderBluetoothGesturesList();
+  });
 
   const miniPlayerInfoList = container.querySelector<HTMLDivElement>("#mini-player-info-list")!;
   const miniPlayerCfg = getMiniPlayerConfig();
@@ -2165,16 +2910,24 @@ export function renderSettingsPage(container: HTMLElement) {
     ["showAlbum", "Álbum"],
     ["showExtra", "Línea de álbum/año/género/calidad"],
   ];
+  const miniPlayerCheckboxes: [keyof MiniPlayerConfig, HTMLInputElement][] = [];
   for (const [key, label] of MINI_PLAYER_LABELS) {
     const row = document.createElement("label");
     row.style.cssText = "display:flex; align-items:center; gap:10px; cursor:pointer;";
     row.innerHTML = `<input type="checkbox" ${miniPlayerCfg[key] ? "checked" : ""} /><span>${label}</span>`;
-    row.querySelector("input")!.addEventListener("change", (e) => {
+    const input = row.querySelector("input")!;
+    input.addEventListener("change", (e) => {
       miniPlayerCfg[key] = (e.target as HTMLInputElement).checked;
       saveMiniPlayerConfig(miniPlayerCfg);
     });
+    miniPlayerCheckboxes.push([key, input]);
     miniPlayerInfoList.appendChild(row);
   }
+  registerReset("qol", () => {
+    Object.assign(miniPlayerCfg, DEFAULT_MINI_PLAYER_CONFIG);
+    saveMiniPlayerConfig(miniPlayerCfg);
+    miniPlayerCheckboxes.forEach(([key, input]) => (input.checked = miniPlayerCfg[key]));
+  });
 
   const devUpdateStatus = container.querySelector<HTMLDivElement>("#dev-update-status")!;
   const devUpdateCheckBtn = container.querySelector<HTMLButtonElement>("#dev-update-check-btn")!;

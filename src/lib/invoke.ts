@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getOutputDevice } from "./output-device-config";
 import { getMinFileSizeKb } from "./scan-config";
+import { getBitPerfectEnabled } from "./bit-perfect-config";
 
 export interface TrackRow {
   id: number;
@@ -61,6 +62,11 @@ export interface LyricLine {
 export interface SyncedLyrics {
   lines: LyricLine[];
   has_word_level_sync: boolean;
+  // true si los tiempos son inventados (repartidos parejo a lo largo de la
+  // duración) en vez de una sincronía real parseada de un LRC de verdad —
+  // ver lyrics-loader.ts, que usa esto para no dejar que una letra
+  // embebida sin sincronía real le gane el paso a LRCLIB.
+  is_synthetic_sync: boolean;
 }
 
 export interface ThemeColorTokens {
@@ -138,10 +144,17 @@ export const api = {
   listTracks: (search: string, limit = 200, offset = 0, defaultSort = "mtime_desc") =>
     invoke<TrackRow[]>("list_tracks", { search, limit, offset, defaultSort }),
 
-  playTrack: (path: string, volume: number) =>
-    invoke<void>("play_track", { path, volume, outputDevice: getOutputDevice() }),
+  playTrack: (path: string, volume: number, startPaused = false) =>
+    invoke<void>("play_track", {
+      path,
+      volume,
+      outputDevice: getOutputDevice(),
+      bitPerfect: getBitPerfectEnabled(),
+      startPaused,
+    }),
   crossfadeTo: (path: string, fadeSecs: number, targetVolume: number) =>
     invoke<void>("crossfade_to", { path, fadeSecs, targetVolume, outputDevice: getOutputDevice() }),
+  isBitPerfectActive: () => invoke<boolean>("is_bit_perfect_active"),
   setVolumeNormalization: (enabled: boolean) => invoke<void>("set_volume_normalization", { enabled }),
   setVolumeNormalizationGain: (gainDb: number) => invoke<void>("set_volume_normalization_gain", { gainDb }),
   setPreventScreensaver: (enabled: boolean) => invoke<void>("set_prevent_screensaver", { enabled }),
@@ -181,6 +194,11 @@ export const api = {
     invoke<{ dev_dir_found: boolean; install_dir_found: boolean; has_changes: boolean }>("dev_update_check"),
   devUpdateRun: () => invoke<void>("dev_update_run"),
   isTrackEnded: () => invoke<boolean>("is_track_ended"),
+
+  // Punto 126 (reporte del usuario): carpeta para sumar visualizadores
+  // propios (ya convertidos al formato de Butterchurn) a mano.
+  openVisualizerPresetsFolder: () => invoke<void>("open_visualizer_presets_folder"),
+  listVisualizerPresetFiles: () => invoke<{ name: string; json: string }[]>("list_visualizer_preset_files"),
 
   getEqGenrePresets: () => invoke<EqProfile[]>("get_eq_genre_presets"),
   getEqBandExplanations: () => invoke<[number, string][]>("get_eq_band_explanations"),
@@ -227,6 +245,16 @@ export const api = {
     invoke<SyncedLyrics | null>("fetch_lyrics", { artist, title, album, durationSecs }),
   getLocalLyrics: (audioPath: string) => invoke<SyncedLyrics | null>("get_local_lyrics", { audioPath }),
   saveLocalLyrics: (audioPath: string, lrcText: string) => invoke<void>("save_local_lyrics", { audioPath, lrcText }),
+
+  // Punto (pedido del usuario): "implementa el sistema que detecta de
+  // manera correcta la letra y las sincroniza" — ver auto_sync/mod.rs en
+  // el backend. `autoSyncStatus` avisa si whisper.cpp + el modelo YA están
+  // descargados (para no sorprender con una descarga de ~1.5GB sin avisar
+  // antes); el progreso real de todo el proceso llega por el evento
+  // "auto-sync-progress" (ver lib/auto-sync.ts), no acá.
+  autoSyncStatus: () => invoke<boolean>("auto_sync_status"),
+  autoSyncLyrics: (audioPath: string, referenceText: string) =>
+    invoke<SyncedLyrics>("auto_sync_lyrics", { audioPath, referenceText }),
 
   // Punto 23: persiste el ícono elegido en icons/ (dev) para el próximo build.
   savePermanentAppIcon: (sourcePath: string) => invoke<void>("save_permanent_app_icon", { sourcePath }),

@@ -48,6 +48,10 @@ export interface CinemaSettings {
    *  gira despacio mientras suena la canción (como un vinilo), en vez del
    *  cuadrado con esquinas redondeadas de siempre. */
   vinylCoverEnabled: boolean;
+  /** Punto 126 (reporte del usuario): al cambiar de visualizador (flechas,
+   *  auto-cambio, doble clic de canción) — en orden fijo (el que ya traía
+   *  la lista) o salteando a uno al azar cada vez. */
+  autoSwitchRandom: boolean;
 }
 
 export const CINEMA_EXTRA_LABELS: Record<CinemaTransportExtraId, string> = {
@@ -69,6 +73,7 @@ export const DEFAULT_CINEMA_SETTINGS: CinemaSettings = {
   opacityMode: "hideWithControls",
   preventScreensaver: true,
   vinylCoverEnabled: false,
+  autoSwitchRandom: false,
 };
 
 const KEY = "sonora:cinemaSettings";

@@ -3,32 +3,84 @@ import { insertNextInQueue, addToEndOfQueue, store, getInterpolatedPositionSecs,
 import { icon } from "../lib/icons";
 import { getVisiblePlaylists, getPlaylistWritePaths } from "../lib/playlists-store";
 import { invalidateLyricsCache, loadLyricsForTrack } from "../lib/lyrics-loader";
+import { openLyricsSyncEditor } from "./lyrics-sync-editor";
+import { onAutoSyncProgress, AUTO_SYNC_STAGE_LABELS, markAutoSyncDone, type AutoSyncProgress } from "../lib/auto-sync";
 
-// Punto 5 (ronda G): editor de letra dentro de "Editar canción" — reusa
-// el mismo .lrc local que ya lee el resto de la app (lyrics/mod.rs), sin
-// caminos nuevos de lectura.
-function lyricsToLrcText(lyrics: SyncedLyrics): string {
-  return lyrics.lines
-    .map((l) => {
-      const totalMs = Math.max(0, Math.round(l.start_ms));
-      const mm = Math.floor(totalMs / 60000);
-      const ss = Math.floor((totalMs % 60000) / 1000);
-      const cs = Math.floor((totalMs % 1000) / 10);
-      return `[${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}.${String(cs).padStart(2, "0")}]${l.text}`;
+// Bug real (reporte del usuario): la caja de letra de "Editar canción"
+// mostraba el .lrc CRUDO — cada renglón con su marca de tiempo entre
+// corchetes pegada al texto, tipo "[00:09.95]Letra de la línea" — que el
+// usuario describió como "se ve muy fea, no está integrada a la app en lo
+// absoluto". Dos problemas separados que se resuelven juntos acá:
+// 1. La caja en sí era un <textarea> sin ningún estilo propio (el CSS de
+//    esta app nunca le puso nada) — quedaba con la apariencia por defecto
+//    del navegador (blanca, con manija de resize nativa) en vez de calzar
+//    con el resto de un diálogo oscuro. Eso se arregla en global.css.
+// 2. El formato en sí, aunque estuviera bien pintado, sigue siendo texto
+//    LRC crudo — pensado para que lo lea un programa, no una persona.
+//    `formatTimestamp`/`lyricsToDisplayText` (reemplaza a la vieja
+//    `lyricsToLrcText`) muestra en cambio "0:09  Letra de la línea": sin
+//    corchetes, sin ceros de más adelante del minuto, con dos espacios en
+//    vez de pegado al texto — sigue siendo una marca de tiempo real (no
+//    hace falta tocarla si no se está corrigiendo esa línea puntual), pero
+//    se lee como una marca de tiempo de subtítulos, no como código.
+function formatTimestamp(ms: number): string {
+  const totalMs = Math.max(0, Math.round(ms));
+  const mm = Math.floor(totalMs / 60000);
+  const ss = Math.floor((totalMs % 60000) / 1000);
+  const cs = Math.floor((totalMs % 1000) / 10);
+  return `${mm}:${String(ss).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
+}
+
+function lyricsToDisplayText(lyrics: SyncedLyrics): string {
+  return lyrics.lines.map((l) => `${formatTimestamp(l.start_ms)}  ${l.text}`).join("\n");
+}
+
+// Reconoce tanto el formato de pantalla de acá arriba ("0:09  texto") como
+// LRC real con corchetes (por si alguien pega letra ya sincronizada de otro
+// lado directo en la caja) — cualquiera de los dos cuenta como "esto ya
+// tiene sincronía", así que no hace falta inventarle tiempos sintéticos. El
+// grupo de texto es OPCIONAL a propósito: un tramo instrumental marcado en
+// el sincronizador (lyrics-sync-editor.ts) queda como "1:23.45" solo, sin
+// nada después — exigir texto ahí rompía el guardado real (bug real,
+// reporte del usuario: "añadí un instrumental... pero no se guarda"): el
+// renglón no matcheaba, `displayTextToLrc` lo dejaba tal cual sin
+// corchetes, y un .lrc con una línea suelta sin corchetes se ignora al
+// volver a leerlo.
+const DISPLAY_TIMESTAMP_RE = /^(\d{1,3}):([0-5]\d)(?:\.(\d{1,2}))?(?:\s+(.*))?$/;
+const BRACKET_LRC_RE = /\[\d{1,2}:\d{2}(\.\d+)?\]/;
+
+function looksLikeLrc(text: string): boolean {
+  return BRACKET_LRC_RE.test(text) || text.split("\n").some((line) => DISPLAY_TIMESTAMP_RE.test(line.trim()));
+}
+
+// Convierte lo que haya en la caja (formato de pantalla, LRC real pegado, o
+// una mezcla si el usuario editó algunos renglones y dejó otros tal cual)
+// al .lrc real que espera `saveLocalLyrics`.
+function displayTextToLrc(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trim();
+      if (BRACKET_LRC_RE.test(trimmed)) return trimmed; // ya viene en LRC real
+      const m = DISPLAY_TIMESTAMP_RE.exec(trimmed);
+      if (!m) return trimmed; // renglón sin marca de tiempo reconocible — se deja tal cual
+      const mm = m[1].padStart(2, "0");
+      const ss = m[2];
+      const cs = (m[3] ?? "00").padEnd(2, "0").slice(0, 2);
+      return `[${mm}:${ss}.${cs}]${m[4] ?? ""}`;
     })
     .join("\n");
 }
 
-function looksLikeLrc(text: string): boolean {
-  return /\[\d{1,2}:\d{2}(\.\d+)?\]/.test(text);
-}
-
 // Punto 5: si el usuario escribió/pegó letra SIN marcas de tiempo (texto
-// plano), se le reparten tiempos sintéticos parejos a lo largo de la
-// duración real de la canción — mismo criterio que ya usa el backend
-// para letras sin sincronía que vienen de LRCLIB (build_synthetic_lines
-// en lyrics/mod.rs), acá repetido en TS porque el guardado es puramente
-// del lado del frontend.
+// plano), se le reparten tiempos sintéticos a lo largo de la duración real
+// de la canción — mismo criterio que ya usa el backend para letras sin
+// sincronía que vienen de LRCLIB (build_synthetic_lines en lyrics/mod.rs,
+// MISMO margen del 4%/12s tope reservado en cada punta — ver el comentario
+// grande ahí sobre por qué, en resumen: reparto parejo de punta a punta
+// hacía que la letra empezara a moverse antes de que arrancara a cantarse,
+// para cualquier canción con intro instrumental), acá repetido en TS
+// porque el guardado es puramente del lado del frontend.
 function buildSyntheticLrcText(plainText: string, durationSecs: number): string {
   const lines = plainText
     .split("\n")
@@ -36,9 +88,11 @@ function buildSyntheticLrcText(plainText: string, durationSecs: number): string 
     .filter((l) => l.length > 0);
   if (lines.length === 0) return "";
   const totalMs = durationSecs > 0 ? durationSecs * 1000 : lines.length * 3000;
+  const marginMs = Math.min(totalMs * 0.04, 12000);
+  const usableMs = Math.max(0, totalMs - marginMs * 2);
   return lines
     .map((text, i) => {
-      const ms = Math.round((i / lines.length) * totalMs);
+      const ms = Math.round(marginMs + (i / lines.length) * usableMs);
       const mm = Math.floor(ms / 60000);
       const ss = Math.floor((ms % 60000) / 1000);
       const cs = Math.floor((ms % 1000) / 10);
@@ -214,6 +268,50 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
   setTimeout(() => document.addEventListener("click", closeMenu), 0);
 }
 
+// Diálogo de progreso para "Sincronizar automáticamente" — se queda
+// arriba de "Editar canción" (mismo z-index alto que ya usa el resto de
+// diálogos superpuestos de esta pantalla, ver showResetConfirm en
+// lyrics-sync-editor.ts) mientras corre todo el proceso: la primera vez
+// puede incluir la descarga de whisper.cpp + el modelo (~1.5GB), después
+// preparar el audio, transcribir y alinear. Sin botón de cancelar a
+// propósito en esta primera versión — es un proceso de un solo tiro, como
+// "Cortar canción" o "Guardar", no algo para interrumpir a mitad de
+// camino.
+function showAutoSyncProgress(modelAlreadyReady: boolean) {
+  const overlay = document.createElement("div");
+  overlay.className = "confirm-overlay";
+  overlay.style.zIndex = "1700";
+  overlay.innerHTML = `
+    <div class="confirm-dialog auto-sync-progress-dialog">
+      <div class="confirm-dialog__title">Sincronizando automáticamente</div>
+      <div class="confirm-dialog__body" id="as-stage-label">${modelAlreadyReady ? "Preparando..." : "Puede tardar bastante la primera vez (descarga de ~1.5 GB + reconocer la voz)"}</div>
+      <div class="auto-sync-progress__bar-track"><div class="auto-sync-progress__bar-fill is-indeterminate" id="as-bar-fill"></div></div>
+      <div class="auto-sync-progress__detail" id="as-detail"></div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  const stageLabel = overlay.querySelector<HTMLDivElement>("#as-stage-label")!;
+  const barFill = overlay.querySelector<HTMLDivElement>("#as-bar-fill")!;
+  const detail = overlay.querySelector<HTMLDivElement>("#as-detail")!;
+
+  return {
+    update(p: AutoSyncProgress) {
+      stageLabel.textContent = AUTO_SYNC_STAGE_LABELS[p.stage] ?? p.stage;
+      detail.textContent = p.detail;
+      if (p.pct >= 0) {
+        barFill.classList.remove("is-indeterminate");
+        barFill.style.width = `${p.pct}%`;
+      } else {
+        barFill.classList.add("is-indeterminate");
+        barFill.style.width = "";
+      }
+    },
+    close() {
+      overlay.remove();
+    },
+  };
+}
+
 function showEditModal(track: TrackRow, onChanged?: () => void) {
   const currentFileName = track.path.split(/[\\/]/).pop() ?? "";
   const overlay = document.createElement("div");
@@ -231,7 +329,15 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
       </div>
       <label class="edit-track-dialog__lyrics-label">
         Letra
-        <textarea id="edit-lyrics" placeholder="Cargando letra existente..." rows="8"></textarea>
+        <span class="edit-track-dialog__lyrics-hint">Cada renglón empieza con su marca de tiempo (minuto:segundo) — no hace falta tocarla si no estás corrigiendo esa línea puntual.</span>
+        <div class="edit-track-dialog__sync-row">
+          <button type="button" class="btn-secondary" id="edit-sync-start">${icon("activity", 14)} Sincronizar con la canción</button>
+          <button type="button" class="btn-secondary" id="edit-auto-sync-start" title="Reconoce la voz de la canción y alinea la letra sola, sin tener que marcar renglón por renglón">${icon("sparkles", 14)} Sincronizar automáticamente</button>
+        </div>
+        <div class="edit-track-dialog__lyrics-editor">
+          <div class="edit-track-dialog__lyrics-gutter" id="edit-lyrics-gutter"></div>
+          <textarea id="edit-lyrics" class="edit-track-dialog__lyrics-area" placeholder="Cargando letra existente..." spellcheck="false"></textarea>
+        </div>
       </label>
       <div class="confirm-dialog__actions" style="justify-content:space-between;">
         <button class="btn-secondary" id="edit-cut">${icon("scissors", 15)} Cortar canción</button>
@@ -245,7 +351,28 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
   document.body.appendChild(overlay);
 
   const lyricsTextarea = overlay.querySelector<HTMLTextAreaElement>("#edit-lyrics")!;
+  const lyricsGutter = overlay.querySelector<HTMLDivElement>("#edit-lyrics-gutter")!;
   let originalLyricsText = "";
+  let usedAutoSyncThisSession = false;
+
+  // Bug real (reporte del usuario): la caja no tenía numeración de
+  // renglones — un <textarea> no expone "en qué línea visual está esto" de
+  // forma nativa, así que se arma a mano: un número por cada '\n' del
+  // texto, con el renglón donde está el cursor resaltado aparte. Mismo
+  // patrón que ya se usa en el editor de letra de Alejo Tools.
+  function renderLyricsGutter() {
+    const lines = lyricsTextarea.value.split("\n");
+    const caretLine = lyricsTextarea.value.slice(0, lyricsTextarea.selectionStart).split("\n").length;
+    lyricsGutter.innerHTML = lines
+      .map((_, i) => `<div class="edit-track-dialog__lyrics-gutter-line${i + 1 === caretLine ? " current" : ""}">${i + 1}</div>`)
+      .join("");
+    lyricsGutter.scrollTop = lyricsTextarea.scrollTop;
+  }
+  lyricsTextarea.addEventListener("input", renderLyricsGutter);
+  lyricsTextarea.addEventListener("click", renderLyricsGutter);
+  lyricsTextarea.addEventListener("keyup", renderLyricsGutter);
+  lyricsTextarea.addEventListener("scroll", () => (lyricsGutter.scrollTop = lyricsTextarea.scrollTop));
+
   // Precarga: local (.lrc) primero; si no hay, lo que ya se haya
   // encontrado remoto (LRCLIB) para esta pista sirve como borrador para
   // corregir en vez de arrancar de cero. Si el usuario ya empezó a
@@ -255,17 +382,80 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
     const source = local && local.lines.length > 0 ? local : (await loadLyricsForTrack(track).catch(() => null))?.lyrics;
     if (lyricsTextarea.value !== "") return; // el usuario ya escribió algo
     if (source && source.lines.length > 0) {
-      originalLyricsText = lyricsToLrcText(source);
+      originalLyricsText = lyricsToDisplayText(source);
       lyricsTextarea.value = originalLyricsText;
+      renderLyricsGutter();
     }
     lyricsTextarea.placeholder = "Sin letra encontrada. Escribí o pegá la letra acá.";
   })();
+  renderLyricsGutter();
+
+  // Punto (pedido del usuario): "arreglar el sistema de las lyrics para
+  // que pueda estar sincronizado desde cualquier momento" + "que no sea
+  // una caja sino que tome toda la pantalla" — el margen sintético (ver
+  // buildSyntheticLrcText) es una aproximación; esto es la solución de
+  // verdad. Le pasa el control a lyrics-sync-editor.ts (pantalla completa,
+  // onda, marcadores arrastrables) con el texto actual de la caja, y
+  // cuando el usuario termina, lo que haya sincronizado vuelve a escribirse
+  // acá — el diálogo de "Editar canción" sigue siendo el único lugar donde
+  // se guarda de verdad (con "Guardar"), esto solo llena la caja.
+  overlay.querySelector("#edit-sync-start")!.addEventListener("click", () => {
+    openLyricsSyncEditor({
+      track,
+      initialText: lyricsTextarea.value,
+      onDone: (text) => {
+        lyricsTextarea.value = text;
+        renderLyricsGutter();
+      },
+      onCancel: () => {},
+    });
+  });
+
+  // Punto (pedido del usuario): "implementa el sistema que detecta de
+  // manera correcta la letra y las sincroniza" — reconoce la voz de la
+  // canción (whisper.cpp, local) y alinea eso contra la letra REAL que ya
+  // esté en la caja (ver auto_sync/mod.rs en el backend para el porqué:
+  // necesita saber cuál es la letra correcta, no la adivina de la nada).
+  overlay.querySelector("#edit-auto-sync-start")!.addEventListener("click", () => void runAutoSync());
+
+  async function runAutoSync() {
+    if (lyricsTextarea.value.trim() === "") {
+      alert("Escribí o pegá la letra primero — hace falta saber cuál es la letra correcta para poder alinearla con el audio.");
+      return;
+    }
+    const alreadyReady = await api.autoSyncStatus().catch(() => false);
+    const progressDialog = showAutoSyncProgress(alreadyReady);
+    const unlisten = await onAutoSyncProgress((p) => progressDialog.update(p));
+    try {
+      const result = await api.autoSyncLyrics(track.path, lyricsTextarea.value);
+      lyricsTextarea.value = lyricsToDisplayText(result);
+      renderLyricsGutter();
+      progressDialog.close();
+      // Recién se marca "hecho" (para el modo "solo pendientes" del lote
+      // en Configuración) cuando de verdad se guarde con "Guardar" más
+      // abajo — hasta ahí esto solo llenó la caja, todavía se puede
+      // cancelar sin que nada haya cambiado en el disco.
+      usedAutoSyncThisSession = true;
+    } catch (err) {
+      progressDialog.close();
+      alert(`No se pudo sincronizar automáticamente: ${err}`);
+    } finally {
+      unlisten();
+    }
+  }
+
+  function closeModal() {
+    overlay.remove();
+  }
 
   overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) overlay.remove();
+    if (e.target === overlay) closeModal();
   });
-  overlay.querySelector("#edit-cancel")!.addEventListener("click", () => overlay.remove());
-  overlay.querySelector("#edit-cut")!.addEventListener("click", () => showCutTrackModal(track));
+  overlay.querySelector("#edit-cancel")!.addEventListener("click", () => closeModal());
+  overlay.querySelector("#edit-cut")!.addEventListener("click", () => {
+    closeModal();
+    showCutTrackModal(track);
+  });
   overlay.querySelector("#edit-save")!.addEventListener("click", async () => {
     const val = (id: string) => (overlay.querySelector<HTMLInputElement>(id)!.value || "").trim();
 
@@ -286,14 +476,20 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
       }
 
       // Punto 5 (ronda G): si el usuario tocó el cuadro de letra, se
-      // guarda como .lrc al lado del archivo de audio. Texto plano (sin
-      // marcas de tiempo) se reparte con tiempos sintéticos parejos.
+      // guarda como .lrc al lado del archivo de audio. Lo que haya en la
+      // caja (formato de pantalla "0:09  texto", LRC real pegado, o texto
+      // plano sin ninguna marca) se convierte al .lrc real que espera
+      // saveLocalLyrics — texto realmente sin marcas de tiempo se reparte
+      // con tiempos sintéticos.
       const lyricsValue = lyricsTextarea.value;
       if (lyricsValue.trim() !== originalLyricsText.trim()) {
         const lrcText = looksLikeLrc(lyricsValue)
-          ? lyricsValue
+          ? displayTextToLrc(lyricsValue)
           : buildSyntheticLrcText(lyricsValue, track.duration_secs);
         await api.saveLocalLyrics(finalPath, lrcText);
+        // Recién ACÁ, guardado de verdad — el modo por lote de
+        // Configuración usa esto para saltear canciones ya hechas.
+        if (usedAutoSyncThisSession) markAutoSyncDone(finalPath);
       }
 
       // Punto 3 (ronda G): editar acá cambia título/artista (y quizás la
@@ -312,7 +508,7 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
       }
 
       onChanged?.();
-      overlay.remove();
+      closeModal();
     } catch (err) {
       alert(`No se pudo guardar: ${err}`);
     }

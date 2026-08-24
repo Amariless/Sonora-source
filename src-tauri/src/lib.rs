@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod auto_sync;
 pub mod commands;
 pub mod db;
 pub mod dev_updater;
@@ -58,6 +59,15 @@ pub fn run() {
             let user_profiles_dir = data_dir.join("eq_profiles").join("headphones");
             if !user_profiles_dir.exists() {
                 std::fs::create_dir_all(&user_profiles_dir)?;
+            }
+
+            // Punto 126 (reporte del usuario): carpeta para sumar
+            // visualizadores propios (ya convertidos al formato JSON que
+            // usa Butterchurn) sin tener que tocar código — mismo criterio
+            // que `eq_profiles/headphones` de arriba.
+            let visualizer_presets_dir = data_dir.join("visualizer_presets");
+            if !visualizer_presets_dir.exists() {
+                std::fs::create_dir_all(&visualizer_presets_dir)?;
             }
 
             app.manage(AppState {
@@ -152,6 +162,14 @@ pub fn run() {
                             if let Err(e) = taskbar_media::init(app.handle().clone(), hwnd) {
                                 log::warn!("No se pudo inicializar el thumbnail toolbar de la barra de tareas: {e}");
                             }
+                            // Apaga arrastre/redimensionado con el mouse mientras
+                            // la pantalla completa nativa esté activa (ver el
+                            // comentario grande en native_fullscreen.rs,
+                            // `hittest_guard_proc`) — se instala una sola vez acá,
+                            // no hace nada mientras no haya pantalla completa.
+                            if let Err(e) = native_fullscreen::install_hittest_guard(hwnd) {
+                                log::warn!("No se pudo instalar el guard de pantalla completa: {e}");
+                            }
                         }
                         Err(e) => log::warn!("No se pudo obtener el HWND de la ventana principal para SMTC: {e}"),
                     }
@@ -186,11 +204,35 @@ pub fn run() {
             // ventanas destruidas, la app termina sola como corresponde.
             if let Some(main_window) = app.get_webview_window("main") {
                 let app_handle_for_close = app.handle().clone();
+                let window_for_resize = main_window.clone();
                 main_window.on_window_event(move |event| {
-                    if let tauri::WindowEvent::CloseRequested { .. } = event {
-                        if let Some(settings_window) = app_handle_for_close.get_webview_window("settings") {
-                            let _ = settings_window.destroy();
+                    match event {
+                        tauri::WindowEvent::CloseRequested { .. } => {
+                            if let Some(settings_window) = app_handle_for_close.get_webview_window("settings") {
+                                let _ = settings_window.destroy();
+                            }
                         }
+                        // Bug real (reporte del usuario): con la pantalla
+                        // completa nativa (native_fullscreen.rs) ya pixel-exacta
+                        // contra el monitor, seguía quedando una línea visible
+                        // incluso agrandando a propósito el rectángulo que se le
+                        // pide al control de WebView2 — la sospecha es que WRY
+                        // vuelve a calcular y aplicar SUS PROPIOS bounds del
+                        // control en algún WM_SIZE posterior (activación de la
+                        // ventana, el esconder/mostrar la barra de tareas, etc.),
+                        // pisando la corrección de `resync_webview_bounds` después
+                        // de que ya se había aplicado una vez justo al entrar/salir.
+                        // Reaplicarla en CADA evento `Resized` (no solo una vez)
+                        // asegura que la nuestra sea siempre la última palabra,
+                        // sin importar qué dispare el resize de WRY.
+                        tauri::WindowEvent::Resized(_) => {
+                            if crate::native_fullscreen::is_active() {
+                                if let Ok(hwnd) = window_for_resize.hwnd() {
+                                    commands::resync_webview_bounds(&window_for_resize, hwnd);
+                                }
+                            }
+                        }
+                        _ => {}
                     }
                 });
             }
@@ -205,6 +247,7 @@ pub fn run() {
             commands::get_unwrapped_stats,
             commands::get_unwrapped_years,
             commands::play_track,
+            commands::is_bit_perfect_active,
             commands::crossfade_to,
             commands::set_volume,
             commands::set_paused,
@@ -254,6 +297,10 @@ pub fn run() {
             commands::native_fullscreen_is_active,
             commands::dev_update_check,
             commands::dev_update_run,
+            commands::open_visualizer_presets_folder,
+            commands::list_visualizer_preset_files,
+            commands::auto_sync_status,
+            commands::auto_sync_lyrics,
         ])
         .run(tauri::generate_context!())
         .expect("error corriendo la aplicación Sonora");
