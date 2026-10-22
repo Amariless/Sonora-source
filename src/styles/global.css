@@ -3871,8 +3871,10 @@ input[type="range"]::-webkit-slider-thumb:hover {
     outline-offset: -2px;
   }
 }
+/* Sin destello: el contorno que aparecía y se desvanecía al hacer clic se
+   notaba como un parpadeo. La selección queda solo como el tinte fijo. */
 .track-row.just-selected {
-  animation: row-select-pulse 320ms var(--ease-standard);
+  animation: none;
 }
 @keyframes grid-select-pulse {
   from {
@@ -3883,7 +3885,13 @@ input[type="range"]::-webkit-slider-thumb:hover {
   }
 }
 .cover-grid__item.is-selected {
-  animation: grid-select-pulse 220ms var(--ease-standard);
+  animation: none;
+}
+.cover-grid__item:focus,
+.cover-grid__item:focus-visible,
+.track-row:focus,
+.track-row:focus-visible {
+  outline: none;
 }
 
 /* ---------- Filas de reordenar con drag & drop (puntos 8/9) ---------- */

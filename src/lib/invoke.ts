@@ -236,6 +236,8 @@ export const api = {
     invoke<void>("save_playlist_file", { playlistData, path }),
   getSmartPlaylistsDir: () => invoke<string>("get_smart_playlists_dir"),
   getUserPlaylistsDir: () => invoke<string>("get_user_playlists_dir"),
+  trayUpdate: (playing: boolean, tooltip: string) => invoke<void>("tray_update", { playing, tooltip }),
+  setCloseToTray: (enabled: boolean) => invoke<void>("set_close_to_tray", { enabled }),
   getRenderMode: () => invoke<"gpu" | "software">("get_render_mode"),
   deletePlaylistFile: (path: string) => invoke<void>("delete_playlist_file", { path }),
 

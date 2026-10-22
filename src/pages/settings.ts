@@ -771,6 +771,17 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <label class="switch"><input type="checkbox" id="confirm-destructive-actions" /><span></span></label>
       </div>
+      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div style="font-weight:600;">Seguir en la bandeja al cerrar</div>
+          <div class="settings-desc" style="margin-top:4px; max-width:420px;">
+            Al cerrar la ventana, Sonora queda sonando en segundo plano con un ícono junto al reloj
+            (reproducir, anterior/siguiente, modo cine, configuración). Para cerrarla del todo, usá
+            "Salir de Sonora" en el menú de ese ícono.
+          </div>
+        </div>
+        <label class="switch"><input type="checkbox" id="close-to-tray" /><span></span></label>
+      </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Actualizaciones</h2>
         <div class="settings-desc" style="margin-bottom:6px;">
@@ -2761,6 +2772,13 @@ export function renderSettingsPage(container: HTMLElement) {
     Object.assign(miniPlayerCfg, DEFAULT_MINI_PLAYER_CONFIG);
     saveMiniPlayerConfig(miniPlayerCfg);
     miniPlayerCheckboxes.forEach(([key, input]) => (input.checked = miniPlayerCfg[key]));
+  });
+
+  const closeToTrayToggle = container.querySelector<HTMLInputElement>("#close-to-tray")!;
+  closeToTrayToggle.checked = localStorage.getItem("sonora:closeToTray") !== "false";
+  closeToTrayToggle.addEventListener("change", () => {
+    localStorage.setItem("sonora:closeToTray", String(closeToTrayToggle.checked));
+    void api.setCloseToTray(closeToTrayToggle.checked).catch(() => {});
   });
 
   // --- Actualizaciones desde el repo público de instaladores ---

@@ -1,5 +1,6 @@
 import { api } from "./lib/invoke";
 import { escapeHtml } from "./lib/escape-html";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { applyActiveTheme, applyMiniPlayerTheme } from "./lib/theme-engine";
@@ -536,6 +537,24 @@ async function bootstrap() {
       };
       requestAnimationFrame(tryScroll);
     }, 0);
+  });
+
+  // --- Bandeja del sistema (tray.rs) ---
+  // Preferencia "seguir en la bandeja al cerrar la ventana" (por defecto sí).
+  void api.setCloseToTray(localStorage.getItem("sonora:closeToTray") !== "false").catch(() => {});
+  // Menú de la bandeja → modo cine (solo abre; si ya estaba abierto no lo cierra).
+  void listen("tray-open-cinema", () => {
+    if (!document.querySelector(".cinema")) window.dispatchEvent(new CustomEvent("sonora:open-cinema"));
+  });
+  // El menú y el tooltip reflejan qué suena y si está en pausa.
+  let lastTrayKey = "";
+  store.subscribe((s) => {
+    const t = s.currentTrack;
+    const tooltip = t ? `${t.artist ? t.artist + " – " : ""}${t.title ?? ""}`.trim() : "Sonora";
+    const key = `${s.isPlaying}|${tooltip}`;
+    if (key === lastTrayKey) return;
+    lastTrayKey = key;
+    void api.trayUpdate(s.isPlaying, tooltip).catch(() => {});
   });
 
   let cinema: { open: () => void; close: () => void } | null = null;

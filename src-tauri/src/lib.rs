@@ -19,6 +19,7 @@ pub mod screensaver_block;
 pub mod smtc;
 pub mod taskbar_media;
 pub mod themes;
+pub mod tray;
 pub mod updater;
 
 use commands::AppState;
@@ -301,6 +302,12 @@ pub fn run() {
                 });
             }
 
+            // Ícono de bandeja (ver tray.rs). Si el escritorio no lo soporta la
+            // app sigue andando igual; cerrar la ventana la cierra como antes.
+            if let Err(e) = tray::init(app.handle()) {
+                eprintln!("[sonora] No se pudo crear el ícono de la bandeja: {e}");
+            }
+
             // Punto 4: la ventana de Configuración solo se OCULTA al cerrarla
             // (ver arriba), nunca se destruye — así que si se cierra la
             // ventana principal mientras Configuración sigue abierta (aunque
@@ -316,10 +323,20 @@ pub fn run() {
                 let app_handle_for_close = app.handle().clone();
                 #[cfg(windows)]
                 let window_for_resize = main_window.clone();
+                let main_window_for_close = main_window.clone();
                 main_window.on_window_event(move |event| {
                     match event {
-                        tauri::WindowEvent::CloseRequested { .. } => {
-                            if let Some(settings_window) = app_handle_for_close.get_webview_window("settings") {
+                        tauri::WindowEvent::CloseRequested { api, .. } => {
+                            if tray::should_close_to_tray() {
+                                // Cerrar la ventana la esconde nomás: Sonora sigue
+                                // sonando desde la bandeja del sistema ("Salir de
+                                // Sonora" en su menú la cierra de verdad).
+                                api.prevent_close();
+                                let _ = main_window_for_close.hide();
+                                if let Some(settings_window) = app_handle_for_close.get_webview_window("settings") {
+                                    let _ = settings_window.hide();
+                                }
+                            } else if let Some(settings_window) = app_handle_for_close.get_webview_window("settings") {
                                 let _ = settings_window.destroy();
                             }
                         }
@@ -392,6 +409,8 @@ pub fn run() {
             commands::get_smart_playlists_dir,
             commands::get_user_playlists_dir,
             commands::get_render_mode,
+            tray::tray_update,
+            tray::set_close_to_tray,
             updater::update_check,
             updater::update_install,
             commands::save_local_lyrics,
