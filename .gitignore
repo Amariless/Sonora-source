@@ -3,3 +3,5 @@ dist/
 src-tauri/target/
 *.log
 .DS_Store
+# Grafo de conocimiento generado por graphify (se regenera, no es código)
+graphify-out/

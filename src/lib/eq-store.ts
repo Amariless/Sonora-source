@@ -25,10 +25,13 @@ export function savePersistedEqProfile(profile: EqProfile): void {
   localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
 }
 
-/** true = ecualizador ACTIVO (no bypasseado) — por defecto activo, igual
- * que el checkbox "Ecualizador activo" arrancaba siempre tildado. */
+/** true = ecualizador ACTIVO (no bypasseado). Punto (pedido del usuario):
+ * apagado por defecto en una instalación nueva (sin nada guardado
+ * todavía) — una vez que el usuario lo prende o apaga a mano desde
+ * Configuración, esa elección se respeta y persiste entre sesiones como
+ * siempre (el checkbox pasa a mandar él, no este default). */
 export function getPersistedEqActive(): boolean {
-  return localStorage.getItem(BYPASS_KEY) !== "false";
+  return localStorage.getItem(BYPASS_KEY) === "true";
 }
 
 export function savePersistedEqActive(active: boolean): void {
@@ -42,6 +45,12 @@ export function savePersistedEqActive(active: boolean): void {
  * hace nada (el motor ya arranca sin EQ por defecto). */
 export async function reapplyPersistedEq(): Promise<void> {
   const profile = getPersistedEqProfile();
-  if (profile) await api.applyEqProfile(profile).catch(() => {});
-  await api.setEqBypass(!getPersistedEqActive()).catch(() => {});
+  if (profile) {
+    await api
+      .applyEqProfile(profile)
+      .catch((err) => console.error("No se pudo reaplicar el perfil de EQ guardado:", err));
+  }
+  await api
+    .setEqBypass(!getPersistedEqActive())
+    .catch((err) => console.error("No se pudo reaplicar el estado activo/bypass del EQ guardado:", err));
 }

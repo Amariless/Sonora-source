@@ -10,6 +10,13 @@ export type CinemaAutoSwitchMode = "manual" | "time" | "track";
 export type CinemaOpacityMode = "hideWithControls" | "semiAlways" | "opaqueAlways";
 export type CinemaTransportExtraId = "shuffle" | "repeat";
 export type CinemaTransportSide = "left" | "center" | "right";
+/** Punto (reporte del usuario: el visualizador completo sigue lageando en
+ *  esta máquina Linux incluso reducido) — motor alternativo, sin WebGL:
+ *  "full" es Butterchurn (presets reales, el de siempre); "light" son
+ *  barras reactivas simples por Canvas2D (mismo motor que ya usa la barra
+ *  de progreso en su estilo "reactivo") — mucho más liviano porque nunca
+ *  toca WebGL, a costa de no tener presets de verdad. */
+export type CinemaVisualizerEngine = "full" | "light";
 
 export interface CinemaSettings {
   /** Segundos sin actividad antes de ocultar controles. 0 = nunca ocultar. */
@@ -52,6 +59,8 @@ export interface CinemaSettings {
    *  auto-cambio, doble clic de canción) — en orden fijo (el que ya traía
    *  la lista) o salteando a uno al azar cada vez. */
   autoSwitchRandom: boolean;
+  /** Ver el comentario grande en `CinemaVisualizerEngine` más arriba. */
+  visualizerEngine: CinemaVisualizerEngine;
 }
 
 export const CINEMA_EXTRA_LABELS: Record<CinemaTransportExtraId, string> = {
@@ -74,6 +83,7 @@ export const DEFAULT_CINEMA_SETTINGS: CinemaSettings = {
   preventScreensaver: true,
   vinylCoverEnabled: false,
   autoSwitchRandom: false,
+  visualizerEngine: "full",
 };
 
 const KEY = "sonora:cinemaSettings";
@@ -81,7 +91,18 @@ const KEY = "sonora:cinemaSettings";
 export function getCinemaSettings(): CinemaSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    return { ...DEFAULT_CINEMA_SETTINGS, ...raw };
+    const merged = { ...DEFAULT_CINEMA_SETTINGS, ...raw };
+    // Punto (reporte del usuario: lag de verdad con el motor completo en
+    // esta máquina — WebGL corre por software, ver el comentario grande
+    // en cinema.ts) — si todavía no eligió nada a mano (`raw` no trae la
+    // clave), el default sensato en Linux es el motor liviano; en
+    // Windows/Mac (GPU de verdad) el completo sigue siendo el default de
+    // siempre. Una vez que el usuario elige algo a mano, eso se respeta
+    // siempre — esto SOLO decide el default de un perfil nuevo.
+    if (!("visualizerEngine" in raw) && document.body.classList.contains("is-linux")) {
+      merged.visualizerEngine = "light";
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_CINEMA_SETTINGS };
   }
@@ -90,6 +111,7 @@ export function getCinemaSettings(): CinemaSettings {
 export function saveCinemaSettings(patch: Partial<CinemaSettings>): CinemaSettings {
   const next = { ...getCinemaSettings(), ...patch };
   localStorage.setItem(KEY, JSON.stringify(next));
+  window.dispatchEvent(new CustomEvent("sonora:cinema-settings-changed"));
   return next;
 }
 

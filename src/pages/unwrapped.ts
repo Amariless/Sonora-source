@@ -1,6 +1,7 @@
 import { api, type UnwrappedStats } from "../lib/invoke";
 import { coverImageSrc } from "../lib/cover-src";
 import { icon } from "../lib/icons";
+import { createStyledSelect } from "../lib/styled-select";
 
 // Punto (ronda H): antes esto era "desde que usás Sonora" nomás — no había
 // un registro de CUÁNDO sonó cada reproducción, solo un contador
@@ -36,14 +37,7 @@ export async function renderUnwrappedPage(container: HTMLElement) {
   let selected: number | null = years.includes(currentYear) ? currentYear : (years[0] ?? currentYear);
 
   function renderPicker() {
-    const options = [
-      ...years.map(
-        (y) =>
-          `<option value="${y}" ${y === selected ? "selected" : ""}>${y === currentYear ? `${y} (en curso)` : String(y)}</option>`
-      ),
-      `<option value="all" ${selected === null ? "selected" : ""}>Toda la vida</option>`,
-    ].join("");
-    return `<select id="unwrapped-period" class="unwrapped__period-select">${options}</select>`;
+    return `<div id="unwrapped-period-slot"></div>`;
   }
 
   function renderBody(stats: UnwrappedStats): string {
@@ -131,19 +125,39 @@ export async function renderUnwrappedPage(container: HTMLElement) {
     `;
   }
 
+  // Hallazgo 14 (auditoría): cambiar de año rápido dispara varias
+  // `loadAndRender()` superpuestas — sin nada que lo evite, la que
+  // resuelve última (no necesariamente la que se pidió última, si el
+  // backend tarda más con un año que con otro) terminaba pintando la
+  // pantalla, mostrando stats de un año que ya no es el elegido en el
+  // selector. Mismo patrón de "generación" que ya usa `renderView` en
+  // main.ts: cada llamada guarda su propio número al entrar, y descarta
+  // su resultado si para cuando responde el backend ya hay una llamada
+  // más nueva en curso.
+  let loadGeneration = 0;
   async function loadAndRender() {
+    const myGeneration = ++loadGeneration;
     const stats = await api.getUnwrappedStats(selected);
+    if (myGeneration !== loadGeneration) return;
     wrap.innerHTML = `
       <div class="unwrapped__header">
         ${renderPicker()}
       </div>
       <div id="unwrapped-body">${renderBody(stats)}</div>
     `;
-    wrap.querySelector<HTMLSelectElement>("#unwrapped-period")!.addEventListener("change", (e) => {
-      const value = (e.target as HTMLSelectElement).value;
-      selected = value === "all" ? null : Number(value);
-      void loadAndRender();
+    const picker = createStyledSelect({
+      className: "unwrapped__period-select",
+      options: [
+        ...years.map((y) => ({ value: String(y), label: y === currentYear ? `${y} (en curso)` : String(y) })),
+        { value: "all", label: "Toda la vida" },
+      ],
+      value: selected === null ? "all" : String(selected),
+      onChange: (value) => {
+        selected = value === "all" ? null : Number(value);
+        void loadAndRender();
+      },
     });
+    wrap.querySelector<HTMLDivElement>("#unwrapped-period-slot")!.appendChild(picker.el);
   }
 
   await loadAndRender();

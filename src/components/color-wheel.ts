@@ -7,6 +7,12 @@ export interface ColorWheelHandle {
   el: HTMLElement;
   setHex: (hex: string) => void;
   getHex: () => string;
+  /// Hallazgo 1 (auditoría): saca los dos listeners de `window` que
+  /// `createColorWheel` deja puestos (mousemove/mouseup, para arrastrar el
+  /// disco incluso si el mouse sale del canvas) — sin llamar esto al cerrar
+  /// el diálogo que la creó, quedan vivos para siempre, uno por cada rueda
+  /// abierta (hasta 8 por apertura de "Personalizar tema").
+  destroy: () => void;
 }
 
 function hslToHex(h: number, s: number, l: number): string {
@@ -127,10 +133,12 @@ export function createColorWheel(initialHex = "#e8a33d", onChange?: (hex: string
     dragging = true;
     pickFromEvent(e.clientX, e.clientY);
   });
-  window.addEventListener("mousemove", (e) => {
+  const onWindowMouseMove = (e: MouseEvent) => {
     if (dragging) pickFromEvent(e.clientX, e.clientY);
-  });
-  window.addEventListener("mouseup", () => (dragging = false));
+  };
+  const onWindowMouseUp = () => (dragging = false);
+  window.addEventListener("mousemove", onWindowMouseMove);
+  window.addEventListener("mouseup", onWindowMouseUp);
 
   lightnessSlider.addEventListener("input", () => {
     light = Number(lightnessSlider.value);
@@ -153,6 +161,10 @@ export function createColorWheel(initialHex = "#e8a33d", onChange?: (hex: string
       preview.style.background = hex;
     },
     getHex: () => hslToHex(hue, sat, light),
+    destroy: () => {
+      window.removeEventListener("mousemove", onWindowMouseMove);
+      window.removeEventListener("mouseup", onWindowMouseUp);
+    },
   };
   handle.setHex(initialHex);
   return handle;

@@ -25,13 +25,24 @@ export function confirmDestructiveAction(title: string, body: string, confirmLab
     document.body.appendChild(overlay);
 
     const finish = (result: boolean) => {
+      document.removeEventListener("keydown", onKeydown);
       overlay.remove();
       resolve(result);
     };
+    // Hallazgo 6 (auditoría): Escape cancela, mismo criterio que el resto
+    // de diálogos/menús de la app.
+    function onKeydown(e: KeyboardEvent) {
+      if (e.key === "Escape") finish(false);
+    }
+    document.addEventListener("keydown", onKeydown);
     overlay.querySelector("#confirm-generic-cancel")!.addEventListener("click", () => finish(false));
     overlay.querySelector("#confirm-generic-ok")!.addEventListener("click", () => finish(true));
     overlay.addEventListener("click", (e) => {
       if (e.target === overlay) finish(false);
     });
+    // Hallazgo 10 (auditoría): foco inicial en el botón principal (la
+    // acción destructiva en sí) al montar el diálogo, en vez de dejarlo sin
+    // foco (que obligaba a un clic con mouse o varios Tab para llegar).
+    overlay.querySelector<HTMLButtonElement>("#confirm-generic-ok")!.focus();
   });
 }

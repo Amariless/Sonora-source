@@ -89,6 +89,15 @@ pub struct LoudnessNormalizer {
     // más suave en general. Lineal, se multiplica después del gain
     // automático (no reemplaza el clamp de seguridad final).
     extra_gain_linear: f32,
+    // Hallazgo (auditoría): `RMS_SMOOTHING`/`MAX_GAIN_STEP` de abajo son
+    // constantes pensadas para 44100Hz (de ahí que el comentario diga
+    // "segundos, no muestras individuales" — a ese sample rate, tantas
+    // muestras equivalen a tantos segundos) pero se aplicaban tal cual sin
+    // importar el sample rate real de salida. A un sample rate más alto
+    // (ej. 96kHz) la misma constante por-muestra corresponde a MENOS tiempo
+    // real, así que la media móvil y el slew-rate quedaban más rápidos de lo
+    // pensado (y más lentos a un sample rate menor) — se escala acá.
+    sample_rate: u32,
 }
 
 impl LoudnessNormalizer {
@@ -99,6 +108,7 @@ impl LoudnessNormalizer {
             current_gain: 1.0,
             running_rms: 0.05,
             extra_gain_linear: 1.0,
+            sample_rate: 44_100,
         }
     }
 
@@ -110,18 +120,29 @@ impl LoudnessNormalizer {
         self.extra_gain_linear = 10f32.powf(gain_db.clamp(-12.0, 12.0) / 20.0);
     }
 
+    /// Igual que `EqEngine::set_sample_rate` — hace falta para que la media
+    /// móvil y el slew-rate de abajo (calibrados a 44100Hz) se ajusten al
+    /// sample rate real de salida en vez de correr más rápido/lento de lo
+    /// pensado.
+    pub fn set_sample_rate(&mut self, sample_rate: u32) {
+        self.sample_rate = sample_rate.max(1);
+    }
+
     pub fn process(&mut self, buffer: &mut [f32]) {
         if !self.enabled {
             return;
         }
-        const RMS_SMOOTHING: f32 = 0.0005; // media móvil lenta (segundos, no muestras individuales)
-        const MAX_GAIN_STEP: f32 = 0.0008; // slew-rate: cuánto puede cambiar la ganancia por muestra
+        const RMS_SMOOTHING: f32 = 0.0005; // media móvil lenta (segundos, no muestras individuales), calibrado a 44100Hz
+        const MAX_GAIN_STEP: f32 = 0.0008; // slew-rate: cuánto puede cambiar la ganancia por muestra, calibrado a 44100Hz
+        let scale = 44_100.0 / self.sample_rate as f32;
+        let rms_smoothing = RMS_SMOOTHING * scale;
+        let max_gain_step = MAX_GAIN_STEP * scale;
 
         for sample in buffer.iter_mut() {
-            self.running_rms += RMS_SMOOTHING * (sample.powi(2) - self.running_rms);
+            self.running_rms += rms_smoothing * (sample.powi(2) - self.running_rms);
             let rms = self.running_rms.sqrt().max(1e-4);
             let desired_gain = (self.target_rms / rms).clamp(0.3, 3.0);
-            self.current_gain += (desired_gain - self.current_gain).clamp(-MAX_GAIN_STEP, MAX_GAIN_STEP);
+            self.current_gain += (desired_gain - self.current_gain).clamp(-max_gain_step, max_gain_step);
             *sample = (*sample * self.current_gain * self.extra_gain_linear).clamp(-1.0, 1.0);
         }
     }
@@ -162,6 +183,10 @@ impl EqEngine {
 
     pub fn set_sample_rate(&mut self, sample_rate: f32) {
         self.sample_rate = sample_rate;
+        // Hallazgo (auditoría): el normalizador tiene sus propias constantes
+        // calibradas por-muestra (ver `LoudnessNormalizer::process`) que
+        // también necesitan saber el sample rate real para escalarse bien.
+        self.normalizer.set_sample_rate(sample_rate.round().max(1.0) as u32);
     }
 
     pub fn set_profile(&mut self, profile: &EqProfile) {

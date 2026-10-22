@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Publica una versión nueva de Sonora.
+#
+#   bash scripts/release.sh 0.2.0
+#
+# Sube la versión en package.json / Cargo.toml / tauri.conf.json, hace commit,
+# crea la etiqueta v0.2.0 y la sube al repo privado. Eso dispara
+# .github/workflows/release.yml, que compila para Windows y Linux y publica
+# los instaladores en el repo público (Amariless/sonora-releases). Las apps ya
+# instaladas se enteran solas desde Configuración → Actualizaciones.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+VERSION="${1:-}"
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Uso: bash scripts/release.sh X.Y.Z   (ej. 0.2.0)"
+    exit 1
+fi
+if [ -n "$(git status --porcelain)" ]; then
+    echo "Hay cambios sin guardar en git. Hacé commit (o guardalos) antes de publicar."
+    exit 1
+fi
+
+python3 - "$VERSION" <<'PY'
+import json, re, sys
+v = sys.argv[1]
+def sub_file(path, pattern, repl):
+    s = open(path, encoding="utf-8").read()
+    s2, n = re.subn(pattern, repl, s, count=1, flags=re.M)
+    if n != 1:
+        sys.exit(f"No pude actualizar la versión en {path}")
+    open(path, "w", encoding="utf-8").write(s2)
+sub_file("package.json", r'^(\s*"version":\s*)"[^"]+"', rf'\1"{v}"')
+sub_file("src-tauri/tauri.conf.json", r'^(\s*"version":\s*)"[^"]+"', rf'\1"{v}"')
+sub_file("src-tauri/Cargo.toml", r'^version = "[^"]+"', f'version = "{v}"')
+PY
+
+git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
+git commit -m "Versión $VERSION"
+git tag "v$VERSION"
+git push origin HEAD "v$VERSION"
+echo
+echo "Listo: la etiqueta v$VERSION está en GitHub. Seguí el progreso en:"
+echo "  https://github.com/Amariless/sonora/actions"

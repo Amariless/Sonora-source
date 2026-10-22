@@ -57,10 +57,175 @@ fn parse_lyrics_text(raw: &str, duration_secs: Option<f64>) -> lrc::SyncedLyrics
     }
 }
 
+/// Bug real (reporte del usuario: "al buscar una canción el programa se
+/// congela y crashea"): un mp3 con un frame ID3 mal formado (un valor de
+/// "unsynchronisation" fuera del rango que espera el crate) hace que
+/// `id3::Tag::read_from_path` entre en PÁNICO en vez de devolver un
+/// `Result::Err` como cualquier otro archivo raro que ya se tolera acá.
+/// El problema real no era el pánico en sí — era DÓNDE ocurría: el
+/// escaneo de biblioteca (`db::scanner::scan_library`, que llama a
+/// `load_local_lyrics` por cada archivo nuevo/modificado, ver más abajo)
+/// mantiene el mutex de la conexión a la base tomado durante TODO el
+/// escaneo. Al desenrollarse el pánico en medio de eso, ese mutex queda
+/// "envenenado" (poisoned) para siempre, hasta reiniciar la app — y desde
+/// ahí CUALQUIER comando que toque la base (`list_tracks`, el que corre
+/// al buscar, incluido) empieza a fallar de una. Resultado: el primer
+/// escaneo después de tocar ese archivo se sentía pesado (el pánico +
+/// desenrollado real), y buscar después "no hacía nada" (la promesa de
+/// `list_tracks` rechazaba en silencio, sin ningún catch del lado del
+/// frontend). `catch_unwind` corta el pánico ACÁ, antes de que llegue a
+/// tocar nada compartido — el archivo se trata como cualquier otro con
+/// tags ilegibles: se salta, no rompe el resto de la app.
+/// Corre `f` (cualquier interacción con el crate `id3` — parsear,
+/// recorrer frames, escribir) bajo `catch_unwind`. Punto importante:
+/// envuelve la operación COMPLETA, no solo el parseo inicial — el primer
+/// intento de este arreglo solo protegía `Tag::read_from_path` y el
+/// pánico real seguía escapando (`unsynch.rs:9`, un `assert!` interno del
+/// crate) igual, aparentemente disparado recién al leer el CONTENIDO de
+/// un frame en vez de durante el parseo del tag en sí — así que cualquier
+/// código que siga tocando el `Tag` después de un `read_id3_tag_safe`
+/// separado quedaba sin protección.
+fn catch_id3_panic<T>(audio_path: &Path, f: impl FnOnce() -> T + std::panic::UnwindSafe) -> Option<T> {
+    match std::panic::catch_unwind(f) {
+        Ok(v) => Some(v),
+        Err(_) => {
+            // `log::warn!` sin logger inicializado no imprime nada (el
+            // facade queda mudo) — `eprintln!` sí llega siempre a stderr,
+            // que es de donde el usuario puede leerlo si hace falta
+            // identificar el archivo puntual.
+            eprintln!(
+                "[sonora] El crate id3 entró en pánico procesando las etiquetas de '{}' (datos ID3 corruptos) — se lo salta.",
+                audio_path.display()
+            );
+            None
+        }
+    }
+}
+
+/// Punto (unificación de letras, pedido del usuario): Alejo Tools (la app
+/// hermana que descarga letras) no escribe un .lrc — embebe la letra
+/// sincronizada directo en el mp3, frame ID3v2 SYLT (distinto de USLT, la
+/// letra plana que ya leía `load_embedded_lyrics`). lofty no expone SYLT
+/// como tipo estructurado, así que esto usa el crate `id3` (el mismo que
+/// ya usa Alejo Tools para escribirlo) para leerlo de verdad. SYLT es
+/// exclusivo de ID3v2 — no existe un frame equivalente estandarizado en
+/// flac/m4a/ogg, así que esto solo tiene sentido para mp3.
+///
+/// Bug real (reporte del usuario: "al buscar una canción el programa se
+/// congela y crashea"): un mp3 con un frame ID3 mal formado (un valor de
+/// "unsynchronisation" fuera del rango que espera el crate) hace que el
+/// crate entre en PÁNICO en vez de devolver un `Result::Err` como
+/// cualquier otro archivo raro que ya se tolera acá. El problema real no
+/// era el pánico en sí — era DÓNDE ocurría: el escaneo de biblioteca
+/// (`db::scanner::scan_library`, que llama a `load_local_lyrics` por
+/// cada archivo nuevo/modificado, ver más abajo) mantiene el mutex de la
+/// conexión a la base tomado durante TODO el escaneo. Al desenrollarse
+/// el pánico en medio de eso, ese mutex queda "envenenado" (poisoned)
+/// para siempre, hasta reiniciar la app — y desde ahí CUALQUIER comando
+/// que toque la base (`list_tracks`, el que corre al buscar, incluido)
+/// empieza a fallar de una. Resultado: el primer escaneo después de
+/// tocar ese archivo se sentía pesado, y buscar después "no hacía nada"
+/// (la promesa de `list_tracks` rechazaba en silencio). `catch_id3_panic`
+/// corta el pánico ACÁ, antes de que llegue a tocar nada compartido — el
+/// archivo se trata como cualquier otro con tags ilegibles: se salta, no
+/// rompe el resto de la app.
+fn read_embedded_synced_lyrics(audio_path: &Path) -> Option<lrc::SyncedLyrics> {
+    let is_mp3 = audio_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("mp3"));
+    if !is_mp3 {
+        return None;
+    }
+    catch_id3_panic(audio_path, || {
+        let tag = id3::Tag::read_from_path(audio_path).ok()?;
+        let sylt = tag.synchronised_lyrics().next()?;
+        if sylt.content.is_empty() {
+            return None;
+        }
+        let lines: Vec<lrc::LyricLine> = sylt
+            .content
+            .iter()
+            .map(|(ms, text)| lrc::LyricLine {
+                start_ms: *ms,
+                text: text.clone(),
+                words: None,
+            })
+            .collect();
+        Some(lrc::SyncedLyrics {
+            lines,
+            has_word_level_sync: false,
+            is_synthetic_sync: false,
+        })
+    })
+    .flatten()
+}
+
+/// Saca el/los frame(s) SYLT de un mp3 si hay alguno — no toca el archivo
+/// para nada si no encuentra ninguno (evita una escritura de disco de
+/// más en el caso común, que después del primer paso por acá es
+/// "ninguno"). Se llama cada vez que el .lrc pasa a ser la fuente real
+/// para esta canción (recién migrado, o ya existía de antes) — dos
+/// fuentes de sincronía real conviviendo es exactamente lo que causaba el
+/// desfasaje visto en OTROS reproductores (ej. Poweramp mostrando el
+/// SYLT viejo mientras Sonora mostraba el .lrc ya corregido): con esto,
+/// el .lrc queda como la única fuente de verdad de una, no solo para
+/// Sonora. Ver el comentario grande en `read_embedded_synced_lyrics`
+/// sobre por qué esto también corre bajo `catch_id3_panic`.
+pub fn strip_embedded_synced_lyrics(audio_path: &Path) {
+    let is_mp3 = audio_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("mp3"));
+    if !is_mp3 {
+        return;
+    }
+    catch_id3_panic(audio_path, || {
+        use id3::TagLike;
+        let Ok(mut tag) = id3::Tag::read_from_path(audio_path) else { return };
+        if tag.synchronised_lyrics().next().is_none() {
+            return;
+        }
+        tag.remove_all_synchronised_lyrics();
+        if let Err(e) = tag.write_to_path(audio_path, id3::Version::Id3v24) {
+            log::warn!("No se pudo limpiar el SYLT embebido de '{}': {e}", audio_path.display());
+        }
+    });
+}
+
+/// Si no hay .lrc real todavía pero SÍ hay una sincronía SYLT embebida
+/// (de Alejo Tools u otra fuente), la promueve a .lrc de una: la escribe
+/// como archivo real y borra el SYLT del audio (ver
+/// `strip_embedded_synced_lyrics`) — de ahí en más, esa canción ya tiene
+/// una única fuente de sincronía, sin que el usuario tenga que hacer nada
+/// a mano. `None` si no había nada para migrar (no hay SYLT, o ya hay
+/// .lrc — nunca se pisa un .lrc existente).
+fn migrate_embedded_sync_to_lrc(audio_path: &Path) -> Option<lrc::SyncedLyrics> {
+    if find_local_lrc(audio_path).is_some() {
+        return None;
+    }
+    let synced = read_embedded_synced_lyrics(audio_path)?;
+    let lrc_path = audio_path.with_extension("lrc");
+    if std::fs::write(&lrc_path, lrc::to_lrc_text(&synced)).is_err() {
+        return None;
+    }
+    strip_embedded_synced_lyrics(audio_path);
+    Some(synced)
+}
+
 pub fn load_local_lyrics(audio_path: &Path) -> Option<lrc::SyncedLyrics> {
     if let Some(path) = find_local_lrc(audio_path) {
+        // El .lrc ya es la fuente real acá — si además queda un SYLT
+        // viejo dando vueltas (de antes de que existiera este .lrc), se
+        // limpia de una vez que se toca la canción, en vez de dejarlo
+        // convivir indefinidamente con la posibilidad de desincronizarse
+        // entre sí.
+        strip_embedded_synced_lyrics(audio_path);
         let raw = std::fs::read_to_string(path).ok()?;
         return Some(lrc::parse(&raw));
+    }
+    if let Some(migrated) = migrate_embedded_sync_to_lrc(audio_path) {
+        return Some(migrated);
     }
     load_embedded_lyrics(audio_path)
 }

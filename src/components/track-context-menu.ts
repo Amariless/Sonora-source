@@ -1,10 +1,13 @@
 import { api, type TrackRow, type SyncedLyrics } from "../lib/invoke";
 import { insertNextInQueue, addToEndOfQueue, store, getInterpolatedPositionSecs, setKnownPosition } from "../lib/store";
 import { icon } from "../lib/icons";
-import { getVisiblePlaylists, getPlaylistWritePaths } from "../lib/playlists-store";
+import { getVisiblePlaylists, getPlaylistWritePaths, createNewNormalPlaylist } from "../lib/playlists-store";
+import { showCreatePlaylistDialog } from "../lib/create-playlist-dialog";
+import { openSmartPlaylistEditorDialog } from "../lib/smart-playlist-editor-dialog";
 import { invalidateLyricsCache, loadLyricsForTrack } from "../lib/lyrics-loader";
 import { openLyricsSyncEditor } from "./lyrics-sync-editor";
-import { onAutoSyncProgress, AUTO_SYNC_STAGE_LABELS, markAutoSyncDone, type AutoSyncProgress } from "../lib/auto-sync";
+import { openCutTrackEditor } from "./cut-track-editor";
+import { showUnsavedChangesConfirm } from "../lib/unsaved-changes-dialog";
 
 // Bug real (reporte del usuario): la caja de letra de "Editar canción"
 // mostraba el .lrc CRUDO — cada renglón con su marca de tiempo entre
@@ -103,10 +106,17 @@ function buildSyntheticLrcText(plainText: string, durationSecs: number): string 
 
 let openMenuEl: HTMLElement | null = null;
 
+// Hallazgo 3 (auditoría): Escape cierra el menú, mismo patrón de limpieza
+// que ya usa el click-afuera (agregado al abrir, removido al cerrar).
+function onMenuKeydown(e: KeyboardEvent) {
+  if (e.key === "Escape") closeMenu();
+}
+
 function closeMenu() {
   openMenuEl?.remove();
   openMenuEl = null;
   document.removeEventListener("click", closeMenu);
+  document.removeEventListener("keydown", onMenuKeydown);
 }
 
 export interface TrackContextMenuOptions {
@@ -156,6 +166,7 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
   const submenu = document.createElement("div");
   submenu.className = "ctx-menu ctx-menu__submenu";
   const playlists = getVisiblePlaylists();
+  const plBtnEntries: { pl: (typeof playlists)[number]; plBtn: HTMLButtonElement }[] = [];
   if (playlists.length === 0) {
     const empty = document.createElement("div");
     empty.className = "ctx-menu__empty";
@@ -169,6 +180,14 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
     // cada una — si ya está, el botón queda con un chulito y desactivado
     // (un botón disabled no dispara click solo, así que alcanza con eso,
     // sin agregar ninguna otra verificación en el handler).
+    // Hallazgo 13 (auditoría): la revisión de "¿ya está en esta playlist?"
+    // (un api.loadPlaylistFile POR playlist) se movía antes al construir el
+    // menú entero, aunque el usuario nunca llegara a abrir este submenú —
+    // en una biblioteca con varias playlists, eso significaba varias
+    // lecturas de disco de más en CADA clic derecho. Ahora los botones se
+    // arman de una (el submenú tiene que existir para poder mostrarse), pero
+    // esas lecturas se disparan recién al abrir el submenú de verdad (ver
+    // loadPlaylistCheckmarks más abajo), una sola vez por apertura del menú.
     for (const pl of playlists) {
       const plBtn = document.createElement("button");
       plBtn.className = "ctx-menu__item";
@@ -194,7 +213,76 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
         closeMenu();
       });
       submenu.appendChild(plBtn);
+      plBtnEntries.push({ pl, plBtn });
+    }
+    const sep = document.createElement("div");
+    sep.className = "ctx-menu__separator";
+    submenu.appendChild(sep);
+  }
 
+  // Punto (pedido del usuario): último apartado del submenú — crear una
+  // playlist nueva sin tener que ir hasta Configuración primero.
+  const newPlaylistBtn = document.createElement("button");
+  newPlaylistBtn.className = "ctx-menu__item";
+  newPlaylistBtn.innerHTML = `<span class="ctx-menu__item-check">${icon("plus", 13)}</span><span>Nueva playlist...</span>`;
+  newPlaylistBtn.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    closeMenu();
+    const choice = await showCreatePlaylistDialog();
+    if (!choice) return;
+    if (choice.type === "smart") {
+      // Las inteligentes se arman con reglas — no tiene sentido "agregar
+      // esta canción puntual" a una basada en reglas. Se abre el editor
+      // de reglas acá mismo (mismo diálogo que usa el panel lateral y
+      // Configuración → Playlists) ya con el nombre elegido.
+      openSmartPlaylistEditorDialog(null, () => {}, choice.name);
+      return;
+    }
+    try {
+      await createNewNormalPlaylist(choice.name, {
+        path: track.path,
+        duration_secs: track.duration_secs,
+        display_title: track.title,
+      });
+    } catch (err) {
+      alert(`No se pudo crear la playlist: ${err}`);
+    }
+  });
+  submenu.appendChild(newPlaylistBtn);
+  addToPlaylistBtn.appendChild(submenu);
+  // Bug real (reporte del usuario: el submenú se salía por debajo o los
+  // lados de la ventana) — `position: fixed` en el CSS (ver global.css)
+  // más este cálculo: se mide DESPUÉS de mostrarlo (display:none no tiene
+  // tamaño real que medir) y se clampea contra el viewport — si no entra
+  // a la derecha del botón, se abre a la izquierda en cambio; si no entra
+  // hacia abajo, sube lo que haga falta sin pasarse del borde de arriba.
+  function positionSubmenu() {
+    const margin = 8;
+    const btnRect = addToPlaylistBtn.getBoundingClientRect();
+    const menuRect = submenu.getBoundingClientRect();
+    let left = btnRect.right + 4;
+    if (left + menuRect.width > window.innerWidth - margin) {
+      left = btnRect.left - menuRect.width - 4;
+    }
+    left = Math.max(margin, left);
+    let top = btnRect.top - 6;
+    if (top + menuRect.height > window.innerHeight - margin) {
+      top = window.innerHeight - margin - menuRect.height;
+    }
+    top = Math.max(margin, top);
+    submenu.style.left = `${left}px`;
+    submenu.style.top = `${top}px`;
+  }
+  // Hallazgo 13 (auditoría): el chulito de "ya está en esta playlist" se
+  // busca recién acá, la primera vez que el submenú se abre de verdad (no al
+  // construir el menú completo) — `checkmarksLoaded` evita repetir las
+  // lecturas si el usuario entra y sale del submenú varias veces en la misma
+  // apertura del menú.
+  let checkmarksLoaded = false;
+  function loadPlaylistCheckmarks() {
+    if (checkmarksLoaded) return;
+    checkmarksLoaded = true;
+    for (const { pl, plBtn } of plBtnEntries) {
       api
         .loadPlaylistFile(pl.path)
         .then((parsed) => {
@@ -211,15 +299,19 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
         });
     }
   }
-  addToPlaylistBtn.appendChild(submenu);
   let submenuTimer: number | undefined;
   addToPlaylistBtn.addEventListener("mouseenter", () => {
-    submenuTimer = window.setTimeout(() => submenu.classList.add("is-visible"), 300);
+    submenuTimer = window.setTimeout(() => {
+      submenu.classList.add("is-visible");
+      positionSubmenu();
+      loadPlaylistCheckmarks();
+    }, 300);
   });
   addToPlaylistBtn.addEventListener("mouseleave", () => window.clearTimeout(submenuTimer));
   addToPlaylistBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     submenu.classList.toggle("is-visible");
+    if (submenu.classList.contains("is-visible")) positionSubmenu();
   });
 
   item("pencil", "Editar", () => showEditModal(track, onChanged));
@@ -232,7 +324,10 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
           entries: { path: string }[];
         };
         parsed.entries = parsed.entries.filter((e) => e.path !== track.path);
-        for (const writePath of getPlaylistWritePaths(playlistContext)) {
+        // Se relee de la lista guardada para incluir las copias en las
+        // carpetas del usuario aunque se hayan prendido con esta vista abierta.
+        const fresh = getVisiblePlaylists().find((p) => p.path === playlistContext.path) ?? playlistContext;
+        for (const writePath of getPlaylistWritePaths(fresh)) {
           await api.savePlaylistFile(parsed, writePath);
         }
         onChanged?.();
@@ -260,58 +355,22 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
   document.body.appendChild(menu);
   openMenuEl = menu;
 
-  // Ajustar si se sale de la pantalla.
+  // Ajustar si se sale de la pantalla. Hallazgo 12 (auditoría): sin el
+  // Math.max(0, ...) de acá, un menú más alto/ancho que la posición del
+  // clic (ej. clic muy cerca del borde superior/izquierdo) se corría a
+  // coordenadas negativas y quedaba cortado — mismo clamp mínimo que ya usa
+  // positionSubmenu() para el submenú.
   const rect = menu.getBoundingClientRect();
-  if (rect.right > window.innerWidth) menu.style.left = `${x - rect.width}px`;
-  if (rect.bottom > window.innerHeight) menu.style.top = `${y - rect.height}px`;
+  if (rect.right > window.innerWidth) menu.style.left = `${Math.max(0, x - rect.width)}px`;
+  if (rect.bottom > window.innerHeight) menu.style.top = `${Math.max(0, y - rect.height)}px`;
 
   setTimeout(() => document.addEventListener("click", closeMenu), 0);
+  document.addEventListener("keydown", onMenuKeydown);
 }
 
 // Diálogo de progreso para "Sincronizar automáticamente" — se queda
 // arriba de "Editar canción" (mismo z-index alto que ya usa el resto de
 // diálogos superpuestos de esta pantalla, ver showResetConfirm en
-// lyrics-sync-editor.ts) mientras corre todo el proceso: la primera vez
-// puede incluir la descarga de whisper.cpp + el modelo (~1.5GB), después
-// preparar el audio, transcribir y alinear. Sin botón de cancelar a
-// propósito en esta primera versión — es un proceso de un solo tiro, como
-// "Cortar canción" o "Guardar", no algo para interrumpir a mitad de
-// camino.
-function showAutoSyncProgress(modelAlreadyReady: boolean) {
-  const overlay = document.createElement("div");
-  overlay.className = "confirm-overlay";
-  overlay.style.zIndex = "1700";
-  overlay.innerHTML = `
-    <div class="confirm-dialog auto-sync-progress-dialog">
-      <div class="confirm-dialog__title">Sincronizando automáticamente</div>
-      <div class="confirm-dialog__body" id="as-stage-label">${modelAlreadyReady ? "Preparando..." : "Puede tardar bastante la primera vez (descarga de ~1.5 GB + reconocer la voz)"}</div>
-      <div class="auto-sync-progress__bar-track"><div class="auto-sync-progress__bar-fill is-indeterminate" id="as-bar-fill"></div></div>
-      <div class="auto-sync-progress__detail" id="as-detail"></div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-  const stageLabel = overlay.querySelector<HTMLDivElement>("#as-stage-label")!;
-  const barFill = overlay.querySelector<HTMLDivElement>("#as-bar-fill")!;
-  const detail = overlay.querySelector<HTMLDivElement>("#as-detail")!;
-
-  return {
-    update(p: AutoSyncProgress) {
-      stageLabel.textContent = AUTO_SYNC_STAGE_LABELS[p.stage] ?? p.stage;
-      detail.textContent = p.detail;
-      if (p.pct >= 0) {
-        barFill.classList.remove("is-indeterminate");
-        barFill.style.width = `${p.pct}%`;
-      } else {
-        barFill.classList.add("is-indeterminate");
-        barFill.style.width = "";
-      }
-    },
-    close() {
-      overlay.remove();
-    },
-  };
-}
-
 function showEditModal(track: TrackRow, onChanged?: () => void) {
   const currentFileName = track.path.split(/[\\/]/).pop() ?? "";
   const overlay = document.createElement("div");
@@ -325,20 +384,48 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
         <label>Álbum<input id="edit-album" value="${track.album ?? ""}" autocomplete="off" /></label>
         <label>Año<input id="edit-year" type="number" value="${track.year ?? ""}" autocomplete="off" /></label>
         <label>Género<input id="edit-genre" value="${track.genre ?? ""}" autocomplete="off" /></label>
-        <label>Nombre de archivo<input id="edit-filename" value="${currentFileName}" autocomplete="off" /></label>
+        <label>Nombre de archivo
+          <!-- Punto (pedido del usuario): la extensión se muestra aparte, en
+               gris y sin poder editarla ni siquiera con el teclado (no es un
+               <input>, un <span> no se puede enfocar) — para que no se
+               pueda cambiar por accidente el tipo de archivo. Los valores
+               reales (nombre.sin.extensión / .ext) se ponen por JS más abajo,
+               no interpolados acá, para no romper el HTML si el nombre trae
+               comillas. -->
+          <div class="edit-track-dialog__filename-field">
+            <input id="edit-filename-stem" autocomplete="off" />
+            <span class="edit-track-dialog__filename-ext" id="edit-filename-ext"></span>
+          </div>
+        </label>
       </div>
-      <label class="edit-track-dialog__lyrics-label">
+      <div class="edit-track-dialog__lyrics-label">
         Letra
         <span class="edit-track-dialog__lyrics-hint">Cada renglón empieza con su marca de tiempo (minuto:segundo) — no hace falta tocarla si no estás corrigiendo esa línea puntual.</span>
         <div class="edit-track-dialog__sync-row">
           <button type="button" class="btn-secondary" id="edit-sync-start">${icon("activity", 14)} Sincronizar con la canción</button>
-          <button type="button" class="btn-secondary" id="edit-auto-sync-start" title="Reconoce la voz de la canción y alinea la letra sola, sin tener que marcar renglón por renglón">${icon("sparkles", 14)} Sincronizar automáticamente</button>
+          <!-- Punto (pedido del usuario): 2 modos para la caja de letra —
+               "Texto plano" (de siempre) y "Vista simple" (tabla tiempo |
+               texto, una fila por renglón — ver wireLyricsTableMode). -->
+          <div class="edit-track-dialog__mode-toggle" id="edit-lyrics-mode-toggle">
+            <button type="button" class="edit-track-dialog__mode-btn is-active" data-mode="text">Texto plano</button>
+            <button type="button" class="edit-track-dialog__mode-btn" data-mode="table">Vista simple</button>
+          </div>
         </div>
-        <div class="edit-track-dialog__lyrics-editor">
+        <div class="edit-track-dialog__lyrics-editor" id="edit-lyrics-editor">
           <div class="edit-track-dialog__lyrics-gutter" id="edit-lyrics-gutter"></div>
           <textarea id="edit-lyrics" class="edit-track-dialog__lyrics-area" placeholder="Cargando letra existente..." spellcheck="false"></textarea>
+          <!-- Punto (pedido del usuario): "el # de los renglones son una
+               caja individual por número... es la columna ENTERA la que
+               debería estar así, como en el modo de texto plano" — mismo
+               criterio que el gutter real (#edit-lyrics-gutter, arriba):
+               una columna aparte con un solo fondo compartido, no un
+               numerito con su propia cajita suelta al lado de cada fila. -->
+          <div class="edit-track-dialog__lyrics-table" id="edit-lyrics-table">
+            <div class="edit-track-dialog__lyrics-table-gutter" id="edit-lyrics-table-gutter"></div>
+            <div class="edit-track-dialog__lyrics-table-rows" id="edit-lyrics-table-rows"></div>
+          </div>
         </div>
-      </label>
+      </div>
       <div class="confirm-dialog__actions" style="justify-content:space-between;">
         <button class="btn-secondary" id="edit-cut">${icon("scissors", 15)} Cortar canción</button>
         <div style="display:flex; gap:10px;">
@@ -346,14 +433,83 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
           <button class="confirm-dialog__delete" id="edit-save" style="background:var(--color-accent); color:var(--color-bg);">Guardar</button>
         </div>
       </div>
+      <!-- Punto (pedido del usuario): "permite arrastrar por un lado la
+           caja entera para ampliarla" — como el diálogo queda centrado
+           horizontalmente (el overlay que lo contiene usa
+           justify-content:center), agrandar el ancho ya lo expande
+           parejo hacia los dos lados solo, sin nada especial que hacer
+           para eso. -->
+      <div class="edit-track-dialog__resize-handle" id="edit-resize-handle" title="Arrastrar para agrandar/achicar"></div>
     </div>
   `;
   document.body.appendChild(overlay);
 
+  // Punto (pedido del usuario): "arrastrar por un lado la caja entera...
+  // para ampliarla, para poder darle más espacio a las letras (con un
+  // límite) y haz la caja más grande de predeterminado". El ancho elegido
+  // se recuerda entre aperturas (mismo criterio simple que otras
+  // preferencias chicas de esta app en localStorage).
+  const DIALOG_WIDTH_KEY = "sonora:editTrackDialogWidth";
+  const DIALOG_DEFAULT_WIDTH = 620; // antes 480 — pedido explícito de agrandar el tamaño de por sí
+  const DIALOG_MIN_WIDTH = 420;
+  const dialogEl = overlay.querySelector<HTMLDivElement>(".edit-track-dialog")!;
+  const resizeHandle = overlay.querySelector<HTMLDivElement>("#edit-resize-handle")!;
+
+  function dialogMaxWidth(): number {
+    // Tope tanto fijo (900px, no tiene sentido una caja de edición más
+    // ancha que eso) como relativo al viewport (no se puede agrandar más
+    // allá de lo que la ventana real permite mostrar).
+    return Math.min(900, window.innerWidth - 80);
+  }
+  function clampDialogWidth(w: number): number {
+    return Math.max(DIALOG_MIN_WIDTH, Math.min(dialogMaxWidth(), w));
+  }
+  const storedWidth = Number(localStorage.getItem(DIALOG_WIDTH_KEY));
+  dialogEl.style.width = `${clampDialogWidth(storedWidth > 0 ? storedWidth : DIALOG_DEFAULT_WIDTH)}px`;
+
+  resizeHandle.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = dialogEl.getBoundingClientRect().width;
+    resizeHandle.setPointerCapture(e.pointerId);
+    resizeHandle.classList.add("is-dragging");
+    const onMove = (ev: PointerEvent) => {
+      // El diálogo queda centrado en el overlay — agrandar el ancho lo
+      // expande hacia los DOS lados por igual (el borde derecho, que es
+      // donde está esta manija, se mueve solo la MITAD de lo que crece el
+      // ancho total). Para que el borde siga al mouse 1 a 1 en vez de
+      // quedarse atrás, el ancho tiene que crecer al DOBLE del movimiento
+      // real del mouse.
+      const newWidth = clampDialogWidth(startWidth + (ev.clientX - startX) * 2);
+      dialogEl.style.width = `${newWidth}px`;
+    };
+    const onUp = () => {
+      resizeHandle.classList.remove("is-dragging");
+      resizeHandle.removeEventListener("pointermove", onMove);
+      resizeHandle.removeEventListener("pointerup", onUp);
+      localStorage.setItem(DIALOG_WIDTH_KEY, String(Math.round(dialogEl.getBoundingClientRect().width)));
+    };
+    resizeHandle.addEventListener("pointermove", onMove);
+    resizeHandle.addEventListener("pointerup", onUp);
+  });
+
+  // Punto (pedido del usuario): la extensión (".mp3", etc.) queda fija, en
+  // gris, en un <span> aparte — el <input> real solo cubre el nombre sin
+  // extensión. `lastIndexOf` en vez de `split(".")`, para que un nombre con
+  // puntos en el medio (p. ej. "Track 01. Nombre.mp3") solo se corte en el
+  // ÚLTIMO punto, no en el primero.
+  const dotIdx = currentFileName.lastIndexOf(".");
+  const fileStem = dotIdx > 0 ? currentFileName.slice(0, dotIdx) : currentFileName;
+  const fileExt = dotIdx > 0 ? currentFileName.slice(dotIdx) : "";
+  const filenameStemInput = overlay.querySelector<HTMLInputElement>("#edit-filename-stem")!;
+  const filenameExtEl = overlay.querySelector<HTMLSpanElement>("#edit-filename-ext")!;
+  filenameStemInput.value = fileStem;
+  filenameExtEl.textContent = fileExt;
+  if (fileExt) filenameExtEl.title = "La extensión no se puede editar, para no cambiar el tipo de archivo por accidente.";
+
   const lyricsTextarea = overlay.querySelector<HTMLTextAreaElement>("#edit-lyrics")!;
   const lyricsGutter = overlay.querySelector<HTMLDivElement>("#edit-lyrics-gutter")!;
   let originalLyricsText = "";
-  let usedAutoSyncThisSession = false;
 
   // Bug real (reporte del usuario): la caja no tenía numeración de
   // renglones — un <textarea> no expone "en qué línea visual está esto" de
@@ -373,13 +529,208 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
   lyricsTextarea.addEventListener("keyup", renderLyricsGutter);
   lyricsTextarea.addEventListener("scroll", () => (lyricsGutter.scrollTop = lyricsTextarea.scrollTop));
 
-  // Precarga: local (.lrc) primero; si no hay, lo que ya se haya
-  // encontrado remoto (LRCLIB) para esta pista sirve como borrador para
-  // corregir en vez de arrancar de cero. Si el usuario ya empezó a
-  // escribir antes de que esto termine, no le pisamos lo que tecleó.
+  // ── Punto (pedido del usuario): segundo modo para la caja de letra —
+  // "Vista simple", una fila por renglón con dos columnas (tiempo | letra)
+  // en vez de texto plano con la marca de tiempo pegada adelante. El
+  // <textarea> sigue siendo la fuente de verdad real (lo que lee
+  // "Guardar", sin cambios ahí) — cada edición en la tabla se vuelca a
+  // `lyricsTextarea.value` de una, así que cambiar de modo (para cualquier
+  // lado) nunca pierde nada. ──
+  interface LyricsTableRow {
+    ms: number;
+    text: string;
+  }
+  const lyricsEditorEl = overlay.querySelector<HTMLDivElement>("#edit-lyrics-editor")!;
+  const lyricsTableEl = overlay.querySelector<HTMLDivElement>("#edit-lyrics-table")!;
+  const modeToggleEl = overlay.querySelector<HTMLDivElement>("#edit-lyrics-mode-toggle")!;
+  let lyricsMode: "text" | "table" = "text";
+  let tableRows: LyricsTableRow[] = [];
+
+  function parseDisplayLineForTable(raw: string, floorMs: number): LyricsTableRow {
+    const trimmed = raw.trim();
+    const m = DISPLAY_TIMESTAMP_RE.exec(trimmed);
+    if (m) {
+      const mm = Number(m[1]);
+      const ss = Number(m[2]);
+      const cs = m[3] ? Number(m[3].padEnd(2, "0").slice(0, 2)) : 0;
+      return { ms: (mm * 60 + ss) * 1000 + cs * 10, text: (m[4] ?? "").trim() };
+    }
+    // Renglón sin marca de tiempo reconocible (texto plano sin sincronía
+    // todavía, o LRC real con corchetes pegado) — se le asigna una acá
+    // mismo (1ms después del anterior) para que la tabla siempre tenga un
+    // tiempo real con el que trabajar; se puede corregir a mano después.
+    return { ms: floorMs + 1, text: trimmed };
+  }
+
+  function rowsFromTextarea(): LyricsTableRow[] {
+    const rows: LyricsTableRow[] = [];
+    let lastMs = -1;
+    for (const raw of lyricsTextarea.value.split("\n")) {
+      if (!raw.trim()) continue;
+      const row = parseDisplayLineForTable(raw, Math.max(lastMs, 0));
+      rows.push(row);
+      lastMs = row.ms;
+    }
+    return rows;
+  }
+
+  function syncTableToTextarea() {
+    lyricsTextarea.value = tableRows.map((r) => `${formatTimestamp(r.ms)}  ${r.text}`).join("\n");
+    renderLyricsGutter();
+  }
+
+  function focusTableField(idx: number, field: "time" | "text") {
+    lyricsTableRowsEl.querySelector<HTMLInputElement>(`[data-row-idx="${idx}"] [data-field="${field}"]`)?.focus();
+  }
+
+  // Punto (pedido del usuario): "al darle enter añade otro [renglón], se
+  // crea con el tiempo 1 milésima de segundo después del anterior".
+  function insertTableRowAfter(idx: number) {
+    const prevMs = tableRows[idx].ms;
+    const nextMs = tableRows[idx + 1]?.ms;
+    const newMs = nextMs !== undefined ? Math.min(nextMs - 1, prevMs + 1) : prevMs + 1;
+    tableRows.splice(idx + 1, 0, { ms: Math.max(prevMs + 1, newMs), text: "" });
+    renderLyricsTable();
+    syncTableToTextarea();
+    focusTableField(idx + 1, "text");
+  }
+
+  // Punto (pedido del usuario): "al darle delete o suprimir a un renglón
+  // vacío, lo elimina". No deja la tabla en cero filas de un tirón — sin
+  // ninguna fila no habría dónde escribir un Enter para reponer una.
+  function removeTableRow(idx: number) {
+    if (tableRows.length <= 1) return;
+    tableRows.splice(idx, 1);
+    renderLyricsTable();
+    syncTableToTextarea();
+    focusTableField(Math.max(0, idx - 1), "text");
+  }
+
+  const TABLE_TIME_RE = /^(\d{1,3}):([0-5]?\d)(?:\.(\d{1,2}))?$/;
+  function parseTableTimeInput(value: string): number | null {
+    const m = TABLE_TIME_RE.exec(value.trim());
+    if (!m) return null;
+    const mm = Number(m[1]);
+    const ss = Number(m[2]);
+    const cs = m[3] ? Number(m[3].padEnd(2, "0").slice(0, 2)) : 0;
+    return (mm * 60 + ss) * 1000 + cs * 10;
+  }
+
+  // Punto (pedido del usuario): "deja como límites 1 milisegundo antes y
+  // después de las [líneas] anterior y siguiente" — aunque se escriba a
+  // mano un tiempo que se cruce con el vecino, queda acotado en vez de
+  // desordenar la tabla.
+  function commitTableTimeEdit(idx: number, input: HTMLInputElement) {
+    const parsed = parseTableTimeInput(input.value);
+    const floor = idx > 0 ? tableRows[idx - 1].ms + 1 : 0;
+    const ceil = idx < tableRows.length - 1 ? tableRows[idx + 1].ms - 1 : Number.MAX_SAFE_INTEGER;
+    const finalMs = parsed === null ? tableRows[idx].ms : Math.max(floor, Math.min(ceil, parsed));
+    tableRows[idx].ms = finalMs;
+    input.value = formatTimestamp(finalMs);
+    syncTableToTextarea();
+  }
+
+  // Punto (pedido del usuario): "el # de los renglones son una caja
+  // individual por número... es la columna entera la que debería estar
+  // así, además de tener un pequeño resaltado al borde de la línea [activa]"
+  // — columna de numeración APARTE (un solo fondo compartido, mismo
+  // criterio que `#edit-lyrics-gutter`), en vez de un numerito con su
+  // propia cajita al lado de cada fila. El renglón con el foco (tiempo o
+  // texto) se resalta con un borde a la izquierda, y su número se pinta
+  // igual que la línea "current" del gutter real.
+  const lyricsTableGutterEl = overlay.querySelector<HTMLDivElement>("#edit-lyrics-table-gutter")!;
+  const lyricsTableRowsEl = overlay.querySelector<HTMLDivElement>("#edit-lyrics-table-rows")!;
+
+  function setCurrentTableRow(idx: number | null) {
+    lyricsTableGutterEl.querySelectorAll<HTMLElement>(".edit-track-dialog__lyrics-table-num").forEach((el, i) => {
+      el.classList.toggle("current", i === idx);
+    });
+    lyricsTableRowsEl.querySelectorAll<HTMLElement>(".edit-track-dialog__lyrics-table-row").forEach((el, i) => {
+      el.classList.toggle("is-focused", i === idx);
+    });
+  }
+
+  function renderLyricsTable() {
+    lyricsTableGutterEl.innerHTML = tableRows
+      .map((_, i) => `<span class="edit-track-dialog__lyrics-table-num">${i + 1}</span>`)
+      .join("");
+    lyricsTableRowsEl.innerHTML = tableRows
+      .map(
+        (row, i) => `
+        <div class="edit-track-dialog__lyrics-table-row" data-row-idx="${i}">
+          <input class="edit-track-dialog__lyrics-table-time mono" data-field="time" value="${formatTimestamp(row.ms)}" autocomplete="off" spellcheck="false" />
+          <input class="edit-track-dialog__lyrics-table-text" data-field="text" autocomplete="off" spellcheck="false" />
+        </div>`
+      )
+      .join("");
+    // El texto se pone por `.value` (no interpolado en el HTML de arriba)
+    // para no romper el atributo si la letra trae comillas.
+    lyricsTableRowsEl.querySelectorAll<HTMLInputElement>('[data-field="text"]').forEach((el, i) => {
+      el.value = tableRows[i]!.text;
+    });
+    lyricsTableRowsEl.querySelectorAll<HTMLElement>(".edit-track-dialog__lyrics-table-row").forEach((rowEl) => {
+      const idx = Number(rowEl.dataset.rowIdx);
+      const timeInput = rowEl.querySelector<HTMLInputElement>('[data-field="time"]')!;
+      const textInput = rowEl.querySelector<HTMLInputElement>('[data-field="text"]')!;
+      timeInput.addEventListener("focus", () => setCurrentTableRow(idx));
+      timeInput.addEventListener("blur", () => commitTableTimeEdit(idx, timeInput));
+      timeInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          timeInput.blur();
+        } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          // Punto (pedido del usuario): "en la vista simple, quiero poder
+          // cambiar entre renglones con las flechas del teclado".
+          e.preventDefault();
+          focusTableField(idx + (e.key === "ArrowUp" ? -1 : 1), "time");
+        }
+      });
+      textInput.addEventListener("focus", () => setCurrentTableRow(idx));
+      textInput.addEventListener("input", () => {
+        tableRows[idx]!.text = textInput.value;
+        syncTableToTextarea();
+      });
+      textInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          insertTableRowAfter(idx);
+        } else if ((e.key === "Delete" || e.key === "Backspace") && textInput.value === "") {
+          e.preventDefault();
+          removeTableRow(idx);
+        } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          focusTableField(idx + (e.key === "ArrowUp" ? -1 : 1), "text");
+        }
+      });
+    });
+  }
+
+  modeToggleEl.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.dataset.mode as "text" | "table";
+      if (mode === lyricsMode) return;
+      lyricsMode = mode;
+      modeToggleEl.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("is-active", b === btn));
+      lyricsEditorEl.classList.toggle("mode-table", mode === "table");
+      if (mode === "table") {
+        tableRows = rowsFromTextarea();
+        if (tableRows.length === 0) tableRows.push({ ms: 0, text: "" });
+        renderLyricsTable();
+      }
+    });
+  });
+
+  // Precarga: EXACTAMENTE la misma letra que se está viendo en el modo
+  // cine/panel lateral (misma función, misma cache) — antes esto miraba la
+  // letra local primero aunque fuera una sintética (tiempos inventados de
+  // un tag embebido), mientras que la vista mostraba la de LRCLIB cuando
+  // esa sí tenía sincronía real: al abrir el editor aparecían otros
+  // marcadores distintos a los que se veían cantando. Al guardar, lo que
+  // quede en la caja pasa a ser el .lrc local, que desde entonces manda en
+  // las dos partes. Si el usuario ya empezó a escribir antes de que esto
+  // termine, no le pisamos lo que tecleó.
   (async () => {
-    const local = await api.getLocalLyrics(track.path).catch(() => null);
-    const source = local && local.lines.length > 0 ? local : (await loadLyricsForTrack(track).catch(() => null))?.lyrics;
+    const source = (await loadLyricsForTrack(track).catch(() => null))?.lyrics;
     if (lyricsTextarea.value !== "") return; // el usuario ya escribió algo
     if (source && source.lines.length > 0) {
       originalLyricsText = lyricsToDisplayText(source);
@@ -406,55 +757,81 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
       onDone: (text) => {
         lyricsTextarea.value = text;
         renderLyricsGutter();
+        // Si se estaba en "Vista simple", esa tabla quedó mirando el texto
+        // VIEJO (el sincronizador de pantalla completa solo toca el
+        // <textarea> de acá, no sabe que existe la tabla) — se refresca
+        // también acá si es el modo activo ahora mismo.
+        if (lyricsMode === "table") {
+          tableRows = rowsFromTextarea();
+          if (tableRows.length === 0) tableRows.push({ ms: 0, text: "" });
+          renderLyricsTable();
+        }
       },
       onCancel: () => {},
     });
   });
 
-  // Punto (pedido del usuario): "implementa el sistema que detecta de
-  // manera correcta la letra y las sincroniza" — reconoce la voz de la
-  // canción (whisper.cpp, local) y alinea eso contra la letra REAL que ya
-  // esté en la caja (ver auto_sync/mod.rs en el backend para el porqué:
-  // necesita saber cuál es la letra correcta, no la adivina de la nada).
-  overlay.querySelector("#edit-auto-sync-start")!.addEventListener("click", () => void runAutoSync());
-
-  async function runAutoSync() {
-    if (lyricsTextarea.value.trim() === "") {
-      alert("Escribí o pegá la letra primero — hace falta saber cuál es la letra correcta para poder alinearla con el audio.");
-      return;
-    }
-    const alreadyReady = await api.autoSyncStatus().catch(() => false);
-    const progressDialog = showAutoSyncProgress(alreadyReady);
-    const unlisten = await onAutoSyncProgress((p) => progressDialog.update(p));
-    try {
-      const result = await api.autoSyncLyrics(track.path, lyricsTextarea.value);
-      lyricsTextarea.value = lyricsToDisplayText(result);
-      renderLyricsGutter();
-      progressDialog.close();
-      // Recién se marca "hecho" (para el modo "solo pendientes" del lote
-      // en Configuración) cuando de verdad se guarde con "Guardar" más
-      // abajo — hasta ahí esto solo llenó la caja, todavía se puede
-      // cancelar sin que nada haya cambiado en el disco.
-      usedAutoSyncThisSession = true;
-    } catch (err) {
-      progressDialog.close();
-      alert(`No se pudo sincronizar automáticamente: ${err}`);
-    } finally {
-      unlisten();
-    }
+  // Hallazgo 14 (auditoría): Escape cierra "Editar canción", mismo patrón
+  // que el menú de clic derecho y el resto de diálogos.
+  function onEditKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape") requestCloseModal();
   }
+  document.addEventListener("keydown", onEditKeydown);
 
   function closeModal() {
+    document.removeEventListener("keydown", onEditKeydown);
     overlay.remove();
   }
 
+  // Punto (pedido del usuario): "al hacer cambios en editar canción e
+  // intentar darle a cancelar o hacer clic afuera de la caja, pregunte" —
+  // se compara cada campo contra su valor de apertura; "Nombre de
+  // archivo" contra el STEM editable nomás (la extensión no se puede
+  // tocar, ver filenameStemInput más arriba), y la letra contra
+  // `originalLyricsText` (ya la usa el propio "Guardar" para decidir si
+  // hace falta re-escribir el .lrc).
+  const initialFieldValues = {
+    title: track.title ?? "",
+    artist: track.artist ?? "",
+    album: track.album ?? "",
+    year: track.year != null ? String(track.year) : "",
+    genre: track.genre ?? "",
+  };
+  function hasUnsavedChanges(): boolean {
+    const val = (id: string) => (overlay.querySelector<HTMLInputElement>(id)!.value || "").trim();
+    return (
+      val("#edit-title") !== initialFieldValues.title.trim() ||
+      val("#edit-artist") !== initialFieldValues.artist.trim() ||
+      val("#edit-album") !== initialFieldValues.album.trim() ||
+      val("#edit-year") !== initialFieldValues.year.trim() ||
+      val("#edit-genre") !== initialFieldValues.genre.trim() ||
+      filenameStemInput.value.trim() !== fileStem.trim() ||
+      lyricsTextarea.value.trim() !== originalLyricsText.trim()
+    );
+  }
+  function requestCloseModal() {
+    if (!hasUnsavedChanges()) {
+      closeModal();
+      return;
+    }
+    showUnsavedChangesConfirm({
+      title: "¿Guardar los cambios?",
+      body: "Cambiaste datos de la canción que todavía no se guardaron.",
+      // Reusa el botón "Guardar" real (mismo camino de siempre: valida,
+      // guarda, y recién cierra el diálogo si todo salió bien) en vez de
+      // duplicar esa lógica acá.
+      onSaveAndExit: () => overlay.querySelector<HTMLButtonElement>("#edit-save")!.click(),
+      onDiscardAndExit: () => closeModal(),
+    });
+  }
+
   overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) closeModal();
+    if (e.target === overlay) requestCloseModal();
   });
-  overlay.querySelector("#edit-cancel")!.addEventListener("click", () => closeModal());
+  overlay.querySelector("#edit-cancel")!.addEventListener("click", () => requestCloseModal());
   overlay.querySelector("#edit-cut")!.addEventListener("click", () => {
     closeModal();
-    showCutTrackModal(track);
+    openCutTrackEditor(track);
   });
   overlay.querySelector("#edit-save")!.addEventListener("click", async () => {
     const val = (id: string) => (overlay.querySelector<HTMLInputElement>(id)!.value || "").trim();
@@ -469,7 +846,8 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
         val("#edit-genre") || null
       );
 
-      const newFileName = val("#edit-filename");
+      const newStem = filenameStemInput.value.trim();
+      const newFileName = newStem ? `${newStem}${fileExt}` : currentFileName;
       let finalPath = track.path;
       if (newFileName && newFileName !== currentFileName) {
         finalPath = await api.renameTrackFile(track.path, newFileName);
@@ -487,9 +865,6 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
           ? displayTextToLrc(lyricsValue)
           : buildSyntheticLrcText(lyricsValue, track.duration_secs);
         await api.saveLocalLyrics(finalPath, lrcText);
-        // Recién ACÁ, guardado de verdad — el modo por lote de
-        // Configuración usa esto para saltear canciones ya hechas.
-        if (usedAutoSyncThisSession) markAutoSyncDone(finalPath);
       }
 
       // Punto 3 (ronda G): editar acá cambia título/artista (y quizás la
@@ -511,249 +886,6 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
       closeModal();
     } catch (err) {
       alert(`No se pudo guardar: ${err}`);
-    }
-  });
-}
-
-function formatCutTime(secs: number): string {
-  if (!isFinite(secs) || secs < 0) secs = 0;
-  const m = Math.floor(secs / 60);
-  const s = Math.floor(secs % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-function showCutTrackModal(track: TrackRow) {
-  const overlay = document.createElement("div");
-  overlay.className = "confirm-overlay";
-  overlay.innerHTML = `
-    <div class="confirm-dialog cut-track-dialog">
-      <div class="confirm-dialog__title">Cortar canción</div>
-      <div class="cut-track-dialog__waveform-wrap" id="cut-wrap">
-        <canvas class="cut-track-dialog__waveform" id="cut-canvas"></canvas>
-        <div class="cut-track-dialog__shade cut-track-dialog__shade--left" id="cut-shade-left"></div>
-        <div class="cut-track-dialog__shade cut-track-dialog__shade--right" id="cut-shade-right"></div>
-        <div class="cut-track-dialog__playhead" id="cut-playhead"></div>
-        <div class="cut-track-dialog__handle" id="cut-handle-start" title="Inicio del corte"></div>
-        <div class="cut-track-dialog__handle" id="cut-handle-end" title="Fin del corte"></div>
-      </div>
-      <div class="cut-track-dialog__transport">
-        <button class="btn-secondary" id="cut-goto-start" title="Ir al inicio">${icon("chevronLeft", 16)}</button>
-        <button class="transport__play" id="cut-play" title="Reproducir/Pausar">${icon("play", 16)}</button>
-        <button class="btn-secondary" id="cut-goto-end" title="Ir a 5s antes del final del corte">${icon(
-          "chevronRight",
-          16
-        )}</button>
-        <span class="mono" id="cut-time" style="margin-left:8px; color:var(--color-text-secondary); font-size:12.5px;">0:00 / ${formatCutTime(
-          track.duration_secs
-        )}</span>
-      </div>
-      <div class="confirm-dialog__actions">
-        <button class="btn-secondary" id="cut-cancel">Salir sin guardar</button>
-        <button class="confirm-dialog__delete" id="cut-save" style="background:var(--color-accent); color:var(--color-bg);">Guardar corte</button>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-
-  const wrap = overlay.querySelector<HTMLDivElement>("#cut-wrap")!;
-  const canvas = overlay.querySelector<HTMLCanvasElement>("#cut-canvas")!;
-  const ctx = canvas.getContext("2d")!;
-  const shadeLeft = overlay.querySelector<HTMLDivElement>("#cut-shade-left")!;
-  const shadeRight = overlay.querySelector<HTMLDivElement>("#cut-shade-right")!;
-  const playhead = overlay.querySelector<HTMLDivElement>("#cut-playhead")!;
-  const handleStart = overlay.querySelector<HTMLDivElement>("#cut-handle-start")!;
-  const handleEnd = overlay.querySelector<HTMLDivElement>("#cut-handle-end")!;
-  const playBtn = overlay.querySelector<HTMLButtonElement>("#cut-play")!;
-  const timeLabel = overlay.querySelector<HTMLSpanElement>("#cut-time")!;
-  const gotoStartBtn = overlay.querySelector<HTMLButtonElement>("#cut-goto-start")!;
-  const gotoEndBtn = overlay.querySelector<HTMLButtonElement>("#cut-goto-end")!;
-  const cancelBtn = overlay.querySelector<HTMLButtonElement>("#cut-cancel")!;
-  const saveBtn = overlay.querySelector<HTMLButtonElement>("#cut-save")!;
-
-  const duration = track.duration_secs;
-  let startSecs = 0;
-  let endSecs = duration;
-  let peaks: number[] = new Array(200).fill(0.15);
-
-  function drawWave() {
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
-    if (w === 0 || h === 0) return;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    const barCount = peaks.length;
-    const gap = 1;
-    const barWidth = Math.max(1, w / barCount - gap);
-    const barColor = getComputedStyle(document.documentElement).getPropertyValue("--color-text-secondary").trim() || "#888";
-    ctx.fillStyle = barColor;
-    for (let i = 0; i < barCount; i++) {
-      const x = i * (w / barCount);
-      const barH = Math.max(2, peaks[i] * (h - 4));
-      const y = (h - barH) / 2;
-      ctx.fillRect(x, y, barWidth, barH);
-    }
-  }
-  api
-    .getWaveformPeaks(track.path)
-    .then((p) => {
-      peaks = p;
-      drawWave();
-    })
-    .catch(() => {});
-  drawWave();
-  window.addEventListener("resize", drawWave);
-
-  function updateHandlesUI() {
-    const startPct = duration > 0 ? (startSecs / duration) * 100 : 0;
-    const endPct = duration > 0 ? (endSecs / duration) * 100 : 100;
-    handleStart.style.left = `${startPct}%`;
-    handleEnd.style.left = `${endPct}%`;
-    shadeLeft.style.width = `${startPct}%`;
-    shadeRight.style.width = `${100 - endPct}%`;
-  }
-  updateHandlesUI();
-
-  // --- Arrastre de los handles de inicio/fin sobre la onda ---
-  const MIN_GAP_SECS = 1;
-  function pctFromEvent(e: PointerEvent): number {
-    const rect = wrap.getBoundingClientRect();
-    return Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-  }
-  function wireHandleDrag(handle: HTMLDivElement, isStart: boolean) {
-    handle.addEventListener("pointerdown", (e) => {
-      e.stopPropagation();
-      handle.setPointerCapture(e.pointerId);
-      const onMove = (ev: PointerEvent) => {
-        const secs = pctFromEvent(ev) * duration;
-        if (isStart) {
-          startSecs = Math.max(0, Math.min(secs, endSecs - MIN_GAP_SECS));
-        } else {
-          endSecs = Math.min(duration, Math.max(secs, startSecs + MIN_GAP_SECS));
-        }
-        updateHandlesUI();
-      };
-      const onUp = () => {
-        handle.removeEventListener("pointermove", onMove);
-        handle.removeEventListener("pointerup", onUp);
-      };
-      handle.addEventListener("pointermove", onMove);
-      handle.addEventListener("pointerup", onUp);
-    });
-  }
-  wireHandleDrag(handleStart, true);
-  wireHandleDrag(handleEnd, false);
-
-  // --- Preview de reproducción: usa el motor de audio real (no hay otro),
-  // pero sin tocar el store global para no pisar lo que esté sonando
-  // afuera de este modal — se restaura todo tal cual estaba al cerrar. ---
-  const previousState = store.get();
-  const previousTrack = previousState.currentTrack;
-  const previousWasPlaying = previousState.isPlaying;
-  const previousPosition = getInterpolatedPositionSecs();
-  let previewLoaded = false;
-  let previewPlaying = false;
-
-  async function ensurePreviewLoaded() {
-    if (previewLoaded) return;
-    await api.playTrack(track.path, previousState.volume);
-    await api.setPaused(true);
-    previewLoaded = true;
-  }
-
-  function updatePlayheadFromSecs(secs: number) {
-    const pct = duration > 0 ? (secs / duration) * 100 : 0;
-    playhead.style.left = `${pct}%`;
-    timeLabel.textContent = `${formatCutTime(secs)} / ${formatCutTime(duration)}`;
-  }
-  updatePlayheadFromSecs(0);
-
-  playBtn.addEventListener("click", async () => {
-    await ensurePreviewLoaded();
-    if (previewPlaying) {
-      await api.setPaused(true);
-      previewPlaying = false;
-      playBtn.innerHTML = icon("play", 16);
-    } else {
-      const pos = await api.getPositionSecs().catch(() => startSecs);
-      if (pos < startSecs || pos >= endSecs) await api.seekTo(startSecs);
-      await api.setPaused(false);
-      previewPlaying = true;
-      playBtn.innerHTML = icon("pause", 16);
-    }
-  });
-  gotoStartBtn.addEventListener("click", async () => {
-    await ensurePreviewLoaded();
-    await api.seekTo(startSecs);
-    updatePlayheadFromSecs(startSecs);
-  });
-  gotoEndBtn.addEventListener("click", async () => {
-    await ensurePreviewLoaded();
-    const target = Math.max(startSecs, endSecs - 5);
-    await api.seekTo(target);
-    updatePlayheadFromSecs(target);
-  });
-
-  const pollHandle = window.setInterval(async () => {
-    if (!previewLoaded || !previewPlaying) return;
-    try {
-      const pos = await api.getPositionSecs();
-      updatePlayheadFromSecs(pos);
-      // Al llegar al final del corte, pausa sola — la idea es "escuchar
-      // hasta donde llega", no seguir de largo con el resto de la canción.
-      if (pos >= endSecs) {
-        await api.setPaused(true);
-        previewPlaying = false;
-        playBtn.innerHTML = icon("play", 16);
-      }
-    } catch {
-      /* sin reproducción activa */
-    }
-  }, 200);
-
-  async function restorePreviousPlayback() {
-    window.clearInterval(pollHandle);
-    window.removeEventListener("resize", drawWave);
-    if (!previewLoaded) return;
-    if (previousTrack) {
-      await api.playTrack(previousTrack.path, previousState.volume).catch(() => {});
-      await api.seekTo(previousPosition).catch(() => {});
-      await api.setPaused(!previousWasPlaying).catch(() => {});
-      setKnownPosition(previousPosition);
-    } else {
-      await api.setPaused(true).catch(() => {});
-    }
-  }
-
-  async function closeModal() {
-    await restorePreviousPlayback();
-    overlay.remove();
-  }
-  cancelBtn.addEventListener("click", closeModal);
-  overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) closeModal();
-  });
-  saveBtn.addEventListener("click", async () => {
-    saveBtn.disabled = true;
-    saveBtn.textContent = "Guardando...";
-    try {
-      await api.cutTrack(track.path, startSecs, endSecs);
-      await closeModal();
-      // El corte se guarda como archivo nuevo al lado del original — un
-      // reescaneo silencioso de las carpetas ya configuradas lo suma a la
-      // biblioteca sin que el usuario tenga que ir a buscarlo a mano.
-      try {
-        const roots: string[] = JSON.parse(localStorage.getItem("sonora:libraryRoots") ?? "[]");
-        if (roots.length > 0) await api.scanLibrary(roots);
-      } catch {
-        /* no es crítico si esto falla, el usuario puede reescanear a mano */
-      }
-    } catch (err) {
-      alert(`No se pudo guardar el corte: ${err}`);
-      saveBtn.disabled = false;
-      saveBtn.textContent = "Guardar corte";
     }
   });
 }
@@ -781,9 +913,19 @@ function showDeleteConfirm(track: TrackRow, onChanged?: () => void) {
   `;
   document.body.appendChild(overlay);
 
-  overlay.querySelector("#confirm-cancel")!.addEventListener("click", () => overlay.remove());
+  // Hallazgo 14 (auditoría): mismo Escape que "Editar canción".
+  function onDeleteKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape") closeDialog();
+  }
+  document.addEventListener("keydown", onDeleteKeydown);
+  function closeDialog() {
+    document.removeEventListener("keydown", onDeleteKeydown);
+    overlay.remove();
+  }
+
+  overlay.querySelector("#confirm-cancel")!.addEventListener("click", () => closeDialog());
   overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) overlay.remove();
+    if (e.target === overlay) closeDialog();
   });
   overlay.querySelector("#confirm-delete")!.addEventListener("click", async () => {
     const skipCheckbox = overlay.querySelector<HTMLInputElement>("#skip-confirm")!;
@@ -794,6 +936,6 @@ function showDeleteConfirm(track: TrackRow, onChanged?: () => void) {
     } catch (err) {
       alert(`No se pudo eliminar: ${err}`);
     }
-    overlay.remove();
+    closeDialog();
   });
 }

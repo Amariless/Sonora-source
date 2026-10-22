@@ -9,10 +9,33 @@ interface SavedSession {
 
 const KEY = "sonora:lastSession";
 
+// Bug real: esto guardaba `state.queue` completo (objetos TrackRow enteros,
+// no solo rutas) cada 5 segundos sin importar el tamaño — con una cola
+// grande (ej. "toda la biblioteca" como cola) se puede acercar bastante a
+// la cuota de localStorage, y el `catch` de abajo se traga el error sin
+// dejar rastro. En vez de reconstruir TrackRow completos desde rutas al
+// arrancar (tocaría main.ts, fuera de este alcance), la solución simple:
+// si la cola es muy grande, guardamos solo una ventana alrededor de la
+// canción actual — alcanza para retomar sin arrastrar toda la biblioteca.
+const MAX_SAVED_QUEUE_LENGTH = 2000;
+
+function truncateQueueForSave(
+  queue: TrackRow[],
+  queueIndex: number
+): { queue: TrackRow[]; queueIndex: number } {
+  if (queue.length <= MAX_SAVED_QUEUE_LENGTH) return { queue, queueIndex };
+  const half = Math.floor(MAX_SAVED_QUEUE_LENGTH / 2);
+  let start = Math.max(0, queueIndex - half);
+  let end = Math.min(queue.length, start + MAX_SAVED_QUEUE_LENGTH);
+  start = Math.max(0, end - MAX_SAVED_QUEUE_LENGTH);
+  return { queue: queue.slice(start, end), queueIndex: queueIndex - start };
+}
+
 export function saveSession() {
   const s = store.get();
   if (!s.currentTrack || s.queue.length === 0) return;
-  const session: SavedSession = { queue: s.queue, queueIndex: s.queueIndex, positionSecs: s.positionSecs };
+  const { queue, queueIndex } = truncateQueueForSave(s.queue, s.queueIndex);
+  const session: SavedSession = { queue, queueIndex, positionSecs: s.positionSecs };
   try {
     localStorage.setItem(KEY, JSON.stringify(session));
   } catch {

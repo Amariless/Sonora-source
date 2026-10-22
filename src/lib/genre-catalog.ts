@@ -277,24 +277,83 @@ function saveCustomGenres(list: string[]): void {
   localStorage.setItem(CUSTOM_GENRES_KEY, JSON.stringify(list));
 }
 
+// Punto (pedido del usuario): "haz que no importe para los generos las
+// mayusculas, tildes y cosas asi" — "Rock", "rock" y "ROCK" (o "Cumbia" y
+// "Cumbiá", con o sin tilde) tienen que contar como el mismo género tanto
+// al comparar/filtrar como al armar la lista adaptativa de abajo. Quitar
+// diacríticos vía NFD es el truco estándar: separa cada letra acentuada en
+// "letra base + marca de acento" como dos caracteres, y el regex se queda
+// solo con la marca para borrarla.
+// Construido con RegExp + fromCharCode (nunca esos caracteres tipeados
+// directo en un regex literal) a propósito: son caracteres combinantes de
+// verdad — un literal en el código fuente corre el riesgo de que
+// cualquier paso intermedio que normalice/edite el archivo de texto se
+// los "aplique" a la letra de al lado en vez de dejarlos como el patrón
+// del regex.
+const DIACRITIC_MARKS_RE = new RegExp(`[${String.fromCharCode(0x0300)}-${String.fromCharCode(0x036f)}]`, "g");
+
+export function normalizeGenreKey(s: string): string {
+  return s.normalize("NFD").replace(DIACRITIC_MARKS_RE, "").toLowerCase().trim();
+}
+
 export function isCustomGenre(name: string): boolean {
-  return getCustomGenres().some((g) => g.toLowerCase() === name.toLowerCase());
+  const key = normalizeGenreKey(name);
+  return getCustomGenres().some((g) => normalizeGenreKey(g) === key);
 }
 
 /** Agrega un género personalizado — no hace nada si ya existe (predeterminado o custom). */
 export function addCustomGenre(name: string): void {
   const trimmed = name.trim();
   if (!trimmed) return;
-  const all = getAllGenres();
-  if (all.some((g) => g.toLowerCase() === trimmed.toLowerCase())) return;
+  const key = normalizeGenreKey(trimmed);
+  if (getAllGenres().some((g) => normalizeGenreKey(g) === key)) return;
   saveCustomGenres([...getCustomGenres(), trimmed]);
 }
 
 export function removeCustomGenre(name: string): void {
-  saveCustomGenres(getCustomGenres().filter((g) => g.toLowerCase() !== name.toLowerCase()));
+  const key = normalizeGenreKey(name);
+  saveCustomGenres(getCustomGenres().filter((g) => normalizeGenreKey(g) !== key));
 }
 
 /** Predeterminados + personalizados, en ese orden (los personalizados quedan al final, recién agregados). */
 export function getAllGenres(): string[] {
   return [...BUILTIN_GENRES, ...getCustomGenres()];
+}
+
+export interface AdaptiveGenreList {
+  /** Géneros con al menos una canción en la biblioteca — lo que de verdad
+   *  importa mostrar primero, en vez de una lista fija de cientos de
+   *  géneros que el usuario nunca va a tener todos. */
+  detected: string[];
+  /** Del catálogo (predeterminados + propios), los que no tiene ninguna
+   *  canción todavía — se muestran aparte, colapsados, para no perder la
+   *  lista de referencia pero sin que tape lo que sí es útil filtrar. */
+  unused: string[];
+}
+
+// Punto (pedido del usuario): "hazlo adaptativo a los generos de las
+// canciones detectadas, no con esa lista de generos, estos se pueden
+// dejar, pero bajo un dropdown al final que diga algo como 'sin
+// canciones'". `trackGenres` es el campo `genre` crudo de cada canción de
+// la biblioteca (tal cual viene del archivo, sin tocar) — se arma un mapa
+// normalizado → nombre a mostrar, prefiriendo el nombre "prolijo" del
+// catálogo si existe uno que coincide (mismo género, pero con
+// mayúsculas/tildes consistentes) en vez del texto crudo del tag.
+export function buildAdaptiveGenreList(trackGenres: (string | null | undefined)[]): AdaptiveGenreList {
+  const catalog = getAllGenres();
+  const catalogByKey = new Map<string, string>();
+  for (const g of catalog) catalogByKey.set(normalizeGenreKey(g), g);
+
+  const detectedByKey = new Map<string, string>();
+  for (const raw of trackGenres) {
+    const trimmed = (raw ?? "").trim();
+    if (!trimmed) continue;
+    const key = normalizeGenreKey(trimmed);
+    if (detectedByKey.has(key)) continue;
+    detectedByKey.set(key, catalogByKey.get(key) ?? trimmed);
+  }
+
+  const detected = [...detectedByKey.values()].sort((a, b) => a.localeCompare(b, "es"));
+  const unused = catalog.filter((g) => !detectedByKey.has(normalizeGenreKey(g))).sort((a, b) => a.localeCompare(b, "es"));
+  return { detected, unused };
 }

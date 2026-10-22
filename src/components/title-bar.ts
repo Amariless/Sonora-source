@@ -1,14 +1,11 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
-import { listen } from "@tauri-apps/api/event";
 import { icon } from "../lib/icons";
 import { getMiniPlayerConfig } from "../lib/mini-player-config";
-import { applyMiniPlayerTheme, reapplyMainTheme, getCurrentTheme, getMiniPlayerSkinWmzPath } from "../lib/theme-engine";
+import { applyMiniPlayerTheme, reapplyMainTheme } from "../lib/theme-engine";
 import { api } from "../lib/invoke";
-import { store } from "../lib/store";
 import { getTitlebarConfig, type TitlebarExtraId } from "../lib/titlebar-config";
-
-const NORMAL_SIZE = { width: 1280, height: 800 };
+import { scaledNormalSize } from "../lib/ui-scale-config";
 
 // Punto 1 (segunda ronda): el tamaño del mini-reproductor se calcula según
 // qué campos están activos — la portada ahora ocupa casi todo el ancho de
@@ -26,13 +23,6 @@ const TRANSPORT_H = 76; // botones + fila de tiempo/progreso
 const MIN_HEIGHT = 160;
 
 function compactSizeForConfig(): { width: number; height: number } {
-  // Punto 3 (skins de verdad): si el skin activo del mini-reproductor trae
-  // su propio layout real, la ventana toma EL TAMAÑO NATIVO del skin, no
-  // la fórmula genérica de abajo (que es para cuando no hay skin, o el
-  // skin es demasiado avanzado para interpretar su layout).
-  const layout = getCurrentTheme()?.skin_layout;
-  if (layout) return { width: layout.width, height: layout.height };
-
   const cfg = getMiniPlayerConfig();
   const coverSide = COMPACT_WIDTH - PLAYER_BAR_PADDING;
 
@@ -70,9 +60,9 @@ export function createTitleBar(): HTMLElement {
     <div class="titlebar__spacer" data-tauri-drag-region></div>
     <div class="titlebar__controls">
       ${extrasHtml}
-      <button class="titlebar__btn" id="tb-minimize" title="Minimizar">${icon("minus", 14)}</button>
-      <button class="titlebar__btn" id="tb-maximize" title="Maximizar">${icon("square", 13)}</button>
-      <button class="titlebar__btn titlebar__btn--close" id="tb-close" title="Cerrar">${icon("x", 14)}</button>
+      <button class="titlebar__btn" id="tb-minimize" title="Minimizar" aria-label="Minimizar">${icon("minus", 14)}</button>
+      <button class="titlebar__btn" id="tb-maximize" title="Maximizar" aria-label="Maximizar">${icon("square", 13)}</button>
+      <button class="titlebar__btn titlebar__btn--close" id="tb-close" title="Cerrar" aria-label="Cerrar">${icon("x", 14)}</button>
     </div>
   `;
 
@@ -89,6 +79,7 @@ export function createTitleBar(): HTMLElement {
     const isMax = await appWindow.isMaximized();
     maximizeBtn.innerHTML = icon(isMax ? "copy" : "square", 13);
     maximizeBtn.title = isMax ? "Restaurar" : "Maximizar";
+    maximizeBtn.setAttribute("aria-label", maximizeBtn.title);
   }
   updateMaximizeIcon();
   appWindow.onResized(() => updateMaximizeIcon());
@@ -109,69 +100,9 @@ export function createTitleBar(): HTMLElement {
     }
   });
 
-  // Punto (séptima ronda): skins de WMP de VERDAD — en vez de imitarlas,
-  // Sonora le pasa la posta al Windows Media Player legacy real (que el
-  // usuario ya tiene instalado y donde estas skins andan de verdad, con
-  // animación y sonido incluidos). `skin_wmz_path` lo guarda la
-  // importación; solo lo tienen los temas de WMP. Si no hay cola armada
-  // (nada para reproducir) o si WMP no está instalado, se sigue con el
-  // modo compacto de siempre en vez de no hacer nada.
-  //
-  // Bug real (séptima ronda): esto ANTES llamaba a `applyMiniPlayerTheme()`
-  // primero para poder mirar el tema — pero eso YA pinta los colores del
-  // skin sobre la ventana normal de Sonora (por diseño, es lo mismo que
-  // hace el modo compacto de toda la vida). Como esconder la ventana tarda
-  // un toque (hay que armar la cola, avisarle a Rust), se veía un flash de
-  // colores raros (verde para headspace) antes de desaparecer. Ahora se
-  // "espía" el tema sin pintarlo (`getMiniPlayerSkinWmzPath`), y si hay que
-  // ir al modo WMP real, la ventana se esconde YA MISMO, antes de tocar
-  // ningún color.
-  async function tryEnterLegacyWmpMode(): Promise<boolean> {
-    const wmzPath = await getMiniPlayerSkinWmzPath();
-    if (!wmzPath) return false;
-
-    const s = store.get();
-    const startIndex = Math.max(0, s.queueIndex);
-    const tracks = s.queue.slice(startIndex).map((t) => t.path);
-    if (tracks.length === 0) return false;
-
-    await appWindow.hide();
-    try {
-      await api.enterLegacyWmpMode(tracks);
-      return true;
-    } catch (err) {
-      console.error("Sonora: no se pudo pasarle el mando a Windows Media Player, se usa el modo compacto normal:", err);
-      await appWindow.show();
-      await appWindow.setFocus();
-      return false;
-    }
-  }
-
-  // Bug real (séptima ronda): al volver del modo WMP real, la ventana de
-  // Sonora reaparecía con el tamaño que tuviera guardado de ANTES (podía
-  // ser el del modo compacto de una sesión vieja) — nunca se le pedía
-  // explícitamente volver al tamaño normal, porque el modo WMP real nunca
-  // pasa por `enterCompactMode`/`exitCompactMode`. Rust avisa acá cuando
-  // el usuario cierra WMP.
-  void listen("legacy-wmp-closed", async () => {
-    await appWindow.setResizable(true);
-    await appWindow.setSize(new LogicalSize(NORMAL_SIZE.width, NORMAL_SIZE.height));
-    await appWindow.show();
-    await appWindow.unminimize();
-    await appWindow.setFocus();
-  });
-
   async function enterCompactMode() {
-    // Punto J/3 (skins): decide primero si el skin es de WMP de verdad,
-    // ANTES de tocar cualquier color o tamaño de ventana — si Sonora se va
-    // a esconder entera, no tiene sentido primero pintarla con los colores
-    // del skin ni agrandarla/fijarla como si fuera a quedar en modo
-    // compacto.
-    if (await tryEnterLegacyWmpMode()) return;
-
-    // El skin propio del mini-reproductor (si hay uno, y no era de WMP
-    // real) se aplica ANTES de medir el tamaño de la ventana — si trae su
-    // propio layout real, el tamaño de la ventana depende de eso.
+    // El skin propio del mini-reproductor (si hay uno) se aplica ANTES de
+    // medir el tamaño de la ventana.
     await applyMiniPlayerTheme();
     inCompactMode = true;
     document.body.classList.add("compact-mode");
@@ -185,7 +116,12 @@ export function createTitleBar(): HTMLElement {
     inCompactMode = false;
     document.body.classList.remove("compact-mode");
     await appWindow.setResizable(true);
-    await appWindow.setSize(new LogicalSize(NORMAL_SIZE.width, NORMAL_SIZE.height));
+    // Punto (escala de interfaz): el tamaño "normal" ahora depende de la
+    // escala activa (ver ui-scale-config.ts) — volver siempre a 1280x800
+    // fijo deshacía la escala elegida cada vez que se salía del modo
+    // compacto.
+    const normalSize = scaledNormalSize();
+    await appWindow.setSize(new LogicalSize(normalSize.width, normalSize.height));
     if (!pinned) await appWindow.setAlwaysOnTop(false);
     // Deshace el skin propio del mini-reproductor, si se había aplicado.
     await reapplyMainTheme();

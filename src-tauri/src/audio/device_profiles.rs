@@ -64,7 +64,13 @@ pub fn best_match<'a>(device_name: &str, profiles: &'a [EqProfile]) -> Option<&'
         .iter()
         .filter(|p| {
             let profile_norm = normalize(&p.name);
-            device_norm.contains(&profile_norm) || profile_norm.contains(&device_norm)
+            // Hallazgo (auditoría): sin un largo mínimo, un perfil con
+            // nombre corto (ej. "AKG K" tras normalizar) podía "matchear"
+            // por substring contra casi cualquier nombre de dispositivo que
+            // compartiera esos pocos caracteres — falso positivo. 5
+            // caracteres es un umbral simple que descarta esos casos sin
+            // complicar el criterio.
+            profile_norm.len() >= 5 && (device_norm.contains(&profile_norm) || profile_norm.contains(&device_norm))
         })
         .max_by_key(|p| normalize(&p.name).len()) // preferir el match más específico/largo
 }

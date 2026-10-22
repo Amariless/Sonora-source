@@ -225,3 +225,35 @@ pub fn active_line_index(lyrics: &SyncedLyrics, position_ms: u32) -> Option<usiz
         .iter()
         .rposition(|l| l.start_ms <= position_ms)
 }
+
+fn format_timestamp(ms: u32) -> String {
+    let mm = ms / 60_000;
+    let ss = (ms % 60_000) / 1000;
+    let cs = (ms % 1000) / 10;
+    format!("{mm:02}:{ss:02}.{cs:02}")
+}
+
+/// Contraparte de `parse` — arma el texto .lrc real a partir de líneas ya
+/// sincronizadas. Usado para migrar una sincronía embebida (SYLT, ver
+/// `migrate_embedded_sync_to_lrc` en mod.rs) al .lrc real: de ahí en más,
+/// ESE archivo es la única fuente de verdad para la canción, sin importar
+/// de dónde haya salido originalmente la sincronía.
+pub fn to_lrc_text(lyrics: &SyncedLyrics) -> String {
+    lyrics
+        .lines
+        .iter()
+        .map(|l| {
+            if let Some(words) = &l.words {
+                let words_part: String = words
+                    .iter()
+                    .map(|w| format!("<{}>{}", format_timestamp(w.start_ms), w.text))
+                    .collect::<Vec<_>>()
+                    .join("");
+                format!("[{}]{words_part}", format_timestamp(l.start_ms))
+            } else {
+                format!("[{}]{}", format_timestamp(l.start_ms), l.text)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}

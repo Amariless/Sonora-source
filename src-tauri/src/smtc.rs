@@ -123,7 +123,41 @@ mod win {
 
     /// Actualiza título/artista/álbum/portada mostrados en la vista previa
     /// de la barra de tareas y en el widget de medios de Windows/KDE Connect.
+    /// Hallazgo de auditoría (medio): antes esto tomaba el lock de `SMTC`
+    /// primero y lo mantenía tomado durante toda la función, incluida la
+    /// espera bloqueante (SIN timeout) de `GetFileFromPathAsync(...).get()`
+    /// para leer la portada — mientras esa espera estuviera colgada (disco
+    /// lento, ruta de red, etc.), cualquier otra llamada a `set_playing` o
+    /// `update_timeline` quedaba bloqueada esperando el mismo mutex. Ahora
+    /// la resolución de la portada (lo único lento acá) ocurre ANTES de
+    /// tomar el lock — el lock se toma recién al final, solo para aplicar
+    /// el resultado ya calculado.
     pub fn update_metadata(title: &str, artist: &str, album: &str, cover_path: Option<&str>) -> anyhow::Result<()> {
+        // GetFileFromPathAsync es async en WinRT; la esperamos de forma
+        // bloqueante con .get() — esto ya corre en un hilo de comando de
+        // Tauri, no en el hilo de UI, así que bloquear acá no cuelga la
+        // app, pero sí bloqueaba (antes) a cualquiera esperando el mutex
+        // de SMTC.
+        let thumbnail: Option<RandomAccessStreamReference> = match cover_path {
+            Some(path) => match StorageFile::GetFileFromPathAsync(&HSTRING::from(path)).and_then(|op| op.get()) {
+                Ok(file) => match RandomAccessStreamReference::CreateFromFile(&file) {
+                    Ok(stream_ref) => Some(stream_ref),
+                    Err(e) => {
+                        log::warn!("SMTC CreateFromFile falló para '{path}': {e}");
+                        None
+                    }
+                },
+                Err(e) => {
+                    // Portada no legible (ruta vieja, archivo movido, etc.)
+                    // — no es motivo para fallar toda la actualización de
+                    // metadata, solo se deja sin portada.
+                    log::warn!("SMTC GetFileFromPathAsync falló para '{path}': {e}");
+                    None
+                }
+            },
+            None => None,
+        };
+
         let guard = SMTC.lock().unwrap();
         let Some(smtc) = guard.as_ref() else { return Ok(()) };
 
@@ -134,32 +168,10 @@ mod win {
         music_props.SetArtist(&HSTRING::from(artist))?;
         music_props.SetAlbumTitle(&HSTRING::from(album))?;
 
-        match cover_path {
-            Some(path) => {
-                // GetFileFromPathAsync es async en WinRT; la esperamos de
-                // forma bloqueante con .get() — esto ya corre en un hilo de
-                // comando de Tauri, no en el hilo de UI, así que bloquear acá
-                // no cuelga la app.
-                match StorageFile::GetFileFromPathAsync(&HSTRING::from(path)).and_then(|op| op.get()) {
-                    Ok(file) => match RandomAccessStreamReference::CreateFromFile(&file) {
-                        Ok(stream_ref) => {
-                            if let Err(e) = updater.SetThumbnail(&stream_ref) {
-                                log::warn!("SMTC SetThumbnail falló para '{path}': {e}");
-                            }
-                        }
-                        Err(e) => {
-                            log::warn!("SMTC CreateFromFile falló para '{path}': {e}");
-                            let _ = updater.SetThumbnail(None::<&RandomAccessStreamReference>);
-                        }
-                    },
-                    Err(e) => {
-                        // Portada no legible (ruta vieja, archivo movido,
-                        // etc.) — no es motivo para fallar toda la
-                        // actualización de metadata, solo se deja sin
-                        // portada.
-                        log::warn!("SMTC GetFileFromPathAsync falló para '{path}': {e}");
-                        let _ = updater.SetThumbnail(None::<&RandomAccessStreamReference>);
-                    }
+        match &thumbnail {
+            Some(stream_ref) => {
+                if let Err(e) = updater.SetThumbnail(stream_ref) {
+                    log::warn!("SMTC SetThumbnail falló para '{}': {e}", cover_path.unwrap_or_default());
                 }
             }
             None => {

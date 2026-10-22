@@ -3,6 +3,7 @@ import { store, playFromQueue } from "../lib/store";
 import { icon } from "../lib/icons";
 import { getRating, setRating } from "../lib/ratings";
 import { showTrackContextMenu } from "./track-context-menu";
+import { swapActiveLibraryView } from "../lib/active-library-view";
 import {
   getViewSort,
   saveViewSort,
@@ -35,6 +36,10 @@ export const COLUMN_LABELS: [keyof VisibleColumns, string][] = [
   ["rating", "Calificación (estrellas)"],
 ];
 
+// Punto (pedido del usuario): de predeterminado, "calificación" es más útil
+// para la mayoría que "calidad" (sample rate/bit depth/bitrate) — quien la
+// quiera la puede prender a mano desde el menú de columnas, igual que
+// cualquier otra.
 const DEFAULT_COLUMNS: VisibleColumns = {
   title: true,
   artist: true,
@@ -42,8 +47,8 @@ const DEFAULT_COLUMNS: VisibleColumns = {
   year: true,
   genre: false,
   duration: true,
-  quality: true,
-  rating: false,
+  quality: false,
+  rating: true,
 };
 
 const COLUMN_TO_SORT_KEY: Partial<Record<keyof VisibleColumns, SortKey>> = {
@@ -161,6 +166,33 @@ function saveRatingColumnWidthPx(px: number) {
   localStorage.setItem(RATING_COLUMN_WIDTH_KEY, String(Math.round(px)));
 }
 
+// Ancho mínimo (px) que necesita cada columna para leerse. Si la tabla queda
+// más angosta que la suma de las columnas visibles (ventana chica + lista de
+// "Ver por" + barra lateral), en vez de apretarlas hasta volverlas ilegibles
+// se esconden de a una las menos importantes (ver `computeAutoHidden`) —
+// vuelven solas apenas hay lugar. No cambia lo que el usuario eligió en el
+// menú de columnas: solo es una adaptación al ancho de este momento.
+const COLUMN_MIN_PX: Record<keyof VisibleColumns, number> = {
+  title: 170,
+  artist: 120,
+  album: 120,
+  year: 56,
+  genre: 100,
+  duration: 66,
+  quality: 150,
+  rating: RATING_COLUMN_MIN_PX,
+};
+// De la primera a esconder a la última (el título nunca se esconde).
+const COLUMN_HIDE_PRIORITY: (keyof VisibleColumns)[] = [
+  "quality",
+  "genre",
+  "year",
+  "album",
+  "rating",
+  "artist",
+  "duration",
+];
+
 function formatDuration(secs: number): string {
   const m = Math.floor(secs / 60);
   const s = Math.floor(secs % 60);
@@ -175,14 +207,6 @@ function formatQuality(t: TrackRow): string {
   return parts.join(" · ");
 }
 
-
-// Solo una tabla de canciones está visible a la vez (la de la página
-// actual). Sin esto, cada navegación a Biblioteca/playlist/"ver por"
-// dejaba vivo para siempre un listener de document + una suscripción al
-// store de la instancia anterior — se iban acumulando con cada clic en
-// toda la app, y eran la causa real de que la UI se sintiera cada vez más
-// lenta con el uso (punto 6).
-let activeTableCleanup: (() => void) | null = null;
 
 export function createTrackTable(
   container: HTMLElement,
@@ -212,6 +236,13 @@ export function createTrackTable(
 
   let order: (keyof VisibleColumns)[] = initialOrder ?? getColumnOrder();
   let lastTracks: TrackRow[] = [];
+  // Hallazgo 4 (auditoría): antes refreshPlayingHighlight recorría
+  // lastTracks entero con .find() por CADA fila visible en pantalla, en
+  // cada notificación del store (~cada 500ms mientras suena algo) — con
+  // miles de canciones eso es un recorrido cuadrático innecesario. El Map
+  // se arma una sola vez, cuando lastTracks cambia de verdad (dentro de
+  // renderRows), y acá solo se lee con .get().
+  let lastTracksById: Map<string, TrackRow> = new Map();
   // Punto 2 (reporte del usuario): el orden (clic en columna + el "sin
   // filtro" cronológico/de agregado) pasa a guardarse por vista, no en un
   // único par de claves global compartido por toda la app — así cada
@@ -282,6 +313,24 @@ export function createTrackTable(
 
   let resizeObserver: ResizeObserver | null = null;
 
+  // Columnas elegidas por el usuario que no entran en el ancho actual.
+  let autoHidden = new Set<keyof VisibleColumns>();
+  function computeAutoHidden(): Set<keyof VisibleColumns> {
+    const hidden = new Set<keyof VisibleColumns>();
+    const available = wrapper.clientWidth;
+    if (available <= 0) return hidden; // contenedor todavía sin medir/oculto
+    const shown = new Set(order.filter((key) => columns[key]));
+    const needed = () => [...shown].reduce((sum, key) => sum + COLUMN_MIN_PX[key], 0);
+    for (const key of COLUMN_HIDE_PRIORITY) {
+      if (needed() <= available) break;
+      if (!shown.has(key)) continue;
+      shown.delete(key);
+      hidden.add(key);
+    }
+    return hidden;
+  }
+  const sameSet = <T,>(a: Set<T>, b: Set<T>) => a.size === b.size && [...a].every((v) => b.has(v));
+
   function renderHeader() {
     const labels: Record<keyof VisibleColumns, string> = {
       title: "Título",
@@ -295,7 +344,7 @@ export function createTrackTable(
     };
     const headers: [keyof VisibleColumns, string][] = order
       .map((key) => [key, labels[key]] as [keyof VisibleColumns, string])
-      .filter(([key]) => columns[key]);
+      .filter(([key]) => columns[key] && !autoHidden.has(key));
     const weights = getColumnWeights();
     const widthsPx = computeColumnWidthsPx(headers);
     function widthStyleFor(key: keyof VisibleColumns): string {
@@ -456,11 +505,60 @@ export function createTrackTable(
   }
 
   let lastSearch = "";
+  // Firma de lo que se dibujó la última vez. Los reescaneos periódicos
+  // ("escanear cada N segundos") llaman a refresh() aunque no haya cambiado
+  // nada — reconstruir toda la tabla en ese caso hacía que la fila
+  // seleccionada "saltara" de nuevo (reanimaba el contorno) cada tanto y
+  // reiniciaba el hover/estado visual de la lista para nada.
+  let lastRenderSignature = "";
 
   async function renderRows(search = "") {
     lastSearch = search;
-    const tracks = sortTracks(await fetchTracks(search));
+    // Bug real (reporte del usuario: "al buscar el programa se congela y
+    // crashea", causa real: un pánico en el backend leyendo un mp3 con
+    // ID3 corrupto dejaba la conexión a la base "envenenada" — ver el
+    // comentario grande en lyrics/mod.rs, ya arreglado en la raíz) — sin
+    // este try/catch, cualquier falla acá (esa u otra futura) tira la
+    // promesa entera sin que nada la atrape, y la búsqueda queda en
+    // silencio "sin hacer nada" en vez de avisar que algo salió mal.
+    let tracks: TrackRow[];
+    try {
+      tracks = sortTracks(await fetchTracks(search));
+    } catch (err) {
+      console.error("No se pudo buscar/cargar canciones:", err);
+      const tbody = document.createElement("tbody");
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = order.length + 1;
+      td.style.cssText = "padding:20px 12px; text-align:center; color:var(--color-text-secondary); font-size:12.5px;";
+      td.textContent = "No se pudo buscar. Probá de nuevo en un momento.";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      table.querySelector("tbody")?.remove();
+      table.appendChild(tbody);
+      return;
+    }
+    const signature =
+      order.join(",") +
+      "|" +
+      JSON.stringify(columns) +
+      "|" +
+      [...autoHidden].join(",") +
+      "|" +
+      tracks
+        .map(
+          (t) =>
+            `${t.id}:${t.path}:${t.file_mtime}:${t.title}:${t.artist}:${t.album}:${t.year}:${t.genre}:${t.duration_secs}:${getRating(t)}`
+        )
+        .join("\n");
+    if (signature === lastRenderSignature && table.querySelector("tbody .track-row")) {
+      lastTracks = tracks;
+      lastTracksById = new Map(tracks.map((t) => [String(t.id), t]));
+      return;
+    }
+    lastRenderSignature = signature;
     lastTracks = tracks;
+    lastTracksById = new Map(tracks.map((t) => [String(t.id), t]));
     const tbody = document.createElement("tbody");
     const currentPath = store.get().currentTrack?.path;
     const selectedId = store.get().selectedTrackId;
@@ -479,8 +577,13 @@ export function createTrackTable(
       tr.addEventListener("click", (e) => {
         e.stopPropagation();
         store.set({ selectedTrackId: t.id });
-        container.querySelectorAll(".track-row").forEach((row) => row.classList.remove("is-selected"));
+        container.querySelectorAll(".track-row").forEach((row) => row.classList.remove("is-selected", "just-selected"));
         tr.classList.add("is-selected");
+        // El destello del contorno es solo para el momento del clic (no
+        // para cada vez que la fila se vuelve a dibujar con la clase fija).
+        void tr.offsetWidth;
+        tr.classList.add("just-selected");
+        tr.addEventListener("animationend", () => tr.classList.remove("just-selected"), { once: true });
       });
 
       tr.addEventListener("dblclick", () => {
@@ -556,8 +659,10 @@ export function createTrackTable(
           td.appendChild(starsWrap);
           const rating = getRating(t);
           for (let i = 1; i <= 5; i++) {
-            const starEl = document.createElement("span");
+            const starEl = document.createElement("button");
+            starEl.type = "button";
             starEl.className = "star-btn" + (i <= rating ? " is-filled" : "");
+            starEl.title = `${i} estrella${i === 1 ? "" : "s"}`;
             // Bug real (reporte del usuario): este "10" nunca se había
             // aplicado de verdad — el bug de icon() (ver icons.ts) hacía
             // que TODOS los íconos de la app quedaran en su tamaño nativo
@@ -587,7 +692,7 @@ export function createTrackTable(
       // Configuración. Ahora recorre getColumnOrder() para que la fila
       // quede alineada con el header, sea cual sea el orden elegido.
       for (const key of columnOrder) {
-        if (columns[key]) tr.appendChild(cellBuilders[key]());
+        if (columns[key] && !autoHidden.has(key)) tr.appendChild(cellBuilders[key]());
       }
 
       tbody.appendChild(tr);
@@ -600,7 +705,7 @@ export function createTrackTable(
   function refreshPlayingHighlight() {
     const currentPath = store.get().currentTrack?.path;
     table.querySelectorAll<HTMLTableRowElement>(".track-row").forEach((tr) => {
-      const t = lastTracks.find((lt) => String(lt.id) === tr.dataset.trackId);
+      const t = tr.dataset.trackId ? lastTracksById.get(tr.dataset.trackId) : undefined;
       const isCurrent = !!t && t.path === currentPath;
       tr.classList.toggle("is-playing", isCurrent);
       tr.querySelector(".track-row__now-playing-dot")?.classList.toggle("is-visible", isCurrent);
@@ -621,21 +726,36 @@ export function createTrackTable(
     }
   };
 
-  activeTableCleanup?.(); // saca los del árbol anterior antes de agregar los nuevos
   document.addEventListener("click", onDocumentClick);
   const unsubscribeStore = store.subscribe(refreshPlayingHighlight);
   // Los anchos de columna ahora se calculan en px (ver computeColumnWidthsPx
   // más arriba) en vez de %/calc() de CSS — hay que volver a calcularlos a
   // mano cuando cambia el ancho disponible (ventana, panel lateral, etc.),
   // algo que antes el navegador daba gratis con porcentajes.
-  resizeObserver = new ResizeObserver(() => reflowColumnWidths());
+  resizeObserver = new ResizeObserver(() => {
+    const next = computeAutoHidden();
+    if (!sameSet(next, autoHidden)) {
+      autoHidden = next;
+      table.querySelector("thead")?.remove();
+      table.prepend(renderHeader());
+      void renderRows(lastSearch);
+    } else {
+      reflowColumnWidths();
+    }
+  });
   resizeObserver.observe(wrapper);
-  activeTableCleanup = () => {
+  // Punto (vista de biblioteca en cuadrícula, rediseño visual): este
+  // singleton ahora vive en un módulo compartido con createCoverGrid — solo
+  // una vista de contenido (tabla o cuadrícula) está montada a la vez, y
+  // pasar de una a la otra tiene que apagar los listeners de la que sea que
+  // estuviera antes, no solo de "la tabla anterior".
+  swapActiveLibraryView(() => {
     document.removeEventListener("click", onDocumentClick);
     unsubscribeStore();
     resizeObserver?.disconnect();
-  };
+  });
 
+  autoHidden = computeAutoHidden();
   table.appendChild(renderHeader());
   renderRows();
 
@@ -651,12 +771,14 @@ export function createTrackTable(
       // app). El orden importa: primero actualizar `columns`, recién
       // después construir header y filas con esos valores ya al día.
       Object.assign(columns, cols);
+      autoHidden = computeAutoHidden();
       table.querySelector("thead")?.remove();
       table.prepend(renderHeader());
       renderRows(lastSearch);
     },
     setOrder: (newOrder: (keyof VisibleColumns)[]) => {
       order = newOrder;
+      autoHidden = computeAutoHidden();
       table.querySelector("thead")?.remove();
       table.prepend(renderHeader());
       renderRows(lastSearch);

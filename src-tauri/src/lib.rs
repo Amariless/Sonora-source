@@ -1,11 +1,13 @@
 pub mod audio;
-pub mod auto_sync;
 pub mod commands;
 pub mod db;
 pub mod dev_updater;
-pub mod legacy_wmp;
 pub mod library;
 pub mod lyrics;
+// Equivalente Linux de smtc.rs (Windows) — ver el comentario grande al
+// principio de mpris.rs para el porqué.
+#[cfg(target_os = "linux")]
+pub mod mpris;
 // Parche Linux: entero Win32 puro (HWND, WM_NCCALCSIZE, DWM...), sin
 // sentido/sin compilar fuera de Windows — en Linux, `native_fullscreen_*`
 // (comandos.rs) usa directo la API de pantalla completa de Tauri en vez de
@@ -17,13 +19,77 @@ pub mod screensaver_block;
 pub mod smtc;
 pub mod taskbar_media;
 pub mod themes;
+pub mod updater;
 
 use commands::AppState;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
+
+/// "gpu" (WebKitGTK con aceleración de verdad) o "software" (modo seguro de
+/// Linux, todo dibujado por CPU). En Windows siempre "gpu". Ver `run()`.
+pub static RENDER_MODE: OnceLock<&'static str> = OnceLock::new();
 use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Linux: elegir cómo dibuja WebKitGTK (el motor web de la ventana). Se
+    // decide ANTES de que Tauri arranque el webview, y queda anotado en
+    // `RENDER_MODE` para que la interfaz sepa si hay aceleración de GPU de
+    // verdad (el visualizador, sobre todo, cambia según eso).
+    //
+    // Historia (para no repetir el camino): en una GPU NVIDIA con el driver
+    // propietario bajo Wayland (probado: KDE Plasma, RTX 5070, driver 615,
+    // WebKitGTK 2.52), el renderer por defecto de WebKitGTK moría al toque
+    // con "Error 71 (Error de protocolo) dispatching to Wayland display".
+    // El parche que se había puesto era apagar ese renderer
+    // (WEBKIT_DISABLE_DMABUF_RENDERER=1) y forzar WebGL por software
+    // (LIBGL_ALWAYS_SOFTWARE=1, con un re-exec del propio binario) — andaba,
+    // pero toda la ventana pasaba a dibujarse con la CPU: arranque más lento,
+    // letra sincronizada y listas con tirones, y un visualizador que había
+    // que bajar a ~960x400 y 22fps (de ahí los "cuadrados": una imagen chica
+    // estirada).
+    //
+    // Medido a mano con un banco de pruebas aparte (butterchurn real, monitor
+    // 3440x1440): el mismo "Error 71" es de la SINCRONIZACIÓN EXPLÍCITA de
+    // NVIDIA (egl-wayland), no del renderer DMA-BUF. Apagar solo eso
+    // (__NV_DISABLE_EXPLICIT_SYNC=1) deja el renderer con GPU funcionando:
+    // visualizador a resolución completa en pantalla completa a 60fps contra
+    // ~43fps (y pico de CPU) con el parche viejo.
+    //
+    // Si algo en otra máquina no anda con esto, SONORA_SAFE_RENDER=1 vuelve al
+    // modo viejo (todo por software, más lento pero el más compatible).
+    #[cfg(target_os = "linux")]
+    {
+        let safe = std::env::var("SONORA_SAFE_RENDER").as_deref() == Ok("1")
+            || std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").as_deref() == Ok("1");
+        if safe {
+            let _ = RENDER_MODE.set("software");
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+            // Mesa lee LIBGL_ALWAYS_SOFTWARE MUY temprano: set_var solo no
+            // alcanza, hay que re-ejecutar el binario con la variable ya
+            // puesta (execve reemplaza el proceso, mismo PID).
+            if std::env::var("LIBGL_ALWAYS_SOFTWARE").as_deref() != Ok("1") {
+                std::env::set_var("LIBGL_ALWAYS_SOFTWARE", "1");
+                if let Ok(exe) = std::env::current_exe() {
+                    use std::os::unix::process::CommandExt;
+                    let err = std::process::Command::new(exe)
+                        .args(std::env::args_os().skip(1))
+                        .exec();
+                    eprintln!("No se pudo re-ejecutar para fijar LIBGL_ALWAYS_SOFTWARE: {err}");
+                }
+            }
+        } else {
+            let _ = RENDER_MODE.set("gpu");
+            // Driver propietario de NVIDIA presente -> sincronización
+            // explícita apagada (ver arriba). En Mesa (AMD/Intel) no hace
+            // falta tocar nada.
+            if std::path::Path::new("/proc/driver/nvidia/version").exists()
+                && std::env::var_os("__NV_DISABLE_EXPLICIT_SYNC").is_none()
+            {
+                std::env::set_var("__NV_DISABLE_EXPLICIT_SYNC", "1");
+            }
+        }
+    }
+
     env_logger::init();
 
     tauri::Builder::default()
@@ -40,6 +106,15 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        // Miniaturas de portadas (ver library/thumbs.rs): listas y cuadrículas
+        // piden `sonora-thumb://…` en vez de la portada original, que puede
+        // pesar varios MB.
+        .register_asynchronous_uri_scheme_protocol("sonora-thumb", |ctx, request, responder| {
+            if let Ok(data_dir) = ctx.app_handle().path().app_data_dir() {
+                library::thumbs::enqueue(data_dir.join("cover_cache"), request, responder);
+            }
+        })
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_shell::init())
@@ -52,6 +127,16 @@ pub fn run() {
 
             let db_path = data_dir.join("library.sqlite3");
             let conn = db::open(&db_path)?;
+
+            // Punto (pedido del usuario): "sincronizar automáticamente"
+            // (transcripción con whisper.cpp) se eliminó del todo — esto
+            // borra, una sola vez, cualquier binario/modelo que hubiera
+            // quedado descargado de esa función en instalaciones previas
+            // (el módulo entero, `auto_sync/`, ya no existe en el código).
+            // No falla el arranque si la carpeta no existe o no se puede
+            // borrar (permisos, en uso); es una limpieza de cortesía, no
+            // algo de lo que dependa el resto de la app.
+            let _ = std::fs::remove_dir_all(data_dir.join("auto_sync"));
 
             // Punto 22 (novena ronda): los perfiles de fábrica ya NO se
             // copian desde resource_dir() — con el flujo real de
@@ -80,8 +165,13 @@ pub fn run() {
                 playback: Mutex::new(None),
                 data_dir,
                 crossfade_epoch: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+                play_epoch: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
                 screensaver_block: crate::screensaver_block::ScreensaverBlock::new(),
             });
+
+
+            #[cfg(target_os = "linux")]
+            mpris::start(app.handle().clone());
 
             // --- Teclas multimedia globales (punto 37) ---
             // Funcionan aunque la app no tenga foco (son atajos globales de
@@ -92,6 +182,21 @@ pub fn run() {
             {
                 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
 
+                // Bug real (reporte del usuario: la tecla dedicada de
+                // play/pausa del teclado —probado con un Redragon K619— no
+                // hacía nada en Linux): el backend de Linux (X11, vía la
+                // librería `global-hotkey` que usa este plugin) no tiene
+                // NINGUNA entrada para `Code::MediaPlayPause` en su tabla de
+                // teclas — `register()` fallaba de una con "Unknown
+                // scancode for key: MediaPlayPause", ni siquiera llegaba a
+                // intentar la captura real. `Code::MediaPlay` sí está
+                // mapeado ahí (a la tecla X11 real `XF86AudioPlay`), que es
+                // la que mandan la gran mayoría de teclados con un solo
+                // botón de play/pausa — Windows sigue con MediaPlayPause
+                // (ahí sí está bien soportada).
+                #[cfg(target_os = "linux")]
+                let play_pause_shortcut = Shortcut::new(None, Code::MediaPlay);
+                #[cfg(not(target_os = "linux"))]
                 let play_pause_shortcut = Shortcut::new(None, Code::MediaPlayPause);
                 let next_shortcut = Shortcut::new(None, Code::MediaTrackNext);
                 let prev_shortcut = Shortcut::new(None, Code::MediaTrackPrevious);
@@ -262,6 +367,7 @@ pub fn run() {
             commands::crossfade_to,
             commands::set_volume,
             commands::set_paused,
+            commands::stop_playback,
             commands::get_position_secs,
             commands::get_visualizer_samples,
             commands::seek_to,
@@ -277,6 +383,7 @@ pub fn run() {
             commands::get_headphone_eq_profiles,
             commands::match_eq_profile_for_device,
             commands::load_playlist_file,
+            commands::delete_playlist_file,
             commands::delete_track_file,
             commands::rename_track_file,
             commands::update_track_metadata,
@@ -284,10 +391,11 @@ pub fn run() {
             commands::save_playlist_file,
             commands::get_smart_playlists_dir,
             commands::get_user_playlists_dir,
+            commands::get_render_mode,
+            updater::update_check,
+            updater::update_install,
             commands::save_local_lyrics,
             commands::import_theme_skin,
-            commands::register_legacy_wmp_skin,
-            commands::enter_legacy_wmp_mode,
             commands::get_builtin_themes,
             commands::fetch_lyrics,
             commands::get_local_lyrics,
@@ -310,8 +418,6 @@ pub fn run() {
             commands::dev_update_run,
             commands::open_visualizer_presets_folder,
             commands::list_visualizer_preset_files,
-            commands::auto_sync_status,
-            commands::auto_sync_lyrics,
         ])
         .run(tauri::generate_context!())
         .expect("error corriendo la aplicación Sonora");

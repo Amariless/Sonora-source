@@ -5,7 +5,7 @@ import { withActiveRecolor } from "./theme-recolor-store";
 /// Escribe los tokens de color/tipografía/radio de un Theme como variables
 /// CSS en :root. Es el único lugar donde un tema "toca" el DOM — el resto
 /// de la UI simplemente usa var(--color-...) y no le importa si el tema es
-/// nativo o vino de un .wsz/.wmz importado.
+/// nativo o vino de un .wsz importado.
 ///
 /// `persist` controla si esto pasa a ser "el tema de la app" (se guarda en
 /// sonora:lastThemeId, y las demás ventanas lo copian) — en `false` para el
@@ -86,19 +86,6 @@ export async function applyMiniPlayerTheme() {
   if (!miniThemeId) return;
   const theme = await resolveTheme(miniThemeId);
   if (theme) applyTheme(theme, false);
-}
-
-/// Punto (séptima ronda): busca cuál sería el tema del mini-reproductor SIN
-/// pintarlo — a diferencia de `applyMiniPlayerTheme`. Hace falta para el
-/// modo WMP real: hay que saber si el skin elegido es de WMP ANTES de
-/// decidir si Sonora se va a esconder entera, y aplicar los colores del
-/// skin encima de la ventana normal (aunque sea por una fracción de
-/// segundo, antes de esconderse) se veía como un flash de colores raros.
-export async function getMiniPlayerSkinWmzPath(): Promise<string | null> {
-  const miniThemeId = localStorage.getItem("sonora:miniPlayerThemeId");
-  if (!miniThemeId) return null;
-  const theme = await resolveTheme(miniThemeId);
-  return theme?.extra["skin_wmz_path"] ?? null;
 }
 
 /// Vuelve a pintar el tema principal — para cuando se sale del

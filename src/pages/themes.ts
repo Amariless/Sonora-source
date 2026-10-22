@@ -123,20 +123,40 @@ function openColorCustomizer(baseTheme: Theme, onApply: (theme: Theme) => void) 
   }
   renderTemplates();
 
+  // Hallazgo 1 (auditoría): cada wheel deja 2 listeners globales de mouse
+  // vivos hasta que se llame a su destroy() — closeCustomizer() centraliza
+  // eso para los 4 caminos por los que se puede cerrar este diálogo (clic
+  // afuera, cancelar, restablecer, aplicar).
+  // Hallazgo 13 (auditoría): este diálogo no tenía forma de cerrarse con
+  // Escape (mismo criterio que otros overlays de la app) — listener global
+  // en vez de en el overlay porque los color-wheel dentro capturan sus
+  // propios eventos de puntero, no de teclado, así que esto no choca con
+  // ellos; se remueve en closeCustomizer() junto con el resto de la
+  // limpieza (hallazgo 1, arriba).
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape") closeCustomizer();
+  }
+  function closeCustomizer() {
+    wheels.forEach((wheel) => wheel.destroy());
+    document.removeEventListener("keydown", onKeydown);
+    overlay.remove();
+  }
+  document.addEventListener("keydown", onKeydown);
+
   overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) overlay.remove();
+    if (e.target === overlay) closeCustomizer();
   });
-  overlay.querySelector("#customizer-cancel")!.addEventListener("click", () => overlay.remove());
+  overlay.querySelector("#customizer-cancel")!.addEventListener("click", () => closeCustomizer());
   overlay.querySelector("#customizer-reset")!.addEventListener("click", () => {
     clearActiveRecolor(baseTheme.id);
     onApply(baseTheme);
-    overlay.remove();
+    closeCustomizer();
   });
   overlay.querySelector("#customizer-apply")!.addEventListener("click", () => {
     const colors = currentSelection();
     setActiveRecolor(baseTheme.id, colors);
     onApply({ ...baseTheme, colors: { ...baseTheme.colors, ...colors } });
-    overlay.remove();
+    closeCustomizer();
   });
   overlay.querySelector("#customizer-save-template")!.addEventListener("click", () => {
     const input = overlay.querySelector<HTMLInputElement>("#customizer-template-name")!;
@@ -183,10 +203,9 @@ function groupThemes(themes: Theme[]): ThemeGroup[] {
 }
 
 function miniMockupHtml(theme: Theme): string {
-  // Punto 10: si el skin trae su propia imagen de presentación (los .wmz
-  // de WMP suelen incluir una), se usa esa foto real en vez del mockup de
-  // bloques de color — es mucho más reconocible ("este es Headspace")
-  // que una aproximación genérica.
+  // Punto 10: si el skin trae su propia imagen de presentación, se usa esa
+  // foto real en vez del mockup de bloques de color — es mucho más
+  // reconocible ("este es Headspace") que una aproximación genérica.
   const previewPath = theme.extra["preview_image_path"];
   if (previewPath) {
     return `
@@ -195,24 +214,68 @@ function miniMockupHtml(theme: Theme): string {
       </div>
     `;
   }
-  // Preview "en bloque": una mini versión de la propia UI (sidebar +
-  // contenido + barra de reproducción) en vez de solo franjas de color
-  // (punto 34), para que se entienda cómo se vería la app de verdad.
+  // Preview "en bloque" (rediseño visual "Blueprint Sonora", pedido del
+  // usuario: previews más completas "para ver mejor el tema"): antes era
+  // 2 franjas de color + 3 barras de texto genéricas — ahora reconstruye
+  // riel + filas de canción + dock, con la seña de identidad real de cada
+  // tema (disco de vinilo en Surco, tick de escáner en Traza, resplandor
+  // en Neón, geometría afilada/redondeada según corresponda), toda con
+  // color literal (nunca var(--color-...)) porque esta tarjeta vive
+  // DENTRO de la ventana de Configuración, que tiene puesto el tema
+  // ACTIVO de verdad en <html> — un var() acá mostraría el color del tema
+  // activo, no el de la tarjeta que se está previsualizando.
+  const c = theme.colors;
+  const sharp = theme.corner_radius_px === 0;
+  const dotRadius = sharp ? "0" : "50%";
+  const rowRadius = sharp ? "0" : "5px";
+  const isSurco = theme.id === "surco";
+  const isTraza = theme.id === "traza";
+  const isNeon = theme.id === "neon";
+  const glow = isNeon ? `box-shadow:0 0 8px 2px ${c.accent}77, 0 0 14px 4px ${c.accent_secondary}44;` : "";
+  const vinylBg = `repeating-radial-gradient(circle at center, ${c.background} 0 1.5px, ${c.surface_elevated} 1.5px 3px), radial-gradient(circle at 35% 30%, ${c.accent}55, ${c.background} 75%)`;
+
+  // El marcador de "sonando ahora" de la fila activa es donde más se nota
+  // la identidad de cada tema — igual criterio que ya usa de verdad
+  // .track-row__now-playing-dot por tema en global.css, pero con colores
+  // literales acá.
+  const nowPlayingMarker = isSurco
+    ? `<span style="width:13px;height:13px;border-radius:50%;background:${vinylBg};flex-shrink:0;"></span>`
+    : isTraza
+    ? `<span style="width:11px;height:11px;border:1px solid ${c.accent};flex-shrink:0;position:relative;display:block;"><span style="position:absolute;left:1px;right:1px;top:50%;height:1px;background:${c.accent};"></span></span>`
+    : `<span style="width:9px;height:9px;border-radius:${dotRadius};background:${c.accent};flex-shrink:0;${glow}"></span>`;
+
+  function row(active: boolean, widthPct: number): string {
+    return `
+      <div style="display:flex; align-items:center; gap:6px; padding:4px 5px; margin-bottom:4px; border-radius:${rowRadius};${
+        active ? ` background:${c.surface_elevated};` : ""
+      }">
+        ${active ? nowPlayingMarker : `<span style="width:13px; flex-shrink:0;"></span>`}
+        <span style="width:${widthPct}%; height:5px; border-radius:2px; background:${
+          active ? c.text_primary : c.text_secondary
+        }; opacity:${active ? 0.85 : 0.4};"></span>
+      </div>`;
+  }
+
   return `
-    <div class="theme-preview" style="background:${theme.colors.background}; border-radius:${theme.corner_radius_px}px;">
-      <div class="theme-preview__sidebar" style="background:${theme.colors.surface};">
-        <div style="width:60%; height:6px; border-radius:3px; background:${theme.colors.accent}; margin-bottom:6px;"></div>
-        <div style="width:40%; height:4px; border-radius:2px; background:${theme.colors.text_secondary}; opacity:0.5;"></div>
+    <div class="theme-preview" style="background:${c.background}; border-radius:${theme.corner_radius_px}px;">
+      <div class="theme-preview__sidebar" style="background:${c.surface};">
+        <div style="width:14px; height:14px; border-radius:${dotRadius}; background:${c.accent}; margin-bottom:8px;${glow}"></div>
+        <div style="width:14px; height:14px; border-radius:${dotRadius}; background:${c.text_secondary}; opacity:0.35; margin-bottom:8px;"></div>
+        <div style="width:14px; height:14px; border-radius:${dotRadius}; background:${c.text_secondary}; opacity:0.35;"></div>
       </div>
       <div class="theme-preview__main">
-        <div style="width:70%; height:5px; border-radius:2px; background:${theme.colors.text_primary}; margin-bottom:8px;"></div>
-        <div style="width:90%; height:4px; border-radius:2px; background:${theme.colors.text_secondary}; opacity:0.4; margin-bottom:4px;"></div>
-        <div style="width:80%; height:4px; border-radius:2px; background:${theme.colors.text_secondary}; opacity:0.4;"></div>
-        <div class="theme-preview__accent-pill" style="background:${theme.colors.accent};"></div>
+        ${row(true, 55)}
+        ${row(false, 70)}
+        ${row(false, 45)}
       </div>
-      <div class="theme-preview__playerbar" style="background:${theme.colors.surface_elevated}; border-top:1px solid ${theme.colors.border};">
-        <div style="width:14px; height:14px; border-radius:50%; background:${theme.colors.accent};"></div>
-        <div style="flex:1; height:3px; border-radius:2px; background:${theme.colors.accent_secondary}; margin:0 8px;"></div>
+      <div class="theme-preview__playerbar" style="background:${c.surface_elevated}; ${
+    isTraza ? `border-top:2px solid ${c.accent};` : `border-top:1px solid ${c.border};`
+  }">
+        <span style="width:16px; height:16px; border-radius:${
+          isSurco ? "50%" : dotRadius
+        }; background:${isSurco ? vinylBg : c.border}; flex-shrink:0;"></span>
+        <span style="flex:1; height:3px; border-radius:2px; background:${c.accent_secondary}; margin:0 8px;"></span>
+        <span style="width:14px; height:14px; border-radius:${sharp ? "3px" : "50%"}; background:${c.accent}; flex-shrink:0;${glow}"></span>
       </div>
     </div>
   `;
@@ -224,8 +287,6 @@ function sourceLabel(source: Theme["source"]): string {
       return "Tema nativo";
     case "WinampWsz":
       return "Skin de Winamp importado";
-    case "WindowsMediaPlayerWmz":
-      return "Skin de WMP importado";
   }
 }
 
@@ -234,11 +295,15 @@ function sourceLabel(source: Theme["source"]): string {
 // otra para el mini-reproductor — cada una con su propia selección activa.
 // Antes solo existía la de la ventana principal, y CUALQUIER skin
 // importado se aplicaba ahí automáticamente apenas se importaba (así fue
-// como un skin de WMP pensado para el mini-reproductor terminó pintando
-// toda la app de un color que ni siquiera era el del skin).
+// como un skin pensado para el mini-reproductor terminó pintando toda la
+// app de un color que ni siquiera era el del skin).
 function renderThemeGrid(
   gridEl: HTMLElement,
   allThemes: Theme[],
+  // Los mismos temas SIN el recolor activo encima — "restablecer" tiene que
+  // volver a ESTOS colores; antes se le pasaba el tema ya recoloreado y por
+  // eso "volver al por defecto" no cambiaba nada a la vista.
+  pristineById: Map<string, Theme>,
   getActiveId: () => string | null,
   onSelect: (theme: Theme) => void,
   onChanged: () => void
@@ -251,11 +316,28 @@ function renderThemeGrid(
     const initialVariant = group.variants.find((v) => v.id === activeId) ?? group.variants[0];
     const card = document.createElement("div");
     card.className = "panel theme-card";
+    // Hallazgo 12 (auditoría): elegir un tema solo funcionaba con clic —
+    // sin tabindex/role acá, la tarjeta ni siquiera era alcanzable con
+    // teclado. Enter/Espacio disparan la misma acción, pero SOLO si el
+    // evento vino de la tarjeta misma (no de un botón interno como
+    // Personalizar/Eliminar/variante, que ya manejan su propio Enter/
+    // Espacio de forma nativa y no deben disparar la selección también).
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.addEventListener("keydown", (e) => {
+      if (e.target !== card) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onSelect(activeVariant);
+        onChanged();
+      }
+    });
     let activeVariant = initialVariant;
 
     function paint() {
       const isImported = activeVariant.source !== "Native";
       const isActive = activeVariant.id === getActiveId();
+      const hasRecolor = Object.keys(getActiveRecolor(activeVariant.id)).length > 0;
       card.classList.toggle("is-active", isActive);
       card.innerHTML = `
         ${miniMockupHtml(activeVariant)}
@@ -271,14 +353,10 @@ function renderThemeGrid(
           ${
             activeVariant.source === "Native" || isImported
               ? `<div class="theme-card__actions">
+                  <button class="ctx-menu__item" id="btn-customize" style="padding:6px 10px;" title="Cambiar el color de énfasis y otros colores de este tema">${icon("palette", 15)} Personalizar</button>
                   ${
-                    activeVariant.source === "Native"
-                      ? `<button class="ctx-menu__item" id="btn-customize" style="padding:6px 10px;" title="Personalizar colores">${icon("palette", 15)} Personalizar</button>`
-                      : ""
-                  }
-                  ${
-                    activeVariant.extra["skin_wmz_path"]
-                      ? `<button class="ctx-menu__item" id="btn-register-wmp" style="padding:6px 10px;" title="Necesario una sola vez por skin, para el modo mini-reproductor real">${icon("monitor", 15)} Configurar WMP</button>`
+                    hasRecolor
+                      ? `<button class="ctx-menu__item" id="btn-reset-colors" style="padding:6px 10px;" title="Volver a los colores originales de este tema">${icon("refreshCw", 15)} Color por defecto</button>`
                       : ""
                   }
                   ${
@@ -294,29 +372,16 @@ function renderThemeGrid(
       const customizeBtn = card.querySelector<HTMLButtonElement>("#btn-customize");
       customizeBtn?.addEventListener("click", (e) => {
         e.stopPropagation();
-        openColorCustomizer(activeVariant, (recoloredTheme) => {
+        openColorCustomizer(pristineById.get(activeVariant.id) ?? activeVariant, (recoloredTheme) => {
           onSelect(recoloredTheme);
           onChanged();
         });
       });
-      const registerWmpBtn = card.querySelector<HTMLButtonElement>("#btn-register-wmp");
-      registerWmpBtn?.addEventListener("click", async (e) => {
+      card.querySelector<HTMLButtonElement>("#btn-reset-colors")?.addEventListener("click", (e) => {
         e.stopPropagation();
-        const wmzPath = activeVariant.extra["skin_wmz_path"];
-        if (!wmzPath) return;
-        registerWmpBtn.disabled = true;
-        const originalLabel = registerWmpBtn.innerHTML;
-        try {
-          await api.registerLegacyWmpSkin(wmzPath);
-          // El propio Windows Media Player se abre para que el usuario
-          // confirme lo que haga falta (un cartel de "¿reemplazar?" si el
-          // skin ya estaba guardado de antes, nada más) — una sola vez.
-          registerWmpBtn.innerHTML = `${icon("check", 15)} Confirmá en WMP`;
-        } catch (err) {
-          alert(`No se pudo configurar el skin: ${err}`);
-          registerWmpBtn.innerHTML = originalLabel;
-          registerWmpBtn.disabled = false;
-        }
+        clearActiveRecolor(activeVariant.id);
+        if (isActive) onSelect(pristineById.get(activeVariant.id) ?? activeVariant);
+        onChanged();
       });
       const deleteBtn = card.querySelector<HTMLButtonElement>("#btn-delete-theme");
       deleteBtn?.addEventListener("click", async (e) => {
@@ -372,13 +437,12 @@ export function renderThemesPage(container: HTMLElement) {
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;">
       <h1>Temas</h1>
       <button id="btn-import-skin" class="btn-secondary">
-        ${icon("upload", 15)} Importar skin (.wsz / .wmz)
+        ${icon("upload", 15)} Importar skin (.wsz)
       </button>
     </div>
     <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:8px; max-width:640px;">
       Un skin de Winamp queda disponible para elegir en cualquiera de las dos listas de abajo, de forma
-      independiente. Un skin de Windows Media Player es solo para el mini-reproductor (así están hechos,
-      con su propia forma de ventana) y no aparece como opción para la ventana principal.
+      independiente.
     </div>
 
     <h2 style="margin-top:20px;">Ventana principal</h2>
@@ -432,16 +496,14 @@ export function renderThemesPage(container: HTMLElement) {
     // recolor activo (si hay uno) — si no, personalizar un tema "andaba"
     // pero la grilla seguía mostrando los colores de fábrica hasta volver
     // a entrar a esta página.
-    const allThemes = [...builtin, ...imported].map(withActiveRecolor);
-    // Punto 2: un skin de WMP (.wmz) es pura ambientación del
-    // mini-reproductor — ni siquiera se ofrece como opción para la ventana
-    // principal. Winamp y los temas nativos sí valen para cualquiera de
-    // las dos.
-    const mainThemes = allThemes.filter((t) => t.source !== "WindowsMediaPlayerWmz");
+    const pristineThemes = [...builtin, ...imported];
+    const pristineById = new Map(pristineThemes.map((t) => [t.id, t]));
+    const allThemes = pristineThemes.map(withActiveRecolor);
 
     renderThemeGrid(
       gridMain,
-      mainThemes,
+      allThemes,
+      pristineById,
       () => localStorage.getItem("sonora:lastThemeId"),
       (theme) => applyTheme(theme),
       loadThemes
@@ -449,6 +511,7 @@ export function renderThemesPage(container: HTMLElement) {
     renderThemeGrid(
       gridMini,
       allThemes,
+      pristineById,
       () => localStorage.getItem("sonora:miniPlayerThemeId"),
       (theme) => localStorage.setItem("sonora:miniPlayerThemeId", theme.id),
       loadThemes
@@ -459,7 +522,7 @@ export function renderThemesPage(container: HTMLElement) {
     try {
       const selected = await open({
         multiple: false,
-        filters: [{ name: "Skins", extensions: ["wsz", "wmz"] }],
+        filters: [{ name: "Skins", extensions: ["wsz"] }],
       });
       if (!selected) return;
       const theme = await api.importThemeSkin(selected as string);

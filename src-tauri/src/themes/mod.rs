@@ -1,25 +1,24 @@
 pub mod schema;
-pub mod windows_media_wmz;
 pub mod winamp_wsz;
 
 pub use schema::{ColorTokens, Theme, ThemeSource};
 
 use std::path::Path;
 
-pub(crate) fn default_theme_colors() -> ColorTokens {
-    winamp_wsz::default_colors()
-}
-
-/// Importa un archivo de skin externo (.wsz o .wmz), detectando el formato
-/// por extensión, y devuelve el `Theme` ya traducido al esquema universal.
-/// `extract_dir` es donde se vuelcan los assets extraídos (recomendado:
-/// una subcarpeta con el nombre del tema dentro del directorio de datos de
-/// la app, ver `commands.rs`).
+/// Importa un archivo de skin externo (.wsz de Winamp), detectando el
+/// formato por extensión, y devuelve el `Theme` ya traducido al esquema
+/// universal. `extract_dir` es donde se vuelcan los assets extraídos
+/// (recomendado: una subcarpeta con el nombre del tema dentro del
+/// directorio de datos de la app, ver `commands.rs`).
+///
+/// El soporte de skins .wmz de Windows Media Player se descartó por
+/// completo (decisión del usuario) — no queda ningún rastro del intento
+/// de imitarlas (el motor propio de layout aproximado) ni del handoff al
+/// WMP legacy real que lo reemplazó después. Solo Winamp (.wsz) queda.
 pub fn import_skin(path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
     match path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()) {
         Some(ext) if ext == "wsz" => winamp_wsz::import(path, extract_dir),
-        Some(ext) if ext == "wmz" => windows_media_wmz::import(path, extract_dir),
-        other => Err(anyhow::anyhow!("Formato de skin no soportado: {other:?} (se esperaba .wsz o .wmz)")),
+        other => Err(anyhow::anyhow!("Formato de skin no soportado: {other:?} (se esperaba .wsz)")),
     }
 }
 
@@ -50,7 +49,6 @@ pub fn builtin_themes() -> Vec<Theme> {
             font_body: Some("Inter".to_string()),
             corner_radius_px: 10,
             assets: vec![],
-            skin_layout: None,
             extra: HashMap::new(),
         },
         Theme {
@@ -72,133 +70,228 @@ pub fn builtin_themes() -> Vec<Theme> {
             font_body: Some("Inter".to_string()),
             corner_radius_px: 10,
             assets: vec![],
-            skin_layout: None,
             extra: HashMap::new(),
         },
+        // Punto (rediseño visual, propuesta "Blueprint Sonora"): seis temas
+        // nuevos (Surco, Traza, Nativo en sus dos variantes, Neón y Musgo)
+        // que llevan la personalización más allá del simple recolor —
+        // cada uno trae también su propio radio de esquina (ver
+        // `--radius-sm`/`--radius-lg` en theme.css) y un bloque de CSS
+        // estructural propio en global.css (dock flotante, botón de play con
+        // su propia física, carátula con animación propia). El tema activo
+        // por defecto de la app sigue siendo `sonora-dark` — estos son
+        // opciones nuevas, no un reemplazo.
         Theme {
-            id: "frutiger-aero".to_string(),
-            name: "Frutiger Aero".to_string(),
+            id: "surco".to_string(),
+            name: "Surco".to_string(),
             author: Some("Sonora".to_string()),
             source: ThemeSource::Native,
             colors: ColorTokens {
-                background: "#DCF1F9".to_string(),
-                surface: "#EFFBFF".to_string(),
-                surface_elevated: "#FFFFFF".to_string(),
-                text_primary: "#0D3B4D".to_string(),
-                text_secondary: "#3E7A8C".to_string(),
-                accent: "#2BB6E0".to_string(),
-                accent_secondary: "#7ED957".to_string(),
-                border: "#B6E6F5".to_string(),
+                // Nogal, fieltro y latón — la calidez de un tocadiscos.
+                background: "#241A12".to_string(),
+                surface: "#2F2318".to_string(),
+                surface_elevated: "#3A2C1E".to_string(),
+                text_primary: "#F0E4D4".to_string(),
+                text_secondary: "#B3A08A".to_string(),
+                accent: "#C98A3F".to_string(),
+                accent_secondary: "#8A5A3A".to_string(),
+                border: "#4A3826".to_string(),
             },
-            font_display: Some("Segoe UI".to_string()),
-            font_body: Some("Segoe UI".to_string()),
-            corner_radius_px: 18,
+            font_display: Some("Bricolage Grotesque".to_string()),
+            font_body: Some("Inter".to_string()),
+            corner_radius_px: 22,
             assets: vec![],
-            skin_layout: None,
+            extra: {
+                let mut m = HashMap::new();
+                m.insert(
+                    "customizable_tokens".to_string(),
+                    "accent,accent_secondary,border".to_string(),
+                );
+                // Hallazgo (reporte del usuario: "la barra de reproducción
+                // está flojita"): con un tono casi igual al fondo, el dock
+                // flotante no se distinguía de la página — este es
+                // notablemente más claro (cerca de surface_elevated), casi
+                // opaco.
+                m.insert("playerbar_bg".to_string(), "rgba(58,44,29,0.94)".to_string());
+                m.insert("titlebar_bg".to_string(), "rgba(58,44,29,0.85)".to_string());
+                m.insert("sidebar_bg".to_string(), "rgba(47,35,24,0.7)".to_string());
+                m
+            },
+        },
+        Theme {
+            id: "traza".to_string(),
+            name: "Traza".to_string(),
+            author: Some("Sonora".to_string()),
+            source: ThemeSource::Native,
+            colors: ColorTokens {
+                // Monocromo casi negro con un único trazo cian — el
+                // instrumento de laboratorio, no la vidriera.
+                background: "#050708".to_string(),
+                surface: "#0C0F11".to_string(),
+                surface_elevated: "#12161A".to_string(),
+                text_primary: "#E8F6F8".to_string(),
+                text_secondary: "#6B7D82".to_string(),
+                accent: "#1FD7D7".to_string(),
+                accent_secondary: "#0F6E6E".to_string(),
+                border: "#1C2226".to_string(),
+            },
+            font_display: Some("JetBrains Mono".to_string()),
+            font_body: Some("JetBrains Mono".to_string()),
+            corner_radius_px: 0,
+            assets: vec![],
             extra: {
                 let mut m = HashMap::new();
                 m.insert("lock_font".to_string(), "true".to_string());
                 m.insert(
                     "lock_font_reason".to_string(),
-                    "Frutiger Aero depende de Segoe UI para verse fiel a su época; cambiarla rompe la identidad visual del tema.".to_string(),
+                    "Traza usa una monoespaciada como parte central de su identidad; cambiarla rompe el look técnico del tema.".to_string(),
                 );
-                // Punto 15 (ronda C): Frutiger Aero es de las estéticas con
-                // MÁS lugares para personalizar — el celeste de vidrio, el
-                // verde hoja, y hasta el propio fondo cielo/agua son parte
-                // central de la identidad, así que tiene sentido dejar
-                // tocar los cuatro.
-                m.insert(
-                    "customizable_tokens".to_string(),
-                    "accent,accent_secondary,background,border".to_string(),
-                );
-                // Punto 14: barra de título/reproducción como "vidrio"
-                // translúcido sobre el fondo animado (ver CSS estructural
-                // en global.css) — el look "Aero Glass" es justo esto.
-                m.insert("titlebar_bg".to_string(), "rgba(255,255,255,0.55)".to_string());
-                m.insert("playerbar_bg".to_string(), "rgba(255,255,255,0.5)".to_string());
-                m.insert("sidebar_bg".to_string(), "rgba(255,255,255,0.4)".to_string());
-                m
-            },
-        },
-        Theme {
-            id: "windows-7".to_string(),
-            name: "Windows 7".to_string(),
-            author: Some("Sonora".to_string()),
-            source: ThemeSource::Native,
-            colors: ColorTokens {
-                background: "#1B4A6B".to_string(),
-                surface: "#2C6491".to_string(),
-                surface_elevated: "#3E7DAE".to_string(),
-                text_primary: "#FFFFFF".to_string(),
-                text_secondary: "#CDE6F7".to_string(),
-                accent: "#5BC0EB".to_string(),
-                accent_secondary: "#8FE3A5".to_string(),
-                border: "#4A88AC".to_string(),
-            },
-            font_display: Some("Segoe UI".to_string()),
-            font_body: Some("Segoe UI".to_string()),
-            corner_radius_px: 6,
-            assets: vec![],
-            skin_layout: None,
-            extra: {
-                let mut m = HashMap::new();
-                m.insert("lock_font".to_string(), "true".to_string());
-                m.insert(
-                    "lock_font_reason".to_string(),
-                    "Windows 7 depende de Segoe UI para verse fiel a su época; cambiarla rompe la identidad visual del tema.".to_string(),
-                );
-                // Aero Glass de Windows 7 sí variaba de color de verdad
-                // (Panel de control → Color y apariencia de ventanas), así
-                // que el "cristal" (accent) y el tono de fondo son fieles
-                // a personalizar; accent_secondary es el detalle verde de
-                // "reproduciendo" en la barra de tareas de la época.
-                m.insert(
-                    "customizable_tokens".to_string(),
-                    "accent,accent_secondary,background".to_string(),
-                );
-                m.insert("titlebar_bg".to_string(), "rgba(44,100,145,0.55)".to_string());
-                m.insert("playerbar_bg".to_string(), "rgba(44,100,145,0.5)".to_string());
-                m.insert("sidebar_bg".to_string(), "rgba(44,100,145,0.4)".to_string());
-                m
-            },
-        },
-        Theme {
-            id: "ps2".to_string(),
-            name: "PS2".to_string(),
-            author: Some("Sonora".to_string()),
-            source: ThemeSource::Native,
-            colors: ColorTokens {
-                // Punto 16 (ronda C): la pantalla de inicio de PS2 sin
-                // disco — el degradé azul oscuro característico, con las
-                // burbujas plateadas/celestes flotando. `extra` de abajo
-                // trae los ganchos que usa el CSS estructural del tema
-                // (fondo animado, tipografía redondeada, orden de la
-                // barra de título) — ver global.css `[data-theme="ps2"]`.
-                background: "#050B2E".to_string(),
-                surface: "#0C1B4A".to_string(),
-                surface_elevated: "#132968".to_string(),
-                text_primary: "#EAF4FF".to_string(),
-                text_secondary: "#8FB3E8".to_string(),
-                accent: "#7FCFFF".to_string(),
-                accent_secondary: "#B9E3FF".to_string(),
-                border: "#1E3B7A".to_string(),
-            },
-            font_display: Some("Segoe UI".to_string()),
-            font_body: Some("Segoe UI".to_string()),
-            corner_radius_px: 24,
-            assets: vec![],
-            skin_layout: None,
-            extra: {
-                let mut m = HashMap::new();
-                // A diferencia de Frutiger/Win7, acá casi no hay nada para
-                // tocar — el azul de la pantalla de inicio ES el tema; solo
-                // el brillo de las burbujas admite variarse un poco (punto
-                // 15: "un tema puede no tener nada... como otro puede
-                // tener muchos").
                 m.insert("customizable_tokens".to_string(), "accent".to_string());
-                m.insert("titlebar_bg".to_string(), "rgba(12,27,74,0.5)".to_string());
-                m.insert("playerbar_bg".to_string(), "rgba(12,27,74,0.45)".to_string());
-                m.insert("sidebar_bg".to_string(), "rgba(12,27,74,0.35)".to_string());
+                // Hallazgo (reporte del usuario: temas "flojos"): sin esto
+                // el dock caía al mismo --color-surface casi negro que el
+                // resto de la página — cerca de surface_elevated, bien
+                // opaco, para que el borde superior cian (ver global.css)
+                // tenga un fondo real contra el que resaltar.
+                m.insert("playerbar_bg".to_string(), "rgba(18,22,26,0.95)".to_string());
+                // Sin vidrio (a propósito, ver global.css) — pero igual con
+                // un poco más de contraste que el negro absoluto de fondo,
+                // como paneles opacos de un instrumento real.
+                m.insert("titlebar_bg".to_string(), "rgba(18,22,26,0.95)".to_string());
+                m.insert("sidebar_bg".to_string(), "rgba(18,22,26,0.85)".to_string());
+                m
+            },
+        },
+        Theme {
+            id: "nativo-dark".to_string(),
+            name: "Nativo Oscuro".to_string(),
+            author: Some("Sonora".to_string()),
+            source: ThemeSource::Native,
+            colors: ColorTokens {
+                // Grafito, carbón y un coral de acento — el punto de
+                // partida sin excusas: ni el calor de Surco ni el frío de
+                // Traza, geometría en el punto medio.
+                background: "#1E2023".to_string(),
+                surface: "#262930".to_string(),
+                surface_elevated: "#2F333B".to_string(),
+                text_primary: "#EDEEF0".to_string(),
+                text_secondary: "#9BA3AC".to_string(),
+                accent: "#EF6F5B".to_string(),
+                accent_secondary: "#8A97A8".to_string(),
+                border: "#383C42".to_string(),
+            },
+            font_display: Some("Fraunces".to_string()),
+            font_body: Some("Inter".to_string()),
+            corner_radius_px: 14,
+            assets: vec![],
+            extra: {
+                let mut m = HashMap::new();
+                m.insert(
+                    "customizable_tokens".to_string(),
+                    "accent,accent_secondary,border".to_string(),
+                );
+                m.insert("playerbar_bg".to_string(), "rgba(47,51,59,0.9)".to_string());
+                m.insert("titlebar_bg".to_string(), "rgba(47,51,59,0.85)".to_string());
+                m.insert("sidebar_bg".to_string(), "rgba(38,41,48,0.65)".to_string());
+                m
+            },
+        },
+        Theme {
+            id: "nativo-light".to_string(),
+            name: "Nativo Claro".to_string(),
+            author: Some("Sonora".to_string()),
+            source: ThemeSource::Native,
+            colors: ColorTokens {
+                background: "#F3F1EC".to_string(),
+                surface: "#FFFFFF".to_string(),
+                surface_elevated: "#FFFFFF".to_string(),
+                text_primary: "#2B2B28".to_string(),
+                text_secondary: "#6F6B63".to_string(),
+                accent: "#EF6F5B".to_string(),
+                accent_secondary: "#8A97A8".to_string(),
+                border: "#E3DED3".to_string(),
+            },
+            font_display: Some("Fraunces".to_string()),
+            font_body: Some("Inter".to_string()),
+            corner_radius_px: 14,
+            assets: vec![],
+            extra: {
+                let mut m = HashMap::new();
+                m.insert(
+                    "customizable_tokens".to_string(),
+                    "accent,accent_secondary,border".to_string(),
+                );
+                m.insert("playerbar_bg".to_string(), "rgba(255,255,255,0.86)".to_string());
+                m.insert("titlebar_bg".to_string(), "rgba(255,255,255,0.8)".to_string());
+                m.insert("sidebar_bg".to_string(), "rgba(255,255,255,0.55)".to_string());
+                m
+            },
+        },
+        Theme {
+            id: "neon".to_string(),
+            name: "Neón".to_string(),
+            author: Some("Sonora".to_string()),
+            source: ThemeSource::Native,
+            colors: ColorTokens {
+                // Cabina de arcade / cartel de neón — negro casi absoluto
+                // con DOS acentos vivos (no uno solo como Traza), a
+                // propósito: acá el contraste de color es el espectáculo.
+                background: "#0A0612".to_string(),
+                surface: "#150C24".to_string(),
+                surface_elevated: "#1E1230".to_string(),
+                text_primary: "#F5EFFF".to_string(),
+                text_secondary: "#9C8FC2".to_string(),
+                accent: "#FF3EC9".to_string(),
+                accent_secondary: "#3EE8FF".to_string(),
+                border: "#2E1C45".to_string(),
+            },
+            font_display: Some("Bricolage Grotesque".to_string()),
+            font_body: Some("Inter".to_string()),
+            corner_radius_px: 14,
+            assets: vec![],
+            extra: {
+                let mut m = HashMap::new();
+                m.insert(
+                    "customizable_tokens".to_string(),
+                    "accent,accent_secondary,border".to_string(),
+                );
+                m.insert("playerbar_bg".to_string(), "rgba(30,18,48,0.9)".to_string());
+                m.insert("titlebar_bg".to_string(), "rgba(30,18,48,0.85)".to_string());
+                m.insert("sidebar_bg".to_string(), "rgba(21,12,36,0.75)".to_string());
+                m
+            },
+        },
+        Theme {
+            id: "musgo".to_string(),
+            name: "Musgo".to_string(),
+            author: Some("Sonora".to_string()),
+            source: ThemeSource::Native,
+            colors: ColorTokens {
+                // El único eje que ninguno de los otros cuatro cubre:
+                // orgánico, no de hardware — verde bosque profundo con un
+                // acento terracota cálido, geometría redondeada como
+                // piedras pulidas en vez de perillas o vidrio.
+                background: "#1B2419".to_string(),
+                surface: "#223026".to_string(),
+                surface_elevated: "#2A3B2F".to_string(),
+                text_primary: "#EAF2E6".to_string(),
+                text_secondary: "#9BAE93".to_string(),
+                accent: "#D98E4A".to_string(),
+                accent_secondary: "#6B9070".to_string(),
+                border: "#3A4A3C".to_string(),
+            },
+            font_display: Some("Fraunces".to_string()),
+            font_body: Some("Inter".to_string()),
+            corner_radius_px: 20,
+            assets: vec![],
+            extra: {
+                let mut m = HashMap::new();
+                m.insert(
+                    "customizable_tokens".to_string(),
+                    "accent,accent_secondary,border".to_string(),
+                );
+                m.insert("playerbar_bg".to_string(), "rgba(42,59,47,0.92)".to_string());
+                m.insert("titlebar_bg".to_string(), "rgba(42,59,47,0.82)".to_string());
+                m.insert("sidebar_bg".to_string(), "rgba(34,48,38,0.7)".to_string());
                 m
             },
         },

@@ -1,5 +1,6 @@
 import { api, type TrackRow } from "./invoke";
-import { addPlaylist, removePlaylist } from "./playlists-store";
+import { addPlaylist, removePlaylist, getVisiblePlaylists } from "./playlists-store";
+import { getAllTracksCached } from "./track-cache";
 
 // Punto (ronda E/F): playlists inteligentes DE VERDAD — a diferencia de
 // las 3 auto-playlists fijas del sidebar (calculadas al vuelo, sin
@@ -170,9 +171,19 @@ export function saveSmartPlaylistDef(def: SmartPlaylistDef) {
   writeDefs(defs);
 }
 
-export function deleteSmartPlaylistDef(id: string) {
+// Bug real (encontrado al agregar borrado de playlists normales, mismo
+// pedido del usuario): esto sacaba la definición y la entrada del store,
+// pero nunca el .m3u8 real en disco — quedaba huérfano para siempre en la
+// carpeta de playlists inteligentes.
+export async function deleteSmartPlaylistDef(id: string): Promise<void> {
+  const def = getSmartPlaylistDef(id);
   writeDefs(readDefs().filter((d) => d.id !== id));
   removePlaylist(id);
+  if (def) {
+    await api.deletePlaylistFile(def.path).catch(() => {
+      /* si ya no existía en disco, no hay nada más que hacer */
+    });
+  }
 }
 
 function matchesRule(t: TrackRow, rule: SmartRule): boolean {
@@ -238,7 +249,12 @@ function sortTracks(tracks: TrackRow[], field: SmartSortField, dir: "asc" | "des
 }
 
 export async function evaluateSmartPlaylist(def: SmartPlaylistDef): Promise<TrackRow[]> {
-  const allTracks = await api.listTracks("", 100000, 0);
+  // Bug real: esto pedía la biblioteca entera directo de la API, ignorando
+  // la caché en memoria de track-cache.ts que existe justo para esto — cada
+  // recálculo de playlist inteligente (al crearla/editarla, al terminar un
+  // reescaneo, con "Actualizar ahora") repetía el viaje de IPC completo aun
+  // cuando otra vista ya lo había pedido segundos antes.
+  const allTracks = await getAllTracksCached();
   const weights = [...new Set(def.groups.map((g) => g.weight))].sort((a, b) => a - b);
   const seen = new Set<string>();
   const blocks: TrackRow[] = [];
@@ -262,7 +278,15 @@ export async function refreshSmartPlaylistFile(def: SmartPlaylistDef): Promise<v
       display_title: `${t.artist ?? ""} - ${t.title ?? t.path.split(/[\\/]/).pop()}`,
     })),
   };
+  // Si el usuario prendió "incluir en mis carpetas de playlists", las
+  // copias de ahí se mantienen al día junto con el archivo propio.
+  const ref = getVisiblePlaylists().find((p) => p.id === def.id);
   await api.savePlaylistFile(playlistData, def.path);
+  for (const extra of ref?.exportedPaths ?? []) {
+    await api.savePlaylistFile(playlistData, extra).catch((err) => {
+      console.error("No se pudo actualizar la copia de la playlist en la carpeta:", err);
+    });
+  }
 }
 
 export async function refreshAllSmartPlaylists(): Promise<void> {
@@ -289,6 +313,16 @@ export async function createSmartPlaylist(
   const id = addPlaylist(name, path);
   const def: SmartPlaylistDef = { id, name, description: description || undefined, path, groups, sortField, sortDir, limit };
   saveSmartPlaylistDef(def);
-  await refreshSmartPlaylistFile(def);
+  try {
+    await refreshSmartPlaylistFile(def);
+  } catch (err) {
+    // Bug real: si este último paso falla, `addPlaylist` y
+    // `saveSmartPlaylistDef` ya habían quedado guardados apuntando a un
+    // .m3u8 que nunca se llegó a escribir — una entrada huérfana en el
+    // sidebar que nunca muestra canciones. Deshacemos los dos pasos
+    // anteriores antes de propagar el error.
+    await deleteSmartPlaylistDef(id);
+    throw err;
+  }
   return def;
 }

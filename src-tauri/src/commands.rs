@@ -27,6 +27,14 @@ pub struct AppState {
     /// despertar ese número ya no es el más nuevo, el hilo sabe que fue
     /// superado y deja de tocar volúmenes ajenos.
     pub crossfade_epoch: Arc<AtomicU64>,
+    // Bug real (reporte del usuario: saltar de canción muy rápido congela
+    // la app entera) — ver el comentario grande en `play_track`, más abajo.
+    // Mismo mecanismo que `crossfade_epoch` de arriba: cada llamada a
+    // `play_track` reclama un número nuevo; si para cuando termina de abrir
+    // el dispositivo de audio (I/O real, no instantáneo) ya hay una llamada
+    // MÁS nueva en camino, esta se descarta en vez de terminar sonando por
+    // encima de la canción que el usuario ya eligió después.
+    pub play_epoch: Arc<AtomicU64>,
     pub screensaver_block: crate::screensaver_block::ScreensaverBlock,
 }
 
@@ -81,10 +89,15 @@ pub async fn scan_library(
 ) -> Result<(), String> {
     let roots: Vec<PathBuf> = roots.into_iter().map(PathBuf::from).collect();
     let cover_cache = state.data_dir.join("cover_cache");
-    let mut conn = state.db.lock().map_err(|e| e.to_string())?;
     let min_file_size_bytes = min_file_size_kb.unwrap_or(0) * 1024;
 
-    db::scanner::scan_library(&mut conn, &roots, &cover_cache, force_full_reread.unwrap_or(false), min_file_size_bytes, |progress| {
+    // Hallazgo de auditoría (crítico): antes se tomaba `state.db.lock()`
+    // ACÁ, una sola vez, para todo el escaneo — cualquier otro comando que
+    // necesitara la base (`list_tracks`, el que corre en cada tecleo de
+    // búsqueda) quedaba bloqueado hasta que el escaneo entero terminara.
+    // Ahora se le pasa el `Mutex` en sí a `scan_library`, que lo toma y
+    // suelta por lotes chicos.
+    db::scanner::scan_library(&state.db, &roots, &cover_cache, force_full_reread.unwrap_or(false), min_file_size_bytes, |progress| {
         let _ = app.emit(
             "scan-progress",
             serde_json::json!({
@@ -107,7 +120,17 @@ pub fn list_tracks(
     default_sort: Option<String>,
 ) -> Result<Vec<TrackRow>, String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
-    let like = format!("%{}%", search.unwrap_or_default());
+    // Hallazgo de auditoría (menor): no es una inyección SQL (el término va
+    // bindeado como parámetro) — es que '%' y '_' escritos por el usuario
+    // se interpretaban como comodines de LIKE en vez de caracteres
+    // literales (ej. buscar "50_Cent" matcheaba cualquier "50" + 1 char +
+    // "Cent"). Se escapan acá y se usa `ESCAPE '\'` en la query.
+    let escaped = search
+        .unwrap_or_default()
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    let like = format!("%{escaped}%");
 
     // Punto 7: qué campo/dirección usa la biblioteca cuando no hay ningún
     // filtro de columna activo — el frontend ya reordena la página que le
@@ -128,7 +151,7 @@ pub fn list_tracks(
                     sample_rate, bit_depth, bitrate_kbps, cover_cache_path, play_count, file_mtime, date_added_at,
                     album_artist, last_played_at, embedded_rating
              FROM tracks
-             WHERE title LIKE ?1 OR artist LIKE ?1 OR album LIKE ?1
+             WHERE title LIKE ?1 ESCAPE '\\' OR artist LIKE ?1 ESCAPE '\\' OR album LIKE ?1 ESCAPE '\\'
              ORDER BY {order_by}
              LIMIT ?2 OFFSET ?3"
         ))
@@ -519,6 +542,37 @@ fn track_row_from_full_row(row: &rusqlite::Row) -> rusqlite::Result<TrackRow> {
     })
 }
 
+// Bug real (reporte del usuario: "si salto demasiado rápido entre
+// canciones la app se congela completamente"): esto antes mantenía
+// `state.playback` bloqueado DURANTE TODA la apertura del dispositivo de
+// audio nuevo (`engine::play_file_on_device`) — una operación de I/O real
+// (abrir ALSA/PipeWire, no instantáneo; y si el driver todavía está
+// liberando el stream anterior, puede tardar de verdad — el timeout
+// interno de esa función llega a esperar hasta 10s antes de rendirse).
+// Como TODOS los demás comandos de reproducción (pausa, volumen, posición
+// — que el frontend sondea todo el tiempo para la barra) necesitan ese
+// mismo mutex, cada "siguiente" disparado mientras el anterior seguía
+// abriendo su dispositivo quedaba haciendo fila detrás — con la UI ENTERA
+// trabada mientras tanto (no solo el botón de saltar), y con saltos
+// seguidos esa fila de esperas de hasta 10s cada una se sentía como un
+// congelamiento total.
+//
+// Arreglo, en dos partes:
+//  1) El mutex ya NO se mantiene tomado durante la apertura del
+//     dispositivo — se toma un instante para sacar/parar el handle viejo,
+//     se suelta, se abre el nuevo sin él tomado (mismo patrón que ya usaba
+//     `crossfade_to`, más abajo en este archivo), y se vuelve a tomar un
+//     instante al final para guardar el nuevo handle (parando lo que haya
+//     ahí en ese momento, por si otra llamada terminó de guardar algo
+//     mientras tanto — así nunca queda un stream viejo sonando de más sin
+//     que nadie lo pare).
+//  2) Como ahora dos llamadas a `play_track` SÍ pueden estar abriendo un
+//     dispositivo en paralelo de verdad (antes el mutex las serializaba
+//     sin querer), hace falta `play_epoch` para que la más vieja no le
+//     gane a la más nueva si termina de abrir después: cada llamada
+//     reclama un número: si al terminar de abrir ya no es el más nuevo (el
+//     usuario siguió saltando mientras tanto), se para de una sin llegar a
+//     guardarse ni sonar un instante.
 #[tauri::command]
 pub fn play_track(
     state: State<'_, AppState>,
@@ -528,15 +582,27 @@ pub fn play_track(
     bit_perfect: bool,
     start_paused: bool,
 ) -> Result<(), String> {
-    let mut playback = state.playback.lock().map_err(|e| e.to_string())?;
-    if let Some(old) = playback.take() {
+    let my_epoch = state.play_epoch.fetch_add(1, Ordering::SeqCst) + 1;
+
+    if let Some(old) = state.playback.lock().map_err(|e| e.to_string())?.take() {
         old.stop();
     }
     let handle =
         engine::play_file_on_device(PathBuf::from(path.clone()), volume, output_device, bit_perfect, start_paused)
             .map_err(|e| e.to_string())?;
-    *playback = Some(handle);
-    drop(playback);
+
+    if state.play_epoch.load(Ordering::SeqCst) != my_epoch {
+        // Una llamada más nueva ya arrancó mientras esto abría el
+        // dispositivo — este handle quedaría sonando por encima (o en vez)
+        // de la canción que el usuario ya eligió después. Se para de una,
+        // sin guardarlo ni contar estadística de reproducción para esto.
+        handle.stop();
+        return Ok(());
+    }
+
+    if let Some(prev) = state.playback.lock().map_err(|e| e.to_string())?.replace(handle) {
+        prev.stop();
+    }
 
     // Estadísticas para auto-playlists inteligentes / "Unwrapped" (punto 26).
     if let Ok(conn) = state.db.lock() {
@@ -579,18 +645,26 @@ pub fn is_bit_perfect_active(state: State<'_, AppState>) -> Result<bool, String>
 /// en el nuevo default en vez de quedarse pegado al viejo.
 #[tauri::command]
 pub fn reopen_output_stream(state: State<'_, AppState>, path: String, volume: f32) -> Result<(), String> {
-    let mut playback = state.playback.lock().map_err(|e| e.to_string())?;
     // Punto 1 (novena ronda): antes esto paraba el stream VIEJO antes de
     // siquiera intentar abrir el nuevo — si abrir el dispositivo recién
     // conectado fallaba (típico durante los primeros milisegundos de un
     // Bluetooth negociando su perfil A2DP), la app se quedaba sin audio
     // del todo en vez de seguir sonando por el dispositivo anterior. Ahora
     // se abre el nuevo PRIMERO; solo si eso funciona se suelta el viejo.
+    //
+    // Bug real (mismo mecanismo que el reporte del usuario sobre saltar de
+    // canción rápido, ver `play_track` más arriba): `engine::play_file` es
+    // una apertura de dispositivo real (I/O, no instantánea) — mantener
+    // `state.playback` tomado mientras tanto colgaba cualquier otro
+    // comando de reproducción que necesitara ese mismo mutex durante todo
+    // ese tiempo. Ahora se abre sin el mutex tomado; solo se toma un
+    // instante al final para guardar el handle nuevo (parando lo que haya
+    // ahí en ese momento, no necesariamente lo que había al principio, por
+    // si otro cambio de dispositivo se cruzó mientras tanto).
     let handle = engine::play_file(PathBuf::from(path), volume).map_err(|e| e.to_string())?;
-    if let Some(old) = playback.take() {
-        old.stop();
+    if let Some(prev) = state.playback.lock().map_err(|e| e.to_string())?.replace(handle) {
+        prev.stop();
     }
-    *playback = Some(handle);
     Ok(())
 }
 
@@ -598,9 +672,15 @@ pub fn reopen_output_stream(state: State<'_, AppState>, path: String, volume: f3
 /// la línea clásica). Decodifica el archivo completo — es una operación
 /// bloqueante de uno o dos segundos en canciones largas, pero corre en el
 /// hilo de comandos de Tauri, no en el de UI.
+///
+/// `num_peaks` es opcional (default 200, el de siempre) — el sincronizador
+/// de letra (pedido del usuario: "aumentar el detalle de las cajas de cada
+/// sección de la onda") pide una resolución bastante más alta, para que
+/// hacer zoom ahí adentro revele detalle real en vez de estirar los mismos
+/// 200 valores más grandes.
 #[tauri::command]
-pub fn get_waveform_peaks(path: String) -> Result<Vec<f32>, String> {
-    waveform::extract_peaks(&PathBuf::from(path), 200).map_err(|e| e.to_string())
+pub fn get_waveform_peaks(path: String, num_peaks: Option<usize>) -> Result<waveform::WaveformData, String> {
+    waveform::extract_peaks(&PathBuf::from(path), num_peaks.unwrap_or(200)).map_err(|e| e.to_string())
 }
 
 /// Punto 12: Configuración vive en su propia ventana (declarada oculta en
@@ -622,14 +702,90 @@ pub fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
     window.set_focus().map_err(|e| e.to_string())
 }
 
-/// "Cortar canción" (editar canción → cortar): guarda el tramo elegido
-/// como un .wav nuevo al lado del original, sin tocarlo. Devuelve la ruta
-/// del archivo nuevo para que el frontend pueda agregarlo a la librería.
+/// "Cortar canción" (editar canción → cortar): guarda el tramo elegido.
+/// `overwrite` (elegido por el usuario en el editor de corte) decide si el
+/// resultado reemplaza el archivo original sin dejar copia, o si el
+/// original queda intacto y el corte se guarda aparte — ver el comentario
+/// grande en `library/cut.rs`. Devuelve la ruta final (puede ser la misma
+/// que la original, o cambiar solo de extensión si el original no era ya
+/// un .wav: esta app no tiene forma de re-codificar a mp3/flac/etc.).
 #[tauri::command]
-pub fn cut_track(path: String, start_secs: f64, end_secs: f64) -> Result<String, String> {
-    cut::cut_track(&PathBuf::from(path), start_secs, end_secs)
-        .map(|p| p.to_string_lossy().to_string())
-        .map_err(|e| e.to_string())
+pub fn cut_track(
+    state: State<'_, AppState>,
+    path: String,
+    start_secs: f64,
+    end_secs: f64,
+    overwrite: bool,
+) -> Result<String, String> {
+    let mode = if overwrite { cut::CutSaveMode::Overwrite } else { cut::CutSaveMode::Copy };
+    let new_path = cut::cut_track(&PathBuf::from(&path), start_secs, end_secs, mode).map_err(|e| e.to_string())?;
+    let new_path_str = new_path.to_string_lossy().to_string();
+
+    // Actualiza la fila YA EXISTENTE de `tracks` (misma id) en vez de dejar
+    // que un re-escaneo posterior la reemplace por una fila nueva cuando la
+    // ruta cambia (modo Overwrite sobre un original que no era .wav) — así
+    // la canción cortada conserva su lugar en playlists (que referencian
+    // por id, no por ruta) y no se resetean sus estadísticas de
+    // reproducción. Si la canción no estaba en la biblioteca (archivo
+    // suelto nunca escaneado), no hay fila que actualizar — no es un error.
+    if let Err(e) = refresh_track_row_after_cut(&state, &path, &new_path_str) {
+        eprintln!("[sonora] No se pudo actualizar la fila de la biblioteca tras el corte: {e}");
+    }
+
+    Ok(new_path_str)
+}
+
+fn refresh_track_row_after_cut(state: &State<'_, AppState>, old_path: &str, new_path: &str) -> Result<(), String> {
+    let new_path_buf = PathBuf::from(new_path);
+    let meta = crate::library::metadata::read_metadata(&new_path_buf).map_err(|e| e.to_string())?;
+    let fs_meta = std::fs::metadata(&new_path_buf).map_err(|e| e.to_string())?;
+    let mtime = fs_meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let size = fs_meta.len() as i64;
+    let cover_cache = state.data_dir.join("cover_cache");
+    let cover_path = crate::library::metadata::extract_cover_to_cache(&new_path_buf, &cover_cache)
+        .ok()
+        .flatten()
+        .map(|p| p.to_string_lossy().to_string());
+
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    conn.execute(
+        "UPDATE tracks SET
+            path = ?1, title = ?2, artist = ?3, album = ?4, album_artist = ?5,
+            year = ?6, genre = ?7, track_number = ?8, disc_number = ?9,
+            duration_secs = ?10, sample_rate = ?11, bit_depth = ?12, channels = ?13,
+            bitrate_kbps = ?14, has_cover = ?15, cover_cache_path = ?16,
+            file_mtime = ?17, file_size = ?18, embedded_rating = ?19
+         WHERE path = ?20",
+        rusqlite::params![
+            new_path,
+            meta.title,
+            meta.artist,
+            meta.album,
+            meta.album_artist,
+            meta.year,
+            meta.genre,
+            meta.track_number,
+            meta.disc_number,
+            meta.duration_secs,
+            meta.sample_rate,
+            meta.bit_depth,
+            meta.channels,
+            meta.bitrate_kbps,
+            meta.has_embedded_cover as i32,
+            cover_path,
+            mtime,
+            size,
+            meta.embedded_rating,
+            old_path,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// Crossfade real (punto 36): arranca la próxima canción en paralelo a
@@ -719,6 +875,21 @@ pub fn set_paused(state: State<'_, AppState>, paused: bool) -> Result<(), String
     let playback = state.playback.lock().map_err(|e| e.to_string())?;
     if let Some(handle) = playback.as_ref() {
         handle.set_paused(paused);
+    }
+    Ok(())
+}
+
+/// Corta la reproducción de una — mismo `.take()` + `.stop()` que ya hace
+/// `play_track` al reemplazar el handle viejo (línea ~587), pero sin abrir
+/// nada en su lugar. Punto (cortar canción, modo "sobrescribir"): en
+/// Windows no se puede renombrar/borrar un archivo mientras sigue abierto
+/// — el editor de corte llama esto antes de pedir el reemplazo si el
+/// motor de audio tiene ese archivo cargado (de previsualización, o
+/// porque ya era la canción sonando).
+#[tauri::command]
+pub fn stop_playback(state: State<'_, AppState>) -> Result<(), String> {
+    if let Some(handle) = state.playback.lock().map_err(|e| e.to_string())?.take() {
+        handle.stop();
     }
     Ok(())
 }
@@ -935,6 +1106,18 @@ pub fn load_playlist_file(path: String) -> Result<playlist::Playlist, String> {
     playlist::load(&PathBuf::from(path)).map_err(|e| e.to_string())
 }
 
+// Punto (pedido del usuario): "permite borrar playlists en config" — antes
+// no existía, a propósito (ver el comentario grande en playlists-store.ts,
+// resetPlaylistCustomization): una playlist normal "vivía" en la carpeta
+// escaneada, borrar la entrada de Sonora no evitaba que volviera a
+// aparecer en el próximo escaneo. Esto sí borra el archivo real del
+// disco, no solo la entrada — mismo criterio que `delete_track_file`, pero
+// sin la limpieza de la base (una playlist no tiene fila en `tracks`).
+#[tauri::command]
+pub fn delete_playlist_file(path: String) -> Result<(), String> {
+    std::fs::remove_file(&path).map_err(|e| format!("No se pudo borrar el archivo: {e}"))
+}
+
 #[derive(Serialize)]
 pub struct PlaylistFileInfo {
     pub name: String,
@@ -975,6 +1158,13 @@ pub fn get_smart_playlists_dir(state: State<'_, AppState>) -> Result<String, Str
     Ok(dir.to_string_lossy().into_owned())
 }
 
+/// "gpu" o "software" — ver `RENDER_MODE` en lib.rs. La interfaz lo usa para
+/// decidir, por ejemplo, a qué resolución dibujar el visualizador.
+#[tauri::command]
+pub fn get_render_mode() -> String {
+    crate::RENDER_MODE.get().copied().unwrap_or("gpu").to_string()
+}
+
 /// Punto (ronda E): igual que get_smart_playlists_dir, pero para playlists
 /// normales creadas desde cero dentro de Sonora ("Crear playlist nueva",
 /// Configuración → Playlists) — hasta ahora la única forma de tener una
@@ -992,45 +1182,6 @@ pub fn import_theme_skin(state: State<'_, AppState>, path: String) -> Result<the
     let theme_name = src.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let extract_dir = state.data_dir.join("themes").join(theme_name);
     themes::import_skin(&src, &extract_dir).map_err(|e| e.to_string())
-}
-
-/// Registra este `.wmz` como el skin activo del Windows Media Player
-/// legacy real (ver `legacy_wmp.rs` para el mecanismo completo). Es una
-/// acción de configuración puntual, de una sola vez por skin — se dispara
-/// a mano desde Configuración → Temas, no en cada reproducción.
-#[tauri::command]
-pub fn register_legacy_wmp_skin(wmz_path: String) -> Result<(), String> {
-    crate::legacy_wmp::register_skin(&PathBuf::from(wmz_path)).map_err(|e| e.to_string())
-}
-
-/// Le pasa el mando a WMP: arma la cola actual como lista `.wpl` y lo abre
-/// con ella (sin mencionar el skin — ya quedó puesto). El frontend es
-/// quien esconde la ventana de Sonora (ANTES de llamar a esto, ver
-/// `tryEnterLegacyWmpMode` en title-bar.ts — hacerlo del lado de Rust
-/// dejaba ver un flash de los colores del skin sobre la ventana normal
-/// mientras esto terminaba de armar todo). Acá solo se espera a que el
-/// usuario cierre WMP y se avisa con un evento — el frontend decide qué
-/// hacer con su propia ventana al recibirlo.
-#[tauri::command]
-pub fn enter_legacy_wmp_mode(app: tauri::AppHandle, state: State<'_, AppState>, tracks: Vec<String>) -> Result<(), String> {
-    // Frenar el motor propio: si siguiera reproduciendo, pelearía con WMP
-    // por el mismo dispositivo de salida de audio.
-    if let Some(handle) = state.playback.lock().map_err(|e| e.to_string())?.as_ref() {
-        handle.set_paused(true);
-    }
-
-    let wpl_path = state.data_dir.join("legacy_wmp_queue.wpl");
-    crate::legacy_wmp::write_queue_wpl(&tracks, &wpl_path).map_err(|e| e.to_string())?;
-    let mut child = crate::legacy_wmp::launch(&wpl_path).map_err(|e| e.to_string())?;
-
-    // Un hilo aparte, no async: lo único que hace es esperar (bloqueante)
-    // a que el usuario cierre la ventana de WMP.
-    std::thread::spawn(move || {
-        let _ = child.wait();
-        let _ = app.emit("legacy-wmp-closed", ());
-    });
-
-    Ok(())
 }
 
 #[tauri::command]
@@ -1062,40 +1213,15 @@ pub fn get_local_lyrics(audio_path: String) -> Option<crate::lyrics::lrc::Synced
 /// vez que se busque la letra de esta pista.
 #[tauri::command]
 pub fn save_local_lyrics(audio_path: String, lrc_text: String) -> Result<(), String> {
-    let lrc_path = PathBuf::from(&audio_path).with_extension("lrc");
-    std::fs::write(&lrc_path, lrc_text).map_err(|e| format!("No se pudo guardar el .lrc: {e}"))
-}
-
-/// Punto (pedido del usuario): "implementa el sistema que detecta de
-/// manera correcta la letra y las sincroniza" — ver auto_sync/mod.rs para
-/// cómo funciona de verdad. Solo avisa si el binario de whisper.cpp y el
-/// modelo YA están descargados (para que el frontend sepa si al apretar
-/// "Sincronizar automáticamente" hace falta avisar de la descarga primero).
-#[tauri::command]
-pub fn auto_sync_status(state: State<'_, AppState>) -> bool {
-    crate::auto_sync::is_ready(&state.data_dir)
-}
-
-/// Corre el pipeline entero (descargar lo que falte, preparar el audio,
-/// transcribir, alinear) — bloqueante y potencialmente largo (minutos, en
-/// la primera vez con la descarga incluida), por eso corre en un hilo
-/// aparte (`spawn_blocking`) en vez de trabar el resto de comandos
-/// mientras tanto. Progreso real vía el evento "auto-sync-progress" (ver
-/// auto_sync/download.rs), no en el valor de retorno.
-#[tauri::command]
-pub async fn auto_sync_lyrics(
-    app: tauri::AppHandle,
-    state: State<'_, AppState>,
-    audio_path: String,
-    reference_text: String,
-) -> Result<crate::lyrics::lrc::SyncedLyrics, String> {
-    let data_dir = state.data_dir.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::auto_sync::run(&app, &data_dir, &PathBuf::from(audio_path), &reference_text)
-    })
-    .await
-    .map_err(|e| format!("Falló el hilo de sincronización automática: {e}"))?
-    .map_err(|e| e.to_string())
+    let audio_path = PathBuf::from(&audio_path);
+    let lrc_path = audio_path.with_extension("lrc");
+    std::fs::write(&lrc_path, lrc_text).map_err(|e| format!("No se pudo guardar el .lrc: {e}"))?;
+    // Unificación de letras (pedido del usuario): a partir de acá el .lrc
+    // es la única fuente real para esta canción — si quedaba un SYLT
+    // embebido (de Alejo Tools u otra fuente, quizás desactualizado
+    // contra lo que se acaba de guardar a mano), se limpia de una.
+    crate::lyrics::strip_embedded_synced_lyrics(&audio_path);
+    Ok(())
 }
 
 // Punto 23: `Window::set_icon` de Tauri solo cambia el ícono EN VIVO de esta

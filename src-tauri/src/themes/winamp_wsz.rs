@@ -3,7 +3,7 @@
 //! bitmaps de nombre fijo, cada uno con las distintas partes/estados
 //! recortados en coordenadas fijas y conocidas dentro del mismo PNG/BMP.
 //! Esto es justo lo que hace factible extraer botones y sliders de forma
-//! confiable (a diferencia de .wmz, ver windows_media_wmz.rs).
+//! confiable.
 //!
 //! Bitmaps relevantes que buscamos (nombres estándar del spec):
 //! - main.bmp       -> fondo de la ventana principal
@@ -31,12 +31,30 @@ const CBUTTONS_LAYOUT: &[(&str, [u32; 4])] = &[
     ("eject_button", [114, 0, 22, 16]),
 ];
 
+// Hallazgo de auditoría (medio): sin límite de tamaño al extraer el .zip de
+// un skin, un .wsz armado a propósito (zip bomb: unos pocos KB comprimidos
+// que se expanden a gigabytes) podía llenar el disco o colgar la app entera
+// solo por importar un skin. Estos límites son generosos para cualquier
+// skin de Winamp real (los .wsz típicos son bitmaps chicos, unos pocos MB
+// en total) pero cortan cualquier intento de abusar del import.
+const MAX_ENTRY_SIZE: u64 = 50 * 1024 * 1024; // 50MB por archivo dentro del .wsz
+const MAX_TOTAL_SIZE: u64 = 200 * 1024 * 1024; // 200MB descomprimidos en total
+const MAX_ENTRIES: usize = 2000; // cantidad de archivos dentro del .wsz
+
 pub fn import(wsz_path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
     std::fs::create_dir_all(extract_dir)?;
     let file = std::fs::File::open(wsz_path)?;
     let mut archive = ZipArchive::new(file)?;
 
+    if archive.len() > MAX_ENTRIES {
+        anyhow::bail!(
+            "El skin trae demasiados archivos ({} > {MAX_ENTRIES}) — se rechaza por seguridad.",
+            archive.len()
+        );
+    }
+
     let mut extracted_files: HashMap<String, std::path::PathBuf> = HashMap::new();
+    let mut total_bytes: u64 = 0;
 
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
@@ -51,8 +69,30 @@ pub fn import(wsz_path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
         if entry.is_dir() {
             continue;
         }
+        // Tamaño declarado por la entrada del zip: chequeo rápido antes de
+        // leer nada. No es suficiente por sí solo (podría mentir), así que
+        // además se limita la lectura real de abajo con `.take(...)`.
+        if entry.size() > MAX_ENTRY_SIZE {
+            anyhow::bail!(
+                "Un archivo del skin ('{}') es demasiado grande ({} bytes > {MAX_ENTRY_SIZE}) — se rechaza por seguridad.",
+                entry.name(),
+                entry.size()
+            );
+        }
         let mut buf = Vec::new();
-        entry.read_to_end(&mut buf)?;
+        (&mut entry).take(MAX_ENTRY_SIZE + 1).read_to_end(&mut buf)?;
+        if buf.len() as u64 > MAX_ENTRY_SIZE {
+            anyhow::bail!(
+                "Un archivo del skin ('{}') supera el límite de tamaño descomprimido — se rechaza por seguridad.",
+                entry.name()
+            );
+        }
+        total_bytes = total_bytes.saturating_add(buf.len() as u64);
+        if total_bytes > MAX_TOTAL_SIZE {
+            anyhow::bail!(
+                "El skin descomprimido supera el límite de tamaño total ({MAX_TOTAL_SIZE} bytes) — se rechaza por seguridad."
+            );
+        }
         let out_path = extract_dir.join(&file_name);
         std::fs::write(&out_path, &buf)?;
         extracted_files.insert(file_name, out_path);
@@ -122,7 +162,6 @@ pub fn import(wsz_path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
         font_body: None,
         corner_radius_px: 0, // los skins de Winamp son de bordes rectos, fiel al original
         assets,
-        skin_layout: None, // punto 3: el layout real por ahora solo está implementado para WMP
         extra: HashMap::new(),
     })
 }

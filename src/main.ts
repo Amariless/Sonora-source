@@ -1,13 +1,19 @@
 import { api } from "./lib/invoke";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { LogicalSize } from "@tauri-apps/api/dpi";
 import { applyActiveTheme, applyMiniPlayerTheme } from "./lib/theme-engine";
+import { getUiScale, scaledNormalSize } from "./lib/ui-scale-config";
 import { icon } from "./lib/icons";
 import { createPlayerBar } from "./components/player-bar";
 import { createTitleBar } from "./components/title-bar";
 import { renderLibraryPage } from "./pages/library";
 import { renderSettingsPage } from "./pages/settings";
 import { createSidePanel } from "./components/side-panel";
-import { getVisiblePlaylists } from "./lib/playlists-store";
+import { getVisiblePlaylists, deleteNormalPlaylist, type PlaylistRef } from "./lib/playlists-store";
+import { getSmartPlaylistDef, deleteSmartPlaylistDef } from "./lib/smart-playlist-store";
+import { openSmartPlaylistEditorDialog } from "./lib/smart-playlist-editor-dialog";
+import { openPlaylistEditDialog } from "./lib/playlist-edit-dialog";
+import { confirmDestructiveAction } from "./components/confirm-dialog";
 import { setAppearanceVar, loadAllCustomFontFaces } from "./lib/appearance-store";
 import { store, setKnownPosition, recomputeShuffleOrderIfActive } from "./lib/store";
 import { startSessionAutoSave, loadSession, getRememberSession, getAutoResumePlayback } from "./lib/session-store";
@@ -75,6 +81,60 @@ function migrateLegacySettings() {
   }
 }
 
+// Bug real (investigado a fondo, reporte del usuario: "escanea bien pero no
+// aparece ninguna canción" en Linux): con el renderer DMA-BUF de WebKitGTK
+// desactivado (necesario para que la ventana no se cierre sola en varios
+// compositores Wayland — ver run() en lib.rs), el `mask-image`/
+// `-webkit-mask-image` que usa `.track-row` para el difuminado de bordes
+// (global.css) pinta la fila entera como invisible en vez de solo omitir
+// el degradé — confirmado a mano sacando la máscara con el inspector: las
+// filas aparecen completas apenas se le saca el mask-image. El resto de la
+// fila (texto, colores, layout) está perfecto, es puntualmente ese filtro
+// el que rompe el pintado en el renderer de software. Se detecta Linux acá
+// (WebKitGTK es el único motor que corre ahí) y se desactiva el efecto
+// nomás — ver ".is-linux .track-row" en global.css.
+if (navigator.userAgent.includes("Linux")) {
+  document.body.classList.add("is-linux");
+  // Si Rust cayó al modo seguro (todo por software, ver run() en lib.rs) el
+  // visualizador necesita bajar resolución/cuadros; con GPU de verdad no.
+  void api.getRenderMode().then((mode) => {
+    document.body.classList.toggle("is-software-render", mode === "software");
+  });
+  // Bug real (reporte del usuario): el `user-select: none` de CSS (global.css)
+  // no bloquea la selección acá — probamos sumarle `-webkit-user-select:
+  // none` (lo que suele hacer falta en WebKitGTK viejo) y empeoró: la
+  // selección seguía pasando pero ahora se pintaba como cajas sólidas
+  // gigantes — otro síntoma de la misma familia de bugs de pintado del
+  // renderer de software (mismo motivo que el mask-image de .track-row, ver
+  // comentario de arriba). En vez de pelear con CSS en este motor, se
+  // previene la selección desde JS (interceptando el evento ANTES de que
+  // llegue a generarse), que no depende de que el renderer pinte nada
+  // distinto.
+  document.addEventListener("selectstart", (e) => e.preventDefault());
+}
+
+// Punto (pedido del usuario: "que el programa se adapte mejor a escalas
+// más grandes"). A diferencia del intento anterior (sacado por roto, ver
+// resetBrokenUiScale() en appearance-store.ts), acá el zoom SIEMPRE va
+// acompañado de un resize real de la ventana Tauri al mismo factor — es
+// justamente la falta de esto lo que dejaba una franja en blanco (zoom
+// chico) o recortaba contenido (zoom grande), porque el tamaño nativo de
+// la ventana es fijo y no se enteraba del cambio de viewport CSS. Solo
+// aplica a la ventana normal — el modo compacto ya tiene su propio
+// cálculo de tamaño (compactSizeForConfig en title-bar.ts) y no se toca acá.
+async function applyUiScale() {
+  const scale = getUiScale();
+  (document.body.style as unknown as { zoom: string }).zoom = scale === 100 ? "" : String(scale / 100);
+  if (!document.body.classList.contains("compact-mode")) {
+    const size = scaledNormalSize(scale);
+    try {
+      await getCurrentWindow().setSize(new LogicalSize(size.width, size.height));
+    } catch {
+      /* no crítico — ej. la ventana ya se cerró */
+    }
+  }
+}
+
 async function bootstrap() {
   setupMouseNavTracker();
   migrateLegacySettings();
@@ -82,6 +142,7 @@ async function bootstrap() {
     return bootstrapSettingsWindow();
   }
   loadAllCustomFontFaces();
+  void applyUiScale();
   const savedIconPath = localStorage.getItem("sonora:customIconPath");
   if (savedIconPath) {
     getCurrentWindow()
@@ -109,6 +170,22 @@ async function bootstrap() {
       <main class="main-view" id="main-view"></main>
       <div id="side-panel-slot"></div>
     </div>
+    <!-- Punto (pedido del usuario): "al pasar el mouse por los lados de la
+         app, no se cambia el cursor... solo aparece cuando ya se hizo clic
+         en el lugar correcto" — la ventana ya se puede redimensionar
+         arrastrando el borde (funciona), pero nada le avisaba al cursor
+         que ESO era zona de resize antes de apretar el botón: con
+         decorations=false el webview cubre hasta el borde mismo de la
+         ventana, así que el cursor nativo de resize (que normalmente pone
+         el propio chrome de la ventana) nunca tiene pixel propio donde
+         aparecer. Estas franjas son solo CSS (cursor), sin ningún
+         listener propio — no le cambian nada al arrastre real, que ya
+         funcionaba. -->
+    <div class="window-resize-edge window-resize-edge--left"></div>
+    <div class="window-resize-edge window-resize-edge--right"></div>
+    <div class="window-resize-edge window-resize-edge--bottom"></div>
+    <div class="window-resize-edge window-resize-edge--corner-bl"></div>
+    <div class="window-resize-edge window-resize-edge--corner-br"></div>
   `;
 
   app.querySelector(".app-shell")!.prepend(createTitleBar());
@@ -190,8 +267,26 @@ async function bootstrap() {
   // que ya no estaban en pantalla (síntoma: cosas como "Redescubrimientos"
   // comportándose distinto según desde dónde se hubiera llegado a ella).
   let currentViewCleanup: (() => void) | null = null;
+  // Punto (rediseño visual "Blueprint Sonora" → "Vista de biblioteca"):
+  // Configuración vive en su propia ventana — cambiar Lista/Cuadrícula ahí
+  // necesita poder pedirle a ESTA ventana que vuelva a renderizar la vista
+  // que esté mostrando ahora mismo (ver el puente de "storage" más abajo),
+  // así que hace falta acordarse cuál es.
+  let currentView: ViewId = "library";
+  // Punto 2 (hallazgo de auditoría): renderView es async y las llamadas
+  // desde botones de navegación no la esperan — navegar dos veces casi al
+  // mismo tiempo podía hacer que la que resuelve última pisara
+  // currentViewCleanup con el cleanup de la vista vieja (o que ambas
+  // dejaran su cleanup "vivo" a la vez). Un contador de generación simple:
+  // cada llamada guarda su propio número al entrar, y si para cuando
+  // termina de renderizar ya hay una generación más nueva en curso,
+  // descarta su propio cleanup (llamándolo, para no dejarlo huérfano) en
+  // vez de instalarlo.
+  let renderGeneration = 0;
 
   async function renderView(view: ViewId) {
+    currentView = view;
+    const myGeneration = ++renderGeneration;
     currentViewCleanup?.();
     currentViewCleanup = null;
     playViewEnterAnimation();
@@ -199,7 +294,6 @@ async function bootstrap() {
     if (typeof view === "string") {
       setActiveNav(view);
       if (view === "library") cleanup = await renderLibraryPage(mainView, { groupBy: null });
-      else if (view === "settings") renderSettingsPage(mainView);
       else if (view.startsWith("by:")) cleanup = await renderLibraryPage(mainView, { groupBy: view.slice(3) });
       else if (view.startsWith("smart:"))
         cleanup = await renderLibraryPage(mainView, {
@@ -213,14 +307,27 @@ async function bootstrap() {
       setActiveNav(`playlist:${view.playlistId}`);
       cleanup = await renderLibraryPage(mainView, { playlistId: view.playlistId });
     }
+    if (myGeneration !== renderGeneration) {
+      cleanup?.();
+      return;
+    }
     currentViewCleanup = cleanup ?? null;
+  }
+
+  // Clic en el ítem de navegación de la vista en la que YA se está: no hace
+  // nada (antes volvía a armar la vista entera desde cero — se reiniciaba el
+  // scroll/filtros y parpadeaba). Los refrescos internos (cambios de
+  // Configuración, etc.) siguen llamando a renderView directo.
+  function navigateFromNav(view: ViewId) {
+    if (JSON.stringify(view) === JSON.stringify(currentView)) return;
+    void renderView(view);
   }
 
   const libraryBtn = document.createElement("button");
   libraryBtn.className = "nav-item";
   libraryBtn.dataset.navId = "library";
   libraryBtn.innerHTML = `${icon("layoutGrid", 18)}<span>Biblioteca</span>`;
-  libraryBtn.addEventListener("click", () => renderView("library"));
+  libraryBtn.addEventListener("click", () => navigateFromNav("library"));
   navContainer.appendChild(libraryBtn);
 
   const settingsBtn = document.createElement("button");
@@ -246,7 +353,7 @@ async function bootstrap() {
       btn.className = "nav-item nav-item--sub";
       btn.dataset.navId = `smart:${id}`;
       btn.innerHTML = `${icon(def.icon, 17)}<span>${def.label}</span>`;
-      btn.addEventListener("click", () => renderView(`smart:${id}`));
+      btn.addEventListener("click", () => navigateFromNav(`smart:${id}`));
       smartNavContainer.appendChild(btn);
     }
   }
@@ -268,7 +375,7 @@ async function bootstrap() {
       btn.className = "nav-item nav-item--sub";
       btn.dataset.navId = `by:${field}`;
       btn.innerHTML = `${icon(def.icon, 17)}<span>${def.label}</span>`;
-      btn.addEventListener("click", () => renderView(`by:${field}`));
+      btn.addEventListener("click", () => navigateFromNav(`by:${field}`));
       metadataNavContainer.appendChild(btn);
     }
   }
@@ -291,11 +398,85 @@ async function bootstrap() {
       btn.innerHTML = `<span class="nav-item__playlist-icon" style="color:${pl.color ?? "var(--color-accent)"}">${
         pl.iconName ? icon(pl.iconName, 17) : `<span class="nav-item__playlist-dot" style="background:${pl.color ?? "var(--color-accent)"}"></span>`
       }</span><span>${pl.name}</span>`;
-      btn.addEventListener("click", () => renderView({ playlistId: pl.id }));
+      btn.addEventListener("click", () => navigateFromNav({ playlistId: pl.id }));
+      btn.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        openPlaylistEditMenu(e.clientX, e.clientY, pl);
+      });
       playlistNavContainer.appendChild(btn);
     }
   }
   renderPlaylistNav();
+
+  // Punto (pedido del usuario): clic derecho sobre una playlist del panel
+  // lateral para editarla — nombre/color/ícono/descripción ya se editan
+  // en un solo lugar (Configuración → Playlists, "Playlists agregadas"),
+  // así que "editar" ahí redirige en vez de duplicar esos controles acá;
+  // para una inteligente, en cambio, abre directo su editor de reglas ACÁ
+  // MISMO (mismo diálogo que usa Configuración, ver
+  // smart-playlist-editor-dialog.ts) — antes abría toda la ventana de
+  // Configuración y saltaba a la pestaña de Playlists solo para mostrar
+  // ese cuadro; pedido explícito del usuario para que no haga falta pasar
+  // por ahí.
+  let playlistEditMenu: HTMLDivElement | null = null;
+  function closePlaylistEditMenu() {
+    playlistEditMenu?.remove();
+    playlistEditMenu = null;
+  }
+  function openPlaylistEditMenu(x: number, y: number, pl: PlaylistRef) {
+    closePlaylistEditMenu();
+    const isSmart = !!getSmartPlaylistDef(pl.id);
+    const menu = document.createElement("div");
+    menu.className = "ctx-menu";
+    menu.innerHTML = `
+      <button class="ctx-menu__item" data-act="edit">${icon("pencil", 14)}<span>Editar</span></button>
+      <button class="ctx-menu__item ctx-menu__item--danger" data-act="delete">${icon("trash2", 14)}<span>Eliminar</span></button>
+    `;
+    document.body.appendChild(menu);
+    playlistEditMenu = menu;
+    const margin = 8;
+    const rect = menu.getBoundingClientRect();
+    const left = Math.max(margin, Math.min(x, window.innerWidth - rect.width - margin));
+    const top = Math.max(margin, Math.min(y, window.innerHeight - rect.height - margin));
+    menu.style.position = "fixed";
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+
+    menu.querySelector('[data-act="edit"]')!.addEventListener("click", async () => {
+      closePlaylistEditMenu();
+      if (isSmart) {
+        const def = getSmartPlaylistDef(pl.id);
+        if (!def) return;
+        openSmartPlaylistEditorDialog(def, () => {
+          // renderPlaylistNav ya se dispara solo (setPlaylistName/
+          // setPlaylistDescription dentro del diálogo disparan
+          // "sonora:playlists-changed") — acá solo hace falta refrescar
+          // la vista si es justo la playlist que se está mirando (las
+          // reglas pueden haber cambiado qué canciones trae).
+          if (document.querySelector(`.nav-item[data-nav-id="playlist:${pl.id}"]`)?.classList.contains("is-active")) {
+            renderView({ playlistId: pl.id });
+          }
+        });
+        return;
+      }
+      // Punto (pedido del usuario): "quiero que sea un menú único y
+      // exclusivo para esa playlist seleccionada" — antes esto abría toda
+      // la ventana de Configuración solo para tocar nombre/color/ícono/
+      // descripción de ESTA playlist (ver playlist-edit-dialog.ts).
+      openPlaylistEditDialog(pl);
+    });
+    menu.querySelector('[data-act="delete"]')!.addEventListener("click", async () => {
+      closePlaylistEditMenu();
+      const ok = await confirmDestructiveAction(
+        "Eliminar playlist",
+        `¿Eliminar "${pl.name}"? Esto borra el archivo de la playlist del disco.`
+      );
+      if (!ok) return;
+      if (isSmart) await deleteSmartPlaylistDef(pl.id);
+      else await deleteNormalPlaylist(pl);
+    });
+    setTimeout(() => document.addEventListener("click", closePlaylistEditMenu, { capture: true, once: true }), 0);
+  }
   window.addEventListener("sonora:playlists-changed", renderPlaylistNav);
 
   // Punto M-3: "Vista al iniciar" (Configuración → Biblioteca) no estaba
@@ -395,6 +576,12 @@ async function bootstrap() {
       window.dispatchEvent(new CustomEvent("sonora:seek-dial-config-changed"));
     } else if (e.key === "sonora:playerBarButtonVisibility") {
       window.dispatchEvent(new CustomEvent("sonora:button-visibility-changed"));
+    } else if (e.key === "sonora:playerBarButtonOrder") {
+      window.dispatchEvent(new CustomEvent("sonora:player-bar-order-changed"));
+    } else if (e.key === "sonora:titlebarConfig") {
+      window.dispatchEvent(new CustomEvent("sonora:titlebar-config-changed"));
+    } else if (e.key === "sonora:cinemaSettings") {
+      window.dispatchEvent(new CustomEvent("sonora:cinema-settings-changed"));
     } else if (e.key === "sonora:seekBarStyle") {
       window.dispatchEvent(new CustomEvent("sonora:seek-bar-style-changed"));
     } else if (e.key === "sonora:reactiveVizSettings") {
@@ -409,6 +596,12 @@ async function bootstrap() {
       window.dispatchEvent(new CustomEvent("sonora:waveform-viz-changed"));
     } else if (e.key === "sonora:lineVizSettings") {
       window.dispatchEvent(new CustomEvent("sonora:line-viz-changed"));
+    } else if (e.key === "sonora:nowPlayingExtraInfo") {
+      window.dispatchEvent(new CustomEvent("sonora:extra-info-changed"));
+    } else if (e.key.startsWith("sonora:rating:path:")) {
+      window.dispatchEvent(
+        new CustomEvent("sonora:rating-changed", { detail: e.key.replace("sonora:rating:path:", "") })
+      );
     } else if (e.key === "sonora:smartShuffleSettings") {
       // Punto 127: si el aleatorio "sin repetir" ya está armado en esta
       // ventana, se re-arma al toque con la config nueva que se acaba de
@@ -422,6 +615,12 @@ async function bootstrap() {
       renderMetadataNav();
     } else if (e.key === "sonora:smartNavItems") {
       renderSmartNav();
+    } else if (e.key === "sonora:libraryViewMode") {
+      // Cambiar Lista/Cuadrícula desde Configuración se refleja al toque acá,
+      // volviendo a renderizar lo que se esté viendo ahora mismo.
+      renderView(currentView);
+    } else if (e.key === "sonora:uiScale") {
+      void applyUiScale();
     }
   });
 

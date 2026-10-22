@@ -1,4 +1,5 @@
 import { icon } from "../lib/icons";
+import { createStyledSelect } from "../lib/styled-select";
 import { COLUMN_LABELS, type VisibleColumns } from "./track-table";
 import { wireDragReorder } from "../lib/drag-reorder";
 import {
@@ -19,7 +20,8 @@ import {
   type ViewFilters,
   type ViewSort,
 } from "../lib/view-options-store";
-import { getAllGenres, isCustomGenre, addCustomGenre, removeCustomGenre } from "../lib/genre-catalog";
+import { isCustomGenre, addCustomGenre, removeCustomGenre, normalizeGenreKey, buildAdaptiveGenreList } from "../lib/genre-catalog";
+import { getCachedTracksSync, getAllTracksCached } from "../lib/track-cache";
 
 export interface ViewOptionsMenuOptions {
   anchorBtn: HTMLButtonElement;
@@ -39,6 +41,12 @@ function closeOpenPanel() {
   closeCurrent?.();
   closeCurrent = null;
   openPanel = null;
+}
+
+// Hallazgo 5 (auditoría): Escape cierra el panel de columnas/orden/filtros,
+// mismo patrón que el resto de menús/diálogos flotantes de la app.
+function onPanelKeydown(e: KeyboardEvent) {
+  if (e.key === "Escape") closeOpenPanel();
 }
 
 // Punto 3/4 (ronda H): botón "⋮" junto al buscador de cada vista de
@@ -97,8 +105,10 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     // el principio con un listener en document, en fase de captura para no
     // pelear con `stopPropagation()` de otros elementos.
     document.addEventListener("click", onDocClick, { capture: true });
+    document.addEventListener("keydown", onPanelKeydown);
     closeCurrent = () => {
       document.removeEventListener("click", onDocClick, { capture: true });
+      document.removeEventListener("keydown", onPanelKeydown);
       openPanel?.remove();
     };
   });
@@ -168,40 +178,42 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     if (!isPlaylistView) {
       const fieldRow = document.createElement("div");
       fieldRow.className = "view-options-panel__filter-row";
-      fieldRow.innerHTML = `
-        <span>Ordenar por</span>
-        <select id="vop-sort-field">
-          <option value="mtime">Fecha de modificación</option>
-          <option value="added">Fecha agregada a la biblioteca</option>
-        </select>
-      `;
-      const fieldSelect = fieldRow.querySelector<HTMLSelectElement>("#vop-sort-field")!;
-      fieldSelect.value = sort.defaultField;
-      fieldSelect.addEventListener("change", () => {
-        sort.defaultField = fieldSelect.value as ViewSort["defaultField"];
-        applySort();
+      fieldRow.innerHTML = `<span>Ordenar por</span>`;
+      const fieldSelect = createStyledSelect({
+        options: [
+          { value: "mtime", label: "Fecha de modificación" },
+          { value: "added", label: "Fecha agregada a la biblioteca" },
+        ],
+        value: sort.defaultField,
+        onChange: (value) => {
+          sort.defaultField = value as ViewSort["defaultField"];
+          applySort();
+        },
       });
+      fieldRow.appendChild(fieldSelect.el);
       sortSection.appendChild(fieldRow);
     }
 
     const dirRow = document.createElement("div");
     dirRow.className = "view-options-panel__filter-row";
-    dirRow.innerHTML = `
-      <span>Dirección</span>
-      <select id="vop-sort-dir">
-        ${
-          isPlaylistView
-            ? `<option value="asc">Orden de agregado</option><option value="desc">Invertido</option>`
-            : `<option value="desc">Más reciente primero</option><option value="asc">Más antiguo primero</option>`
-        }
-      </select>
-    `;
-    const dirSelect = dirRow.querySelector<HTMLSelectElement>("#vop-sort-dir")!;
-    dirSelect.value = sort.defaultDir;
-    dirSelect.addEventListener("change", () => {
-      sort.defaultDir = dirSelect.value as ViewSort["defaultDir"];
-      applySort();
+    dirRow.innerHTML = `<span>Dirección</span>`;
+    const dirSelect = createStyledSelect({
+      options: isPlaylistView
+        ? [
+            { value: "asc", label: "Orden de agregado" },
+            { value: "desc", label: "Invertido" },
+          ]
+        : [
+            { value: "desc", label: "Más reciente primero" },
+            { value: "asc", label: "Más antiguo primero" },
+          ],
+      value: sort.defaultDir,
+      onChange: (value) => {
+        sort.defaultDir = value as ViewSort["defaultDir"];
+        applySort();
+      },
     });
+    dirRow.appendChild(dirSelect.el);
     sortSection.appendChild(dirRow);
 
     function applySort() {
@@ -222,8 +234,10 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     function paintStars() {
       starsEl.innerHTML = "";
       for (let i = 1; i <= 5; i++) {
-        const starBtn = document.createElement("span");
+        const starBtn = document.createElement("button");
+        starBtn.type = "button";
         starBtn.className = "star-btn" + (i <= filters.minRating ? " is-filled" : "");
+        starBtn.title = `${i} estrella${i === 1 ? "" : "s"}`;
         starBtn.innerHTML = icon("star", 12);
         starBtn.addEventListener("click", () => {
           filters.minRating = i === filters.minRating ? 0 : i;
@@ -259,16 +273,25 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     });
     filtersSection.appendChild(yearRow);
 
-    // Punto 4 (ronda H, continuación): antes esto era un campo de texto
-    // libre — ahora una lista predeterminada (con buscador) sacada de la
-    // whitelist real de géneros del usuario, más la posibilidad de agregar
-    // géneros propios (y borrar solo esos, no los predeterminados).
+    // Punto (pedido del usuario): "hazlo adaptativo a los generos de las
+    // canciones detectadas, no con esa lista de generos, estos se pueden
+    // dejar, pero bajo un dropdown al final que diga algo como 'sin
+    // canciones'" — la lista principal ahora sale de los géneros que de
+    // verdad tienen canciones en la biblioteca (buildAdaptiveGenreList),
+    // no de la whitelist fija entera. Esa whitelist (+ los géneros propios
+    // agregados a mano) sigue existiendo como referencia, colapsada al
+    // final, para los que todavía no tienen ninguna canción.
     const genreSection = document.createElement("div");
     genreSection.className = "view-options-panel__genre-section";
     genreSection.innerHTML = `
       <div>Género</div>
       <input type="text" id="vop-genre-search" placeholder="Buscar género..." autocomplete="off" />
       <div class="view-options-panel__genre-list" id="vop-genre-list"></div>
+      <button type="button" class="view-options-panel__genre-unused-toggle" id="vop-genre-unused-toggle" hidden>
+        <span id="vop-genre-unused-label"></span>
+        ${icon("chevronDown", 12)}
+      </button>
+      <div class="view-options-panel__genre-list view-options-panel__genre-unused-list" id="vop-genre-unused-list" hidden></div>
       <div class="view-options-panel__genre-add">
         <input type="text" id="vop-genre-new" placeholder="Agregar género propio..." autocomplete="off" maxlength="40" />
         <button class="btn-secondary" id="vop-genre-add-btn" title="Agregar">${icon("plus", 13)}</button>
@@ -277,46 +300,104 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     const genreSearchInput = genreSection.querySelector<HTMLInputElement>("#vop-genre-search")!;
     const genreListEl = genreSection.querySelector<HTMLDivElement>("#vop-genre-list")!;
     const genreNewInput = genreSection.querySelector<HTMLInputElement>("#vop-genre-new")!;
+    const genreUnusedToggle = genreSection.querySelector<HTMLButtonElement>("#vop-genre-unused-toggle")!;
+    const genreUnusedLabel = genreSection.querySelector<HTMLSpanElement>("#vop-genre-unused-label")!;
+    const genreUnusedList = genreSection.querySelector<HTMLDivElement>("#vop-genre-unused-list")!;
+
+    let detectedGenres: string[] = [];
+    let unusedGenres: string[] = [];
+    let unusedExpanded = false;
+
+    function recomputeGenreLists() {
+      // Sincrónico si la biblioteca ya está cacheada (caso normal: casi
+      // siempre ya se está mirando una vista de biblioteca cuando se abre
+      // este menú) — evita que la lista arranque vacía un instante.
+      const cached = getCachedTracksSync();
+      const result = buildAdaptiveGenreList((cached ?? []).map((t) => t.genre));
+      detectedGenres = result.detected;
+      unusedGenres = result.unused;
+    }
+
+    function renderGenreRow(name: string, container: HTMLElement) {
+      const row = document.createElement("div");
+      const isActive = filters.genre !== null && normalizeGenreKey(filters.genre) === normalizeGenreKey(name);
+      const custom = isCustomGenre(name);
+      row.className = "view-options-panel__genre-row" + (isActive ? " is-active" : "");
+      row.innerHTML = `
+        <span class="view-options-panel__genre-name">${name}</span>
+        ${custom ? `<button class="view-options-panel__genre-delete" title="Eliminar género agregado">${icon("x", 12)}</button>` : ""}
+      `;
+      row.querySelector(".view-options-panel__genre-name")!.addEventListener("click", () => {
+        filters.genre = isActive ? null : name;
+        applyFilters();
+        renderGenreList();
+      });
+      row.querySelector(".view-options-panel__genre-delete")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        removeCustomGenre(name);
+        if (filters.genre !== null && normalizeGenreKey(filters.genre) === normalizeGenreKey(name)) {
+          filters.genre = null;
+          applyFilters();
+        }
+        recomputeGenreLists();
+        renderGenreList();
+      });
+      container.appendChild(row);
+    }
 
     function renderGenreList() {
-      const term = genreSearchInput.value.trim().toLowerCase();
-      const all = getAllGenres();
-      const visible = term ? all.filter((g) => g.toLowerCase().includes(term)) : all;
-      genreListEl.innerHTML =
-        visible.length === 0 ? `<div class="view-options-panel__genre-empty">Sin resultados.</div>` : "";
-      visible.forEach((name) => {
-        const row = document.createElement("div");
-        const isActive = filters.genre !== null && filters.genre.toLowerCase() === name.toLowerCase();
-        const custom = isCustomGenre(name);
-        row.className = "view-options-panel__genre-row" + (isActive ? " is-active" : "");
-        row.innerHTML = `
-          <span class="view-options-panel__genre-name">${name}</span>
-          ${custom ? `<button class="view-options-panel__genre-delete" title="Eliminar género agregado">${icon("x", 12)}</button>` : ""}
-        `;
-        row.querySelector(".view-options-panel__genre-name")!.addEventListener("click", () => {
-          filters.genre = isActive ? null : name;
-          applyFilters();
-          renderGenreList();
-        });
-        row.querySelector(".view-options-panel__genre-delete")?.addEventListener("click", (e) => {
-          e.stopPropagation();
-          removeCustomGenre(name);
-          if (filters.genre?.toLowerCase() === name.toLowerCase()) {
-            filters.genre = null;
-            applyFilters();
-          }
-          renderGenreList();
-        });
-        genreListEl.appendChild(row);
+      const termKey = normalizeGenreKey(genreSearchInput.value.trim());
+
+      const visibleDetected = termKey ? detectedGenres.filter((g) => normalizeGenreKey(g).includes(termKey)) : detectedGenres;
+      genreListEl.innerHTML = "";
+      if (visibleDetected.length === 0) {
+        genreListEl.innerHTML = `<div class="view-options-panel__genre-empty">${
+          detectedGenres.length === 0 ? "Todavía no se detectó ningún género en tu biblioteca." : "Sin resultados."
+        }</div>`;
+      } else {
+        visibleDetected.forEach((name) => renderGenreRow(name, genreListEl));
+      }
+
+      const visibleUnused = termKey ? unusedGenres.filter((g) => normalizeGenreKey(g).includes(termKey)) : unusedGenres;
+      if (visibleUnused.length === 0) {
+        genreUnusedToggle.hidden = true;
+        genreUnusedList.hidden = true;
+        return;
+      }
+      genreUnusedToggle.hidden = false;
+      genreUnusedLabel.textContent = `Sin canciones (${visibleUnused.length})`;
+      // Buscar algo siempre lo muestra (para que un término encuentre un
+      // género "sin canciones" aunque el desplegable esté cerrado); sin
+      // buscar, respeta lo que el usuario haya elegido con el toggle.
+      const shouldShow = termKey ? true : unusedExpanded;
+      genreUnusedToggle.classList.toggle("is-expanded", shouldShow);
+      genreUnusedList.hidden = !shouldShow;
+      if (shouldShow) {
+        genreUnusedList.innerHTML = "";
+        visibleUnused.forEach((name) => renderGenreRow(name, genreUnusedList));
+      }
+    }
+    recomputeGenreLists();
+    renderGenreList();
+    // Si la biblioteca todavía no estaba cacheada, esto llega un instante
+    // después y refresca la lista con los géneros reales.
+    if (!getCachedTracksSync()) {
+      void getAllTracksCached().then(() => {
+        recomputeGenreLists();
+        renderGenreList();
       });
     }
-    renderGenreList();
     genreSearchInput.addEventListener("input", renderGenreList);
+    genreUnusedToggle.addEventListener("click", () => {
+      unusedExpanded = !unusedExpanded;
+      renderGenreList();
+    });
     genreSection.querySelector<HTMLButtonElement>("#vop-genre-add-btn")!.addEventListener("click", () => {
       const name = genreNewInput.value.trim();
       if (!name) return;
       addCustomGenre(name);
       genreNewInput.value = "";
+      recomputeGenreLists();
       renderGenreList();
     });
     genreNewInput.addEventListener("keydown", (e) => {

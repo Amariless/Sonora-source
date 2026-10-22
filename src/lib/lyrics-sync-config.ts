@@ -18,12 +18,18 @@ export const LYRICS_SYNC_ACTION_LABELS: Record<LyricsSyncActionId, string> = {
 // Punto: "2 para retroceder/avanzar (flechitas y A-D por defecto)" — cada
 // una de esas dos acciones arranca con DOS teclas por defecto (la flecha Y
 // la letra), a diferencia del resto que arranca con una sola.
+//
+// Punto (pedido del usuario, teclas por defecto reajustadas): Espacio pasó
+// de "marcar renglón" a "pausar/reanudar" (el uso más frecuente merece la
+// tecla más grande y accesible) — "marcar renglón" e "instrumental" se
+// mueven a Z/X, junto a A/D en el teclado, para poder ajustar todo sin
+// mover la mano del bloque de teclas de la izquierda.
 export const DEFAULT_LYRICS_SYNC_KEYS: Record<LyricsSyncActionId, string[]> = {
   back: ["ArrowLeft", "a"],
   forward: ["ArrowRight", "d"],
-  line: [" "],
-  melodic: ["m"],
-  pause: ["p"],
+  line: ["z"],
+  melodic: ["x"],
+  pause: [" "],
 };
 
 const STORAGE_KEY = "sonora:lyricsSyncKeys";

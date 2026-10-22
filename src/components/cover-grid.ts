@@ -1,0 +1,138 @@
+import { type TrackRow } from "../lib/invoke";
+import { store, playFromQueue } from "../lib/store";
+import { coverThumbSrc } from "../lib/cover-src";
+import { showTrackContextMenu } from "./track-context-menu";
+import { swapActiveLibraryView } from "../lib/active-library-view";
+
+// Sin portada real, el mismo criterio que ya usa "Ver por" (library.ts,
+// groupThumbHtml): un mosaico de color estable a partir de un texto de la
+// canción, en vez de salir a buscar una imagen a internet.
+function hashHue(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+  return hash % 360;
+}
+
+function coverTileHtml(t: TrackRow): string {
+  const src = coverThumbSrc(t, 360);
+  if (src) return `<img class="cover-grid__art" src="${src}" alt="" loading="lazy" decoding="async" />`;
+  const hue = hashHue(t.artist ?? t.album ?? t.title ?? String(t.id));
+  return `<div class="cover-grid__art cover-grid__art--generated" style="background: linear-gradient(135deg, hsl(${hue}, 55%, 42%), hsl(${
+    (hue + 40) % 360
+  }, 55%, 26%));"></div>`;
+}
+
+function formatDuration(secs: number): string {
+  const m = Math.floor(secs / 60);
+  const s = Math.floor(secs % 60);
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+// Punto (rediseño visual "Blueprint Sonora" → Configuración → Biblioteca →
+// "Vista de biblioteca"): hermano de createTrackTable (track-table.ts) para
+// el modo "Cuadrícula" — mismo click=seleccionar/dblclick=reproducir/clic
+// derecho=menú que la tabla, pero sin nada de columnas (no aplica a una
+// grilla de tarjetas), así que expone un subconjunto más chico de la
+// interfaz: solo `refresh`/`getTracks`, nunca `setColumns`/`setOrder`. Quien
+// llama (library.ts) usa eso para saber si tiene que cablear o no el menú
+// "⋮" de columnas.
+export function createCoverGrid(
+  container: HTMLElement,
+  fetchTracks: (search: string) => Promise<TrackRow[]>,
+  playlistContext?: { path: string; siblingPath?: string; playlistId?: string }
+) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "cover-grid";
+  container.appendChild(wrapper);
+
+  let lastTracks: TrackRow[] = [];
+  let lastSearch = "";
+
+  async function renderTiles(search = "") {
+    lastSearch = search;
+    let tracks: TrackRow[];
+    try {
+      tracks = await fetchTracks(search);
+    } catch (err) {
+      console.error("No se pudo buscar/cargar canciones:", err);
+      wrapper.innerHTML = `<div class="cover-grid__empty">No se pudo buscar. Probá de nuevo en un momento.</div>`;
+      return;
+    }
+    lastTracks = tracks;
+    const currentPath = store.get().currentTrack?.path;
+    const selectedId = store.get().selectedTrackId;
+
+    wrapper.innerHTML = tracks
+      .map(
+        (t, index) => `
+      <button class="cover-grid__item${t.path === currentPath ? " is-playing" : ""}${
+          t.id === selectedId ? " is-selected" : ""
+        }" data-index="${index}">
+        <span class="cover-grid__art-wrap">${coverTileHtml(t)}</span>
+        <span class="cover-grid__title">${t.title ?? t.path.split(/[\\/]/).pop() ?? "(sin título)"}</span>
+        <span class="cover-grid__artist">${t.artist ?? "—"}</span>
+        <span class="cover-grid__duration mono">${formatDuration(t.duration_secs)}</span>
+      </button>`
+      )
+      .join("");
+
+    wrapper.querySelectorAll<HTMLButtonElement>(".cover-grid__item").forEach((el) => {
+      const index = Number(el.dataset.index);
+      const t = tracks[index];
+
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        store.set({ selectedTrackId: t.id });
+        wrapper.querySelectorAll(".cover-grid__item").forEach((it) => it.classList.remove("is-selected"));
+        el.classList.add("is-selected");
+      });
+
+      el.addEventListener("dblclick", () => {
+        // Mismo criterio que track-table.ts: el arranque real vive en
+        // player-bar.ts, acá solo se pide vía evento.
+        playFromQueue(tracks, index, playlistContext?.playlistId ?? null);
+        window.dispatchEvent(new CustomEvent("sonora:play-track-request", { detail: t }));
+      });
+
+      el.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        showTrackContextMenu(e.clientX, e.clientY, {
+          track: t,
+          playlistContext,
+          onChanged: () => renderTiles(lastSearch),
+        });
+      });
+    });
+  }
+
+  function refreshPlayingHighlight() {
+    const currentPath = store.get().currentTrack?.path;
+    wrapper.querySelectorAll<HTMLButtonElement>(".cover-grid__item").forEach((el) => {
+      const t = lastTracks[Number(el.dataset.index)];
+      el.classList.toggle("is-playing", !!t && t.path === currentPath);
+    });
+  }
+
+  const onDocumentClick = (e: MouseEvent) => {
+    const target = e.target as Node;
+    if (!target.isConnected) return;
+    if (!wrapper.contains(target)) {
+      store.set({ selectedTrackId: null });
+      wrapper.querySelectorAll(".cover-grid__item").forEach((el) => el.classList.remove("is-selected"));
+    }
+  };
+  document.addEventListener("click", onDocumentClick);
+  const unsubscribeStore = store.subscribe(refreshPlayingHighlight);
+  swapActiveLibraryView(() => {
+    document.removeEventListener("click", onDocumentClick);
+    unsubscribeStore();
+  });
+
+  renderTiles();
+
+  return {
+    refresh: renderTiles,
+    getTracks: () => lastTracks,
+  };
+}

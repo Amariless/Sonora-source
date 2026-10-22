@@ -33,6 +33,25 @@ const RING_CAPACITY_SAMPLES: usize = 1024 * 8; // ~90ms @ 48kHz estéreo — chi
 // rápido); en un PC de alta gama decodificar más rápido que el playback
 // para rellenarlo de nuevo no es un problema.
 
+// Reporte del usuario: "el volumen no parece cambiar mucho hasta que se
+// acaba" — el control mandaba su posición 0.0-1.0 directo como ganancia
+// lineal de la señal. El oído no percibe el volumen así, sino en escala de
+// decibeles (logarítmica): de 100% a 50% de ganancia lineal son apenas
+// -6dB (casi imperceptible), así que toda la caída de volumen que sí se
+// nota terminaba amontonada en el último tramo, cerca del 0%. Se convierte
+// la posición lineal del control a una ganancia con "taper" logarítmico
+// (0% = -50dB, prácticamente silencio; 100% = 0dB, sin cambio) para que
+// cada tramo del control se sienta parejo.
+const VOLUME_TAPER_MIN_DB: f32 = 50.0;
+
+fn perceptual_volume_gain(linear: f32) -> f32 {
+    if linear <= 0.0 {
+        0.0
+    } else {
+        10f32.powf((linear - 1.0) * VOLUME_TAPER_MIN_DB / 20.0)
+    }
+}
+
 /// Handle devuelto al resto de la app. Solo contiene tipos Send+Sync — el
 /// `cpal::Stream` real vive y muere dentro del hilo de audio, referenciado
 /// únicamente por `stop_flag` para pedirle que se cierre.
@@ -337,6 +356,7 @@ fn run_audio_thread(
     };
 
     let desired_rate = source.spec.rate;
+    let source_channels = source.spec.channels.count() as u16;
     let supported_configs: Vec<_> = match device.supported_output_configs() {
         Ok(c) => c.collect(),
         Err(e) => {
@@ -345,10 +365,32 @@ fn run_audio_thread(
         }
     };
 
-    let chosen = supported_configs
+    // Bug real (reporte del usuario: "toda la música suena en cámara
+    // lenta, como si fuera 0.5x" — en Linux/ALSA): antes esto elegía la
+    // PRIMERA config del dispositivo cuyo rango de sample rate incluyera
+    // el del archivo, sin mirar el número de canales — un dispositivo ALSA
+    // suele anunciar varias configs para el mismo hardware (una mono, una
+    // estéreo, a veces más), y `find()` se quedaba con la que apareciera
+    // primero en la lista, sin importar si coincidía con los canales
+    // reales del archivo. Como el ring buffer entre el decoder y el
+    // callback de audio es un simple stream de floats intercalados (sin
+    // noción de canal propia), abrir el dispositivo en MONO mientras el
+    // archivo es ESTÉREO hace que el callback consuma la mitad de samples
+    // por segundo de reloj real que los que el archivo necesita — sonando
+    // exactamente a la mitad de velocidad. Ahora se prioriza una config
+    // que además tenga el MISMO número de canales que el archivo; si
+    // ninguna coincide en canales (dispositivo mono real con un archivo
+    // estéreo, por ejemplo), se cae al comportamiento de antes en vez de
+    // fallar la reproducción — no hay downmix/upmix implementado todavía,
+    // así que ese caso puntual puede seguir sonando mal, pero es mucho
+    // menos común que el caso de arriba.
+    let rate_and_channels_match = supported_configs.iter().find(|c| {
+        desired_rate >= c.min_sample_rate().0 && desired_rate <= c.max_sample_rate().0 && c.channels() == source_channels
+    });
+    let rate_only_match = supported_configs
         .iter()
-        .find(|c| desired_rate >= c.min_sample_rate().0 && desired_rate <= c.max_sample_rate().0)
-        .cloned();
+        .find(|c| desired_rate >= c.min_sample_rate().0 && desired_rate <= c.max_sample_rate().0);
+    let chosen = rate_and_channels_match.or(rate_only_match).cloned();
 
     let (config, output_rate, needs_resample) = match chosen {
         Some(range) => {
@@ -394,19 +436,50 @@ fn run_audio_thread(
     } else {
         None
     };
+    // Clon aparte para el `err_fn` de cpal, más abajo — `ended` en sí se
+    // mueve entero adentro del hilo de decodificación (hallazgo: los
+    // errores del stream de salida nunca llegaban al frontend porque nada
+    // marcaba `ended` cuando cpal reportaba un error real).
+    let ended_cb = ended.clone();
     let decode_stop_flag = stop_flag.clone();
+    // Hallazgo (auditoría, carrera de seek): se necesita una copia propia de
+    // `seek_epoch` para el hilo de decodificación — ver el comentario grande
+    // más abajo, junto a `pending_seek_epoch`, sobre por qué.
+    let seek_epoch_decode = seek_epoch.clone();
     let decode_thread = thread::Builder::new().name("sonora-decode".into()).spawn(move || {
+        // Hallazgo (auditoría): epoch visto ANTES de tomar un `seek_request`
+        // pendiente — si cambia mientras se decodifica ese seek (porque llegó
+        // uno más nuevo), los samples que este bloque está por empujar
+        // corresponden a un seek ya obsoleto y hay que descartarlos en vez de
+        // dejar que el callback de audio (que va a notar el epoch nuevo) los
+        // confunda con audio "viejo" y borre de más — o, peor, que sean
+        // samples correctos del seek nuevo y el vaciado los borre a ELLOS por
+        // error. Ver el comentario grande en `PlaybackHandle::seek_to`.
+        let mut pending_seek_epoch: Option<u64> = None;
         loop {
             if decode_stop_flag.load(Ordering::SeqCst) {
                 break;
             }
 
             if let Some(target_secs) = seek_request.lock().unwrap().take() {
+                pending_seek_epoch = Some(seek_epoch_decode.load(Ordering::SeqCst));
                 if let Err(e) = source.seek(target_secs) {
                     log::error!("Error haciendo seek: {e}");
                 }
                 if let Some(r) = resampler.as_mut() {
                     r.reset();
+                }
+            }
+
+            // Si mientras se decodificaba este bloque llegó un seek MÁS
+            // NUEVO (el epoch ya no coincide con el que vimos al arrancar
+            // este seek), estos samples son de un pedido obsoleto — se
+            // descartan sin empujarlos, ya viene otro bloque en camino con
+            // los samples correctos del seek más reciente.
+            if let Some(seen) = pending_seek_epoch {
+                if seek_epoch_decode.load(Ordering::SeqCst) != seen {
+                    pending_seek_epoch = None;
+                    continue;
                 }
             }
 
@@ -466,7 +539,13 @@ fn run_audio_thread(
                     ended.store(true, Ordering::SeqCst);
                     break;
                 }
-                Err(_) => {
+                Err(e) => {
+                    // Hallazgo (auditoría): antes se tragaba el error real
+                    // (`Err(_)`) sin loguearlo — a diferencia del resto del
+                    // archivo, que sí loguea sistemáticamente errores de
+                    // seek/remuestreo. Esto no es el EOF benigno (que ya se
+                    // maneja arriba como `Ok(None)`), es un error de verdad.
+                    log::error!("Error decodificando: {e}");
                     ended.store(true, Ordering::SeqCst);
                     break;
                 }
@@ -500,7 +579,7 @@ fn run_audio_thread(
                 data.fill(0.0);
                 return;
             }
-            let vol = f32::from_bits(volume_cb.load(Ordering::Relaxed));
+            let vol = perceptual_volume_gain(f32::from_bits(volume_cb.load(Ordering::Relaxed)));
             for sample in data.iter_mut() {
                 *sample = consumer.pop().unwrap_or(0.0) * vol;
             }
@@ -523,6 +602,11 @@ fn run_audio_thread(
         },
         move |err| {
             log::error!("Error en el stream de audio: {err}");
+            // Hallazgo (auditoría): antes solo se logueaba — el frontend
+            // nunca se enteraba de que la reproducción se cortó por un error
+            // real del dispositivo (no un fin de canción normal), porque
+            // nada marcaba `ended`.
+            ended_cb.store(true, Ordering::SeqCst);
         },
         None,
     );
@@ -539,6 +623,13 @@ fn run_audio_thread(
 
     if let Err(e) = stream.play() {
         let _ = setup_tx.send(SetupResult::Err(format!("No se pudo iniciar la reproducción: {e}")));
+        // Hallazgo (auditoría): a diferencia de los dos caminos de error de
+        // arriba (falla `build_output_stream`), acá faltaba avisarle al
+        // hilo de decodificación que se corte y esperarlo — sin esto el
+        // hilo quedaba corriendo para siempre (fuga), reintentando empujar
+        // samples a un ring buffer que ya nadie iba a consumir.
+        stop_flag.store(true, Ordering::SeqCst);
+        let _ = decode_thread.map(|h| h.join());
         return;
     }
 
@@ -587,41 +678,60 @@ fn run_audio_thread_exclusive(
     let channels = exclusive.channels as usize;
     let (mut producer, mut consumer) = RingBuffer::<f32>::new(RING_CAPACITY_SAMPLES);
 
+    // Clon aparte para el error real de `wait_and_fill` más abajo — `ended`
+    // en sí se mueve entero adentro del hilo de decodificación.
+    let ended_stream = ended.clone();
     let decode_stop_flag = stop_flag.clone();
-    let decode_thread = thread::Builder::new().name("sonora-decode-exclusive".into()).spawn(move || loop {
-        if decode_stop_flag.load(Ordering::SeqCst) {
-            break;
-        }
-        if let Some(target_secs) = seek_request.lock().unwrap().take() {
-            if let Err(e) = source.seek(target_secs) {
-                log::error!("Error haciendo seek: {e}");
+    // Ver el comentario grande en el hilo de decodificación del camino
+    // compartido (`run_audio_thread`) sobre por qué hace falta esta copia
+    // de `seek_epoch` y `pending_seek_epoch` — mismo fix, mismo bug de
+    // carrera, aplicado acá también (punto 2 del hallazgo de auditoría).
+    let seek_epoch_decode = seek_epoch.clone();
+    let decode_thread = thread::Builder::new().name("sonora-decode-exclusive".into()).spawn(move || {
+        let mut pending_seek_epoch: Option<u64> = None;
+        loop {
+            if decode_stop_flag.load(Ordering::SeqCst) {
+                break;
             }
-        }
-        match source.next_block() {
-            Ok(Some(block)) => {
-                let mut idx = 0;
-                while idx < block.len() {
-                    if seek_request.lock().unwrap().is_some() {
-                        break;
-                    }
-                    match producer.push(block[idx]) {
-                        Ok(()) => idx += 1,
-                        Err(_) => {
-                            if decode_stop_flag.load(Ordering::SeqCst) {
-                                return;
+            if let Some(target_secs) = seek_request.lock().unwrap().take() {
+                pending_seek_epoch = Some(seek_epoch_decode.load(Ordering::SeqCst));
+                if let Err(e) = source.seek(target_secs) {
+                    log::error!("Error haciendo seek: {e}");
+                }
+            }
+            if let Some(seen) = pending_seek_epoch {
+                if seek_epoch_decode.load(Ordering::SeqCst) != seen {
+                    pending_seek_epoch = None;
+                    continue;
+                }
+            }
+            match source.next_block() {
+                Ok(Some(block)) => {
+                    let mut idx = 0;
+                    while idx < block.len() {
+                        if seek_request.lock().unwrap().is_some() {
+                            break;
+                        }
+                        match producer.push(block[idx]) {
+                            Ok(()) => idx += 1,
+                            Err(_) => {
+                                if decode_stop_flag.load(Ordering::SeqCst) {
+                                    return;
+                                }
+                                thread::sleep(Duration::from_millis(5));
                             }
-                            thread::sleep(Duration::from_millis(5));
                         }
                     }
                 }
-            }
-            Ok(None) => {
-                ended.store(true, Ordering::SeqCst);
-                break;
-            }
-            Err(_) => {
-                ended.store(true, Ordering::SeqCst);
-                break;
+                Ok(None) => {
+                    ended.store(true, Ordering::SeqCst);
+                    break;
+                }
+                Err(e) => {
+                    log::error!("Error decodificando: {e}");
+                    ended.store(true, Ordering::SeqCst);
+                    break;
+                }
             }
         }
     });
@@ -680,6 +790,10 @@ fn run_audio_thread_exclusive(
 
         if let Err(e) = result {
             log::error!("Error en el stream exclusivo: {e}");
+            // Hallazgo (auditoría): igual que en el camino compartido, sin
+            // esto el frontend nunca se enteraba de que la reproducción se
+            // cortó por un error real (no un fin de canción normal).
+            ended_stream.store(true, Ordering::SeqCst);
             break;
         }
     }

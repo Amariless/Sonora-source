@@ -10,10 +10,14 @@
 # Uso:
 #   bash scripts/install-linux.sh
 #
-# NOTA (avísenle a quien lea esto en el futuro): este script nunca se
-# probó corriendo en Linux de verdad — se escribió sin poder compilar acá
-# (esta máquina es Windows). Si algo falla, es la primera pasada real —
-# revisar el error y ajustar.
+# Soporta instalar dependencias solo (todavía) en distros basadas en
+# Debian/Ubuntu (apt) o Arch (pacman) — en otras (Fedora, openSUSE...) se
+# imprime la lista de paquetes equivalentes y hay que instalarlos a mano.
+#
+# NOTA: la rama de pacman se agregó pensando en CachyOS (Arch) pero
+# todavía no se corrió de punta a punta en una máquina real; la rama de
+# apt tampoco (se escribió sin poder compilar en una máquina Debian/
+# Ubuntu). Si algo falla, revisar el error y ajustar.
 
 set -euo pipefail
 
@@ -24,33 +28,92 @@ echo "== Sonora — instalador Linux =="
 echo "Repositorio: $REPO_DIR"
 echo
 
-# --- 1. Herramientas básicas ---
-missing=()
-command -v npm >/dev/null 2>&1 || missing+=("npm (Node.js)")
-command -v cargo >/dev/null 2>&1 || missing+=("cargo (Rust — instalalo con https://rustup.rs)")
-if [ "${#missing[@]}" -gt 0 ]; then
-    echo "Faltan estas herramientas antes de poder compilar:"
-    for m in "${missing[@]}"; do echo "  - $m"; done
-    exit 1
+# --- Detectar gestor de paquetes ---
+PKG_MANAGER=""
+if command -v apt-get >/dev/null 2>&1; then
+    PKG_MANAGER="apt"
+elif command -v pacman >/dev/null 2>&1; then
+    PKG_MANAGER="pacman"
 fi
 
-# --- 2. Librerías del sistema que pide Tauri en Linux ---
-# Se ofrece instalarlas solo si hay apt (Debian/Ubuntu) — en otras distros
-# (Fedora, Arch, openSUSE...) hay que instalar el equivalente a mano, así
-# que se imprime la lista y se sigue de largo.
-APT_PACKAGES="libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev build-essential curl wget file libssl-dev libxdo-dev libasound2-dev libdbus-1-dev pkg-config"
-if command -v apt-get >/dev/null 2>&1; then
-    read -rp "¿Instalar las librerías del sistema que hacen falta (sudo apt install ...)? [S/n]: " ans
-    if [ "${ans:-s}" != "n" ] && [ "${ans:-s}" != "N" ]; then
-        sudo apt-get update
-        # shellcheck disable=SC2086
-        sudo apt-get install -y $APT_PACKAGES
+# --- 1. Node.js / npm ---
+if ! command -v npm >/dev/null 2>&1; then
+    echo "Falta Node.js/npm."
+    case "$PKG_MANAGER" in
+        apt)
+            read -rp "¿Instalar nodejs/npm con apt (sudo apt install nodejs npm)? [S/n]: " ans
+            if [ "${ans:-s}" != "n" ] && [ "${ans:-s}" != "N" ]; then
+                sudo apt-get update
+                sudo apt-get install -y nodejs npm
+            fi
+            ;;
+        pacman)
+            read -rp "¿Instalar nodejs/npm con pacman (sudo pacman -S nodejs npm)? [S/n]: " ans
+            if [ "${ans:-s}" != "n" ] && [ "${ans:-s}" != "N" ]; then
+                sudo pacman -Syu --needed nodejs npm
+            fi
+            ;;
+        *)
+            echo "No se detectó 'apt' ni 'pacman' — instalá Node.js a mano: https://nodejs.org"
+            ;;
+    esac
+    if ! command -v npm >/dev/null 2>&1; then
+        echo "Sigue faltando npm — no se puede continuar."
+        exit 1
     fi
-else
-    echo "No se detectó 'apt' — instalá a mano el equivalente de estos paquetes en tu distro:"
-    echo "  $APT_PACKAGES"
-    read -rp "Presioná Enter cuando ya los tengas instalados para seguir..." _
+    echo
 fi
+
+# --- 2. Rust / cargo ---
+# Se instala siempre vía rustup (no con el paquete de la distro) — es lo
+# que recomienda el propio Tauri, y evita versiones de cargo desactualizadas
+# en los repos de algunas distros.
+if ! command -v cargo >/dev/null 2>&1; then
+    echo "Falta Rust/cargo."
+    read -rp "¿Instalar Rust con rustup (recomendado, https://rustup.rs)? [S/n]: " ans
+    if [ "${ans:-s}" != "n" ] && [ "${ans:-s}" != "N" ]; then
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+        # rustup instala en ~/.cargo — cargarlo ahora para seguir en esta
+        # misma ejecución del script sin tener que abrir una terminal nueva.
+        # shellcheck disable=SC1091
+        source "$HOME/.cargo/env"
+    fi
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo "Sigue faltando cargo — no se puede continuar."
+        echo "Instalalo a mano desde https://rustup.rs y volvé a correr este script."
+        exit 1
+    fi
+    echo
+fi
+
+# --- 3. Librerías del sistema que pide Tauri en Linux ---
+case "$PKG_MANAGER" in
+    apt)
+        APT_PACKAGES="libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev build-essential curl wget file libssl-dev libxdo-dev libasound2-dev libdbus-1-dev pkg-config"
+        read -rp "¿Instalar las librerías del sistema que hacen falta (sudo apt install ...)? [S/n]: " ans
+        if [ "${ans:-s}" != "n" ] && [ "${ans:-s}" != "N" ]; then
+            sudo apt-get update
+            # shellcheck disable=SC2086
+            sudo apt-get install -y $APT_PACKAGES
+        fi
+        ;;
+    pacman)
+        # xdotool: en Arch trae la lib runtime, pero no siempre los headers
+        # de compilación (libxdo.h) — si el build se queja de libxdo, puede
+        # hacer falta instalar "libxdo" desde el AUR (yay -S libxdo) aparte.
+        PACMAN_PACKAGES="webkit2gtk-4.1 base-devel curl wget file openssl appmenu-gtk-module libayatana-appindicator librsvg alsa-lib dbus pkgconf xdotool"
+        read -rp "¿Instalar las librerías del sistema que hacen falta (sudo pacman -S ...)? [S/n]: " ans
+        if [ "${ans:-s}" != "n" ] && [ "${ans:-s}" != "N" ]; then
+            # shellcheck disable=SC2086
+            sudo pacman -Syu --needed $PACMAN_PACKAGES
+        fi
+        ;;
+    *)
+        echo "No se detectó 'apt' ni 'pacman' — instalá a mano el equivalente de estas librerías en tu distro (nombres de referencia, Debian):"
+        echo "  libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev build-essential curl wget file libssl-dev libxdo-dev libasound2-dev libdbus-1-dev pkg-config"
+        read -rp "Presioná Enter cuando ya los tengas instalados para seguir..." _
+        ;;
+esac
 echo
 
 # --- 3. Carpeta destino ---

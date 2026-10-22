@@ -1,6 +1,7 @@
 import type { TrackRow } from "./invoke";
 import type { VisibleColumns } from "../components/track-table";
 import { getRating } from "./ratings";
+import { normalizeGenreKey } from "./genre-catalog";
 
 // Punto 3/4 (ronda H): antes la visibilidad de columnas era un único ajuste
 // GLOBAL en Configuración → Biblioteca, compartido por biblioteca, "ver
@@ -168,7 +169,11 @@ export function viewSortToBackendString(sort: ViewSort): string {
 
 export function matchesViewFilters(t: TrackRow, filters: ViewFilters): boolean {
   if (filters.minRating > 0 && getRating(t) < filters.minRating) return false;
-  if (filters.genre !== null && !(t.genre ?? "").toLowerCase().includes(filters.genre.toLowerCase())) return false;
+  // Punto (pedido del usuario): "que no importe para los generos las
+  // mayusculas, tildes y cosas asi" — normalizeGenreKey saca acentos
+  // además de bajar a minúsculas, así "Cumbia" encuentra "Cumbiá" (y
+  // viceversa), no solo "CUMBIA"/"cumbia".
+  if (filters.genre !== null && !normalizeGenreKey(t.genre ?? "").includes(normalizeGenreKey(filters.genre))) return false;
   if (filters.yearFrom !== null && (!t.year || t.year < filters.yearFrom)) return false;
   if (filters.yearTo !== null && (!t.year || t.year > filters.yearTo)) return false;
   return true;

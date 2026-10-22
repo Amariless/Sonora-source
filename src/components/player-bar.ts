@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
-import { api, type SkinControl } from "../lib/invoke";
+import { api } from "../lib/invoke";
 import {
   store,
   nextQueueTrack,
@@ -27,7 +27,7 @@ import {
   type TransportButtonId,
 } from "../lib/player-bar-config";
 import { getMiniPlayerConfig } from "../lib/mini-player-config";
-import { coverImageSrc } from "../lib/cover-src";
+import { coverThumbSrc } from "../lib/cover-src";
 import { getTaskbarExtraButtons } from "../lib/taskbar-buttons-config";
 import { getCrossfadeOnManualSkip } from "../lib/crossfade-config";
 import { getRepeatButtonMode } from "../lib/repeat-config";
@@ -36,7 +36,7 @@ import { getBluetoothGestures, type SmtcButtonId } from "../lib/bluetooth-gestur
 import { toggleAppFullscreen } from "../lib/fullscreen";
 import { openCoverLightbox } from "./cover-lightbox";
 import { showTrackContextMenu } from "./track-context-menu";
-import { setRating } from "../lib/ratings";
+import { getRating, setRating } from "../lib/ratings";
 import { getCurrentTheme, findAssetImage } from "../lib/theme-engine";
 import { getOutputDevice } from "../lib/output-device-config";
 import { reapplyPersistedEq, savePersistedEqProfile, getPersistedEqActive, savePersistedEqActive } from "../lib/eq-store";
@@ -63,14 +63,14 @@ const BUTTON_HTML: Record<TransportButtonId, string> = {
         <div class="sleep-dial__label" id="sleep-dial-label">Desactivado</div>
         <button class="sleep-timer__option" id="sleep-end-option">Al terminar la canción</button>
       </div>
-      <button class="transport__secondary" id="btn-sleep" title="Temporizador de apagado">${icon("clock", 17)}</button>
+      <button class="transport__secondary" id="btn-sleep" title="Temporizador de apagado" aria-label="Temporizador de apagado">${icon("clock", 17)}</button>
     </div>`,
-  shuffle: `<button class="transport__secondary" id="btn-shuffle" title="Aleatorio">${icon("shuffle", 17)}</button>`,
-  prev: `<button class="transport__secondary" id="btn-prev" title="Anterior">${icon("skipBack", 18)}</button>`,
-  play: `<button class="transport__play" id="btn-play" title="Reproducir/Pausar">${icon("play", 18)}</button>`,
-  next: `<button class="transport__secondary" id="btn-next" title="Siguiente">${icon("skipForward", 18)}</button>`,
-  repeat: `<button class="transport__secondary" id="btn-repeat" title="Repetir">${icon("repeat", 17)}</button>`,
-  cinema: `<button class="transport__secondary" id="btn-cinema" title="Modo cine / visualizador">${icon("maximize", 17)}</button>`,
+  shuffle: `<button class="transport__secondary" id="btn-shuffle" title="Aleatorio" aria-label="Aleatorio">${icon("shuffle", 17)}</button>`,
+  prev: `<button class="transport__secondary" id="btn-prev" title="Anterior" aria-label="Anterior">${icon("skipBack", 18)}</button>`,
+  play: `<button class="transport__play" id="btn-play" title="Reproducir/Pausar" aria-label="Reproducir/Pausar">${icon("play", 18)}</button>`,
+  next: `<button class="transport__secondary" id="btn-next" title="Siguiente" aria-label="Siguiente">${icon("skipForward", 18)}</button>`,
+  repeat: `<button class="transport__secondary" id="btn-repeat" title="Repetir" aria-label="Repetir">${icon("repeat", 17)}</button>`,
+  cinema: `<button class="transport__secondary" id="btn-cinema" title="Modo cine / visualizador" aria-label="Modo cine / visualizador">${icon("maximize", 17)}</button>`,
 };
 
 // Punto J (skins): si el tema activo es un skin importado (Winamp/WMP) y
@@ -114,11 +114,12 @@ export function createPlayerBar(): HTMLElement {
 
   el.innerHTML = `
     <div class="now-playing-mini">
-      <img class="now-playing-mini__cover" id="np-cover" alt="" />
+      <span class="now-playing-mini__cover-wrap"><img class="now-playing-mini__cover" id="np-cover" alt="" /></span>
       <div class="now-playing-mini__text">
         <div class="now-playing-mini__title" id="np-title">Nada reproduciéndose</div>
         <div class="now-playing-mini__artist" id="np-artist"></div>
         <div class="now-playing-mini__extra" id="np-extra"></div>
+        <div class="now-playing-mini__rating" id="np-rating"></div>
         <div class="now-playing-mini__album" id="np-mini-album"></div>
       </div>
     </div>
@@ -155,14 +156,12 @@ export function createPlayerBar(): HTMLElement {
             <div class="volume-popover__thumb" id="vol-thumb"></div>
           </div>
         </div>
-        <button class="transport__secondary" id="vol-icon-btn" title="Volumen (rueda del mouse para ajustar)">
+        <button class="transport__secondary" id="vol-icon-btn" title="Volumen (rueda del mouse para ajustar)" aria-label="Volumen">
           ${icon("volume2", 17)}
         </button>
       </div>
-      <button class="transport__secondary" id="btn-eq" title="Ecualizador">${icon("slidersHorizontal", 17)}</button>
+      <button class="transport__secondary" id="btn-eq" title="Ecualizador" aria-label="Ecualizador">${icon("slidersHorizontal", 17)}</button>
     </div>
-
-    <div class="skin-layout-mini" id="skin-layout-mini" data-no-track-ctx-menu></div>
   `;
 
   const playBtn = el.querySelector<HTMLButtonElement>("#btn-play")!;
@@ -512,6 +511,21 @@ export function createPlayerBar(): HTMLElement {
       slot.style.display = v[id] ? "" : "none";
     });
   });
+  // Hallazgo 9 (auditoría): reordena los slots ya existentes según el nuevo
+  // orden (sin reconstruir HTML ni listeners) — mismo criterio que el
+  // listener de visibilidad de arriba.
+  window.addEventListener("sonora:player-bar-order-changed", () => {
+    const container = el.querySelector<HTMLDivElement>(".transport__buttons");
+    if (!container) return;
+    const slotsById = new Map<string, HTMLDivElement>();
+    container.querySelectorAll<HTMLDivElement>("[data-button-id]").forEach((slot) => {
+      slotsById.set(slot.dataset.buttonId!, slot);
+    });
+    getButtonOrder().forEach((id) => {
+      const slot = slotsById.get(id);
+      if (slot) container.appendChild(slot);
+    });
+  });
   const seekDialArc = el.querySelector<SVGCircleElement>("#seek-dial-arc")!;
   // Circunferencia del círculo del dial (r=16): 2πr, para el truco de
   // stroke-dasharray que dibuja el arco de progreso (punto 7).
@@ -544,7 +558,48 @@ export function createPlayerBar(): HTMLElement {
     if (artist) window.dispatchEvent(new CustomEvent("sonora:navigate-artist", { detail: artist }));
   });
   const npExtra = el.querySelector<HTMLDivElement>("#np-extra")!;
+  const npRating = el.querySelector<HTMLDivElement>("#np-rating")!;
   const npMiniAlbum = el.querySelector<HTMLDivElement>("#np-mini-album")!;
+
+  // Punto (pedido del usuario): estrellas de calificación en la barra
+  // inferior, configurable (Configuración → Reproducción, "Info extra" —
+  // mismo lugar que álbum/año/género/calidad) — mismo look y comportamiento
+  // que la columna de la biblioteca (clic en la misma estrella = quitar).
+  function renderRatingWidget(track: ReturnType<typeof store.get>["currentTrack"]) {
+    npRating.innerHTML = "";
+    if (!track || !getExtraInfoFields().rating) {
+      npRating.style.display = "none";
+      return;
+    }
+    npRating.style.display = "flex";
+    const rating = getRating(track);
+    for (let i = 1; i <= 5; i++) {
+      const starEl = document.createElement("span");
+      starEl.className = "star-btn" + (i <= rating ? " is-filled" : "");
+      starEl.innerHTML = icon("star", 13);
+      starEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setRating(track, i === rating ? 0 : i);
+      });
+      npRating.appendChild(starEl);
+    }
+  }
+  window.addEventListener("sonora:rating-changed", (e) => {
+    const path = (e as CustomEvent<string>).detail;
+    if (store.get().currentTrack?.path === path) renderRatingWidget(store.get().currentTrack);
+  });
+  // Bug real (encontrado al agregar esto): Configuración vive en su propia
+  // ventana — el checkbox de "info extra" (álbum/año/género/calidad, y
+  // ahora calificación) guardaba en localStorage pero nada de acá se
+  // enteraba hasta la próxima vez que cambiara algo más. `main.ts` traduce
+  // el evento nativo "storage" (que SÍ cruza ventanas) a este.
+  window.addEventListener("sonora:extra-info-changed", () => {
+    const track = store.get().currentTrack;
+    if (track) {
+      renderExtraInfo(track);
+      renderRatingWidget(track);
+    }
+  });
 
   // --- Volumen (rediseñado: barra simple con relleno, más legible que un
   // arco de aguja de VU-metro cuya lectura no quedaba clara — punto 32) ---
@@ -628,9 +683,8 @@ export function createPlayerBar(): HTMLElement {
   // Punto 4 (segunda vuelta): antes un skin importado solo le cambiaba los
   // COLORES al mini-reproductor — la ventana en sí seguía siendo la forma
   // de siempre, así que no se sentía "transformada" a la skin de verdad.
-  // Si el tema activo trae un fondo propio (main.bmp en Winamp, o lo que
-  // guess_control_role identificó como "window_background" en un .wmz), se
-  // usa de fondo real del panel mientras se está en modo compacto.
+  // Si el tema activo trae un fondo propio (main.bmp en Winamp), se usa de
+  // fondo real del panel mientras se está en modo compacto.
   function applySkinWindowBackground() {
     const theme = getCurrentTheme();
     const asset = theme ? findAssetImage(theme, "window_background") : null;
@@ -642,40 +696,6 @@ export function createPlayerBar(): HTMLElement {
   applySkinWindowBackground();
   window.addEventListener("sonora:theme-applied", applySkinWindowBackground);
 
-  // Punto 3 (skins de verdad): cuando el skin activo del mini-reproductor
-  // trae su propio layout real (fondo + cada control en su posición real,
-  // ver windows_media_wmz.rs), esto arma el mini-reproductor ENTERO con
-  // eso — reemplazando el layout normal de Sonora, no solo recoloreándolo.
-  const skinLayoutMini = el.querySelector<HTMLDivElement>("#skin-layout-mini")!;
-
-  function skinControlHtml(c: SkinControl): string {
-    const posStyle = `left:${c.left}px; top:${c.top}px; width:${c.width}px; height:${c.height}px;`;
-    const src = convertFileSrc(c.image_path);
-    if (c.sprite_rect) {
-      const [x, y] = c.sprite_rect;
-      return `<div class="skin-control" data-role="${c.role}" style="${posStyle} background-image:url('${src}'); background-position:-${x}px -${y}px;"></div>`;
-    }
-    return `<img class="skin-control" data-role="${c.role}" style="${posStyle}" src="${src}" alt="" draggable="false" />`;
-  }
-
-  function wireSkinControlStates(elm: HTMLElement, c: SkinControl) {
-    const isCropped = !!c.sprite_rect;
-    const setImage = (path: string | null | undefined) => {
-      if (!path) return;
-      const src = convertFileSrc(path);
-      if (isCropped) elm.style.backgroundImage = `url('${src}')`;
-      else (elm as HTMLImageElement).src = src;
-    };
-    if (c.hover_image_path) {
-      elm.addEventListener("pointerenter", () => setImage(c.hover_image_path));
-      elm.addEventListener("pointerleave", () => setImage(c.image_path));
-    }
-    if (c.down_image_path) {
-      elm.addEventListener("pointerdown", () => setImage(c.down_image_path));
-      elm.addEventListener("pointerup", () => setImage(c.hover_image_path ?? c.image_path));
-    }
-  }
-
   // Punto (cuarta ronda): el sondeo periódico de posición (más abajo) podía
   // pisar un "volver al principio" recién hecho con una respuesta que ya
   // estaba en vuelo desde ANTES del seek — sonaba un instante en la
@@ -684,20 +704,23 @@ export function createPlayerBar(): HTMLElement {
   // de este momento.
   let lastManualSeekAtMs = 0;
 
-  // --- Ecualizador como panel flotante (punto 21) --- sacado de más abajo
-  // (ver el listener real de #btn-eq) para que el botón "audio controls"/
-  // "grapheq" que traen algunos skins WMP pueda abrir lo mismo — mejor que
-  // un toggle invisible (eqBypass) que no se nota en ningún lado del
-  // mini-reproductor con skin (punto 1, cuarta ronda).
+  // --- Ecualizador como panel flotante (punto 21) ---
   let eqPanel: HTMLElement | null = null;
   let closeEqOnOutside: ((e: MouseEvent) => void) | null = null;
+  // Hallazgo 5 (auditoría): renderEqualizerPage devuelve un cleanup que saca
+  // sus propios listeners globales ("resize" + el "click" del combo de
+  // auriculares) — sin llamarlo acá, cada apertura del panel de EQ los
+  // dejaba colgados para siempre (el panel se desmonta/remonta en cada
+  // toggle, no es un singleton).
+  let eqPanelCleanup: (() => void) | null = null;
   function closeEqPanel() {
     if (!eqPanel) return;
     eqPanel.remove();
     eqPanel = null;
+    eqPanelCleanup?.();
+    eqPanelCleanup = null;
     if (closeEqOnOutside) document.removeEventListener("click", closeEqOnOutside);
     closeEqOnOutside = null;
-    updateSkinToggleVisuals();
   }
   function toggleEqPanel() {
     if (eqPanel) {
@@ -705,15 +728,13 @@ export function createPlayerBar(): HTMLElement {
       return;
     }
     eqPanel = document.createElement("div");
-    // Punto (cuarta ronda): en modo compacto/skin, el panel normal (pensado
+    // Punto (cuarta ronda): en modo compacto, el panel normal (pensado
     // para la ventana grande) ocupaba casi toda la ventanita — sin espacio
-    // para nada más y con la única forma de cerrarlo siendo encontrar el
-    // botón original del skin escondido detrás. Esta clase lo compacta y
-    // le da su propio botón de cerrar (ver equalizer.ts/global.css).
+    // para nada más. Esta clase lo compacta y le da su propio botón de
+    // cerrar (ver equalizer.ts/global.css).
     eqPanel.className = document.body.classList.contains("compact-mode") ? "eq-panel eq-panel--compact" : "eq-panel";
     document.body.appendChild(eqPanel);
-    renderEqualizerPage(eqPanel, closeEqPanel);
-    updateSkinToggleVisuals();
+    eqPanelCleanup = renderEqualizerPage(eqPanel, closeEqPanel);
     closeEqOnOutside = (e: MouseEvent) => {
       if (eqPanel && !eqPanel.contains(e.target as Node) && e.target !== eqBtn) {
         closeEqPanel();
@@ -722,254 +743,16 @@ export function createPlayerBar(): HTMLElement {
     setTimeout(() => document.addEventListener("click", closeEqOnOutside!), 0);
   }
 
-  // Punto 1/3 (cuarta ronda): varios botones "extra" de un skin se
-  // reasignan a un estado que se alterna (aleatorio, repetir, mute, panel
-  // de EQ) pero que en el mini-reproductor con skin no tiene NINGÚN otro
-  // indicador visual — sin esto, tocarlos se sentía como que no hacían
-  // nada (bug real reportado: "de los botones extra solo funciona el de
-  // volver"). Se guarda una referencia por rol para poder prenderles/
-  // apagarles un resplandor (.skin-control--active) según el estado real.
-  const skinRoleEls: Partial<Record<string, HTMLElement>> = {};
-  function updateSkinToggleVisuals() {
-    const s = store.get();
-    skinRoleEls["playlist"]?.classList.toggle("skin-control--active", s.shuffleEnabled);
-    skinRoleEls["vis_toggle"]?.classList.toggle("skin-control--active", s.repeatMode !== "off");
-    skinRoleEls["mini_toggle"]?.classList.toggle("skin-control--active", s.volume === 0);
-    skinRoleEls["eq_toggle"]?.classList.toggle("skin-control--active", !!eqPanel);
-  }
-
-  function wireSkinControlAction(elm: HTMLElement, role: string) {
-    switch (role) {
-      // Punto 1 (tercera ronda): antes ambos llamaban a playBtn.click()
-      // (un toggle) — tocar "pausa" mientras YA estaba pausado volvía a
-      // reproducir, en vez de no hacer nada. Cada uno ahora fuerza un solo
-      // sentido; cuál de los dos se ve en pantalla lo decide
-      // updateSkinPlayPauseVisibility() según el estado real.
-      case "play":
-        elm.addEventListener("click", async () => {
-          if (!store.get().currentTrack) return;
-          await api.setPaused(false);
-          store.set({ isPlaying: true });
-        });
-        break;
-      case "pause":
-        elm.addEventListener("click", async () => {
-          await api.setPaused(true);
-          store.set({ isPlaying: false });
-        });
-        break;
-      case "prev":
-        elm.addEventListener("click", () => prevBtn.click());
-        break;
-      case "next":
-        elm.addEventListener("click", () => nextBtn.click());
-        break;
-      case "stop":
-        // Punto 1 (cuarta ronda): antes hacía EXACTAMENTE lo mismo que
-        // pausa — "detener" en WMP de verdad también vuelve al principio
-        // de la canción, no solo pausa. Sin esta diferencia, el botón
-        // cuadrado se sentía como un duplicado inútil del de pausa.
-        elm.addEventListener("click", async () => {
-          const track = store.get().currentTrack;
-          await api.setPaused(true);
-          store.set({ isPlaying: false });
-          if (track) {
-            lastManualSeekAtMs = performance.now();
-            setKnownPosition(0);
-            await api.seekTo(0);
-          }
-        });
-        break;
-      case "minimize":
-        elm.addEventListener("click", () => void getCurrentWindow().minimize());
-        break;
-      case "close":
-      case "return":
-        // El botón de "cerrar" (o "volver al reproductor grande", en los
-        // skins que lo traen así) DIBUJADO POR EL SKIN sale del modo
-        // compacto — cerrar la app entera ahí sería sorprendente, y la
-        // ventana normal de Sonora ya tiene su propio botón de cerrar de
-        // verdad. title-bar.ts escucha este evento.
-        elm.addEventListener("click", () => window.dispatchEvent(new CustomEvent("sonora:request-exit-compact-mode")));
-        break;
-      // Punto 1/3 (tercera ronda): estos botones existen en el skin
-      // original para cosas que Sonora no tiene en el mini-reproductor
-      // (playlist embebida, panel de ecualizador, elegir visualizador) —
-      // en vez de dejarlos sin hacer nada, se reasignan a la acción de
-      // Sonora más cercana en espíritu.
-      case "playlist":
-        elm.addEventListener("click", () => {
-          shuffleBtn.click();
-          updateSkinToggleVisuals();
-        });
-        break;
-      case "eq_toggle":
-        // Punto 1 (cuarta ronda): antes alternaba eqBypass en silencio —
-        // sin ecualizador dibujado en el mini-reproductor con skin, no
-        // había forma de notar que había pasado algo. Abrir el panel
-        // flotante de EQ (el mismo de la barra normal) es una acción
-        // visible de verdad, más cerca en espíritu de lo que el botón
-        // original de la skin hacía (abrir SUS controles de audio).
-        elm.addEventListener("click", () => toggleEqPanel());
-        break;
-      case "vis_toggle":
-        elm.addEventListener("click", () => {
-          repeatBtn.click();
-          updateSkinToggleVisuals();
-        });
-        break;
-      case "mini_toggle":
-        elm.addEventListener("click", () => {
-          volIconBtn.click();
-          updateSkinToggleVisuals();
-        });
-        break;
-      case "seek":
-        elm.addEventListener("click", async (e) => {
-          const track = store.get().currentTrack;
-          if (!track) return;
-          const rect = elm.getBoundingClientRect();
-          const pct = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-          const secs = pct * track.duration_secs;
-          setKnownPosition(secs);
-          await api.seekTo(secs);
-        });
-        break;
-      case "volume":
-        elm.addEventListener("click", (e) => {
-          const rect = elm.getBoundingClientRect();
-          // Algunos skins tienen el volumen horizontal, otros vertical —
-          // se sigue el lado más largo del control.
-          const horizontal = rect.width >= rect.height;
-          const pct = horizontal
-            ? (e.clientX - rect.left) / rect.width
-            : 1 - (e.clientY - rect.top) / rect.height;
-          setVolume(Math.min(1, Math.max(0, pct)));
-        });
-        break;
-      default:
-        break; // "unknown": se dibuja, pero no hace nada al hacer clic
-    }
-  }
-
-  // Punto 1 (tercera ronda): en varios skins, play y pausa son botones
-  // SEPARADOS que existen los dos al mismo tiempo en el layout — WMP
-  // muestra solo el que corresponde según si está sonando o no. Se
-  // recuerdan acá para poder alternar cuál se ve en updateSkinPlayPause.
-  let skinPlayEl: HTMLElement | null = null;
-  let skinPauseEl: HTMLElement | null = null;
-
-  function updateSkinPlayPauseVisibility(isPlaying: boolean) {
-    if (skinPlayEl) skinPlayEl.style.display = isPlaying ? "none" : "";
-    if (skinPauseEl) skinPauseEl.style.display = isPlaying ? "" : "none";
-  }
-
-  // Punto 5 (tercera ronda): Ctrl+Scroll agranda/achica el mini-reproductor
-  // con skin — muchos son chiquitos (pensados para pantallas de hace 20
-  // años). Nunca por debajo de 1x (el tamaño nativo del skin): más chico
-  // que eso ya no se puede leer nada.
-  const MIN_SKIN_SCALE = 1;
-  const MAX_SKIN_SCALE = 3;
-  let skinScale = Math.min(MAX_SKIN_SCALE, Math.max(MIN_SKIN_SCALE, Number(localStorage.getItem("sonora:miniSkinScale") ?? "1") || 1));
-  let skinResizeDebounce: number | undefined;
-
-  function applySkinScale() {
-    const layout = getCurrentTheme()?.skin_layout;
-    if (!layout) return;
-    skinLayoutMini.style.transform = `scale(${skinScale})`;
-    skinLayoutMini.style.transformOrigin = "top left";
-    // Punto 6 (cuarta ronda): "pixelated" a más de 1.5x deja íconos
-    // chiquitos hechos bloques gigantes — un remuestreo suave se ve mejor
-    // a esa escala (ver la clase en global.css).
-    skinLayoutMini.classList.toggle("is-scaled-up", skinScale > 1.5);
-    window.clearTimeout(skinResizeDebounce);
-    skinResizeDebounce = window.setTimeout(() => {
-      void getCurrentWindow().setSize(
-        new LogicalSize(Math.round(layout.width * skinScale), Math.round(layout.height * skinScale))
-      );
-    }, 80);
-  }
-  skinLayoutMini.addEventListener(
-    "wheel",
-    (e) => {
-      if (!e.ctrlKey || !getCurrentTheme()?.skin_layout) return;
-      e.preventDefault();
-      skinScale = Math.min(MAX_SKIN_SCALE, Math.max(MIN_SKIN_SCALE, skinScale + (e.deltaY < 0 ? 0.08 : -0.08)));
-      localStorage.setItem("sonora:miniSkinScale", String(skinScale));
-      applySkinScale();
-    },
-    { passive: false }
-  );
-
-  // Punto 5 (cuarta ronda): "qué está sonando" encima del skin — ver
-  // .skin-nowplaying en global.css (aparece solo al pasar el mouse, igual
-  // que el popup que anemone ya traía originalmente para esto mismo).
-  const skinNowPlaying = document.createElement("div");
-  skinNowPlaying.className = "skin-nowplaying";
-  skinNowPlaying.innerHTML = `<div class="skin-nowplaying__title" id="skin-np-title"></div><div class="skin-nowplaying__artist" id="skin-np-artist"></div>`;
-  const skinNpTitle = skinNowPlaying.querySelector<HTMLDivElement>("#skin-np-title")!;
-  const skinNpArtist = skinNowPlaying.querySelector<HTMLDivElement>("#skin-np-artist")!;
-
-  // Punto (séptima ronda): las skins de WMP de verdad ya no las imita
-  // Sonora — se las pasa al Windows Media Player legacy real (ver
-  // title-bar.ts, `tryEnterLegacyWmpMode`), que es quien mejor las sabe
-  // dibujar (con animación y sonido incluidos, sin reinventar nada de eso
-  // acá). Esto de abajo queda como aproximación de color/posiciones fijas
-  // nada más — para cuando el skin no es de WMP, o como resguardo si
-  // `enter_legacy_wmp_mode` fallara (WMP no instalado, etc).
-  function applyFlatSkinLayout() {
-    const layout = getCurrentTheme()?.skin_layout ?? null;
-    document.body.classList.toggle("has-skin-layout", !!layout);
-    skinLayoutMini.innerHTML = "";
-    skinLayoutMini.style.transform = "";
-    skinPlayEl = null;
-    skinPauseEl = null;
-    for (const key of Object.keys(skinRoleEls)) delete skinRoleEls[key];
-    if (!layout) return;
-
-    skinLayoutMini.style.width = `${layout.width}px`;
-    skinLayoutMini.style.height = `${layout.height}px`;
-
-    const bgHtml = layout.background_image_path
-      ? `<img class="skin-control skin-control--bg" data-tauri-drag-region style="left:0px; top:0px; width:${layout.width}px; height:${layout.height}px;" src="${convertFileSrc(layout.background_image_path)}" alt="" draggable="false" />`
-      : "";
-    skinLayoutMini.innerHTML = bgHtml + layout.controls.map(skinControlHtml).join("");
-    skinLayoutMini.appendChild(skinNowPlaying);
-
-    // Punto (cuarta ronda, diagnóstico): si la imagen de fondo del skin no
-    // carga por lo que sea, hasta ahora quedaba invisible y se veía "un
-    // color sólido" sin ninguna pista de qué pasó — no se distinguía de
-    // otras causas posibles. Esto lo hace IMPOSIBLE de confundir: si falla
-    // la carga, se ve clarísimo (rayado rojo + aviso) en vez de quedar en
-    // silencio.
-    const bgImg = skinLayoutMini.querySelector<HTMLImageElement>(".skin-control--bg");
-    if (bgImg) {
-      bgImg.addEventListener("error", () => {
-        console.error("Sonora: no se pudo cargar el fondo del skin:", bgImg.src);
-        bgImg.classList.add("skin-control--bg-failed");
-      });
-    }
-
-    const controlEls = skinLayoutMini.querySelectorAll<HTMLElement>("[data-role]");
-    controlEls.forEach((elm, i) => {
-      const control = layout.controls[i];
-      wireSkinControlStates(elm, control);
-      wireSkinControlAction(elm, control.role);
-      if (control.role === "play") skinPlayEl = elm;
-      else if (control.role === "pause") skinPauseEl = elm;
-      else if (!skinRoleEls[control.role]) skinRoleEls[control.role] = elm;
-    });
-    updateSkinPlayPauseVisibility(store.get().isPlaying);
-    updateSkinToggleVisuals();
-    applySkinScale();
-  }
-  applyFlatSkinLayout();
-  window.addEventListener("sonora:theme-applied", applyFlatSkinLayout);
-
+  // Hallazgo 3 (auditoría): renderTransport corre en cada store.set (varias
+  // veces por segundo, por el sondeo de posición) — sin esto, renderExtraInfo
+  // y renderRatingWidget reconstruían su HTML entero de nuevo en cada una de
+  // esas vueltas aunque la canción no hubiera cambiado. Se llaman solo
+  // cuando cambia el path de la canción; los otros dos disparadores propios
+  // de esta info ("sonora:rating-changed", "sonora:extra-info-changed") ya
+  // las llaman por su cuenta sin pasar por acá.
+  let lastRenderedTrackPath: string | null = null;
   function renderTransport(state: ReturnType<typeof store.get>) {
     syncReactiveViz();
-    updateSkinPlayPauseVisibility(state.isPlaying);
-    updateSkinToggleVisuals();
     const playSkin = skinAssetHtml(state.isPlaying ? "pause_button" : "play_button");
     playBtn.innerHTML = playSkin ?? (state.isPlaying ? icon("pause", 18) : icon("play", 18));
     playBtn.classList.toggle("has-skin-sprite", !!playSkin);
@@ -992,13 +775,20 @@ export function createPlayerBar(): HTMLElement {
     if (track) {
       npTitle.textContent = track.title ?? track.path.split(/[\\/]/).pop() ?? "";
       npArtist.textContent = track.artist ?? "";
-      npCover.src = coverImageSrc(track);
+      npCover.src = coverThumbSrc(track, 200);
       npCover.style.visibility = track.cover_cache_path ? "visible" : "hidden";
-      renderExtraInfo(track);
+      // Punto (temas Surco/Traza, rediseño visual): esta clase no hace nada
+      // en la mayoría de los temas — Surco la usa para arrancar/pausar el
+      // giro de la carátula (ver global.css), igual que ya hace el modo
+      // cine con su propia carátula de vinilo.
+      npCover.classList.toggle("is-playing", state.isPlaying);
+      if (track.path !== lastRenderedTrackPath) {
+        lastRenderedTrackPath = track.path;
+        renderExtraInfo(track);
+        renderRatingWidget(track);
+      }
       seekTotal.textContent = formatTime(track.duration_secs);
       paintSeekUI(getInterpolatedPositionSecs(), track.duration_secs);
-      skinNpTitle.textContent = track.title ?? track.path.split(/[\\/]/).pop() ?? "";
-      skinNpArtist.textContent = track.artist ?? "";
       // Extra: decodificar el archivo entero para sacar la onda es caro
       // (competía por CPU con la reproducción real y llegaba a colgar la
       // app al cambiar de canción) — solo vale la pena pagarlo si la onda
@@ -1014,14 +804,14 @@ export function createPlayerBar(): HTMLElement {
         if (next) getWaveformPeaksCached(next.path).catch(() => {});
       }
     } else {
+      lastRenderedTrackPath = null;
       npTitle.textContent = "Nada reproduciéndose";
       npArtist.textContent = "";
       npExtra.textContent = "";
+      npRating.style.display = "none";
       npCover.style.visibility = "hidden";
       seekFill.style.width = "0%";
       seekHandle.style.left = "0%";
-      skinNpTitle.textContent = "Nada reproduciéndose";
-      skinNpArtist.textContent = "";
     }
     renderVolume(state.volume);
     applyMiniPlayerConfig(track ?? null);
@@ -1123,12 +913,35 @@ export function createPlayerBar(): HTMLElement {
     const nextPaused = s.isPlaying;
     await api.setPaused(nextPaused);
     store.set({ isPlaying: !nextPaused });
+    // Punto (tema Traza, rediseño visual): en vez de una animación de
+    // "carga", el click emite un pulso — un anillo que se expande desde el
+    // borde y se desvanece, como un blip de radar. Reusa el mismo
+    // ::before que el botón ya tiene en todos los temas (el aro de hover
+    // genérico), así que no hace falta agregar ningún elemento al DOM.
+    if (getCurrentTheme()?.id === "traza") {
+      playBtn.classList.remove("traza-radar-pulse");
+      void playBtn.offsetWidth; // fuerza reflow para poder re-disparar en clicks seguidos
+      playBtn.classList.add("traza-radar-pulse");
+    }
+  });
+  playBtn.addEventListener("animationend", (e) => {
+    if (e.animationName === "traza-radar-pulse") playBtn.classList.remove("traza-radar-pulse");
   });
 
   async function playTrackObj(
     track: NonNullable<ReturnType<typeof store.get>["currentTrack"]>,
     manual = true
   ) {
+    // Bug real (reporte del usuario: saltar de canción muy rápido dejaba
+    // rastros raros en la UI): dos llamadas a esto pueden estar "en
+    // vuelo" al mismo tiempo (clics rápidos en siguiente/anterior no se
+    // esperan entre sí) — sin esto, si la respuesta de una llamada VIEJA
+    // llegaba después que la de una NUEVA (nada garantiza el orden de
+    // ida y vuelta del IPC), `store.set` terminaba mostrando la canción
+    // vieja como "sonando" por encima de la nueva, aunque el motor de
+    // audio (ver `play_epoch` en el comando `play_track`, en Rust) ya
+    // hubiera descartado ese handle viejo de una sin llegar a sonar.
+    const myToken = ++switchToken;
     const s = store.get();
     const crossfadeSecs = Number(localStorage.getItem("sonora:crossfadeSecs") ?? "0");
     // Punto 9 (décima ronda): antes esto SIEMPRE era un corte directo, sin
@@ -1150,6 +963,7 @@ export function createPlayerBar(): HTMLElement {
       playInfoFadeVisual(crossfadeSecs);
       runProgressRewind(crossfadeSecs, fromDuration, fromPosition);
       await api.crossfadeTo(track.path, crossfadeSecs, s.volume);
+      if (myToken !== switchToken) return; // una llamada más nueva ya está en curso — no la pisamos
       store.set({ currentTrack: track, isPlaying: true });
       setKnownPosition(0);
       crossfadeTriggeredForCurrent = false;
@@ -1174,6 +988,10 @@ export function createPlayerBar(): HTMLElement {
       // fija.
       playInfoFadeVisual(0.35);
       await api.playTrack(track.path, store.get().volume);
+      // Si ya hay una llamada más nueva en curso, esta se descarta tal
+      // cual — sin tocar `isSwitchingTrack` (la llamada nueva ya lo puso
+      // en `true` y es la que le corresponde volver a apagarlo).
+      if (myToken !== switchToken) return;
       store.set({ currentTrack: track, isPlaying: true });
       setKnownPosition(0);
       isSwitchingTrack = false;
@@ -1450,6 +1268,12 @@ export function createPlayerBar(): HTMLElement {
     return Math.min(1, Math.max(0, (rect.bottom - e.clientY) / rect.height));
   }
   volTrack.addEventListener("mousedown", (e) => {
+    // Bug real (hallazgo 2, auditoría): sin esto, el mousedown también le
+    // llegaba al listener global de "click" que cierra el popover de
+    // volumen (más abajo, `document.addEventListener("click", ...)`) — el
+    // popover se cerraba de inmediato, antes de que el arrastre siquiera
+    // empezara a moverse.
+    e.stopPropagation();
     draggingVolume = true;
     setVolume(volFromEvent(e));
   });
@@ -1525,6 +1349,9 @@ export function createPlayerBar(): HTMLElement {
   // corta la pintura de smoothTick mientras se abre el dispositivo para la
   // canción nueva, para que no extrapole de más la posición de la vieja.
   let isSwitchingTrack = false;
+  // Bug real (reporte del usuario: saltos rápidos entre canciones) — ver
+  // el comentario grande al principio de playTrackObj.
+  let switchToken = 0;
   // Punto (novena ronda), robustez: sin esto, si una vuelta de este
   // intervalo tarda más de 500ms en resolver (IPC lento puntual), la
   // siguiente vuelta programada podía arrancar ENCIMA de la anterior
@@ -1811,7 +1638,7 @@ export function createPlayerBar(): HTMLElement {
     // connect (ver comentario abajo, que sigue siendo válido para "pause").
     const behavior =
       kind === "disconnected"
-        ? localStorage.getItem("sonora:onDeviceDisconnect") ?? "follow"
+        ? localStorage.getItem("sonora:onDeviceDisconnect") ?? "pause"
         : localStorage.getItem("sonora:onDeviceConnect") ?? "follow";
     if (behavior === "ignore") return;
     const s = store.get();

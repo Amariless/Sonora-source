@@ -20,7 +20,7 @@ export const AVAILABLE_SMART_NAV: SmartNavDef[] = [
   { id: "unplayed", label: "Nunca escuchadas", icon: "eyeOff" },
 ];
 
-const DEFAULT_IDS = ["top", "recent", "forgotten"];
+export const DEFAULT_IDS = ["top", "recent", "forgotten"];
 const STORAGE_KEY = "sonora:smartNavItems";
 
 export function getSmartNavDef(id: string): SmartNavDef | undefined {
@@ -33,7 +33,12 @@ export function getSmartNavItems(): string[] {
     if (!raw) return [...DEFAULT_IDS];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [...DEFAULT_IDS];
-    return parsed.filter((f): f is string => typeof f === "string" && !!getSmartNavDef(f));
+    const valid = parsed.filter((f): f is string => typeof f === "string" && !!getSmartNavDef(f));
+    // Mismo criterio que browse-categories-config.ts: solo cae al default
+    // cuando el filtrado vació algo que SÍ tenía contenido guardado (ids
+    // viejos/inválidos) — un array vacío guardado a propósito se respeta.
+    if (valid.length === 0 && parsed.length > 0) return [...DEFAULT_IDS];
+    return valid;
   } catch {
     return [...DEFAULT_IDS];
   }

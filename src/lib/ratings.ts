@@ -34,4 +34,9 @@ export function getRating(t: TrackRow): number {
 
 export function setRating(t: TrackRow, stars: number) {
   localStorage.setItem(ratingKey(t), String(stars));
+  // Punto (pedido del usuario): estrellas de calificación en la barra de
+  // reproducción inferior, además de la biblioteca — si se califica desde
+  // un lado (tabla, atajo de teclado configurable "rate0".."rate5"), el
+  // otro se entera y se repinta solo en vez de quedar desactualizado.
+  window.dispatchEvent(new CustomEvent("sonora:rating-changed", { detail: t.path }));
 }

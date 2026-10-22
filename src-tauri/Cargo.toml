@@ -26,6 +26,8 @@ tauri-plugin-global-shortcut = "2"
 # segunda instancia le avisa a la primera y se cierra sola sin llegar a
 # arrancar de verdad.
 tauri-plugin-single-instance = "2"
+# Actualizaciones desde el repo público de instaladores (firmadas) — ver src/updater.rs.
+tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -34,13 +36,25 @@ symphonia = { version = "0.5", features = ["all"] }   # decodificación (mp3, fl
 cpal = "0.15"                                          # salida de audio multiplataforma (WASAPI/ALSA/PulseAudio)
 rubato = "0.15"                                        # resampleo de alta calidad cuando el dispositivo no soporta el sample rate nativo
 rtrb = "0.3"                                            # ring buffer lock-free entre el hilo de decodificación y el callback de audio
-# "Cortar canción": no hay encoder MP3/FLAC en el proyecto (serían varias
-# dependencias más, algunas con bindings a C) — el corte se guarda como
-# WAV nuevo (PCM sin pérdida), sin tocar el archivo original.
+# "Cortar canción": si el original es un .mp3, el corte se recorta SIN
+# decodificar ni re-codificar — se copian los frames MPEG comprimidos tal
+# cual, usando el mismo `symphonia` de más abajo (nada de LAME ni ninguna
+# otra dependencia con licencia: symphonia es MPL-2.0, la misma que ya
+# usa toda la reproducción). Para cualquier otro formato que no sea ya un
+# .wav (flac, ogg, etc.) seguimos sin poder partirlo sin decodificar — el
+# corte sale como WAV nuevo (PCM sin pérdida), ver el comentario grande en
+# `library/cut.rs`.
 hound = "3"
 
 # --- Metadata (portada, letra embebida, tags) ---
 lofty = "0.21"
+# Punto (unificación de letras): lofty no expone el frame ID3v2 SYLT
+# (letra SINCRONIZADA embebida — distinto de USLT, la letra plana que sí
+# lee ItemKey::Lyrics) como un tipo estructurado. Alejo Tools (la app
+# hermana que descarga letras) ya usa este mismo crate para escribir SYLT
+# — se suma acá para poder LEERLO (y migrarlo a .lrc, ver lyrics/mod.rs)
+# en vez de ignorarlo en silencio como pasaba antes.
+id3 = "1"
 
 # --- Base de datos / indexado de librería ---
 rusqlite = { version = "0.31", features = ["bundled"] }
@@ -52,6 +66,7 @@ zip = "2"
 # --- Utilidades ---
 walkdir = "2"
 sha2 = "0.10"         # hash rápido de archivos para el indexado incremental
+percent-encoding = "2"  # decodificar la ruta de la portada en el esquema sonora-thumb://
 uuid = { version = "1", features = ["v4"] }
 chrono = "0.4"
 anyhow = "1"
@@ -123,6 +138,16 @@ windows = { version = "0.61", features = [
     "Win32_System_Threading",     # CreateEventW/WaitForSingleObject (buffering por evento) + SetThreadPriority
     "Win32_Security",             # requerido por la firma de CreateEventW aunque se le pase None
 ] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# MPRIS (punto: teclas multimedia del teclado en Linux) — el camino de
+# atajos globales (tauri-plugin-global-shortcut, ver run() en lib.rs) exige
+# X11 y en Wayland el compositor no siempre reenvía la tecla física hasta
+# ahí. MPRIS es el mecanismo real que usa KDE/GNOME para mandarle play/
+# pausa/siguiente/anterior a reproductores de terceros — el propio entorno
+# captura la tecla y llama por D-Bus a quien implemente esta interfaz, sin
+# pasar por ningún grab de teclado. Ver mpris.rs.
+mpris-server = { version = "0.10", features = ["tokio"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

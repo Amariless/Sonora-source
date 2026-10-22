@@ -38,7 +38,38 @@ pub struct TrackMetadata {
     pub embedded_rating: Option<u8>,
 }
 
+/// Mismo patrón que `catch_id3_panic` en `lyrics/mod.rs` (ver el comentario
+/// grande ahí para el bug real que motiva esto). `lofty` puede entrar en
+/// pánico igual que `id3` con archivos con tags corruptos — y esto corre
+/// durante `scan_library`, con el mutex de la conexión a la base tomado
+/// (ver `db::scanner::scan_library`): sin esto, un solo archivo con tags
+/// rotos deja ese mutex envenenado para el resto de la sesión (cualquier
+/// comando que toque la base, incluida la búsqueda, empieza a fallar).
+fn catch_lofty_panic<T>(path: &Path, f: impl FnOnce() -> T + std::panic::UnwindSafe) -> Option<T> {
+    match std::panic::catch_unwind(f) {
+        Ok(v) => Some(v),
+        Err(_) => {
+            // `log::warn!` sin logger inicializado no imprime nada — `eprintln!`
+            // sí llega siempre a stderr.
+            eprintln!(
+                "[sonora] El crate lofty entró en pánico procesando las etiquetas de '{}' (datos de metadata corruptos) — se lo salta.",
+                path.display()
+            );
+            None
+        }
+    }
+}
+
 pub fn read_metadata(path: &Path) -> anyhow::Result<TrackMetadata> {
+    catch_lofty_panic(path, move || read_metadata_inner(path)).unwrap_or_else(|| {
+        Err(anyhow::anyhow!(
+            "panic de lofty al leer metadata de '{}'",
+            path.display()
+        ))
+    })
+}
+
+fn read_metadata_inner(path: &Path) -> anyhow::Result<TrackMetadata> {
     let tagged = Probe::open(path)?.read()?;
     let properties = tagged.properties();
 
@@ -218,6 +249,18 @@ pub fn write_metadata(
 /// cada vez que la UI necesita mostrar la carátula (clave para el punto de
 /// "librerías grandes y rápidas").
 pub fn extract_cover_to_cache(
+    path: &Path,
+    cache_dir: &Path,
+) -> anyhow::Result<Option<std::path::PathBuf>> {
+    catch_lofty_panic(path, move || extract_cover_to_cache_inner(path, cache_dir)).unwrap_or_else(|| {
+        Err(anyhow::anyhow!(
+            "panic de lofty al extraer la portada de '{}'",
+            path.display()
+        ))
+    })
+}
+
+fn extract_cover_to_cache_inner(
     path: &Path,
     cache_dir: &Path,
 ) -> anyhow::Result<Option<std::path::PathBuf>> {

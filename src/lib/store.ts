@@ -43,6 +43,43 @@ export interface PlayerState {
 
 type Listener = (state: PlayerState) => void;
 
+// Punto (reporte del usuario): aleatorio/repetir quedaban siempre apagados
+// al reabrir la app, sin importar cómo los hubiera dejado la sesión
+// anterior — a diferencia de "recordar canción y cola" (que sí es un
+// toggle explícito en Configuración), esto no es opcional: son modos de
+// reproducción, no la cola en sí, así que quedan guardados siempre.
+const PLAYBACK_MODES_KEY = "sonora:playbackModes";
+
+function loadPersistedPlaybackModes(): Pick<PlayerState, "shuffleEnabled" | "shuffleStyle" | "repeatMode"> {
+  const defaults: Pick<PlayerState, "shuffleEnabled" | "shuffleStyle" | "repeatMode"> = {
+    shuffleEnabled: false,
+    shuffleStyle: "noRepeat",
+    repeatMode: "off",
+  };
+  try {
+    const raw = JSON.parse(localStorage.getItem(PLAYBACK_MODES_KEY) ?? "{}");
+    if (typeof raw.shuffleEnabled === "boolean") defaults.shuffleEnabled = raw.shuffleEnabled;
+    if (raw.shuffleStyle === "noRepeat" || raw.shuffleStyle === "full") defaults.shuffleStyle = raw.shuffleStyle;
+    if (raw.repeatMode === "off" || raw.repeatMode === "all" || raw.repeatMode === "one") {
+      defaults.repeatMode = raw.repeatMode;
+    }
+  } catch {
+    /* corrupto o inexistente — se queda con los defaults de siempre */
+  }
+  return defaults;
+}
+
+function savePersistedPlaybackModes() {
+  localStorage.setItem(
+    PLAYBACK_MODES_KEY,
+    JSON.stringify({
+      shuffleEnabled: state.shuffleEnabled,
+      shuffleStyle: state.shuffleStyle,
+      repeatMode: state.repeatMode,
+    })
+  );
+}
+
 const state: PlayerState = {
   currentTrack: null,
   isPlaying: false,
@@ -51,15 +88,13 @@ const state: PlayerState = {
   volume: 0.8,
   eqBypass: false,
   lyricsAutoScrollEnabled: true,
-  shuffleEnabled: false,
-  shuffleStyle: "noRepeat",
   shuffleOrder: [],
   shufflePos: 0,
-  repeatMode: "off",
   queue: [],
   queueIndex: -1,
   selectedTrackId: null,
   currentPlaylistId: null,
+  ...loadPersistedPlaybackModes(),
 };
 
 const listeners = new Set<Listener>();
@@ -68,7 +103,20 @@ export const store = {
   get: (): Readonly<PlayerState> => state,
   set: (patch: Partial<PlayerState>) => {
     Object.assign(state, patch);
-    listeners.forEach((l) => l(state));
+    // Bug real: sin el try/catch, un listener suscripto que tira una
+    // excepción cortaba el forEach entero — los listeners suscriptos
+    // DESPUÉS de ese ni se enteraban del cambio de estado. Cada listener es
+    // independiente, así que un error en uno no debería tapar a los demás.
+    listeners.forEach((l) => {
+      try {
+        l(state);
+      } catch (err) {
+        console.error("Error en un listener de store.subscribe:", err);
+      }
+    });
+    if ("shuffleEnabled" in patch || "shuffleStyle" in patch || "repeatMode" in patch) {
+      savePersistedPlaybackModes();
+    }
   },
   subscribe: (fn: Listener): (() => void) => {
     listeners.add(fn);
@@ -106,10 +154,21 @@ export function setKnownPosition(positionSecs: number, knownAtMs: number = perfo
 // negativo = la letra estaba adelantada, corregí atrasándola.
 const LYRICS_SYNC_OFFSET_KEY = "sonora:lyricsSyncOffsetMs";
 
+// Bug real: getInterpolatedPositionSecs() se llama desde loops de animación
+// (hasta 60 veces por segundo) y hacía una lectura de localStorage en cada
+// llamada solo para este offset, que casi nunca cambia. Se cachea en
+// memoria con lectura perezosa (null = todavía no leído) y se actualiza acá
+// mismo cuando se guarda un valor nuevo desde Configuración.
+let cachedLyricsSyncOffsetMs: number | null = null;
+
 export function getLyricsSyncOffsetMs(): number {
-  return Number(localStorage.getItem(LYRICS_SYNC_OFFSET_KEY) ?? 0);
+  if (cachedLyricsSyncOffsetMs === null) {
+    cachedLyricsSyncOffsetMs = Number(localStorage.getItem(LYRICS_SYNC_OFFSET_KEY) ?? 0);
+  }
+  return cachedLyricsSyncOffsetMs;
 }
 export function setLyricsSyncOffsetMs(ms: number) {
+  cachedLyricsSyncOffsetMs = ms;
   localStorage.setItem(LYRICS_SYNC_OFFSET_KEY, String(ms));
 }
 

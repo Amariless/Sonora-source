@@ -1,0 +1,91 @@
+name: Release
+
+# Compila Sonora para Windows y Linux, firma los paquetes de actualización y,
+# si está configurado el secret RELEASES_TOKEN, publica los instaladores en el
+# repo PÚBLICO Amariless/sonora-releases (el código fuente se queda acá, en
+# privado). Se dispara al subir una etiqueta v* (lo hace scripts/release.sh) o
+# a mano desde la pestaña Actions.
+#
+# Secrets que usa (Settings → Secrets and variables → Actions):
+#   TAURI_SIGNING_PRIVATE_KEY           clave que firma las actualizaciones
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  (vacía: la clave no tiene contraseña)
+#   RELEASES_TOKEN                      token (fine-grained PAT) con permiso
+#                                       "Contents: read & write" sobre
+#                                       Amariless/sonora-releases. El GITHUB_TOKEN
+#                                       normal no puede escribir en otro repo.
+#                                       Sin este secret igual compila y deja los
+#                                       instaladores como artefactos de la corrida.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Dependencias del sistema (Linux)
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+            patchelf libasound2-dev libssl-dev libgtk-3-dev libxdo-dev
+
+      - run: npm ci
+      - run: npx tsc --noEmit
+
+      - name: Compilar y empaquetar
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run tauri build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonora-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/nsis/*-setup.exe.sig
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/appimage/*.AppImage.sig
+            src-tauri/target/release/bundle/deb/*.deb
+
+  publish:
+    needs: build
+    runs-on: ubuntu-22.04
+    env:
+      RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Avisar si falta el token de publicación
+        if: env.RELEASES_TOKEN == ''
+        run: echo "::warning::Falta el secret RELEASES_TOKEN — los instaladores quedaron como artefactos de esta corrida pero NO se publicaron."
+      - uses: actions/download-artifact@v4
+        if: env.RELEASES_TOKEN != ''
+        with:
+          path: release-files
+          merge-multiple: true
+      - name: Publicar en el repo público
+        if: env.RELEASES_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: python3 scripts/publish-release.py --repo Amariless/sonora-releases --dir release-files

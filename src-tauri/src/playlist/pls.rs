@@ -82,18 +82,25 @@ pub fn write(playlist: &Playlist, dest: &Path) -> anyhow::Result<()> {
     let mut out = String::from("[playlist]\n");
     for (i, entry) in playlist.entries.iter().enumerate() {
         let n = i + 1;
-        out.push_str(&format!("File{n}={}\n", entry.path));
+        // Hallazgo de auditoría (menor): un título (o ruta) con un salto de
+        // línea de verdad adentro escribiría una línea "Key=valor" extra
+        // suelta, rompiendo el formato INI del .pls al releerlo.
+        out.push_str(&format!("File{n}={}\n", sanitize_line(&entry.path)));
         let title = entry
             .display_title
             .clone()
             .unwrap_or_else(|| Path::new(&entry.path).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default());
-        out.push_str(&format!("Title{n}={title}\n"));
+        out.push_str(&format!("Title{n}={}\n", sanitize_line(&title)));
         out.push_str(&format!("Length{n}={}\n", entry.duration_secs.round() as i64));
     }
     out.push_str(&format!("NumberOfEntries={}\n", playlist.entries.len()));
     out.push_str("Version=2\n");
     fs::write(dest, out)?;
     Ok(())
+}
+
+fn sanitize_line(s: &str) -> String {
+    s.replace(['\n', '\r'], " ")
 }
 
 fn resolve_entry_path(entry: &str, base_dir: &Path) -> String {

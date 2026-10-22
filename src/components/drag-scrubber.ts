@@ -1,5 +1,31 @@
 import { icon } from "../lib/icons";
 
+// Punto (pedido del usuario): Ctrl+Z revierte el ÚLTIMO scrubber tocado —
+// estas cajitas de arrastre no reciben foco de teclado normal (no hay uno
+// "activo" al que atarle un listener propio con sentido), así que se
+// comparte un único listener global entre todas las instancias, apuntando
+// siempre al cambio más reciente de CUALQUIERA de ellas. Un solo Ctrl+Z
+// por cambio (no cicla) — para deshacer varios pasos hay que volver a
+// tocar el control de nuevo.
+let lastRevert: (() => void) | null = null;
+let globalUndoListenerInstalled = false;
+function ensureGlobalUndoListener() {
+  if (globalUndoListenerInstalled) return;
+  globalUndoListenerInstalled = true;
+  window.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || !lastRevert) return;
+    // No interceptar si el foco está en un campo de texto de verdad (ej.
+    // este mismo control en su modo "escribir el valor", u otro input
+    // cualquiera) — ahí Ctrl+Z tiene que deshacer texto, no el slider.
+    const active = document.activeElement;
+    if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) return;
+    e.preventDefault();
+    const revert = lastRevert;
+    lastRevert = null;
+    revert();
+  });
+}
+
 /// Control numérico compacto tipo Blender: arrastrar cambia el valor,
 /// un clic sin arrastre lo convierte en un input editable para escribirlo
 /// directo. Pensado para reemplazar sliders largos en espacios chicos.
@@ -23,6 +49,7 @@ export interface DragScrubberOptions {
 }
 
 export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
+  ensureGlobalUndoListener();
   const { min, max, step, unit = "", decimals = 0 } = opts;
   let value = opts.value;
 
@@ -73,6 +100,7 @@ export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
   }
 
   function startEditing() {
+    const valueBeforeEdit = value;
     const input = document.createElement("input");
     input.type = "number";
     input.value = String(value);
@@ -87,6 +115,13 @@ export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
       const parsed = Number(input.value);
       if (!isNaN(parsed)) {
         value = clampSnap(parsed);
+        if (value !== valueBeforeEdit) {
+          lastRevert = () => {
+            value = valueBeforeEdit;
+            paint();
+            opts.onChange(value);
+          };
+        }
         opts.onChange(value);
       }
       showControls();
@@ -94,7 +129,15 @@ export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
     input.addEventListener("blur", commit);
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") input.blur();
-      if (e.key === "Escape") showControls();
+      // Hallazgo 9 (auditoría): al remover el <input> del DOM (dentro de
+      // showControls(), vía el innerHTML = "" de más abajo) el navegador le
+      // dispara un blur sincrónico — sin sacar este listener ANTES, ese
+      // blur llamaba a commit() con el texto que el usuario había escrito
+      // (y quería descartar), aplicando el cambio igual a pesar de Escape.
+      if (e.key === "Escape") {
+        input.removeEventListener("blur", commit);
+        showControls();
+      }
     });
   }
 
@@ -110,6 +153,15 @@ export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
     movedEnough = false;
     startX = e.clientX;
     startValue = value;
+    // Se fija ACÁ (antes de saber si el arrastre termina moviendo algo de
+    // verdad) para que Ctrl+Z siempre apunte al valor de antes de este
+    // gesto puntual — si no se mueve nada, revertir es un no-op inocuo.
+    const beforeThisChange = value;
+    lastRevert = () => {
+      value = beforeThisChange;
+      paint();
+      opts.onChange(value);
+    };
     el.setPointerCapture(e.pointerId);
   });
   el.addEventListener("pointermove", (e) => {
@@ -117,7 +169,12 @@ export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
     const dx = e.clientX - startX;
     if (Math.abs(dx) > DRAG_THRESHOLD_PX) movedEnough = true;
     if (!movedEnough) return;
-    value = clampSnap(startValue + (dx / PX_PER_STEP) * step);
+    // Punto (pedido del usuario): con Shift apretado, el arrastre se
+    // vuelve más lento/preciso — mismo criterio que Blender y varios
+    // editores 3D para ajustar valores finos sin tener que soltar y volver
+    // a escribir el número a mano.
+    const sensitivity = e.shiftKey ? PX_PER_STEP * 6 : PX_PER_STEP;
+    value = clampSnap(startValue + (dx / sensitivity) * step);
     paint();
     opts.onChange(value);
   });
@@ -126,6 +183,20 @@ export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
     dragging = false;
     el.releasePointerCapture(e.pointerId);
     if (!movedEnough) startEditing();
+  });
+  // Hallazgo 8 (auditoría): un arrastre cancelado por el sistema (ej. una
+  // notificación del SO, alt-tab, el navegador decidiendo que este puntero
+  // ya no es válido) nunca disparaba "pointerup" — sin este handler,
+  // `dragging` se quedaba en `true` para siempre y el control quedaba
+  // "trabado" reaccionando a cualquier `pointermove` futuro que compartiera
+  // el mismo elemento. Mismo criterio que side-panel.ts (el resize handle
+  // del panel lateral) para su propio arrastre. A diferencia de pointerup,
+  // esto NO cuenta como un clic (no abre el editor) — es un gesto abortado,
+  // no uno completado.
+  el.addEventListener("pointercancel", (e) => {
+    if (!dragging) return;
+    dragging = false;
+    el.releasePointerCapture(e.pointerId);
   });
 
   function reset() {

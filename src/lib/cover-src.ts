@@ -14,3 +14,17 @@ export function coverImageSrc(track: Pick<TrackRow, "cover_cache_path" | "file_m
   if (!track.cover_cache_path) return "";
   return `${convertFileSrc(track.cover_cache_path)}?t=${track.file_mtime}`;
 }
+
+// Miniatura de una portada (esquema `sonora-thumb://`, ver library/thumbs.rs
+// en Rust): para listas y cuadrículas, donde la portada se dibuja de 40-180px
+// — pedir la original (varios cientos de KB, a veces MB) y decodificarla
+// entera por cada cuadradito era lo que hacía lenta la carga de "Ver por".
+// `size` es el lado máximo en píxeles reales (pedir ~2x lo que se dibuja para
+// que se vea nítida en pantallas de alta densidad).
+export function coverThumbSrc(
+  track: Pick<TrackRow, "cover_cache_path" | "file_mtime">,
+  size = 160
+): string {
+  if (!track.cover_cache_path) return "";
+  return `${convertFileSrc(track.cover_cache_path, "sonora-thumb")}?s=${size}&t=${track.file_mtime}`;
+}

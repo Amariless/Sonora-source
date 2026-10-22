@@ -15,6 +15,7 @@ use crate::library::metadata::{self, TrackMetadata};
 use rusqlite::{params, Connection};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
 
@@ -30,7 +31,16 @@ pub struct ScanProgress {
 }
 
 pub fn scan_library<F: FnMut(ScanProgress)>(
-    conn: &mut Connection,
+    // Hallazgo de auditoría (crítico): antes esto recibía la conexión ya
+    // tomada (`&mut Connection`) y la mantenía así durante TODO el escaneo
+    // (una transacción, un lock del mutex de `AppState.db`) — cualquier
+    // otro comando que necesitara la base (`list_tracks`, el que corre en
+    // cada tecleo de búsqueda) quedaba bloqueado hasta que el escaneo
+    // completo terminara. Ahora recibe el `Mutex` en sí y lo toma/suelta
+    // por lotes chicos (ver `BATCH_SIZE` más abajo): cada lote abre su
+    // propia transacción, hace commit, y recién ahí suelta el lock — una
+    // búsqueda del usuario nunca espera más que el tiempo de un lote.
+    db: &Mutex<Connection>,
     library_roots: &[PathBuf],
     cover_cache_dir: &Path,
     // Punto M-1 (segunda ronda): algunos programas de edición de tags
@@ -76,100 +86,141 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
     let total_candidates = candidates.len();
     let mut scanned = 0usize;
     let mut added_or_updated = 0usize;
+    // Punto M-4: antes era un Vec — .contains() sobre él es O(n), así que
+    // el paso de limpieza de abajo (un .contains() por cada fila ya en
+    // la base) terminaba siendo O(n²) sobre el tamaño de la librería.
+    // Con librerías grandes (la razón de ser de este módulo) esto solo
+    // no se notaba porque nada lo había medido — un HashSet lo deja en
+    // O(n) sin cambiar ningún comportamiento.
+    let mut seen_paths: HashSet<String> = HashSet::with_capacity(candidates.len());
 
-    let tx = conn.transaction()?;
-    {
-        let mut check_stmt =
-            tx.prepare("SELECT file_mtime, file_size FROM tracks WHERE path = ?1")?;
-        // Punto M-4: antes era un Vec — .contains() sobre él es O(n), así que
-        // el paso de limpieza de abajo (un .contains() por cada fila ya en
-        // la base) terminaba siendo O(n²) sobre el tamaño de la librería.
-        // Con librerías grandes (la razón de ser de este módulo) esto solo
-        // no se notaba porque nada lo había medido — un HashSet lo deja en
-        // O(n) sin cambiar ningún comportamiento.
-        let mut seen_paths: HashSet<String> = HashSet::with_capacity(candidates.len());
+    // Tamaño de lote: bastante grande como para no perder el rendimiento
+    // de hacer todo en una sola transacción (ver comentario en la firma de
+    // la función), bastante chico como para que ninguna búsqueda del
+    // usuario espere más que el tiempo de leer tags de ~100 archivos.
+    const BATCH_SIZE: usize = 100;
 
-        for path in &candidates {
-            scanned += 1;
-            let path_str = path.to_string_lossy().to_string();
-            seen_paths.insert(path_str.clone());
+    for batch in candidates.chunks(BATCH_SIZE) {
+        let mut conn = db
+            .lock()
+            .map_err(|_| anyhow::anyhow!("el mutex de la base de datos quedó envenenado"))?;
+        let tx = conn.transaction()?;
+        {
+            let mut check_stmt =
+                tx.prepare("SELECT file_mtime, file_size FROM tracks WHERE path = ?1")?;
 
-            let fs_meta = match std::fs::metadata(path) {
-                Ok(m) => m,
-                Err(_) => continue, // el archivo desapareció justo ahora, se limpiará en el paso 2
-            };
-            let mtime = fs_meta
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_secs() as i64)
-                .unwrap_or(0);
-            let size = fs_meta.len() as i64;
+            for path in batch {
+                scanned += 1;
+                let path_str = path.to_string_lossy().to_string();
+                seen_paths.insert(path_str.clone());
 
-            let existing: Option<(i64, i64)> = check_stmt
-                .query_row(params![path_str], |row| Ok((row.get(0)?, row.get(1)?)))
-                .ok();
+                let fs_meta = match std::fs::metadata(path) {
+                    Ok(m) => m,
+                    Err(_) => continue, // el archivo desapareció justo ahora, se limpiará en el paso 2
+                };
+                let mtime = fs_meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs() as i64)
+                    .unwrap_or(0);
+                let size = fs_meta.len() as i64;
 
-            if let Some((db_mtime, db_size)) = existing {
-                if !force_full_reread && db_mtime == mtime && db_size == size {
-                    // Sin cambios, no releer tags.
-                    if scanned % 200 == 0 {
-                        on_progress(ScanProgress {
-                            scanned,
-                            added_or_updated,
-                            removed: 0,
-                            total_candidates,
-                        });
+                let existing: Option<(i64, i64)> = check_stmt
+                    .query_row(params![path_str], |row| Ok((row.get(0)?, row.get(1)?)))
+                    .ok();
+
+                if let Some((db_mtime, db_size)) = existing {
+                    if !force_full_reread && db_mtime == mtime && db_size == size {
+                        // Sin cambios, no releer tags.
+                        if scanned % 200 == 0 {
+                            on_progress(ScanProgress {
+                                scanned,
+                                added_or_updated,
+                                removed: 0,
+                                total_candidates,
+                            });
+                        }
+                        continue;
                     }
-                    continue;
+                }
+
+                // Nuevo o modificado: leer metadata real.
+                let meta = match metadata::read_metadata(path) {
+                    Ok(m) => m,
+                    Err(_) => continue, // archivo corrupto/no soportado, se ignora
+                };
+                let cover_path = metadata::extract_cover_to_cache(path, cover_cache_dir)
+                    .ok()
+                    .flatten()
+                    .map(|p| p.to_string_lossy().to_string());
+
+                // Punto (reporte del usuario): el .lrc de una letra sincronizada
+                // embebida (SYLT, de Alejo Tools) antes solo se migraba a
+                // archivo real la primera vez que la canción se reproducía (ver
+                // `crate::lyrics::load_local_lyrics`, llamado desde el comando
+                // `get_local_lyrics` cuando el panel lateral carga la letra de
+                // la pista actual) — para una biblioteca grande, esperar a que
+                // cada canción se reproduzca una vez es demasiado lento como
+                // "arreglo general". Se hace acá también, de una, apenas se
+                // (re)lee un archivo — mismo criterio que el resto de esta
+                // función: solo toca archivos que igual se están releyendo, no
+                // agrega trabajo extra a los que el escaneo rápido ya salteaba.
+                // El resultado (la letra en sí) no hace falta acá, solo el
+                // efecto de dejar el .lrc escrito — se descarta a propósito.
+                let _ = crate::lyrics::load_local_lyrics(path);
+
+                upsert_track(&tx, &meta, mtime, size, cover_path)?;
+                added_or_updated += 1;
+
+                if scanned % 50 == 0 {
+                    on_progress(ScanProgress {
+                        scanned,
+                        added_or_updated,
+                        removed: 0,
+                        total_candidates,
+                    });
                 }
             }
-
-            // Nuevo o modificado: leer metadata real.
-            let meta = match metadata::read_metadata(path) {
-                Ok(m) => m,
-                Err(_) => continue, // archivo corrupto/no soportado, se ignora
-            };
-            let cover_path = metadata::extract_cover_to_cache(path, cover_cache_dir)
-                .ok()
-                .flatten()
-                .map(|p| p.to_string_lossy().to_string());
-
-            upsert_track(&tx, &meta, mtime, size, cover_path)?;
-            added_or_updated += 1;
-
-            if scanned % 50 == 0 {
-                on_progress(ScanProgress {
-                    scanned,
-                    added_or_updated,
-                    removed: 0,
-                    total_candidates,
-                });
-            }
         }
+        tx.commit()?;
+        // `conn` (el MutexGuard) se suelta acá, al terminar la iteración —
+        // el próximo lote vuelve a tomar el lock desde cero, dejando una
+        // ventana libre entre lotes para que otros comandos (`list_tracks`)
+        // puedan usar la base.
+    }
 
-        // 2) Eliminar de la base los que ya no están en disco.
-        let mut existing_paths_stmt = tx.prepare("SELECT path, cover_cache_path FROM tracks")?;
-        let all_db_rows: Vec<(String, Option<String>)> = existing_paths_stmt
-            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?
-            .filter_map(|r| r.ok())
-            .collect();
-
+    // 2) Eliminar de la base los que ya no están en disco — lock aparte,
+    // corto, después de que `seen_paths` ya está completo.
+    {
+        let mut conn = db
+            .lock()
+            .map_err(|_| anyhow::anyhow!("el mutex de la base de datos quedó envenenado"))?;
+        let tx = conn.transaction()?;
         let mut removed = 0usize;
-        for (db_path, cover_cache_path) in all_db_rows {
-            if !seen_paths.contains(&db_path) {
-                tx.execute("DELETE FROM tracks WHERE path = ?1", params![db_path])?;
-                // Punto M-9: la portada en caché de esta pista no tiene otra
-                // fila que la referencie a partir de acá — si no se borra
-                // queda huérfana en disco para siempre (típicamente al mover
-                // o renombrar archivos por fuera de la app, donde esto se ve
-                // como "path viejo desaparecido + path nuevo aparecido").
-                if let Some(cover_path) = cover_cache_path {
-                    let _ = std::fs::remove_file(cover_path);
+        {
+            let mut existing_paths_stmt = tx.prepare("SELECT path, cover_cache_path FROM tracks")?;
+            let all_db_rows: Vec<(String, Option<String>)> = existing_paths_stmt
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?
+                .filter_map(|r| r.ok())
+                .collect();
+
+            for (db_path, cover_cache_path) in all_db_rows {
+                if !seen_paths.contains(&db_path) {
+                    tx.execute("DELETE FROM tracks WHERE path = ?1", params![db_path])?;
+                    // Punto M-9: la portada en caché de esta pista no tiene otra
+                    // fila que la referencie a partir de acá — si no se borra
+                    // queda huérfana en disco para siempre (típicamente al mover
+                    // o renombrar archivos por fuera de la app, donde esto se ve
+                    // como "path viejo desaparecido + path nuevo aparecido").
+                    if let Some(cover_path) = cover_cache_path {
+                        let _ = std::fs::remove_file(cover_path);
+                    }
+                    removed += 1;
                 }
-                removed += 1;
             }
         }
+        tx.commit()?;
 
         on_progress(ScanProgress {
             scanned,
@@ -178,7 +229,6 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
             total_candidates,
         });
     }
-    tx.commit()?;
 
     Ok(())
 }

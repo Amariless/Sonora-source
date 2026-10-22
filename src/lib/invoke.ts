@@ -86,39 +86,19 @@ export interface SkinAsset {
   sprite_rect: [number, number, number, number] | null;
 }
 
-// Punto 3 (skins de verdad): un control dibujado en su posición REAL
-// dentro del layout del skin, no reemplazando el ícono de un botón que
-// Sonora ya dibuja en su propio lugar (eso es SkinAsset, arriba).
-export interface SkinControl {
-  role: string;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  image_path: string;
-  hover_image_path: string | null;
-  down_image_path: string | null;
-  sprite_rect: [number, number, number, number] | null;
-}
-
-export interface SkinLayout {
-  width: number;
-  height: number;
-  background_image_path: string | null;
-  controls: SkinControl[];
-}
-
 export interface Theme {
   id: string;
   name: string;
   author: string | null;
-  source: "Native" | "WinampWsz" | "WindowsMediaPlayerWmz";
+  // El soporte de skins .wmz de Windows Media Player (y el layout real por
+  // posición absoluta que existía solo para esas) se descartó por completo
+  // — decisión del usuario. Solo quedan temas nativos y Winamp (.wsz).
+  source: "Native" | "WinampWsz";
   colors: ThemeColorTokens;
   font_display: string | null;
   font_body: string | null;
   corner_radius_px: number;
   assets: SkinAsset[];
-  skin_layout: SkinLayout | null;
   extra: Record<string, string>;
 }
 
@@ -129,6 +109,17 @@ export interface ScanProgressEvent {
   totalCandidates: number;
 }
 
+// Punto (pedido del usuario): además del pico de siempre, RMS por bucket —
+// un limitador digital de verdad recorta el PICO a un techo fijo, así que
+// una canción muy masterizada se ve toda "cuadrada" ahí (no hay detalle
+// que estirar, el dato real es así); el RMS sigue variando con la energía
+// real de la mezcla aunque el pico esté siempre pegado al techo. Ver
+// `lsync-wave-source` en lyrics-sync-editor.ts.
+export interface WaveformData {
+  peaks: number[];
+  rms: number[];
+}
+
 export const api = {
   scanLibrary: (roots: string[], forceFullReread = false, minFileSizeKb = getMinFileSizeKb()) =>
     invoke<void>("scan_library", { roots, forceFullReread, minFileSizeKb }),
@@ -136,9 +127,12 @@ export const api = {
     listen<ScanProgressEvent>("scan-progress", (e) => cb(e.payload)),
   getTrackByPath: (path: string) => invoke<TrackRow | null>("get_track_by_path", { path }),
   reopenOutputStream: (path: string, volume: number) => invoke<void>("reopen_output_stream", { path, volume }),
-  getWaveformPeaks: (path: string) => invoke<number[]>("get_waveform_peaks", { path }),
-  cutTrack: (path: string, startSecs: number, endSecs: number) =>
-    invoke<string>("cut_track", { path, startSecs, endSecs }),
+  // `numPeaks` opcional (default 200 del lado de Rust) — el sincronizador
+  // de letra pide más resolución (ver lyrics-sync-editor.ts).
+  getWaveformPeaks: (path: string, numPeaks?: number) =>
+    invoke<WaveformData>("get_waveform_peaks", { path, numPeaks }),
+  cutTrack: (path: string, startSecs: number, endSecs: number, overwrite: boolean) =>
+    invoke<string>("cut_track", { path, startSecs, endSecs, overwrite }),
   openSettingsWindow: () => invoke<void>("open_settings_window"),
 
   listTracks: (search: string, limit = 200, offset = 0, defaultSort = "mtime_desc") =>
@@ -164,6 +158,7 @@ export const api = {
   getUnwrappedYears: () => invoke<number[]>("get_unwrapped_years"),
   setVolume: (volume: number) => invoke<void>("set_volume", { volume }),
   setPaused: (paused: boolean) => invoke<void>("set_paused", { paused }),
+  stopPlayback: () => invoke<void>("stop_playback"),
   getPositionSecs: () => invoke<number>("get_position_secs"),
   getVisualizerSamples: () => invoke<number[]>("get_visualizer_samples"),
   seekTo: (positionSecs: number) => invoke<void>("seek_to", { positionSecs }),
@@ -193,6 +188,17 @@ export const api = {
   devUpdateCheck: () =>
     invoke<{ dev_dir_found: boolean; install_dir_found: boolean; has_changes: boolean }>("dev_update_check"),
   devUpdateRun: () => invoke<void>("dev_update_run"),
+  // Actualizaciones desde el repo público de instaladores (firmadas) — ver
+  // src-tauri/src/updater.rs.
+  updateCheck: () =>
+    invoke<{
+      current_version: string;
+      available: boolean;
+      new_version: string | null;
+      notes: string | null;
+      can_self_install: boolean;
+    }>("update_check"),
+  updateInstall: () => invoke<void>("update_install"),
   isTrackEnded: () => invoke<boolean>("is_track_ended"),
 
   // Punto 126 (reporte del usuario): carpeta para sumar visualizadores
@@ -227,34 +233,19 @@ export const api = {
     invoke<void>("save_playlist_file", { playlistData, path }),
   getSmartPlaylistsDir: () => invoke<string>("get_smart_playlists_dir"),
   getUserPlaylistsDir: () => invoke<string>("get_user_playlists_dir"),
+  getRenderMode: () => invoke<"gpu" | "software">("get_render_mode"),
+  deletePlaylistFile: (path: string) => invoke<void>("delete_playlist_file", { path }),
 
+  // El soporte de skins .wmz de Windows Media Player (handoff al WMP legacy
+  // real, incluido) se descartó por completo — decisión del usuario. Solo
+  // queda la importación de skins .wsz de Winamp.
   importThemeSkin: (path: string) => invoke<Theme>("import_theme_skin", { path }),
-  /** Configuración de una sola vez por skin: lo aplica en el Windows Media
-   *  Player legacy real y le saca la marca de "descargado de internet" (ver
-   *  src-tauri/src/legacy_wmp.rs para el mecanismo completo, verificado a
-   *  mano). `wmzPath` sale de `theme.extra["skin_wmz_path"]`. */
-  registerLegacyWmpSkin: (wmzPath: string) => invoke<void>("register_legacy_wmp_skin", { wmzPath }),
-  /** Le pasa el mando a WMP con esta cola (rutas de archivo, en orden desde
-   *  la canción actual) — sin mencionar el skin: ya quedó puesto por
-   *  `registerLegacyWmpSkin`. Esconde la ventana de Sonora y la vuelve a
-   *  mostrar sola cuando el usuario cierra WMP. */
-  enterLegacyWmpMode: (tracks: string[]) => invoke<void>("enter_legacy_wmp_mode", { tracks }),
   getBuiltinThemes: () => invoke<Theme[]>("get_builtin_themes"),
 
   fetchLyrics: (artist: string, title: string, album: string | null, durationSecs: number | null) =>
     invoke<SyncedLyrics | null>("fetch_lyrics", { artist, title, album, durationSecs }),
   getLocalLyrics: (audioPath: string) => invoke<SyncedLyrics | null>("get_local_lyrics", { audioPath }),
   saveLocalLyrics: (audioPath: string, lrcText: string) => invoke<void>("save_local_lyrics", { audioPath, lrcText }),
-
-  // Punto (pedido del usuario): "implementa el sistema que detecta de
-  // manera correcta la letra y las sincroniza" — ver auto_sync/mod.rs en
-  // el backend. `autoSyncStatus` avisa si whisper.cpp + el modelo YA están
-  // descargados (para no sorprender con una descarga de ~1.5GB sin avisar
-  // antes); el progreso real de todo el proceso llega por el evento
-  // "auto-sync-progress" (ver lib/auto-sync.ts), no acá.
-  autoSyncStatus: () => invoke<boolean>("auto_sync_status"),
-  autoSyncLyrics: (audioPath: string, referenceText: string) =>
-    invoke<SyncedLyrics>("auto_sync_lyrics", { audioPath, referenceText }),
 
   // Punto 23: persiste el ícono elegido en icons/ (dev) para el próximo build.
   savePermanentAppIcon: (sourcePath: string) => invoke<void>("save_permanent_app_icon", { sourcePath }),

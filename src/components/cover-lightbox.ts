@@ -30,4 +30,6 @@ export function openCoverLightbox(coverSrc: string) {
   });
   document.addEventListener("keydown", onKeydown);
   document.body.appendChild(openEl);
+  // Hallazgo 10 (auditoría): foco inicial en el botón de cerrar al montar.
+  openEl.querySelector<HTMLButtonElement>(".cover-lightbox__close")!.focus();
 }

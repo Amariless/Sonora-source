@@ -39,6 +39,7 @@ export function getButtonOrder(): TransportButtonId[] {
 
 export function saveButtonOrder(order: TransportButtonId[]) {
   localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+  window.dispatchEvent(new CustomEvent("sonora:player-bar-order-changed"));
 }
 
 // Punto 9: los botones "esenciales" (play/pausa, anterior, siguiente) no se
@@ -80,10 +81,21 @@ export interface ExtraInfoFields {
   year: boolean;
   genre: boolean;
   quality: boolean;
+  /** Punto (pedido del usuario): estrellas de calificación, clickeables
+   *  igual que en la biblioteca — junto al resto de la info extra en vez
+   *  de un toggle aparte, mismo criterio "todo opcional" que ya tenían
+   *  álbum/año/género/calidad. */
+  rating: boolean;
 }
 
 const EXTRA_INFO_KEY = "sonora:nowPlayingExtraInfo";
-export const DEFAULT_EXTRA_INFO: ExtraInfoFields = { album: false, year: false, genre: false, quality: false };
+export const DEFAULT_EXTRA_INFO: ExtraInfoFields = {
+  album: false,
+  year: false,
+  genre: false,
+  quality: false,
+  rating: false,
+};
 
 export function getExtraInfoFields(): ExtraInfoFields {
   try {

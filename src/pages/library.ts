@@ -1,6 +1,8 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { coverThumbSrc } from "../lib/cover-src";
 import { api, type TrackRow } from "../lib/invoke";
 import { createTrackTable, loadVisibleColumns, getColumnOrder, type VisibleColumns } from "../components/track-table";
+import { createCoverGrid } from "../components/cover-grid";
+import { getLibraryViewMode } from "../lib/library-view-config";
 import { getRating } from "../lib/ratings";
 import { icon } from "../lib/icons";
 import { getVisiblePlaylists } from "../lib/playlists-store";
@@ -18,6 +20,7 @@ import {
 } from "../lib/view-options-store";
 import { getSmartPlaylistDef } from "../lib/smart-playlist-store";
 import { getScrollPosition, saveScrollPosition } from "../lib/scroll-position-store";
+import { getAllTracksCached, invalidateAllTracksCache } from "../lib/track-cache";
 
 // Género no tiene una "portada" real de ningún lado — en vez de salir a
 // buscar una imagen a internet (dependencia externa, límites de uso,
@@ -29,13 +32,15 @@ function hashHue(str: string): number {
   return hash % 360;
 }
 
-function groupThumbHtml(field: string, value: string, coverPath: string | null): string {
-  if (coverPath) {
+function groupThumbHtml(field: string, value: string, coverSrc: string | null): string {
+  if (coverSrc) {
     // Punto 2: con cientos de artistas/álbumes, cargar y decodificar TODAS
     // las portadas de una sola vez es lo que hacía sentir laggeado el
     // primer render — "lazy" hace que el navegador solo las traiga a
-    // medida que entran en pantalla (scroll), no todas juntas.
-    return `<img class="group-list__thumb" src="${convertFileSrc(coverPath)}" alt="" loading="lazy" decoding="async" />`;
+    // medida que entran en pantalla (scroll), no todas juntas. `coverSrc`
+    // ya es la MINIATURA (esquema sonora-thumb://, ver cover-src.ts), no la
+    // portada original de varios cientos de KB.
+    return `<img class="group-list__thumb" src="${coverSrc}" alt="" loading="lazy" decoding="async" />`;
   }
   if (field === "genre") {
     const hue = hashHue(value);
@@ -126,18 +131,22 @@ const SMART_PLAYLIST_META: Record<
     title: "Favoritas",
     hint: "Tus canciones mejor calificadas.",
     fetch: async () => {
-      const all = await api.listTracks("", 100000, 0);
+      const all = await getAllTracksCached();
       return all
         .filter((t) => getRating(t) > 0)
         .sort((a, b) => getRating(b) - getRating(a) || b.play_count - a.play_count)
         .slice(0, 100);
     },
   },
+  // Hallazgo 6 (auditoría): esto pedía TODAS las canciones directo al
+  // backend con su propio `api.listTracks(...)` en vez de reusar la caché
+  // compartida (mismo patrón que "favorites" ya usa arriba) — funcionaba,
+  // pero duplicaba el trabajo cuando la caché ya tenía los datos frescos.
   unplayed: {
     title: "Nunca escuchadas",
     hint: "Canciones en tu biblioteca que todavía no sonaron ni una vez.",
     fetch: async () => {
-      const all = await api.listTracks("", 100000, 0, "added_desc");
+      const all = await getAllTracksCached();
       return all.filter((t) => t.play_count === 0).slice(0, 100);
     },
   },
@@ -161,28 +170,39 @@ async function renderSmartPlaylistView(
 
   const viewKey = `smart:${kind}`;
   let filters = getViewFilters(viewKey);
-  const table = createTrackTable(
-    tableContainer,
-    getViewColumns(viewKey, loadVisibleColumns()),
-    viewKey,
-    async (search) => {
-      const base = tracks.filter((t) => matchesViewFilters(t, filters));
-      if (!search) return base;
-      const s = search.toLowerCase();
-      return base.filter((t) => t.title?.toLowerCase().includes(s) || t.artist?.toLowerCase().includes(s));
-    },
-    undefined,
-    getViewColumnOrder(viewKey, getColumnOrder())
-  );
-  const unwireViewOptions = wireViewOptions(
-    container,
-    viewKey,
-    loadVisibleColumns(),
-    getColumnOrder(),
-    table,
-    searchInput,
-    (f) => (filters = f)
-  );
+  const fetchTracks = async (search: string) => {
+    const base = tracks.filter((t) => matchesViewFilters(t, filters));
+    if (!search) return base;
+    const s = search.toLowerCase();
+    return base.filter((t) => t.title?.toLowerCase().includes(s) || t.artist?.toLowerCase().includes(s));
+  };
+  // Punto (rediseño visual "Blueprint Sonora"): "Vista de biblioteca"
+  // (Configuración → Biblioteca) — Lista sigue siendo la tabla de siempre;
+  // Cuadrícula muestra portada por canción. Es agnóstica de tema.
+  const isGridView = getLibraryViewMode() === "grid";
+  const table = isGridView
+    ? createCoverGrid(tableContainer, fetchTracks)
+    : createTrackTable(
+        tableContainer,
+        getViewColumns(viewKey, loadVisibleColumns()),
+        viewKey,
+        fetchTracks,
+        undefined,
+        getViewColumnOrder(viewKey, getColumnOrder())
+      );
+  // El menú "⋮" de columnas/orden no aplica a la cuadrícula (no hay
+  // columnas) — solo se cablea cuando `table` es de verdad una tabla.
+  const unwireViewOptions = isGridView
+    ? () => {}
+    : wireViewOptions(
+        container,
+        viewKey,
+        loadVisibleColumns(),
+        getColumnOrder(),
+        table as ReturnType<typeof createTrackTable>,
+        searchInput,
+        (f) => (filters = f)
+      );
 
   let debounce: number | undefined;
   const onSearchInput = () => {
@@ -193,9 +213,16 @@ async function renderSmartPlaylistView(
 
   const unlistenScan = api.onScanProgress(async (p) => {
     if (p.scanned < p.totalCandidates) return;
+    invalidateAllTracksCache(); // "favoritas"/"nunca escuchadas" usan el cache compartido
     tracks = await meta.fetch();
     table.refresh(searchInput.value);
   });
+
+  // Hallazgo 7 (auditoría): mismo patrón que ya usa renderGroupedView más
+  // abajo — recordar el scroll de la tabla al volver a esta vista.
+  container.scrollTop = getScrollPosition(viewKey);
+  const onContainerScroll = () => saveScrollPosition(viewKey, container.scrollTop);
+  container.addEventListener("scroll", onContainerScroll);
 
   // Punto (pedido del usuario): "las playlists inteligentes... solo se
   // actualicen cuando el usuario se sale de ellas... como en varias uno
@@ -211,6 +238,7 @@ async function renderSmartPlaylistView(
   return () => {
     searchInput.removeEventListener("input", onSearchInput);
     unwireViewOptions();
+    container.removeEventListener("scroll", onContainerScroll);
     void unlistenScan.then((fn) => fn());
   };
 }
@@ -282,26 +310,32 @@ async function renderFlatView(container: HTMLElement): Promise<() => void> {
   const searchInput = container.querySelector<HTMLInputElement>("#search-input")!;
   const viewKey = "library";
   let filters = getViewFilters(viewKey);
-  const table = createTrackTable(
-    tableContainer,
-    getViewColumns(viewKey, loadVisibleColumns()),
-    viewKey,
-    async (search) => {
-      const base = await api.listTracks(search, 200, 0, viewSortToBackendString(getViewSort(viewKey, defaultLibrarySort())));
-      return base.filter((t) => matchesViewFilters(t, filters));
-    },
-    undefined,
-    getViewColumnOrder(viewKey, getColumnOrder())
-  );
-  const unwireViewOptions = wireViewOptions(
-    container,
-    viewKey,
-    loadVisibleColumns(),
-    getColumnOrder(),
-    table,
-    searchInput,
-    (f) => (filters = f)
-  );
+  const fetchTracks = async (search: string) => {
+    const base = await api.listTracks(search, 200, 0, viewSortToBackendString(getViewSort(viewKey, defaultLibrarySort())));
+    return base.filter((t) => matchesViewFilters(t, filters));
+  };
+  const isGridView = getLibraryViewMode() === "grid";
+  const table = isGridView
+    ? createCoverGrid(tableContainer, fetchTracks)
+    : createTrackTable(
+        tableContainer,
+        getViewColumns(viewKey, loadVisibleColumns()),
+        viewKey,
+        fetchTracks,
+        undefined,
+        getViewColumnOrder(viewKey, getColumnOrder())
+      );
+  const unwireViewOptions = isGridView
+    ? () => {}
+    : wireViewOptions(
+        container,
+        viewKey,
+        loadVisibleColumns(),
+        getColumnOrder(),
+        table as ReturnType<typeof createTrackTable>,
+        searchInput,
+        (f) => (filters = f)
+      );
 
   let debounce: number | undefined;
   const onSearchInput = () => {
@@ -314,9 +348,16 @@ async function renderFlatView(container: HTMLElement): Promise<() => void> {
     if (p.scanned >= p.totalCandidates) table.refresh(searchInput.value);
   });
 
+  // Hallazgo 7 (auditoría): mismo patrón que ya usa renderGroupedView más
+  // abajo — recordar el scroll de la tabla al volver a esta vista.
+  container.scrollTop = getScrollPosition(viewKey);
+  const onContainerScroll = () => saveScrollPosition(viewKey, container.scrollTop);
+  container.addEventListener("scroll", onContainerScroll);
+
   return () => {
     searchInput.removeEventListener("input", onSearchInput);
     unwireViewOptions();
+    container.removeEventListener("scroll", onContainerScroll);
     void unlistenScan.then((fn) => fn());
   };
 }
@@ -406,7 +447,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   // se reflejaba acá mientras se estuviera viendo "por artista/álbum/
   // género", ni aunque la metadata sí se hubiera actualizado en la base.
   // Ahora es recalculable, y se recalcula solo al terminar cualquier scan.
-  let allTracks: TrackRow[] = await api.listTracks("", 100000, 0);
+  let allTracks: TrackRow[] = await getAllTracksCached();
   let counts = new Map<string, number>();
   let covers = new Map<string, string>();
   // Punto 8 (reporte del usuario): orden de esta lista puntual (nombre o
@@ -435,7 +476,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
     for (const t of allTracks) {
       const val = fieldValueAsString(t, field) ?? "(Desconocido)";
       counts.set(val, (counts.get(val) ?? 0) + 1);
-      if (!covers.has(val) && t.cover_cache_path) covers.set(val, t.cover_cache_path);
+      if (!covers.has(val) && t.cover_cache_path) covers.set(val, coverThumbSrc(t, 96));
     }
     sortedGroups = sortGroups([...counts.entries()]);
   }
@@ -449,38 +490,73 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
 
   const viewKey = `by:${groupBy}`;
   let filters = getViewFilters(viewKey);
-  const table = createTrackTable(
-    tableContainer,
-    getViewColumns(viewKey, loadVisibleColumns()),
-    viewKey,
-    async (search) => {
-      let base = activeGroup === null ? allTracks : allTracks.filter((t) => (fieldValueAsString(t, field) ?? "(Desconocido)") === activeGroup);
-      base = base.filter((t) => matchesViewFilters(t, filters));
-      if (!search) return base;
-      const s = search.toLowerCase();
-      return base.filter(
-        (t) =>
-          t.title?.toLowerCase().includes(s) ||
-          t.artist?.toLowerCase().includes(s) ||
-          t.album?.toLowerCase().includes(s)
+  // Mismo criterio para la tabla y para la lista de la izquierda: título,
+  // artista o álbum de la canción, o el valor del propio "ver por" (así,
+  // escribir un género en "Géneros" o un artista en "Artistas" también lo
+  // encuentra aunque el texto no esté en el título).
+  const searchPredicate = (s: string) => (t: TrackRow) =>
+    !!(
+      t.title?.toLowerCase().includes(s) ||
+      t.artist?.toLowerCase().includes(s) ||
+      t.album?.toLowerCase().includes(s) ||
+      (fieldValueAsString(t, field) ?? "(Desconocido)").toLowerCase().includes(s)
+    );
+  const fetchTracks = async (search: string) => {
+    let base = activeGroup === null ? allTracks : allTracks.filter((t) => (fieldValueAsString(t, field) ?? "(Desconocido)") === activeGroup);
+    base = base.filter((t) => matchesViewFilters(t, filters));
+    if (!search) return base;
+    return base.filter(searchPredicate(search.toLowerCase()));
+  };
+  const isGridView = getLibraryViewMode() === "grid";
+  const table = isGridView
+    ? createCoverGrid(tableContainer, fetchTracks)
+    : createTrackTable(
+        tableContainer,
+        getViewColumns(viewKey, loadVisibleColumns()),
+        viewKey,
+        fetchTracks,
+        undefined,
+        getViewColumnOrder(viewKey, getColumnOrder())
       );
-    },
-    undefined,
-    getViewColumnOrder(viewKey, getColumnOrder())
-  );
-  const unwireViewOptions = wireViewOptions(
-    container,
-    viewKey,
-    loadVisibleColumns(),
-    getColumnOrder(),
-    table,
-    searchInput,
-    (f) => (filters = f)
-  );
+  const unwireViewOptions = isGridView
+    ? () => {}
+    : wireViewOptions(
+        container,
+        viewKey,
+        loadVisibleColumns(),
+        getColumnOrder(),
+        table as ReturnType<typeof createTrackTable>,
+        searchInput,
+        (f) => (filters = f)
+      );
 
-  function renderGroupList() {
+  // Cada elemento de la lista se arma UNA vez por búsqueda/orden/reescaneo y
+  // se guarda acá — elegir un grupo solo le cambia la clase a dos botones
+  // (antes reconstruía las cientos de filas con sus portadas en cada clic).
+  const groupItemEls = new Map<string, HTMLButtonElement>();
+  let groupListSearch = "";
+  function renderGroupList(search = groupListSearch) {
+    groupListSearch = search;
+    groupItemEls.clear();
     groupList.innerHTML = "";
-    for (const [value, count] of sortedGroups) {
+    // Con texto en el buscador, la lista solo deja los grupos que tienen al
+    // menos una canción que coincide (y muestra cuántas) — igual que la
+    // tabla de la derecha.
+    const q = search.trim().toLowerCase();
+    let matchCounts: Map<string, number> | null = null;
+    if (q) {
+      matchCounts = new Map();
+      const predicate = searchPredicate(q);
+      for (const t of allTracks) {
+        if (!matchesViewFilters(t, filters) || !predicate(t)) continue;
+        const val = fieldValueAsString(t, field) ?? "(Desconocido)";
+        matchCounts.set(val, (matchCounts.get(val) ?? 0) + 1);
+      }
+    }
+    const fragment = document.createDocumentFragment();
+    for (const [value, totalCount] of sortedGroups) {
+      const count = matchCounts ? matchCounts.get(value) ?? 0 : totalCount;
+      if (matchCounts && count === 0) continue;
       const item = document.createElement("button");
       item.className = "group-list__item" + (activeGroup === value ? " is-active" : "");
       item.innerHTML = `${groupThumbHtml(groupBy, value, covers.get(value) ?? null)}
@@ -489,12 +565,22 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
           <span class="group-list__count">${count} canci${count === 1 ? "ón" : "ones"}</span>
         </span>`;
       item.addEventListener("click", () => {
+        const previous = activeGroup;
         activeGroup = activeGroup === value ? null : value;
-        renderGroupList();
+        if (previous !== null) groupItemEls.get(previous)?.classList.remove("is-active");
+        if (activeGroup !== null) groupItemEls.get(activeGroup)?.classList.add("is-active");
         table.refresh(searchInput.value);
       });
-      groupList.appendChild(item);
+      groupItemEls.set(value, item);
+      fragment.appendChild(item);
     }
+    if (!fragment.hasChildNodes()) {
+      const empty = document.createElement("div");
+      empty.className = "group-list__empty";
+      empty.textContent = "Nada coincide con la búsqueda";
+      fragment.appendChild(empty);
+    }
+    groupList.appendChild(fragment);
   }
   renderGroupList();
   if (activeGroup) {
@@ -532,7 +618,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
         groupSort = btn.dataset.value as GroupSort;
         localStorage.setItem(groupSortKey, groupSort);
         recomputeGroups();
-        renderGroupList();
+        renderGroupList(searchInput.value);
         closeGroupSortMenu();
       });
     });
@@ -547,14 +633,21 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   let debounce: number | undefined;
   searchInput.addEventListener("input", () => {
     window.clearTimeout(debounce);
-    debounce = window.setTimeout(() => table.refresh(searchInput.value), 200);
+    debounce = window.setTimeout(() => {
+      renderGroupList(searchInput.value);
+      table.refresh(searchInput.value);
+    }, 200);
   });
 
   const unlistenScan = api.onScanProgress(async (p) => {
     if (p.scanned < p.totalCandidates) return;
-    allTracks = await api.listTracks("", 100000, 0);
+    // Se invalida a mano en vez de confiar en el orden de listeners entre
+    // esto y el de track-cache.ts (no está garantizado cuál corre
+    // primero) — así esta llamada siempre pide datos frescos de verdad.
+    invalidateAllTracksCache();
+    allTracks = await getAllTracksCached();
     recomputeGroups();
-    renderGroupList();
+    renderGroupList(searchInput.value);
     table.refresh(searchInput.value);
   });
 
@@ -607,8 +700,17 @@ async function renderPlaylistView(container: HTMLElement, playlistId: string): P
   async function loadPlaylistTracks(): Promise<boolean> {
     try {
       const parsed = (await api.loadPlaylistFile(playlist!.path)) as { entries: { path: string }[] };
-      const allTracks = await api.listTracks("", 100000, 0);
+      const allTracks = await getAllTracksCached();
       const byPath = new Map(allTracks.map((t) => [t.path, t]));
+      // Bug real (reporte del usuario: playlists vacías tras migrar de
+      // Windows a Linux) — los .mbp/.m3u8 de playlists que ya existían
+      // desde Windows guardan rutas tipo "C:\Users\User\Music\X.mp3", que
+      // nunca van a matchear un path ESCANEADO en Linux ("/home/.../X.mp3")
+      // por más que sea el mismo archivo. Si la ruta exacta no aparece,
+      // se cae a buscar por nombre de archivo solo (sin carpeta), que sí
+      // sobrevive el cambio de sistema operativo — normalizado a
+      // minúsculas y separador `/` o `\` indistinto.
+      const byFileName = new Map(allTracks.map((t) => [t.path.split(/[\\/]/).pop()!.toLowerCase(), t]));
       // Punto 13: antes esto filtraba `allTracks` (que ya venía en SU propio
       // orden, por fecha de modificación) manteniendo ESE orden — perdiendo
       // por completo el orden real de adición a la playlist. Ahora se
@@ -616,7 +718,7 @@ async function renderPlaylistView(container: HTMLElement, playlistId: string): P
       // está escrito en el archivo .m3u8/.mbp) y se busca cada pista por
       // ruta.
       playlistTracks = parsed.entries
-        .map((e) => byPath.get(e.path))
+        .map((e) => byPath.get(e.path) ?? byFileName.get(e.path.split(/[\\/]/).pop()!.toLowerCase()))
         .filter((t): t is TrackRow => t !== undefined);
       return true;
     } catch (err) {
@@ -628,28 +730,35 @@ async function renderPlaylistView(container: HTMLElement, playlistId: string): P
 
   const viewKey = `playlist:${playlistId}`;
   let filters = getViewFilters(viewKey);
-  const table = createTrackTable(
-    tableContainer,
-    getViewColumns(viewKey, loadVisibleColumns()),
-    viewKey,
-    async (search) => {
-      const base = playlistTracks.filter((t) => matchesViewFilters(t, filters));
-      if (!search) return base;
-      const s = search.toLowerCase();
-      return base.filter((t) => t.title?.toLowerCase().includes(s) || t.artist?.toLowerCase().includes(s));
-    },
-    { path: playlist.path, siblingPath: playlist.siblingPath, playlistId },
-    getViewColumnOrder(viewKey, getColumnOrder())
-  );
-  const unwireViewOptions = wireViewOptions(
-    container,
-    viewKey,
-    loadVisibleColumns(),
-    getColumnOrder(),
-    table,
-    searchInput,
-    (f) => (filters = f)
-  );
+  const playlistContext = { path: playlist.path, siblingPath: playlist.siblingPath, playlistId };
+  const fetchTracks = async (search: string) => {
+    const base = playlistTracks.filter((t) => matchesViewFilters(t, filters));
+    if (!search) return base;
+    const s = search.toLowerCase();
+    return base.filter((t) => t.title?.toLowerCase().includes(s) || t.artist?.toLowerCase().includes(s));
+  };
+  const isGridView = getLibraryViewMode() === "grid";
+  const table = isGridView
+    ? createCoverGrid(tableContainer, fetchTracks, playlistContext)
+    : createTrackTable(
+        tableContainer,
+        getViewColumns(viewKey, loadVisibleColumns()),
+        viewKey,
+        fetchTracks,
+        playlistContext,
+        getViewColumnOrder(viewKey, getColumnOrder())
+      );
+  const unwireViewOptions = isGridView
+    ? () => {}
+    : wireViewOptions(
+        container,
+        viewKey,
+        loadVisibleColumns(),
+        getColumnOrder(),
+        table as ReturnType<typeof createTrackTable>,
+        searchInput,
+        (f) => (filters = f)
+      );
 
   let debounce: number | undefined;
   searchInput.addEventListener("input", () => {
@@ -659,11 +768,19 @@ async function renderPlaylistView(container: HTMLElement, playlistId: string): P
 
   const unlistenScan = api.onScanProgress(async (p) => {
     if (p.scanned < p.totalCandidates) return;
+    invalidateAllTracksCache(); // ver el comentario igual en renderGroupedView
     if (await loadPlaylistTracks()) table.refresh(searchInput.value);
   });
 
+  // Hallazgo 7 (auditoría): mismo patrón que ya usa renderGroupedView más
+  // arriba — recordar el scroll de la tabla al volver a esta vista.
+  container.scrollTop = getScrollPosition(viewKey);
+  const onContainerScroll = () => saveScrollPosition(viewKey, container.scrollTop);
+  container.addEventListener("scroll", onContainerScroll);
+
   return () => {
     unwireViewOptions();
+    container.removeEventListener("scroll", onContainerScroll);
     void unlistenScan.then((fn) => fn());
   };
 }

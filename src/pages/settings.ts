@@ -1,4 +1,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import { open as openExternal } from "@tauri-apps/plugin-shell";
+import { getVersion } from "@tauri-apps/api/app";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "../lib/invoke";
 import { createDragScrubber } from "../components/drag-scrubber";
@@ -13,6 +16,8 @@ import {
   getAutoResumePlayback,
   setAutoResumePlayback,
 } from "../lib/session-store";
+import { getLibraryViewMode, setLibraryViewMode } from "../lib/library-view-config";
+import { getUiScale, setUiScale, UI_SCALE_OPTIONS, type UiScale } from "../lib/ui-scale-config";
 import { getCrossfadeOnManualSkip, setCrossfadeOnManualSkip } from "../lib/crossfade-config";
 import { getRepeatButtonMode, setRepeatButtonMode } from "../lib/repeat-config";
 import {
@@ -47,47 +52,52 @@ import { getLineVizSettings, saveLineVizSettings, DEFAULT_LINE_VIZ_SETTINGS } fr
 import { getSmartShuffleSettings, saveSmartShuffleSettings, DEFAULT_SMART_SHUFFLE_SETTINGS } from "../lib/smart-shuffle-config";
 import { store, setShuffleStyle, getLyricsSyncOffsetMs, setLyricsSyncOffsetMs } from "../lib/store";
 import { icon } from "../lib/icons";
-import { loadLyricsForTrack } from "../lib/lyrics-loader";
-import { onAutoSyncProgress, syncedLyricsToLrc, isAutoSyncDone, markAutoSyncDone, AUTO_SYNC_STAGE_LABELS, type AutoSyncProgress } from "../lib/auto-sync";
 import {
   addPlaylist,
   getVisiblePlaylists,
   setPlaylistColor,
   setPlaylistIcon,
   setPlaylistSibling,
+  setPlaylistDescription,
+  setPlaylistName,
   resetPlaylistCustomization,
-  mergeDuplicatePlaylists,
+  createNewNormalPlaylist,
+  deleteNormalPlaylist,
   getPlaylistPreferredSource,
   savePlaylistPreferredSource,
   PLAYLIST_ICON_OPTIONS,
   type PlaylistIconName,
+  type PlaylistRef,
 } from "../lib/playlists-store";
+import { showCreatePlaylistDialog } from "../lib/create-playlist-dialog";
 import {
   getCinemaSettings,
   saveCinemaSettings,
   DEFAULT_CINEMA_SETTINGS,
   type CinemaTransportExtraId,
+  type CinemaVisualizerEngine,
 } from "../lib/cinema-config";
 import {
   AVAILABLE_BROWSE_FIELDS,
   getBrowseCategories,
   saveBrowseCategories,
   getBrowseFieldDef,
+  DEFAULT_CATEGORIES as DEFAULT_BROWSE_CATEGORIES,
 } from "../lib/browse-categories-config";
-import { AVAILABLE_SMART_NAV, getSmartNavItems, saveSmartNavItems, getSmartNavDef } from "../lib/smart-nav-config";
 import {
-  type SmartRule,
-  type SmartRuleGroup,
-  type SmartSortField,
-  type SmartPlaylistDef,
-  RULE_LABELS,
-  defaultRuleFor,
+  AVAILABLE_SMART_NAV,
+  getSmartNavItems,
+  saveSmartNavItems,
+  getSmartNavDef,
+  DEFAULT_IDS as DEFAULT_SMART_NAV_IDS,
+} from "../lib/smart-nav-config";
+import {
   getSmartPlaylistDefs,
-  saveSmartPlaylistDef,
+  getSmartPlaylistDef,
   deleteSmartPlaylistDef,
   refreshSmartPlaylistFile,
-  createSmartPlaylist,
 } from "../lib/smart-playlist-store";
+import { openSmartPlaylistEditorDialog } from "../lib/smart-playlist-editor-dialog";
 import { renderUnwrappedPage } from "./unwrapped";
 import { getOutputDevice, setOutputDevice } from "../lib/output-device-config";
 import {
@@ -139,6 +149,7 @@ import {
   getThinScrollbarsEnabled,
   setThinScrollbarsEnabled,
 } from "../lib/appearance-store";
+import { createStyledSelect, type StyledSelectOption } from "../lib/styled-select";
 
 
 function getStoredRoots(): string[] {
@@ -182,18 +193,18 @@ function infoTooltip(html: string): string {
 export function renderSettingsPage(container: HTMLElement) {
   container.innerHTML = `
     <h1>Configuración</h1>
-    <div class="tabs">
-      <button class="tab is-active" data-tab="library">Biblioteca</button>
-      <button class="tab" data-tab="playlists">Playlists</button>
-      <button class="tab" data-tab="playback">Reproducción</button>
-      <button class="tab" data-tab="sound">Sonido</button>
-      <button class="tab" data-tab="appearance">Apariencia</button>
-      <button class="tab" data-tab="cinema">Modo cine</button>
-      <button class="tab" data-tab="shortcuts">Atajos</button>
-      <button class="tab" data-tab="qol">Extras</button>
+    <div class="tabs" role="tablist">
+      <button class="tab is-active" data-tab="library" role="tab" aria-selected="true">Biblioteca</button>
+      <button class="tab" data-tab="playlists" role="tab" aria-selected="false">Playlists</button>
+      <button class="tab" data-tab="playback" role="tab" aria-selected="false">Reproducción</button>
+      <button class="tab" data-tab="sound" role="tab" aria-selected="false">Sonido</button>
+      <button class="tab" data-tab="appearance" role="tab" aria-selected="false">Apariencia</button>
+      <button class="tab" data-tab="cinema" role="tab" aria-selected="false">Modo cine</button>
+      <button class="tab" data-tab="shortcuts" role="tab" aria-selected="false">Atajos</button>
+      <button class="tab" data-tab="qol" role="tab" aria-selected="false">Extras</button>
     </div>
 
-    <div id="tab-library" class="tab-panel" data-tab-group="library">
+    <div id="tab-library" class="tab-panel" data-tab-group="library" role="tabpanel">
       <div class="panel" style="margin-bottom:16px;">
         <h2>Carpetas de música</h2>
         <div id="roots-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom:14px;"></div>
@@ -216,7 +227,7 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <div id="browse-categories-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;"></div>
         <div style="display:flex; align-items:center; gap:10px;">
-          <select id="browse-categories-add" style="flex:1; padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);"></select>
+          <div id="browse-categories-add-slot" style="flex:1;"></div>
           <button id="browse-categories-add-btn" class="btn-secondary" title="Agregar">${icon("plus", 15)} Agregar</button>
         </div>
       </div>
@@ -225,9 +236,14 @@ export function renderSettingsPage(container: HTMLElement) {
         <div class="settings-desc" style="margin-bottom:6px;">
           Qué se muestra al abrir la app.
         </div>
-        <select id="startup-view" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); margin-bottom:14px;">
-          <option value="library">Biblioteca completa</option>
-        </select>
+        <div id="startup-view-slot" style="margin-bottom:14px;"></div>
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-top:1px solid var(--color-border);">
+          <div>
+            <span style="font-size:12.5px;">Vista de biblioteca</span>
+            <div class="settings-desc" style="margin-top:2px;">Lista de siempre, o cuadrícula con portada por canción — vale para cualquier tema.</div>
+          </div>
+          <div id="library-view-mode-slot"></div>
+        </div>
         <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-top:1px solid var(--color-border);">
           <div>
             <span style="font-size:12.5px;">Recordar canción y cola entre sesiones</span>
@@ -243,16 +259,13 @@ export function renderSettingsPage(container: HTMLElement) {
           <label class="switch"><input type="checkbox" id="auto-resume-toggle" /><span></span></label>
         </div>
       </div>
-      <div class="panel">
+      <div class="panel" style="margin-bottom:16px;">
         <h2>Revisar cambios en la carpeta de música</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
           Además de "Reescanear" manual, la app puede fijarse sola si agregaste o quitaste archivos.
         </div>
         <div style="display:flex; align-items:center; gap:10px;">
-          <select id="rescan-mode" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);">
-            <option value="startup">Solo al iniciar la app</option>
-            <option value="interval">Cada cierto tiempo</option>
-          </select>
+          <div id="rescan-mode-slot"></div>
           <span id="rescan-interval-wrap" style="display:flex; align-items:center; gap:10px;">
             <input type="number" id="rescan-interval" min="10" step="10" value="120" style="width:80px; padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
             <span class="settings-desc">segundos</span>
@@ -260,31 +273,9 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
       </div>
 
-      <div class="panel">
-        <h2>Sincronizar letras automáticamente</h2>
-        <div class="settings-desc" style="margin-bottom:10px;">
-          Reconoce la voz de cada canción y alinea su letra sola (necesita que la canción ya tenga letra encontrada, local o de internet — a las que no tengan ninguna se las salta). Puede tardar bastante en una biblioteca grande, sobre todo la primera vez (descarga el motor de reconocimiento, ~1.5 GB, una sola vez).
-        </div>
-        <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:12.5px;">
-          <input type="checkbox" id="auto-sync-batch-pending-only" checked />
-          Solo las canciones a las que no se les hizo esto todavía
-        </label>
-        <div style="display:flex; gap:10px; align-items:center;">
-          <button id="auto-sync-batch-start" class="btn-secondary">${icon("sparkles", 15)} Sincronizar todas</button>
-          <button id="auto-sync-batch-stop" class="btn-secondary" style="display:none;">${icon("x", 15)} Detener</button>
-        </div>
-        <div id="auto-sync-batch-status" class="mono" style="color:var(--color-text-secondary); font-size:12px; margin-top:10px; min-height:32px; line-height:1.6;">
-          <div id="auto-sync-batch-main"></div>
-          <div class="auto-sync-progress__bar-track" id="auto-sync-batch-bar-track" style="display:none;">
-            <div class="auto-sync-progress__bar-fill" id="auto-sync-batch-bar-fill"></div>
-          </div>
-          <div id="auto-sync-batch-stage" style="opacity:0.75;"></div>
-        </div>
-      </div>
-
     </div>
 
-    <div id="tab-playlists" class="tab-panel" data-tab-group="playlists" style="display:none;">
+    <div id="tab-playlists" class="tab-panel" data-tab-group="playlists" role="tabpanel" style="display:none;">
       <div class="panel" style="margin-bottom:16px;">
         <h2>Auto-playlists (barra lateral)</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
@@ -317,10 +308,7 @@ export function renderSettingsPage(container: HTMLElement) {
           </div>
           <div>
             <div style="font-size:12.5px; margin-bottom:4px;">Cuando una playlist tiene par en ambas, leer de</div>
-            <select id="playlist-preferred-source" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);">
-              <option value="local">La de la biblioteca (.mbp)</option>
-              <option value="external">La externa (.m3u8)</option>
-            </select>
+            <div id="playlist-preferred-source-slot"></div>
           </div>
         </div>
       </div>
@@ -328,29 +316,24 @@ export function renderSettingsPage(container: HTMLElement) {
         <h2>Playlists agregadas</h2>
         <div id="playlists-manage-list" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;"></div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <button id="btn-new-playlist" class="btn-secondary">${icon("plus", 15)} Crear playlist nueva</button>
+          <button id="btn-new-playlist" class="btn-secondary">${icon("plus", 15)} Crear playlist</button>
           <button id="btn-add-playlist-file" class="btn-secondary">${icon("folderOpen", 15)} Agregar archivo puntual</button>
-          <button id="btn-merge-duplicate-playlists" class="btn-secondary" title="Fusiona playlists que hayan quedado duplicadas de antes (mismo nombre o misma ruta)">
-            ${icon("refreshCw", 15)} Buscar y fusionar duplicados
-          </button>
         </div>
-        <div id="merge-duplicates-result" style="font-size:11.5px; color:var(--color-text-secondary); margin-top:8px;"></div>
       </div>
       <div class="panel">
         <h2>Playlists inteligentes</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
           Playlists de verdad (con su propio archivo) armadas con reglas en vez de a mano. Se recalculan solas
-          al reescanear la biblioteca.
+          al reescanear la biblioteca. Para crear una, usá "Crear playlist" arriba.
         </div>
-        <div id="smart-playlists-list" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;"></div>
-        <button id="btn-new-smart-playlist" class="btn-secondary">${icon("plus", 15)} Crear playlist inteligente</button>
+        <div id="smart-playlists-list" style="display:flex; flex-direction:column; gap:8px;"></div>
       </div>
     </div>
 
     <div class="settings-group-label tab-panel" data-tab-group="appearance" style="display:none;">Temas</div>
-    <div id="tab-themes" class="tab-panel" data-tab-group="appearance" style="display:none;"></div>
+    <div id="tab-themes" class="tab-panel" data-tab-group="appearance" role="tabpanel" style="display:none;"></div>
 
-    <div id="tab-lyrics" class="tab-panel" data-tab-group="playback" style="display:none;">
+    <div id="tab-lyrics" class="tab-panel" data-tab-group="playback" role="tabpanel" style="display:none;">
       <div class="settings-group-label">Letras</div>
       <div class="panel" style="display:flex; align-items:center; justify-content:space-between;">
         <div>
@@ -374,7 +357,16 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
     </div>
 
-    <div id="tab-cinema" class="tab-panel" data-tab-group="cinema" style="display:none;">
+    <div id="tab-cinema" class="tab-panel" data-tab-group="cinema" role="tabpanel" style="display:none;">
+      <div class="panel" style="margin-bottom:16px;">
+        <h2>Visualizador</h2>
+        <div class="settings-desc" style="margin-bottom:10px;">
+          "Completo" son los presets de siempre (Butterchurn, por WebGL) — el look más vistoso, pero
+          puede tironear si la tarjeta gráfica no acelera bien WebGL en esta máquina. "Liviano" son
+          barras reactivas simples que nunca usan WebGL — mucho más suave, sin presets.
+        </div>
+        <div id="cinema-visualizer-engine-slot" style="width:100%; max-width:280px;"></div>
+      </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Ocultar controles</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
@@ -386,10 +378,7 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <div id="cinema-wake-mode-wrap" style="display:none;">
           <div style="font-size:12.5px; margin-bottom:6px;">Vuelven a aparecer con</div>
-          <select id="cinema-wake-mode" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:280px;">
-            <option value="move">Mover el mouse</option>
-            <option value="click">Hacer clic</option>
-          </select>
+          <div id="cinema-wake-mode-slot" style="width:100%; max-width:280px;"></div>
         </div>
       </div>
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
@@ -418,11 +407,7 @@ export function renderSettingsPage(container: HTMLElement) {
           Además de esconderse del todo, los controles pueden quedar siempre semi-transparentes o
           siempre opacos, ignorando el auto-ocultado.
         </div>
-        <select id="cinema-opacity-mode" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:280px;">
-          <option value="hideWithControls">Ocultar del todo (default)</option>
-          <option value="semiAlways">Siempre semi-transparentes</option>
-          <option value="opaqueAlways">Siempre opacos</option>
-        </select>
+        <div id="cinema-opacity-mode-slot" style="width:100%; max-width:280px;"></div>
       </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Desvanecido de la letra</h2>
@@ -459,15 +444,11 @@ export function renderSettingsPage(container: HTMLElement) {
           </label>
         </div>
         <div style="font-size:12.5px; margin-bottom:6px;">Lado del transporte</div>
-        <select id="cinema-transport-side" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:280px;">
-          <option value="left">Izquierda</option>
-          <option value="center">Centro</option>
-          <option value="right">Derecha</option>
-        </select>
+        <div id="cinema-transport-side-slot" style="width:100%; max-width:280px;"></div>
       </div>
     </div>
 
-    <div id="tab-audio" class="tab-panel" data-tab-group="sound" style="display:none;">
+    <div id="tab-audio" class="tab-panel" data-tab-group="sound" role="tabpanel" style="display:none;">
       <div class="settings-group-label">Audio</div>
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
         <h2 style="margin-bottom:0; display:flex; align-items:center;">Salida bit-perfecta (experimental)${infoTooltip(
@@ -487,20 +468,11 @@ export function renderSettingsPage(container: HTMLElement) {
         <div class="settings-desc" style="margin-bottom:10px;">
           Por defecto, Sonora sigue el dispositivo predeterminado del sistema. También se puede fijar uno a mano.
         </div>
-        <select id="output-device-select" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:340px; margin-bottom:14px;">
-          <option value="">Predeterminado del sistema</option>
-        </select>
+        <div id="output-device-select-slot" style="width:100%; max-width:340px; margin-bottom:14px;"></div>
         <div style="font-size:12.5px; margin-bottom:6px;">Al conectar un dispositivo nuevo (auriculares, Bluetooth, etc.)</div>
-        <select id="on-device-connect" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:340px; margin-bottom:14px;">
-          <option value="follow">Seguir reproduciendo ahí</option>
-          <option value="ignore">No hacer nada</option>
-        </select>
+        <div id="on-device-connect-slot" style="width:100%; max-width:340px; margin-bottom:14px;"></div>
         <div style="font-size:12.5px; margin-bottom:6px;">Al desconectarse el dispositivo que estaba sonando</div>
-        <select id="on-device-disconnect" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:340px;">
-          <option value="follow">Seguir en el dispositivo de respaldo</option>
-          <option value="pause">Pausar</option>
-          <option value="ignore">No hacer nada</option>
-        </select>
+        <div id="on-device-disconnect-slot" style="width:100%; max-width:340px;"></div>
         <div id="on-device-change-hint" style="font-size:11.5px; color:var(--color-text-secondary); margin-top:6px; display:none;">
           No aplica mientras haya un dispositivo de salida fijado a mano arriba.
         </div>
@@ -532,7 +504,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
     </div>
 
-    <div id="tab-visual" class="tab-panel" data-tab-group="appearance" style="display:none;">
+    <div id="tab-visual" class="tab-panel" data-tab-group="appearance" role="tabpanel" style="display:none;">
       <div class="settings-group-label">Fuente y ajustes finos</div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Fuente</h2>
@@ -541,7 +513,7 @@ export function renderSettingsPage(container: HTMLElement) {
           <!-- Punto 10 (ronda D): cada <option> lleva su propia fuente aplicada
                (font-family inline) — el desplegable ya ES la vista previa,
                sin necesidad de elegir una para recién ahí ver cómo se ve. -->
-          <select id="font-select" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:320px; font-size:14px;"></select>
+          <div id="font-select-slot" style="width:100%; max-width:320px; font-size:14px;"></div>
           <button id="btn-add-custom-font" class="btn-secondary" style="margin-top:10px; display:flex;">
             ${icon("plus", 14)} Agregar fuente personalizada
           </button>
@@ -557,6 +529,13 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-top:16px;">
         <h2>Texto y accesibilidad</h2>
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
+          <div>
+            <span style="font-size:12.5px;">Escala de la interfaz</span>
+            <div class="settings-desc" style="margin-top:2px;">Para pantallas grandes o de alta resolución — agranda todo (texto, botones, íconos) y ajusta el tamaño de la ventana junto con la escala.</div>
+          </div>
+          <div id="ui-scale-slot"></div>
+        </div>
         <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
           <span style="font-size:12.5px;">Fuente en negrita</span>
           <label class="switch"><input type="checkbox" id="bold-font-toggle" /><span></span></label>
@@ -575,7 +554,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
     </div>
 
-    <div id="tab-player" class="tab-panel" data-tab-group="playback" style="display:none;">
+    <div id="tab-player" class="tab-panel" data-tab-group="playback" role="tabpanel" style="display:none;">
       <div class="settings-group-label">Reproductor</div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Modo de aleatorio</h2>
@@ -666,11 +645,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div class="settings-desc" style="margin-bottom:10px;">
           Cómo se ve mientras avanza la canción.
         </div>
-        <select id="seek-bar-style-select" style="padding:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary); width:100%; max-width:300px;">
-          <option value="line">Línea clásica</option>
-          <option value="waveform">Onda de la canción</option>
-          <option value="reactive">Mini-visualizador reactivo</option>
-        </select>
+        <div id="seek-bar-style-select-slot" style="width:100%; max-width:300px;"></div>
         <div id="reactive-viz-config-wrap" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border); display:none;">
           <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
             <span style="font-size:12.5px; color:var(--color-text-secondary);" title="La cantidad de barras se calcula sola según el ancho disponible, así se ve igual sin importar el tamaño de la ventana.">Ancho de las barras</span>
@@ -739,7 +714,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
     </div>
 
-    <div id="tab-shortcuts" class="tab-panel" data-tab-group="shortcuts" style="display:none;">
+    <div id="tab-shortcuts" class="tab-panel" data-tab-group="shortcuts" role="tabpanel" style="display:none;">
       <div class="settings-group-label">Atajos de teclado</div>
       <div class="panel">
         <div class="settings-desc" style="margin-bottom:12px;">
@@ -759,7 +734,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
     </div>
 
-    <div id="tab-qol" class="tab-panel" data-tab-group="qol" style="display:none;">
+    <div id="tab-qol" class="tab-panel" data-tab-group="qol" role="tabpanel" style="display:none;">
       <div class="panel" style="margin-bottom:16px;">
         <div style="display:flex; align-items:center; justify-content:space-between;">
           <div>
@@ -796,16 +771,25 @@ export function renderSettingsPage(container: HTMLElement) {
         <label class="switch"><input type="checkbox" id="confirm-destructive-actions" /><span></span></label>
       </div>
       <div class="panel" style="margin-bottom:16px;">
-        <h2>Actualizar desde el build de desarrollo</h2>
-        <div id="dev-update-status" class="settings-desc" style="margin-bottom:12px;">
+        <h2>Actualizaciones</h2>
+        <div class="settings-desc" style="margin-bottom:6px;">
+          Sonora busca la última versión publicada en el repositorio de instaladores y la compara
+          con la que tenés instalada. La descarga está firmada: si el archivo no es el original, no se instala.
+        </div>
+        <div id="app-update-version" style="font-size:12.5px; margin-bottom:10px;"></div>
+        <div id="app-update-status" class="settings-desc" style="margin-bottom:12px;">
           Sin revisar todavía.
         </div>
-        <div style="display:flex; gap:8px;">
-          <button id="dev-update-check-btn" class="btn-secondary">${icon("refreshCw", 15)} Buscar cambios</button>
-          <button id="dev-update-run-btn" class="btn-secondary" style="display:none;">${icon("upload", 15)} Actualizar ahora</button>
+        <div id="app-update-progress" style="display:none; height:6px; border-radius:3px; background:var(--color-border); overflow:hidden; margin-bottom:12px;">
+          <div id="app-update-progress-fill" style="height:100%; width:0%; background:var(--color-accent); transition:width 120ms linear;"></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="app-update-check-btn" class="btn-secondary">${icon("refreshCw", 15)} Buscar actualizaciones</button>
+          <button id="app-update-run-btn" class="btn-secondary" style="display:none;">${icon("upload", 15)} Actualizar ahora</button>
+          <button id="app-update-open-btn" class="btn-secondary" style="display:none;">${icon("externalLink", 15)} Abrir página de descargas</button>
         </div>
       </div>
-      <div class="panel">
+      <div class="panel" style="margin-bottom:16px;">
         <div style="display:flex; align-items:center; justify-content:space-between;">
           <div>
             <div style="font-weight:600;">Prevención de burn-in</div>
@@ -829,7 +813,7 @@ export function renderSettingsPage(container: HTMLElement) {
 
     ${TAB_GROUPS.map(
       (group) => `
-    <div class="tab-panel reset-tab-footer" data-tab-group="${group}" style="${group === "library" ? "" : "display:none;"} margin-top:20px; text-align:right;">
+    <div class="tab-panel reset-tab-footer" data-tab-group="${group}" role="tabpanel" style="${group === "library" ? "" : "display:none;"} margin-top:20px; text-align:right;">
       <button class="btn-secondary reset-tab-btn" data-group="${group}" title="Restablecer esta pestaña a sus valores por defecto">${icon("rotateCcw", 11)} Restablecer pestaña</button>
     </div>`
     ).join("")}
@@ -838,8 +822,12 @@ export function renderSettingsPage(container: HTMLElement) {
   const tabs = container.querySelectorAll<HTMLButtonElement>(".tab");
   tabs.forEach((tab) => {
     tab.addEventListener("click", () => {
-      tabs.forEach((t) => t.classList.remove("is-active"));
+      tabs.forEach((t) => {
+        t.classList.remove("is-active");
+        t.setAttribute("aria-selected", "false");
+      });
       tab.classList.add("is-active");
+      tab.setAttribute("aria-selected", "true");
       container.querySelectorAll<HTMLDivElement>(".tab-panel").forEach((p) => (p.style.display = "none"));
       container.querySelectorAll<HTMLDivElement>(`[data-tab-group="${tab.dataset.tab}"]`).forEach((p) => {
         p.style.display = "";
@@ -962,116 +950,15 @@ export function renderSettingsPage(container: HTMLElement) {
     scanStatus.textContent = `Escaneando: ${p.scanned}/${p.totalCandidates} · ${p.addedOrUpdated} nuevas/actualizadas`;
   });
 
-  // ── Punto (pedido del usuario): "añade un botón que haga eso a todas
-  // las canciones, y que tenga otro modo que sea solo a las canciones a
-  // las que no se les ha hecho eso" — corre "Sincronizar automáticamente"
-  // (ver track-context-menu.ts / auto_sync en el backend) canción por
-  // canción sobre toda la biblioteca, en vez de tener que abrir "Editar
-  // canción" una por una. ──
-  const autoSyncBatchStart = container.querySelector<HTMLButtonElement>("#auto-sync-batch-start")!;
-  const autoSyncBatchStop = container.querySelector<HTMLButtonElement>("#auto-sync-batch-stop")!;
-  const autoSyncBatchPendingOnly = container.querySelector<HTMLInputElement>("#auto-sync-batch-pending-only")!;
-  const autoSyncBatchMain = container.querySelector<HTMLDivElement>("#auto-sync-batch-main")!;
-  const autoSyncBatchStage = container.querySelector<HTMLDivElement>("#auto-sync-batch-stage")!;
-  const autoSyncBatchBarTrack = container.querySelector<HTMLDivElement>("#auto-sync-batch-bar-track")!;
-  const autoSyncBatchBarFill = container.querySelector<HTMLDivElement>("#auto-sync-batch-bar-fill")!;
-  let autoSyncBatchCancelled = false;
-
-  async function fetchAllTracks() {
-    const all: Awaited<ReturnType<typeof api.listTracks>> = [];
-    const pageSize = 500;
-    let offset = 0;
-    for (;;) {
-      const page = await api.listTracks("", pageSize, offset);
-      all.push(...page);
-      if (page.length < pageSize) break;
-      offset += pageSize;
-    }
-    return all;
-  }
-
-  // Bug real (reporte del usuario): "Detener" sí cortaba, pero recién
-  // cuando terminaba la canción actual (no hay forma de interrumpir a
-  // media transcripción una vez que arrancó) — sin ningún aviso de por
-  // medio, parecía que el botón no hacía nada. Ahora avisa de una que el
-  // corte va a tardar hasta que termine la canción en curso, y se
-  // deshabilita para no acumular clics de más.
-  autoSyncBatchStop.addEventListener("click", () => {
-    autoSyncBatchCancelled = true;
-    autoSyncBatchStop.disabled = true;
-    autoSyncBatchStop.textContent = "Deteniendo...";
-    autoSyncBatchStage.textContent = "Se corta apenas termine la canción actual (no se puede interrumpir a mitad de una transcripción en curso).";
+  const startupView = createStyledSelect({
+    options: [{ value: "library", label: "Biblioteca completa" }],
+    value: "library",
+    onChange: (value) => localStorage.setItem("sonora:startupView", value),
   });
-
-  autoSyncBatchStart.addEventListener("click", async () => {
-    autoSyncBatchMain.textContent = "Juntando la lista de canciones...";
-    autoSyncBatchStage.textContent = "";
-    const tracks = await fetchAllTracks();
-    const pendingOnly = autoSyncBatchPendingOnly.checked;
-    const targets = pendingOnly ? tracks.filter((t) => !isAutoSyncDone(t.path)) : tracks;
-    if (targets.length === 0) {
-      autoSyncBatchMain.textContent = pendingOnly ? "No queda ninguna canción pendiente." : "No hay canciones en la biblioteca.";
-      return;
-    }
-
-    autoSyncBatchCancelled = false;
-    autoSyncBatchStart.style.display = "none";
-    autoSyncBatchStop.style.display = "";
-    autoSyncBatchStop.disabled = false;
-    autoSyncBatchStop.innerHTML = `${icon("x", 15)} Detener`;
-    // Punto (pedido del usuario): "eso puede tomar tanto tiempo, que tenga
-    // una barra de progreso con las canciones que ha completado" — barra
-    // aparte de la del progreso de CADA canción (esa es indeterminada,
-    // ver .is-indeterminate): esta sí tiene un total real conocido de
-    // antemano (cuántas canciones hay que procesar).
-    autoSyncBatchBarTrack.style.display = "";
-    autoSyncBatchBarFill.style.width = "0%";
-    let processed = 0;
-    let skippedNoLyrics = 0;
-    let failed = 0;
-
-    for (const track of targets) {
-      if (autoSyncBatchCancelled) break;
-      processed += 1;
-      autoSyncBatchBarFill.style.width = `${((processed - 1) / targets.length) * 100}%`;
-      autoSyncBatchMain.textContent = `Canción ${processed}/${targets.length}: ${track.title ?? track.path.split(/[\\/]/).pop()}`;
-      autoSyncBatchStage.textContent = "Buscando la letra...";
-      const unlisten = await onAutoSyncProgress((p: AutoSyncProgress) => {
-        autoSyncBatchStage.textContent = `${AUTO_SYNC_STAGE_LABELS[p.stage] ?? p.stage}${p.detail ? " — " + p.detail : ""}`;
-      });
-      try {
-        const loaded = await loadLyricsForTrack(track).catch(() => null);
-        const referenceText = (loaded?.lyrics?.lines ?? [])
-          .map((l) => l.text)
-          .filter((t) => t.trim().length > 0)
-          .join("\n");
-        if (!referenceText.trim()) {
-          skippedNoLyrics += 1;
-          continue;
-        }
-        const result = await api.autoSyncLyrics(track.path, referenceText);
-        await api.saveLocalLyrics(track.path, syncedLyricsToLrc(result));
-        markAutoSyncDone(track.path);
-      } catch (err) {
-        failed += 1;
-        console.error(`Sincronización automática por lote: falló para "${track.path}":`, err);
-      } finally {
-        unlisten();
-      }
-    }
-
-    autoSyncBatchStart.style.display = "";
-    autoSyncBatchStop.style.display = "none";
-    autoSyncBatchStage.textContent = "";
-    autoSyncBatchBarFill.style.width = `${(processed / targets.length) * 100}%`;
-    autoSyncBatchMain.textContent = `${autoSyncBatchCancelled ? "Detenido" : "Listo"} — ${processed}/${targets.length} procesadas (${skippedNoLyrics} sin letra encontrada, ${failed} con error).`;
-  });
-
-  const startupView = container.querySelector<HTMLSelectElement>("#startup-view")!;
-  startupView.addEventListener("change", () => localStorage.setItem("sonora:startupView", startupView.value));
+  container.querySelector<HTMLDivElement>("#startup-view-slot")!.appendChild(startupView.el);
   registerReset("library", () => {
-    startupView.value = "library";
-    startupView.dispatchEvent(new Event("change"));
+    startupView.setValue("library");
+    localStorage.setItem("sonora:startupView", "library");
   });
 
   const rememberSessionToggle = container.querySelector<HTMLInputElement>("#remember-session-toggle")!;
@@ -1114,21 +1001,22 @@ export function renderSettingsPage(container: HTMLElement) {
   // categorías (artista, álbum, género, y ahora también artista del álbum
   // y año) aparecen en la barra lateral, y en qué orden. Antes era fijo.
   const browseCategoriesList = container.querySelector<HTMLDivElement>("#browse-categories-list")!;
-  const browseCategoriesAdd = container.querySelector<HTMLSelectElement>("#browse-categories-add")!;
+  const browseCategoriesAddSlot = container.querySelector<HTMLDivElement>("#browse-categories-add-slot")!;
   const browseCategoriesAddBtn = container.querySelector<HTMLButtonElement>("#browse-categories-add-btn")!;
+  const browseCategoriesAdd = createStyledSelect({ options: [], value: "", onChange: () => {} });
+  browseCategoriesAddSlot.appendChild(browseCategoriesAdd.el);
 
   function renderStartupViewOptions(activeFields: string[]) {
     const savedValue = localStorage.getItem("sonora:startupView") ?? "library";
-    startupView.innerHTML =
-      `<option value="library">Biblioteca completa</option>` +
-      activeFields
-        .map((f) => `<option value="by:${f}">Por ${(getBrowseFieldDef(f)?.label ?? f).toLowerCase()}</option>`)
-        .join("");
+    const options = [
+      { value: "library", label: "Biblioteca completa" },
+      ...activeFields.map((f) => ({ value: `by:${f}`, label: `Por ${(getBrowseFieldDef(f)?.label ?? f).toLowerCase()}` })),
+    ];
     // Si la vista guardada apuntaba a una categoría que ya no está activa,
     // cae de vuelta a "biblioteca completa" en vez de quedar en un valor
-    // que no existe en el <select>.
-    const stillValid = [...startupView.options].some((o) => o.value === savedValue);
-    startupView.value = stillValid ? savedValue : "library";
+    // que no existe entre las opciones.
+    const stillValid = options.some((o) => o.value === savedValue);
+    startupView.setOptions(options, stillValid ? savedValue : "library");
     if (!stillValid) localStorage.setItem("sonora:startupView", "library");
   }
 
@@ -1169,14 +1057,14 @@ export function renderSettingsPage(container: HTMLElement) {
     }
 
     const inactive = AVAILABLE_BROWSE_FIELDS.filter((d) => !active.includes(d.field));
-    browseCategoriesAdd.innerHTML = inactive.map((d) => `<option value="${d.field}">${d.label}</option>`).join("");
-    browseCategoriesAdd.disabled = inactive.length === 0;
+    browseCategoriesAdd.setOptions(inactive.map((d) => ({ value: d.field, label: d.label })));
+    browseCategoriesAdd.el.disabled = inactive.length === 0;
     browseCategoriesAddBtn.disabled = inactive.length === 0;
 
     renderStartupViewOptions(active);
   }
   browseCategoriesAddBtn.addEventListener("click", () => {
-    const field = browseCategoriesAdd.value;
+    const field = browseCategoriesAdd.getValue();
     if (!field) return;
     const active = getBrowseCategories();
     if (active.includes(field)) return;
@@ -1185,6 +1073,13 @@ export function renderSettingsPage(container: HTMLElement) {
     renderBrowseCategories();
   });
   renderBrowseCategories();
+  // Hallazgo 9 (auditoría): "Restablecer pestaña" no tocaba esto — mismo
+  // default que ya usa getBrowseCategories() cuando no hay nada guardado
+  // (browse-categories-config.ts).
+  registerReset("library", () => {
+    saveBrowseCategories([...DEFAULT_BROWSE_CATEGORIES]);
+    renderBrowseCategories();
+  });
 
   // Punto 5 (ronda H, continuación): antes era un dropdown + botón
   // "Agregar" separado de la lista de reordenar — dos pasos para lo mismo.
@@ -1228,28 +1123,61 @@ export function renderSettingsPage(container: HTMLElement) {
     });
   }
   renderSmartNavConfig();
+  // Hallazgo 9 (auditoría): "Restablecer pestaña" no tocaba esto — mismo
+  // default que ya usa getSmartNavItems() cuando no hay nada guardado
+  // (smart-nav-config.ts).
+  registerReset("library", () => {
+    saveSmartNavItems([...DEFAULT_SMART_NAV_IDS]);
+    renderSmartNavConfig();
+  });
 
   // Punto 2 (reporte del usuario): el orden por defecto (biblioteca y
   // playlists) que vivía acá quedó redundante, mismo criterio que columnas
   // arriba — cada vista ahora elige el suyo desde su propio menú "⋮" (ver
   // view-options-menu.ts), así cada playlist puede quedar ordenada distinto.
 
-  const rescanMode = container.querySelector<HTMLSelectElement>("#rescan-mode")!;
+  // Punto (rediseño visual "Blueprint Sonora"): "Vista de biblioteca" — la
+  // opción vive acá (una sola vez, no por vista), y `sonora:libraryViewMode`
+  // se lee del lado de la ventana principal en cada render (ver library.ts)
+  // más un puente en el listener de "storage" de main.ts para reflejar el
+  // cambio ahí en el momento, aunque esta ventana sea otro proceso/ventana.
+  const libraryViewMode = createStyledSelect({
+    options: [
+      { value: "list", label: "Lista" },
+      { value: "grid", label: "Cuadrícula" },
+    ],
+    value: getLibraryViewMode(),
+    onChange: (v) => setLibraryViewMode(v as "list" | "grid"),
+  });
+  container.querySelector<HTMLDivElement>("#library-view-mode-slot")!.appendChild(libraryViewMode.el);
+  registerReset("library", () => {
+    libraryViewMode.setValue("list");
+    setLibraryViewMode("list");
+  });
+
   const rescanInterval = container.querySelector<HTMLInputElement>("#rescan-interval")!;
   const rescanIntervalWrap = container.querySelector<HTMLSpanElement>("#rescan-interval-wrap")!;
-  rescanMode.value = localStorage.getItem("sonora:rescanMode") ?? "startup";
-  rescanInterval.value = localStorage.getItem("sonora:rescanIntervalSecs") ?? "120";
-  rescanIntervalWrap.style.display = rescanMode.value === "interval" ? "flex" : "none";
-  rescanMode.addEventListener("change", () => {
-    localStorage.setItem("sonora:rescanMode", rescanMode.value);
-    rescanIntervalWrap.style.display = rescanMode.value === "interval" ? "flex" : "none";
+  function applyRescanMode(mode: string) {
+    localStorage.setItem("sonora:rescanMode", mode);
+    rescanIntervalWrap.style.display = mode === "interval" ? "flex" : "none";
+  }
+  const rescanMode = createStyledSelect({
+    options: [
+      { value: "startup", label: "Solo al iniciar la app" },
+      { value: "interval", label: "Cada cierto tiempo" },
+    ],
+    value: localStorage.getItem("sonora:rescanMode") ?? "startup",
+    onChange: applyRescanMode,
   });
+  container.querySelector<HTMLDivElement>("#rescan-mode-slot")!.appendChild(rescanMode.el);
+  rescanIntervalWrap.style.display = rescanMode.getValue() === "interval" ? "flex" : "none";
+  rescanInterval.value = localStorage.getItem("sonora:rescanIntervalSecs") ?? "120";
   rescanInterval.addEventListener("change", () =>
     localStorage.setItem("sonora:rescanIntervalSecs", rescanInterval.value)
   );
   registerReset("library", () => {
-    rescanMode.value = "startup";
-    rescanMode.dispatchEvent(new Event("change"));
+    rescanMode.setValue("startup");
+    applyRescanMode("startup");
     rescanInterval.value = "120";
     rescanInterval.dispatchEvent(new Event("change"));
   });
@@ -1276,35 +1204,43 @@ export function renderSettingsPage(container: HTMLElement) {
         ? `<div class="settings-desc">Sin playlists agregadas.</div>`
         : playlists
             .map(
-              (p) => `<div style="display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 12px;
+              (p) => `<div style="display:flex; flex-direction:column; gap:6px; padding:8px 12px;
                 background:var(--color-bg); border-radius:var(--radius-sm); font-size:12.5px;">
-                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">${p.name}${
-                  p.siblingPath ? ` <span style="color:var(--color-text-secondary); font-size:11px;">(local + externa)</span>` : ""
-                }</span>
-                <input type="color" data-playlist-color="${p.id}" value="${p.color ?? currentAccentHex()}"
-                  title="Color" style="width:22px; height:22px; padding:0; border:none; border-radius:4px; background:none; cursor:pointer;" />
-                <div class="playlist-icon-picker" data-playlist-icon-picker="${p.id}">
-                  <button type="button" class="playlist-icon-picker__trigger" data-icon-picker-trigger title="Elegir ícono">
-                    ${
-                      p.iconName
-                        ? icon(p.iconName, 14)
-                        : `<span class="playlist-icon-picker__dot" style="background:${p.color ?? currentAccentHex()}"></span>`
-                    }
-                  </button>
-                  <div class="playlist-icon-picker__popover" data-icon-picker-popover role="group" aria-label="Ícono de la playlist" hidden>
-                    <button type="button" data-icon-choice="" class="playlist-icon-picker__btn${
-                      !p.iconName ? " is-active" : ""
-                    }" title="Punto de color (sin ícono)">
-                      <span class="playlist-icon-picker__dot" style="background:${p.color ?? currentAccentHex()}"></span>
+                <div style="display:flex; align-items:center; justify-content:center; gap:8px;">
+                  <input type="text" class="playlist-name-input" data-playlist-name="${p.id}" value="${p.name.replace(/"/g, "&quot;")}" maxlength="80" />
+                  ${
+                    p.siblingPath
+                      ? `<span style="color:var(--color-text-secondary); font-size:11px; white-space:nowrap;">(local + externa)</span>`
+                      : ""
+                  }
+                  <input type="color" data-playlist-color="${p.id}" value="${p.color ?? currentAccentHex()}"
+                    title="Color" style="width:22px; height:22px; padding:0; border:none; border-radius:4px; background:none; cursor:pointer;" />
+                  <div class="playlist-icon-picker" data-playlist-icon-picker="${p.id}">
+                    <button type="button" class="playlist-icon-picker__trigger" data-icon-picker-trigger title="Elegir ícono">
+                      ${
+                        p.iconName
+                          ? icon(p.iconName, 14)
+                          : `<span class="playlist-icon-picker__dot" style="background:${p.color ?? currentAccentHex()}"></span>`
+                      }
                     </button>
-                    ${PLAYLIST_ICON_OPTIONS.map(
-                      (name) => `<button type="button" data-icon-choice="${name}" class="playlist-icon-picker__btn${
-                        p.iconName === name ? " is-active" : ""
-                      }" title="${name}">${icon(name, 14)}</button>`
-                    ).join("")}
+                    <div class="playlist-icon-picker__popover" data-icon-picker-popover role="group" aria-label="Ícono de la playlist" hidden>
+                      <button type="button" data-icon-choice="" class="playlist-icon-picker__btn${
+                        !p.iconName ? " is-active" : ""
+                      }" title="Punto de color (sin ícono)">
+                        <span class="playlist-icon-picker__dot" style="background:${p.color ?? currentAccentHex()}"></span>
+                      </button>
+                      ${PLAYLIST_ICON_OPTIONS.map(
+                        (name) => `<button type="button" data-icon-choice="${name}" class="playlist-icon-picker__btn${
+                          p.iconName === name ? " is-active" : ""
+                        }" title="${name}">${icon(name, 14)}</button>`
+                      ).join("")}
+                    </div>
                   </div>
+                  <button data-reset-playlist="${p.id}" title="Restaurar color e ícono por defecto">${icon("refreshCw", 14)}</button>
+                  <button data-delete-playlist="${p.id}" title="Eliminar playlist (borra el archivo del disco)" style="color:var(--color-danger);">${icon("trash2", 14)}</button>
                 </div>
-                <button data-reset-playlist="${p.id}" title="Restaurar color e ícono por defecto">${icon("refreshCw", 14)}</button>
+                <input type="text" data-playlist-description="${p.id}" value="${p.description ?? ""}" placeholder="Descripción (opcional)..." maxlength="140"
+                  style="width:100%; padding:6px 8px; background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-secondary); font-size:11.5px;" />
               </div>`
             )
             .join("");
@@ -1312,6 +1248,45 @@ export function renderSettingsPage(container: HTMLElement) {
       btn.addEventListener("click", () => {
         resetPlaylistCustomization(btn.dataset.resetPlaylist!);
         renderPlaylistsManage();
+      });
+    });
+    // Punto (pedido del usuario): "permite borrar playlists en config" —
+    // borra de verdad el archivo del disco (ver deleteNormalPlaylist), no
+    // solo la personalización — con confirmación, mismo criterio que
+    // eliminar un archivo de canción.
+    playlistsManageList.querySelectorAll<HTMLButtonElement>("[data-delete-playlist]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const pl = playlists.find((p) => p.id === btn.dataset.deletePlaylist);
+        if (!pl) return;
+        const ok = await confirmDestructiveAction(
+          "Eliminar playlist",
+          `¿Eliminar "${pl.name}"? Esto borra el archivo de la playlist del disco.`
+        );
+        if (!ok) return;
+        try {
+          await deleteNormalPlaylist(pl);
+          renderPlaylistsManage();
+        } catch (err) {
+          alert(`No se pudo eliminar la playlist: ${err}`);
+        }
+      });
+    });
+    playlistsManageList.querySelectorAll<HTMLInputElement>("[data-playlist-description]").forEach((input) => {
+      input.addEventListener("change", () => {
+        setPlaylistDescription(input.dataset.playlistDescription!, input.value.trim());
+      });
+    });
+    playlistsManageList.querySelectorAll<HTMLInputElement>("[data-playlist-name]").forEach((input) => {
+      input.addEventListener("change", () => {
+        const name = input.value.trim();
+        if (!name) {
+          input.value = playlists.find((p) => p.id === input.dataset.playlistName)?.name ?? "";
+          return;
+        }
+        setPlaylistName(input.dataset.playlistName!, name);
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") input.blur();
       });
     });
     playlistsManageList.querySelectorAll<HTMLInputElement>("[data-playlist-color]").forEach((input) => {
@@ -1364,303 +1339,25 @@ export function renderSettingsPage(container: HTMLElement) {
   // agregar un archivo .m3u8/.mbp ya existente — esto crea una vacía de
   // cero, con su propio archivo real (igual que las inteligentes, pero
   // sin reglas: el usuario le va agregando canciones a mano).
-  container.querySelector("#btn-new-playlist")!.addEventListener("click", () => {
-    const overlay = document.createElement("div");
-    overlay.className = "confirm-overlay";
-    overlay.innerHTML = `
-      <div class="confirm-dialog">
-        <div class="confirm-dialog__title">Nueva playlist</div>
-        <input id="np-name" placeholder="Nombre de la playlist..." autocomplete="off"
-          style="width:100%; padding:8px; margin-bottom:16px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
-        <div class="confirm-dialog__actions">
-          <button class="btn-secondary" id="np-cancel">Cancelar</button>
-          <button class="confirm-dialog__delete" id="np-create" style="background:var(--color-accent); color:var(--color-bg);">Crear</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(overlay);
-    const nameInput = overlay.querySelector<HTMLInputElement>("#np-name")!;
-    nameInput.focus();
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) overlay.remove();
-    });
-    overlay.querySelector("#np-cancel")!.addEventListener("click", () => overlay.remove());
-    overlay.querySelector("#np-create")!.addEventListener("click", async () => {
-      const name = nameInput.value.trim();
-      if (!name) {
-        nameInput.focus();
-        return;
-      }
-      try {
-        const dir = (await api.getUserPlaylistsDir()).replace(/[\\/]+$/, "");
-        const safeName = name.replace(/[^a-zA-Z0-9_\-áéíóúÁÉÍÓÚñÑ ]+/g, "_").trim() || "playlist";
-        const path = `${dir}/${safeName}-${Date.now()}.m3u8`;
-        await api.savePlaylistFile({ name, entries: [] }, path);
-        addPlaylist(name, path);
-        renderPlaylistsManage();
-        overlay.remove();
-      } catch (err) {
-        alert(`No se pudo crear la playlist: ${err}`);
-      }
-    });
+  //
+  // Punto (pedido del usuario): unificado con "Crear playlist inteligente"
+  // — un solo botón "Crear playlist" que primero pregunta el tipo, en vez
+  // de dos botones separados (uno por tipo) como antes.
+  container.querySelector("#btn-new-playlist")!.addEventListener("click", async () => {
+    const choice = await showCreatePlaylistDialog();
+    if (!choice) return;
+    if (choice.type === "smart") {
+      openSmartPlaylistEditorDialog(null, () => renderSmartPlaylistsList(), choice.name);
+      return;
+    }
+    try {
+      await createNewNormalPlaylist(choice.name);
+      renderPlaylistsManage();
+    } catch (err) {
+      alert(`No se pudo crear la playlist: ${err}`);
+    }
   });
 
-  const mergeDuplicatesResultEl = container.querySelector<HTMLDivElement>("#merge-duplicates-result")!;
-  container.querySelector("#btn-merge-duplicate-playlists")!.addEventListener("click", () => {
-    // Pedido explícito del usuario: las playlists que quedaron duplicadas
-    // en localStorage de rondas anteriores no se arreglan solas con el fix
-    // de escaneo (ese solo evita duplicados NUEVOS) — esto limpia las que
-    // ya están guardadas, por ruta exacta o por mismo nombre.
-    const result = mergeDuplicatePlaylists();
-    renderPlaylistsManage();
-    mergeDuplicatesResultEl.textContent =
-      result.mergedCount > 0
-        ? `Se fusionaron ${result.mergedCount} playlist${result.mergedCount === 1 ? "" : "s"} duplicada${
-            result.mergedCount === 1 ? "" : "s"
-          } (${result.totalBefore} → ${result.totalAfter}).`
-        : "No se encontraron duplicados.";
-  });
-
-  // ---- Playlists inteligentes (ronda E) ----
-  const RULE_KINDS: SmartRule["kind"][] = [
-    "min_plays",
-    "max_plays",
-    "added_within_days",
-    "not_played_within_days",
-    "never_played",
-    "genre_is",
-    "artist_is",
-    "album_is",
-    "album_artist_is",
-    "title_contains",
-    "folder_contains",
-    "year_from",
-    "year_to",
-    "duration_under_mins",
-    "duration_over_mins",
-    "min_bitrate_kbps",
-  ];
-
-  const TEXT_INPUT_STYLE =
-    "padding:7px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);";
-
-  function ruleValueHtml(rule: SmartRule): string {
-    switch (rule.kind) {
-      case "min_plays":
-      case "max_plays":
-        return `<input type="number" class="sp-rule-val" min="0" value="${rule.count}" style="width:90px; ${TEXT_INPUT_STYLE}" />`;
-      case "added_within_days":
-      case "not_played_within_days":
-        return `<input type="number" class="sp-rule-val" min="1" value="${rule.days}" style="width:90px; ${TEXT_INPUT_STYLE}" /> días`;
-      case "never_played":
-        return "";
-      case "genre_is":
-        return `<input type="text" class="sp-rule-val" value="${rule.value}" placeholder="ej. Rock" style="width:160px; ${TEXT_INPUT_STYLE}" />`;
-      case "artist_is":
-        return `<input type="text" class="sp-rule-val" value="${rule.value}" placeholder="ej. Queen" style="width:160px; ${TEXT_INPUT_STYLE}" />`;
-      case "album_is":
-        return `<input type="text" class="sp-rule-val" value="${rule.value}" placeholder="ej. A Night at the Opera" style="width:160px; ${TEXT_INPUT_STYLE}" />`;
-      case "album_artist_is":
-        return `<input type="text" class="sp-rule-val" value="${rule.value}" placeholder="ej. Varios artistas" style="width:160px; ${TEXT_INPUT_STYLE}" />`;
-      case "title_contains":
-        return `<input type="text" class="sp-rule-val" value="${rule.value}" placeholder="ej. remix" style="width:160px; ${TEXT_INPUT_STYLE}" />`;
-      case "folder_contains":
-        return `<input type="text" class="sp-rule-val" value="${rule.value}" placeholder="ej. 2024" style="width:160px; ${TEXT_INPUT_STYLE}" />`;
-      case "year_from":
-      case "year_to":
-        return `<input type="number" class="sp-rule-val" value="${rule.value}" style="width:90px; ${TEXT_INPUT_STYLE}" />`;
-      case "duration_under_mins":
-      case "duration_over_mins":
-        return `<input type="number" class="sp-rule-val" min="0" step="0.5" value="${rule.value}" style="width:90px; ${TEXT_INPUT_STYLE}" /> min`;
-      case "min_bitrate_kbps":
-        return `<input type="number" class="sp-rule-val" min="0" step="32" value="${rule.value}" style="width:90px; ${TEXT_INPUT_STYLE}" /> kbps`;
-    }
-  }
-
-  function readRuleFromRow(row: HTMLElement): SmartRule {
-    const kind = row.querySelector<HTMLSelectElement>(".sp-rule-kind")!.value as SmartRule["kind"];
-    const valEl = row.querySelector<HTMLInputElement>(".sp-rule-val");
-    switch (kind) {
-      case "min_plays":
-      case "max_plays":
-        return { kind, count: Number(valEl?.value ?? 0) };
-      case "added_within_days":
-        return { kind, days: Number(valEl?.value ?? 30) };
-      case "not_played_within_days":
-        return { kind, days: Number(valEl?.value ?? 60) };
-      case "never_played":
-        return { kind };
-      case "genre_is":
-      case "artist_is":
-      case "album_is":
-      case "album_artist_is":
-      case "title_contains":
-      case "folder_contains":
-        return { kind, value: valEl?.value ?? "" };
-      case "year_from":
-        return { kind, value: Number(valEl?.value ?? 2000) };
-      case "year_to":
-        return { kind, value: Number(valEl?.value ?? new Date().getFullYear()) };
-      case "duration_under_mins":
-        return { kind, value: Number(valEl?.value ?? 3) };
-      case "duration_over_mins":
-        return { kind, value: Number(valEl?.value ?? 6) };
-      case "min_bitrate_kbps":
-        return { kind, value: Number(valEl?.value ?? 256) };
-    }
-  }
-
-  // Punto 2 (ronda F): un grupo = varias condiciones combinadas con Y +
-  // un "peso" propio. Grupos con el mismo peso mezclan sus canciones;
-  // grupos con peso distinto quedan en bloques separados y en orden
-  // (menor peso primero) — así se arma "primero nunca reproducidas,
-  // después las que no sonaron hace tiempo": dos grupos de una condición
-  // cada uno, con pesos 1 y 2.
-  function openSmartPlaylistEditor(existing: SmartPlaylistDef | null, onSaved: () => void) {
-    const overlay = document.createElement("div");
-    overlay.className = "confirm-overlay";
-    overlay.innerHTML = `
-      <div class="confirm-dialog smart-playlist-editor">
-        <div class="confirm-dialog__title">${existing ? "Editar" : "Nueva"} playlist inteligente</div>
-        <input id="sp-name" placeholder="Nombre de la playlist..." value="${existing?.name ?? ""}"
-          style="width:100%; padding:8px; margin-bottom:10px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
-        <input id="sp-description" placeholder="Descripción (opcional)..." value="${existing?.description ?? ""}" maxlength="140"
-          style="width:100%; padding:8px; margin-bottom:14px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
-        <div style="font-size:12px; color:var(--color-text-secondary); margin-bottom:6px;">
-          Grupos de condiciones — dentro de un grupo se combinan con Y. El "peso" decide el orden: menor peso
-          aparece primero; grupos con el mismo peso se mezclan entre sí.
-        </div>
-        <div id="sp-groups" style="display:flex; flex-direction:column; gap:12px; margin-bottom:10px;"></div>
-        <button id="sp-add-group" class="btn-secondary" style="margin-bottom:16px;">${icon("plus", 13)} Agregar grupo</button>
-        <div style="display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
-          <div>
-            <div style="font-size:11.5px; color:var(--color-text-secondary); margin-bottom:4px;">Ordenar cada bloque por</div>
-            <select id="sp-sort-field" style="padding:7px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);">
-              <option value="play_count">Reproducciones</option>
-              <option value="date_added_at">Fecha de adición</option>
-              <option value="last_played_at">Última vez sonada</option>
-              <option value="title">Título</option>
-              <option value="random">Al azar</option>
-            </select>
-          </div>
-          <div>
-            <div style="font-size:11.5px; color:var(--color-text-secondary); margin-bottom:4px;">Dirección</div>
-            <select id="sp-sort-dir" style="padding:7px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);">
-              <option value="desc">Descendente</option>
-              <option value="asc">Ascendente</option>
-            </select>
-          </div>
-          <div>
-            <div style="font-size:11.5px; color:var(--color-text-secondary); margin-bottom:4px;">Límite (0 = sin límite)</div>
-            <input type="number" id="sp-limit" min="0" value="${existing?.limit ?? 100}"
-              style="width:90px; padding:7px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
-          </div>
-        </div>
-        <div class="confirm-dialog__actions">
-          <button class="btn-secondary" id="sp-cancel">Cancelar</button>
-          <button class="confirm-dialog__delete" id="sp-save" style="background:var(--color-accent); color:var(--color-bg);">${existing ? "Guardar" : "Crear"}</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(overlay);
-
-    const groupsContainer = overlay.querySelector<HTMLDivElement>("#sp-groups")!;
-
-    function addRuleRowToGroup(rulesEl: HTMLDivElement, rule: SmartRule) {
-      const row = document.createElement("div");
-      row.style.cssText = "display:flex; align-items:center; gap:8px;";
-      row.innerHTML = `
-        <select class="sp-rule-kind" style="padding:7px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);">
-          ${RULE_KINDS.map((k) => `<option value="${k}" ${k === rule.kind ? "selected" : ""}>${RULE_LABELS[k]}</option>`).join("")}
-        </select>
-        <span class="sp-rule-value-slot" style="flex:1; display:flex; align-items:center; gap:6px;">${ruleValueHtml(rule)}</span>
-        <button class="sp-rule-remove" title="Quitar condición">${icon("x", 13)}</button>
-      `;
-      row.querySelector(".sp-rule-kind")!.addEventListener("change", (e) => {
-        const kind = (e.target as HTMLSelectElement).value as SmartRule["kind"];
-        row.querySelector(".sp-rule-value-slot")!.innerHTML = ruleValueHtml(defaultRuleFor(kind));
-      });
-      row.querySelector(".sp-rule-remove")!.addEventListener("click", () => {
-        // Un grupo sin ninguna condición no filtra nada con sentido —
-        // no se deja quedar vacío, se quita el grupo entero directo.
-        if (rulesEl.children.length <= 1) rulesEl.closest(".sp-group")!.remove();
-        else row.remove();
-      });
-      rulesEl.appendChild(row);
-    }
-
-    function addGroup(group: SmartRuleGroup) {
-      const groupEl = document.createElement("div");
-      groupEl.className = "sp-group";
-      groupEl.innerHTML = `
-        <div class="sp-group__header">
-          <span style="font-size:12px; color:var(--color-text-secondary);">Peso</span>
-          <input type="number" class="sp-group-weight" value="${group.weight}" style="width:60px; ${TEXT_INPUT_STYLE}" />
-          <span style="font-size:11px; color:var(--color-text-secondary); flex:1;">Mismo peso = se mezclan. Menor peso = primero.</span>
-          <button class="sp-group-remove" title="Quitar grupo">${icon("x", 13)}</button>
-        </div>
-        <div class="sp-group__rules" style="display:flex; flex-direction:column; gap:8px;"></div>
-        <button class="sp-group-add-rule btn-secondary" style="margin-top:8px;">${icon("plus", 12)} Condición en este grupo</button>
-      `;
-      const rulesEl = groupEl.querySelector<HTMLDivElement>(".sp-group__rules")!;
-      (group.rules.length > 0 ? group.rules : [defaultRuleFor("min_plays")]).forEach((r) => addRuleRowToGroup(rulesEl, r));
-      groupEl.querySelector(".sp-group-add-rule")!.addEventListener("click", () => addRuleRowToGroup(rulesEl, defaultRuleFor("min_plays")));
-      groupEl.querySelector(".sp-group-remove")!.addEventListener("click", () => groupEl.remove());
-      groupsContainer.appendChild(groupEl);
-    }
-    (existing && existing.groups.length > 0 ? existing.groups : [{ id: "g1", weight: 1, rules: [defaultRuleFor("min_plays")] }]).forEach(
-      addGroup
-    );
-
-    overlay.querySelector("#sp-add-group")!.addEventListener("click", () => {
-      const nextWeight = Math.max(0, ...Array.from(groupsContainer.querySelectorAll<HTMLInputElement>(".sp-group-weight")).map((i) => Number(i.value) || 0)) + 1;
-      addGroup({ id: `g${Date.now()}`, weight: nextWeight, rules: [defaultRuleFor("min_plays")] });
-    });
-
-    if (existing) {
-      overlay.querySelector<HTMLSelectElement>("#sp-sort-field")!.value = existing.sortField;
-      overlay.querySelector<HTMLSelectElement>("#sp-sort-dir")!.value = existing.sortDir;
-    }
-
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) overlay.remove();
-    });
-    overlay.querySelector("#sp-cancel")!.addEventListener("click", () => overlay.remove());
-    overlay.querySelector("#sp-save")!.addEventListener("click", async () => {
-      const name = overlay.querySelector<HTMLInputElement>("#sp-name")!.value.trim();
-      if (!name) return;
-      const description = overlay.querySelector<HTMLInputElement>("#sp-description")!.value.trim();
-      const groups: SmartRuleGroup[] = Array.from(groupsContainer.querySelectorAll<HTMLDivElement>(".sp-group")).map((groupEl, i) => ({
-        id: `g${i}`,
-        weight: Number(groupEl.querySelector<HTMLInputElement>(".sp-group-weight")!.value) || 0,
-        rules: Array.from(groupEl.querySelectorAll<HTMLElement>(".sp-group__rules > div")).map((row) => readRuleFromRow(row)),
-      }));
-      if (groups.length === 0) {
-        alert("Agregá al menos un grupo con una condición.");
-        return;
-      }
-      const sortField = overlay.querySelector<HTMLSelectElement>("#sp-sort-field")!.value as SmartSortField;
-      const sortDir = overlay.querySelector<HTMLSelectElement>("#sp-sort-dir")!.value as "asc" | "desc";
-      const limit = Number(overlay.querySelector<HTMLInputElement>("#sp-limit")!.value) || 0;
-
-      const saveBtn = overlay.querySelector<HTMLButtonElement>("#sp-save")!;
-      saveBtn.disabled = true;
-      try {
-        if (existing) {
-          const updated: SmartPlaylistDef = { ...existing, name, description: description || undefined, groups, sortField, sortDir, limit };
-          saveSmartPlaylistDef(updated);
-          await refreshSmartPlaylistFile(updated);
-        } else {
-          await createSmartPlaylist(name, groups, sortField, sortDir, limit, description);
-        }
-        overlay.remove();
-        onSaved();
-      } catch (err) {
-        alert(`No se pudo guardar la playlist inteligente: ${err}`);
-        saveBtn.disabled = false;
-      }
-    });
-  }
 
   const smartPlaylistsListEl = container.querySelector<HTMLDivElement>("#smart-playlists-list")!;
   function renderSmartPlaylistsList() {
@@ -1693,7 +1390,7 @@ export function renderSettingsPage(container: HTMLElement) {
         btn.disabled = false;
       });
       row.querySelector('[data-act="edit"]')!.addEventListener("click", () => {
-        openSmartPlaylistEditor(def, renderSmartPlaylistsList);
+        openSmartPlaylistEditorDialog(def, renderSmartPlaylistsList);
       });
       row.querySelector('[data-act="delete"]')!.addEventListener("click", async () => {
         const ok = await confirmDestructiveAction(
@@ -1701,15 +1398,42 @@ export function renderSettingsPage(container: HTMLElement) {
           `Se borra <strong>${def.name}</strong> y sus reglas. No borra las canciones, solo la playlist.`
         );
         if (!ok) return;
-        deleteSmartPlaylistDef(def.id);
+        await deleteSmartPlaylistDef(def.id);
         renderSmartPlaylistsList();
       });
       smartPlaylistsListEl.appendChild(row);
     });
   }
   renderSmartPlaylistsList();
-  container.querySelector("#btn-new-smart-playlist")!.addEventListener("click", () => {
-    openSmartPlaylistEditor(null, renderSmartPlaylistsList);
+
+  // Punto (pedido del usuario): "Nueva playlist → Inteligente" desde el
+  // menú contextual de una canción (otra ventana) no puede armar reglas
+  // ahí mismo — deja el nombre elegido acá y abre esta ventana; el
+  // "storage" event SÍ cruza ventanas (a diferencia de un CustomEvent
+  // normal, ver el comentario grande de esto mismo en main.ts) y llega
+  // incluso mientras esta ventana está oculta, así que no hace falta que
+  // el usuario la haya abierto a mano de antes.
+  function goToPlaylistsTab() {
+    container.querySelector<HTMLButtonElement>('.tab[data-tab="playlists"]')?.click();
+  }
+  function checkPendingNewSmartPlaylist() {
+    const pendingName = localStorage.getItem("sonora:pendingNewSmartPlaylistName");
+    if (!pendingName) return;
+    localStorage.removeItem("sonora:pendingNewSmartPlaylistName");
+    goToPlaylistsTab();
+    openSmartPlaylistEditorDialog(null, () => renderSmartPlaylistsList(), pendingName);
+  }
+  // "Editar" sobre una playlist (inteligente o normal) desde el panel
+  // lateral ya NO pasa por acá — cada una abre su propio diálogo exclusivo
+  // directo en la ventana principal (ver smart-playlist-editor-dialog.ts
+  // y playlist-edit-dialog.ts, usados desde main.ts). Los flags
+  // "sonora:pendingEditSmartPlaylistId"/"sonora:pendingShowPlaylistsTab"
+  // quedaron sin ningún emisor; se borraron junto con este bloque.
+  // Por si el flag de "nueva inteligente" ya estaba puesto cuando esto se
+  // montó (la ventana estaba cerrada/oculta y recién ahora carga).
+  checkPendingNewSmartPlaylist();
+  window.addEventListener("storage", (e) => {
+    if (e.key === "sonora:pendingNewSmartPlaylistName" && e.newValue) checkPendingNewSmartPlaylist();
   });
 
   const LOCAL_FOLDER_KEY = "sonora:playlistsFolderLocal";
@@ -1723,14 +1447,18 @@ export function renderSettingsPage(container: HTMLElement) {
   showFolder(localFolderLabel, LOCAL_FOLDER_KEY);
   showFolder(externalFolderLabel, EXTERNAL_FOLDER_KEY);
 
-  const preferredSourceSelect = container.querySelector<HTMLSelectElement>("#playlist-preferred-source")!;
-  preferredSourceSelect.value = getPlaylistPreferredSource();
-  preferredSourceSelect.addEventListener("change", () => {
-    savePlaylistPreferredSource(preferredSourceSelect.value as "local" | "external");
+  const preferredSourceSelect = createStyledSelect({
+    options: [
+      { value: "local", label: "La de la biblioteca (.mbp)" },
+      { value: "external", label: "La externa (.m3u8)" },
+    ],
+    value: getPlaylistPreferredSource(),
+    onChange: (value) => savePlaylistPreferredSource(value as "local" | "external"),
   });
+  container.querySelector<HTMLDivElement>("#playlist-preferred-source-slot")!.appendChild(preferredSourceSelect.el);
   registerReset("playlists", () => {
-    preferredSourceSelect.value = "local";
-    preferredSourceSelect.dispatchEvent(new Event("change"));
+    preferredSourceSelect.setValue("local");
+    savePlaylistPreferredSource("local");
   });
 
   // Punto 14: cuando ya están las dos carpetas elegidas, empareja por
@@ -1757,6 +1485,9 @@ export function renderSettingsPage(container: HTMLElement) {
     const existing = getVisiblePlaylists();
     const existingByPath = new Map(existing.map((p) => [p.path, p]));
     const existingBySibling = new Map(existing.filter((p) => p.siblingPath).map((p) => [p.siblingPath!, p]));
+    // Copias que Sonora mismo escribió en estas carpetas ("incluir en mis
+    // carpetas de playlists") — no son playlists nuevas que agregar.
+    for (const p of existing) for (const ex of p.exportedPaths ?? []) existingBySibling.set(ex, p);
     const pairedExternalNames = new Set<string>();
 
     for (const localFile of localFiles) {
@@ -1961,9 +1692,7 @@ export function renderSettingsPage(container: HTMLElement) {
   {
     const s = getCinemaSettings();
     const autoHideSecs = container.querySelector<HTMLInputElement>("#cinema-autohide-secs")!;
-    const wakeMode = container.querySelector<HTMLSelectElement>("#cinema-wake-mode")!;
     const wakeModeWrap = container.querySelector<HTMLDivElement>("#cinema-wake-mode-wrap")!;
-    const opacityMode = container.querySelector<HTMLSelectElement>("#cinema-opacity-mode")!;
     const opacityPanel = container.querySelector<HTMLDivElement>("#cinema-opacity-panel")!;
     const fadeLines = container.querySelector<HTMLInputElement>("#cinema-lyrics-fade-lines")!;
     const blurEnabled = container.querySelector<HTMLInputElement>("#cinema-lyrics-blur-enabled")!;
@@ -1971,13 +1700,40 @@ export function renderSettingsPage(container: HTMLElement) {
     const blurSlot = container.querySelector<HTMLDivElement>("#cinema-lyrics-blur-slot")!;
     const extraShuffle = container.querySelector<HTMLInputElement>("#cinema-extra-shuffle")!;
     const extraRepeat = container.querySelector<HTMLInputElement>("#cinema-extra-repeat")!;
-    const transportSide = container.querySelector<HTMLSelectElement>("#cinema-transport-side")!;
     const preventScreensaver = container.querySelector<HTMLInputElement>("#cinema-prevent-screensaver")!;
     const vinylCover = container.querySelector<HTMLInputElement>("#cinema-vinyl-cover")!;
 
+    const visualizerEngine = createStyledSelect({
+      options: [
+        { value: "full", label: "Completo (presets, WebGL)" },
+        { value: "light", label: "Liviano (barras reactivas)" },
+      ],
+      value: s.visualizerEngine,
+      onChange: (value) => saveCinemaSettings({ visualizerEngine: value as CinemaVisualizerEngine }),
+    });
+    container.querySelector<HTMLDivElement>("#cinema-visualizer-engine-slot")!.appendChild(visualizerEngine.el);
+
     autoHideSecs.value = String(s.autoHideSecs);
-    wakeMode.value = s.wakeMode;
-    opacityMode.value = s.opacityMode;
+    const wakeMode = createStyledSelect({
+      options: [
+        { value: "move", label: "Mover el mouse" },
+        { value: "click", label: "Hacer clic" },
+      ],
+      value: s.wakeMode,
+      onChange: (value) => saveCinemaSettings({ wakeMode: value as "move" | "click" }),
+    });
+    container.querySelector<HTMLDivElement>("#cinema-wake-mode-slot")!.appendChild(wakeMode.el);
+    const opacityMode = createStyledSelect({
+      options: [
+        { value: "hideWithControls", label: "Ocultar del todo (default)" },
+        { value: "semiAlways", label: "Siempre semi-transparentes" },
+        { value: "opaqueAlways", label: "Siempre opacos" },
+      ],
+      value: s.opacityMode,
+      onChange: (value) =>
+        saveCinemaSettings({ opacityMode: value as "hideWithControls" | "semiAlways" | "opaqueAlways" }),
+    });
+    container.querySelector<HTMLDivElement>("#cinema-opacity-mode-slot")!.appendChild(opacityMode.el);
     // Punto (reporte del usuario): con "ocultar controles" en 0 (nunca se
     // ocultan) no hay nada que "reaparecer" ni ningún auto-ocultado del
     // que comportarse distinto — ambos controles quedan sin sentido.
@@ -2005,7 +1761,16 @@ export function renderSettingsPage(container: HTMLElement) {
     );
     extraShuffle.checked = s.transportExtras.includes("shuffle");
     extraRepeat.checked = s.transportExtras.includes("repeat");
-    transportSide.value = s.transportSide;
+    const transportSide = createStyledSelect({
+      options: [
+        { value: "left", label: "Izquierda" },
+        { value: "center", label: "Centro" },
+        { value: "right", label: "Derecha" },
+      ],
+      value: s.transportSide,
+      onChange: (value) => saveCinemaSettings({ transportSide: value as "left" | "center" | "right" }),
+    });
+    container.querySelector<HTMLDivElement>("#cinema-transport-side-slot")!.appendChild(transportSide.el);
     preventScreensaver.checked = s.preventScreensaver;
     vinylCover.checked = s.vinylCoverEnabled;
 
@@ -2013,21 +1778,12 @@ export function renderSettingsPage(container: HTMLElement) {
       saveCinemaSettings({ autoHideSecs: Math.max(0, Number(autoHideSecs.value) || 0) });
       syncAutoHideDependents();
     });
-    wakeMode.addEventListener("change", () => {
-      saveCinemaSettings({ wakeMode: wakeMode.value as "move" | "click" });
-    });
-    opacityMode.addEventListener("change", () => {
-      saveCinemaSettings({ opacityMode: opacityMode.value as "hideWithControls" | "semiAlways" | "opaqueAlways" });
-    });
     fadeLines.addEventListener("change", () => {
       saveCinemaSettings({ lyricsFadeLines: Math.max(0, Number(fadeLines.value) || 0) });
     });
     blurEnabled.addEventListener("change", () => {
       blurWrap.style.display = blurEnabled.checked ? "flex" : "none";
       saveCinemaSettings({ lyricsBlurEnabled: blurEnabled.checked });
-    });
-    transportSide.addEventListener("change", () => {
-      saveCinemaSettings({ transportSide: transportSide.value as "left" | "center" | "right" });
     });
     preventScreensaver.addEventListener("change", () => {
       saveCinemaSettings({ preventScreensaver: preventScreensaver.checked });
@@ -2049,9 +1805,10 @@ export function renderSettingsPage(container: HTMLElement) {
 
     registerReset("cinema", () => {
       saveCinemaSettings({ ...DEFAULT_CINEMA_SETTINGS });
+      visualizerEngine.setValue(DEFAULT_CINEMA_SETTINGS.visualizerEngine);
       autoHideSecs.value = String(DEFAULT_CINEMA_SETTINGS.autoHideSecs);
-      wakeMode.value = DEFAULT_CINEMA_SETTINGS.wakeMode;
-      opacityMode.value = DEFAULT_CINEMA_SETTINGS.opacityMode;
+      wakeMode.setValue(DEFAULT_CINEMA_SETTINGS.wakeMode);
+      opacityMode.setValue(DEFAULT_CINEMA_SETTINGS.opacityMode);
       syncAutoHideDependents();
       fadeLines.value = String(DEFAULT_CINEMA_SETTINGS.lyricsFadeLines);
       blurEnabled.checked = DEFAULT_CINEMA_SETTINGS.lyricsBlurEnabled;
@@ -2059,44 +1816,60 @@ export function renderSettingsPage(container: HTMLElement) {
       resetBlurMaxPx();
       extraShuffle.checked = DEFAULT_CINEMA_SETTINGS.transportExtras.includes("shuffle");
       extraRepeat.checked = DEFAULT_CINEMA_SETTINGS.transportExtras.includes("repeat");
-      transportSide.value = DEFAULT_CINEMA_SETTINGS.transportSide;
+      transportSide.setValue(DEFAULT_CINEMA_SETTINGS.transportSide);
       preventScreensaver.checked = DEFAULT_CINEMA_SETTINGS.preventScreensaver;
       vinylCover.checked = DEFAULT_CINEMA_SETTINGS.vinylCoverEnabled;
     });
   }
 
-  const outputDeviceSelect = container.querySelector<HTMLSelectElement>("#output-device-select")!;
-  const onDeviceConnectSelect = container.querySelector<HTMLSelectElement>("#on-device-connect")!;
-  const onDeviceDisconnectSelect = container.querySelector<HTMLSelectElement>("#on-device-disconnect")!;
+  const outputDeviceSelect = createStyledSelect({
+    options: [{ value: "", label: "Predeterminado del sistema" }],
+    value: "",
+    onChange: (value) => {
+      setOutputDevice(value || null);
+      syncOnDeviceChangeAvailability();
+    },
+  });
+  container.querySelector<HTMLDivElement>("#output-device-select-slot")!.appendChild(outputDeviceSelect.el);
+  const onDeviceConnectSelect = createStyledSelect({
+    options: [
+      { value: "follow", label: "Seguir reproduciendo ahí" },
+      { value: "ignore", label: "No hacer nada" },
+    ],
+    value: "follow",
+    onChange: (value) => localStorage.setItem("sonora:onDeviceConnect", value),
+  });
+  container.querySelector<HTMLDivElement>("#on-device-connect-slot")!.appendChild(onDeviceConnectSelect.el);
+  const onDeviceDisconnectSelect = createStyledSelect({
+    options: [
+      { value: "follow", label: "Seguir en el dispositivo de respaldo" },
+      { value: "pause", label: "Pausar" },
+      { value: "ignore", label: "No hacer nada" },
+    ],
+    value: "pause",
+    onChange: (value) => localStorage.setItem("sonora:onDeviceDisconnect", value),
+  });
+  container.querySelector<HTMLDivElement>("#on-device-disconnect-slot")!.appendChild(onDeviceDisconnectSelect.el);
   const onDeviceChangeHint = container.querySelector<HTMLDivElement>("#on-device-change-hint")!;
   function syncOnDeviceChangeAvailability() {
     const hasManualDevice = !!getOutputDevice();
-    onDeviceConnectSelect.disabled = hasManualDevice;
-    onDeviceDisconnectSelect.disabled = hasManualDevice;
+    onDeviceConnectSelect.setDisabled(hasManualDevice);
+    onDeviceDisconnectSelect.setDisabled(hasManualDevice);
     onDeviceChangeHint.style.display = hasManualDevice ? "block" : "none";
   }
   api.listOutputDevices().then((devices) => {
     const current = getOutputDevice();
-    for (const d of devices) {
-      const opt = document.createElement("option");
-      opt.value = d;
-      opt.textContent = d;
-      outputDeviceSelect.appendChild(opt);
-    }
+    const options: StyledSelectOption[] = [
+      { value: "", label: "Predeterminado del sistema" },
+      ...devices.map((d) => ({ value: d, label: d })),
+    ];
     // Si el dispositivo guardado ya no está en la lista (se desconectó), se
     // deja igual seleccionado a mano — así el usuario ve cuál eligió, en
     // vez de que la selección "vuelva" silenciosamente al predeterminado.
     if (current && !devices.includes(current)) {
-      const opt = document.createElement("option");
-      opt.value = current;
-      opt.textContent = `${current} (no disponible ahora)`;
-      outputDeviceSelect.appendChild(opt);
+      options.push({ value: current, label: `${current} (no disponible ahora)` });
     }
-    outputDeviceSelect.value = current ?? "";
-  });
-  outputDeviceSelect.addEventListener("change", () => {
-    setOutputDevice(outputDeviceSelect.value || null);
-    syncOnDeviceChangeAvailability();
+    outputDeviceSelect.setOptions(options, current ?? "");
   });
   // Punto 118 (ronda H): esto vivía como un único selector compartido entre
   // "se conectó un dispositivo nuevo" y "se desconectó el que sonaba" — acá
@@ -2114,23 +1887,17 @@ export function renderSettingsPage(container: HTMLElement) {
     }
     localStorage.removeItem("sonora:onDeviceChange");
   }
-  onDeviceConnectSelect.value = localStorage.getItem("sonora:onDeviceConnect") ?? "follow";
-  onDeviceConnectSelect.addEventListener("change", () =>
-    localStorage.setItem("sonora:onDeviceConnect", onDeviceConnectSelect.value)
-  );
-  onDeviceDisconnectSelect.value = localStorage.getItem("sonora:onDeviceDisconnect") ?? "follow";
-  onDeviceDisconnectSelect.addEventListener("change", () =>
-    localStorage.setItem("sonora:onDeviceDisconnect", onDeviceDisconnectSelect.value)
-  );
+  onDeviceConnectSelect.setValue(localStorage.getItem("sonora:onDeviceConnect") ?? "follow");
+  onDeviceDisconnectSelect.setValue(localStorage.getItem("sonora:onDeviceDisconnect") ?? "pause");
   syncOnDeviceChangeAvailability();
   registerReset("sound", () => {
     setOutputDevice(null);
-    outputDeviceSelect.value = "";
+    outputDeviceSelect.setValue("");
     syncOnDeviceChangeAvailability();
-    onDeviceConnectSelect.value = "follow";
-    onDeviceConnectSelect.dispatchEvent(new Event("change"));
-    onDeviceDisconnectSelect.value = "follow";
-    onDeviceDisconnectSelect.dispatchEvent(new Event("change"));
+    onDeviceConnectSelect.setValue("follow");
+    localStorage.setItem("sonora:onDeviceConnect", "follow");
+    onDeviceDisconnectSelect.setValue("pause");
+    localStorage.setItem("sonora:onDeviceDisconnect", "pause");
   });
 
   const showSeekDialToggle = container.querySelector<HTMLInputElement>("#show-seek-dial")!;
@@ -2141,24 +1908,33 @@ export function renderSettingsPage(container: HTMLElement) {
     showSeekDialToggle.dispatchEvent(new Event("change"));
   });
 
-  const seekBarStyleSelect = container.querySelector<HTMLSelectElement>("#seek-bar-style-select")!;
   const reactiveVizConfigWrap = container.querySelector<HTMLDivElement>("#reactive-viz-config-wrap")!;
   const waveformVizConfigWrap = container.querySelector<HTMLDivElement>("#waveform-viz-config-wrap")!;
   const lineVizConfigWrap = container.querySelector<HTMLDivElement>("#line-viz-config-wrap")!;
-  seekBarStyleSelect.value = getSeekBarStyle();
-  reactiveVizConfigWrap.style.display = getSeekBarStyle() === "reactive" ? "block" : "none";
-  waveformVizConfigWrap.style.display = getSeekBarStyle() === "waveform" ? "block" : "none";
-  lineVizConfigWrap.style.display = getSeekBarStyle() === "line" ? "block" : "none";
-  seekBarStyleSelect.addEventListener("change", () => {
-    const style = seekBarStyleSelect.value as SeekBarStyle;
-    saveSeekBarStyle(style);
+  function syncSeekBarStyleWraps(style: SeekBarStyle) {
     reactiveVizConfigWrap.style.display = style === "reactive" ? "block" : "none";
     waveformVizConfigWrap.style.display = style === "waveform" ? "block" : "none";
     lineVizConfigWrap.style.display = style === "line" ? "block" : "none";
+  }
+  syncSeekBarStyleWraps(getSeekBarStyle());
+  const seekBarStyleSelect = createStyledSelect({
+    options: [
+      { value: "line", label: "Línea clásica" },
+      { value: "waveform", label: "Onda de la canción" },
+      { value: "reactive", label: "Mini-visualizador reactivo" },
+    ],
+    value: getSeekBarStyle(),
+    onChange: (value) => {
+      const style = value as SeekBarStyle;
+      saveSeekBarStyle(style);
+      syncSeekBarStyleWraps(style);
+    },
   });
+  container.querySelector<HTMLDivElement>("#seek-bar-style-select-slot")!.appendChild(seekBarStyleSelect.el);
   registerReset("playback", () => {
-    seekBarStyleSelect.value = "line";
-    seekBarStyleSelect.dispatchEvent(new Event("change"));
+    seekBarStyleSelect.setValue("line");
+    saveSeekBarStyle("line");
+    syncSeekBarStyleWraps("line");
   });
 
   const reactiveViz = getReactiveVizSettings();
@@ -2490,21 +2266,40 @@ export function renderSettingsPage(container: HTMLElement) {
   });
 
   // --- Visual (fuente + ajustes finos, puntos 27/30/31) ---
-  const fontSelect = container.querySelector<HTMLSelectElement>("#font-select")!;
+  const fontSelect = createStyledSelect({
+    options: [],
+    value: getFontBody() ?? "Inter",
+    onChange: (value) => {
+      setFontBody(value);
+      document.documentElement.style.setProperty("--font-body", `"${value}", sans-serif`);
+    },
+  });
+  container.querySelector<HTMLDivElement>("#font-select-slot")!.appendChild(fontSelect.el);
   const fontLockNotice = container.querySelector<HTMLDivElement>("#font-lock-notice")!;
   const customFontsList = container.querySelector<HTMLDivElement>("#custom-fonts-list")!;
 
   function renderFontOptions() {
     const custom = getCustomFonts();
-    fontSelect.innerHTML =
-      FONT_OPTIONS.map((f) => `<option value="${f}" style="font-family:'${f}', sans-serif;">${f}</option>`).join("") +
-      (custom.length
-        ? `<option disabled>──────────</option>` +
-          custom.map((f) => `<option value="${f.name}" style="font-family:'${f.name}', sans-serif;">${f.name}</option>`).join("")
-        : "");
-    fontSelect.value = getFontBody() ?? "Inter";
+    const options: StyledSelectOption[] = [
+      ...FONT_OPTIONS.map((f) => ({ value: f, label: f, labelStyle: `font-family:'${f}', sans-serif;` })),
+      ...(custom.length
+        ? [
+            { value: "separator", label: "──────────", disabled: true },
+            ...custom.map((f) => ({ value: f.name, label: f.name, labelStyle: `font-family:'${f.name}', sans-serif;` })),
+          ]
+        : []),
+    ];
+    fontSelect.setOptions(options, getFontBody() ?? "Inter");
   }
   renderFontOptions();
+  // Hallazgo 9 (auditoría): "Restablecer pestaña" (Apariencia) no tocaba la
+  // fuente — "Inter" es el default real: `getFontBody() ?? "Inter"` arriba,
+  // y `setFontBody(null)` borra lo guardado.
+  registerReset("appearance", () => {
+    setFontBody(null);
+    fontSelect.setValue("Inter");
+    document.documentElement.style.setProperty("--font-body", `"Inter", sans-serif`);
+  });
 
   function renderCustomFontsList() {
     const custom = getCustomFonts();
@@ -2549,17 +2344,12 @@ export function renderSettingsPage(container: HTMLElement) {
     const imported = importedRaw ? JSON.parse(importedRaw) : [];
     const activeTheme = [...builtin, ...imported].find((t: { id: string }) => t.id === lastThemeId) ?? builtin[0];
     const lock = isFontLocked(activeTheme);
-    fontSelect.disabled = lock.locked;
+    fontSelect.setDisabled(lock.locked);
     if (lock.locked) {
       fontLockNotice.style.display = "block";
       fontLockNotice.textContent = lock.reason ?? "Este tema bloqueó el cambio de fuente.";
     }
   })();
-
-  fontSelect.addEventListener("change", () => {
-    setFontBody(fontSelect.value);
-    document.documentElement.style.setProperty("--font-body", `"${fontSelect.value}", sans-serif`);
-  });
 
   type FineTuneKey =
     | "cornerRadius"
@@ -2610,6 +2400,22 @@ export function renderSettingsPage(container: HTMLElement) {
     fineTuneRows.appendChild(row);
   }
   registerReset("appearance", () => fineTuneResets.forEach((reset) => reset()));
+
+  // Punto (rediseño visual, pedido del usuario: "que se adapte mejor a
+  // escalas más grandes"). La ventana de Configuración es OTRO proceso —
+  // esto solo cambia el valor guardado; quien de verdad aplica el zoom +
+  // redimensiona la ventana real es applyUiScale() en main.ts (ventana
+  // principal), disparado acá vía el puente de "storage" ya existente.
+  const uiScaleSelect = createStyledSelect({
+    options: UI_SCALE_OPTIONS.map((v) => ({ value: String(v), label: v === 100 ? "100% (normal)" : `${v}%` })),
+    value: String(getUiScale()),
+    onChange: (v) => setUiScale(Number(v) as UiScale),
+  });
+  container.querySelector<HTMLDivElement>("#ui-scale-slot")!.appendChild(uiScaleSelect.el);
+  registerReset("appearance", () => {
+    uiScaleSelect.setValue("100");
+    setUiScale(100);
+  });
 
   // Punto 119/113 (bloque de personalización): negrita y scrollbars finas.
   const boldFontToggle = container.querySelector<HTMLInputElement>("#bold-font-toggle")!;
@@ -2712,6 +2518,7 @@ export function renderSettingsPage(container: HTMLElement) {
     ["year", "Año"],
     ["genre", "Género"],
     ["quality", "Calidad (sample rate / bit / bitrate)"],
+    ["rating", "Calificación (estrellas)"],
   ];
   const extraInfoCheckboxes: [keyof ExtraInfoFields, HTMLInputElement][] = [];
   for (const [key, label] of EXTRA_INFO_LABELS) {
@@ -2815,8 +2622,24 @@ export function renderSettingsPage(container: HTMLElement) {
         addBtn.textContent = "+";
         addBtn.title = "Agregar tecla";
         addBtn.addEventListener("click", () => {
+          // Hallazgo 8 (auditoría): esto usaba `addBtn.disabled = true` acá
+          // — probado a mano que deshabilitar un elemento ENFOCADO le saca
+          // el foco de inmediato, en el mismo instante (no cuando el
+          // usuario de verdad hace clic en otro lado), así que un listener
+          // de "blur" agregado DESPUÉS de esa línea nunca llega a
+          // dispararse de nuevo. Sin `.disabled` (con pointer-events:none
+          // nomás para bloquear un segundo clic mientras se captura), el
+          // botón se queda realmente enfocado y sí puede perder el foco
+          // como corresponde si el usuario se va a otro campo sin llegar a
+          // apretar una tecla — ahí es donde entra el "blur" de abajo, para
+          // no dejar la captura global de teclado viva secuestrando la
+          // primera tecla que se escriba en ese otro campo.
+          if (addBtn.dataset.capturing === "true") return;
+          addBtn.dataset.capturing = "true";
           addBtn.textContent = "Presioná una tecla…";
-          addBtn.disabled = true;
+          addBtn.style.opacity = "0.6";
+          addBtn.style.pointerEvents = "none";
+          addBtn.focus();
           const onKey = (e: KeyboardEvent) => {
             e.preventDefault();
             e.stopPropagation();
@@ -2841,8 +2664,18 @@ export function renderSettingsPage(container: HTMLElement) {
             addShortcutKey(def.id, combo);
             renderShortcutsList();
           };
-          const cleanup = () => window.removeEventListener("keydown", onKey, true);
+          // Misma limpieza que ya usaba Escape — ahora también se dispara
+          // desde el blur de más abajo.
+          const onBlur = () => {
+            cleanup();
+            renderShortcutsList();
+          };
+          const cleanup = () => {
+            window.removeEventListener("keydown", onKey, true);
+            addBtn.removeEventListener("blur", onBlur);
+          };
           window.addEventListener("keydown", onKey, true);
+          addBtn.addEventListener("blur", onBlur);
         });
         keysWrap.appendChild(addBtn);
         // Punto 132 (reporte del usuario): reset por control puntual —
@@ -2929,42 +2762,67 @@ export function renderSettingsPage(container: HTMLElement) {
     miniPlayerCheckboxes.forEach(([key, input]) => (input.checked = miniPlayerCfg[key]));
   });
 
-  const devUpdateStatus = container.querySelector<HTMLDivElement>("#dev-update-status")!;
-  const devUpdateCheckBtn = container.querySelector<HTMLButtonElement>("#dev-update-check-btn")!;
-  const devUpdateRunBtn = container.querySelector<HTMLButtonElement>("#dev-update-run-btn")!;
+  // --- Actualizaciones desde el repo público de instaladores ---
+  const RELEASES_PAGE_URL = "https://github.com/Amariless/sonora-releases/releases/latest";
+  const updateVersionEl = container.querySelector<HTMLDivElement>("#app-update-version")!;
+  const updateStatusEl = container.querySelector<HTMLDivElement>("#app-update-status")!;
+  const updateCheckBtn = container.querySelector<HTMLButtonElement>("#app-update-check-btn")!;
+  const updateRunBtn = container.querySelector<HTMLButtonElement>("#app-update-run-btn")!;
+  const updateOpenBtn = container.querySelector<HTMLButtonElement>("#app-update-open-btn")!;
+  const updateProgressEl = container.querySelector<HTMLDivElement>("#app-update-progress")!;
+  const updateProgressFill = container.querySelector<HTMLDivElement>("#app-update-progress-fill")!;
 
-  devUpdateCheckBtn.addEventListener("click", async () => {
-    devUpdateCheckBtn.disabled = true;
-    devUpdateStatus.textContent = "Buscando cambios...";
-    devUpdateRunBtn.style.display = "none";
+  void getVersion().then((v) => (updateVersionEl.textContent = `Versión instalada: ${v}`));
+
+  updateOpenBtn.addEventListener("click", () => {
+    void openExternal(RELEASES_PAGE_URL);
+  });
+
+  updateCheckBtn.addEventListener("click", async () => {
+    updateCheckBtn.disabled = true;
+    updateStatusEl.textContent = "Buscando actualizaciones...";
+    updateRunBtn.style.display = "none";
+    updateOpenBtn.style.display = "none";
     try {
-      const status = await api.devUpdateCheck();
-      if (!status.dev_dir_found) {
-        devUpdateStatus.textContent = "No se encontró la carpeta de desarrollo en esta máquina.";
-      } else if (!status.install_dir_found) {
-        devUpdateStatus.textContent = "No se encontró el build instalado para actualizar.";
-      } else if (status.has_changes) {
-        devUpdateStatus.textContent = "Hay cambios sin compilar en la versión de desarrollo.";
-        devUpdateRunBtn.style.display = "";
+      const info = await api.updateCheck();
+      updateVersionEl.textContent = `Versión instalada: ${info.current_version}`;
+      if (!info.available) {
+        updateStatusEl.textContent = "Ya estás en la última versión.";
       } else {
-        devUpdateStatus.textContent = "Ya estás en la última versión.";
+        updateStatusEl.textContent = `Hay una versión nueva: ${info.new_version}.${info.notes ? "\n" + info.notes : ""}`;
+        updateStatusEl.style.whiteSpace = "pre-wrap";
+        if (info.can_self_install) updateRunBtn.style.display = "";
+        else {
+          updateStatusEl.textContent += "\nEsta copia no puede reemplazarse sola: bajá el instalador desde la página de descargas.";
+          updateOpenBtn.style.display = "";
+        }
       }
     } catch (e) {
-      devUpdateStatus.textContent = `Error al buscar cambios: ${e}`;
+      updateStatusEl.textContent = `No se pudo buscar actualizaciones: ${e}`;
     } finally {
-      devUpdateCheckBtn.disabled = false;
+      updateCheckBtn.disabled = false;
     }
   });
 
-  devUpdateRunBtn.addEventListener("click", async () => {
-    devUpdateRunBtn.disabled = true;
-    devUpdateStatus.textContent = "Cerrando Sonora y compilando en una ventana aparte...";
+  updateRunBtn.addEventListener("click", async () => {
+    updateRunBtn.disabled = true;
+    updateCheckBtn.disabled = true;
+    updateStatusEl.textContent = "Descargando la actualización...";
+    updateProgressEl.style.display = "block";
+    const unlisten = await listen<{ downloaded: number; total: number | null }>("update-progress", (ev) => {
+      const { downloaded, total } = ev.payload;
+      if (total) updateProgressFill.style.width = `${Math.min(100, (downloaded / total) * 100)}%`;
+    });
     try {
-      await api.devUpdateRun();
-      devUpdateStatus.textContent = "Sonora se cerrará en un momento. Revisá la ventana de la consola para ver el progreso.";
+      await api.updateInstall();
+      updateStatusEl.textContent = "Instalando... Sonora se va a reiniciar sola.";
     } catch (e) {
-      devUpdateStatus.textContent = `Error al actualizar: ${e}`;
-      devUpdateRunBtn.disabled = false;
+      updateStatusEl.textContent = `No se pudo actualizar: ${e}`;
+      updateRunBtn.disabled = false;
+      updateCheckBtn.disabled = false;
+      updateProgressEl.style.display = "none";
+    } finally {
+      unlisten();
     }
   });
 }

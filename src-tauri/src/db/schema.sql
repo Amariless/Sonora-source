@@ -8,6 +8,14 @@ PRAGMA journal_mode = WAL;      -- mejor concurrencia lectura/escritura
 PRAGMA synchronous = NORMAL;    -- balance seguridad/velocidad razonable para este uso
 PRAGMA foreign_keys = ON;
 
+-- Hallazgo de auditoría (menor): antes todo este bloque se aplicaba con
+-- `execute_batch` sin transacción explícita — si el proceso se interrumpía
+-- a mitad de camino (crash, corte de luz) en un primer arranque, podía
+-- quedar la base con solo algunas tablas creadas. Las PRAGMA de arriba
+-- quedan afuera a propósito (cambiar journal_mode a mitad de una
+-- transacción no tiene efecto en SQLite).
+BEGIN;
+
 CREATE TABLE IF NOT EXISTS tracks (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     path            TEXT NOT NULL UNIQUE,
@@ -104,3 +112,5 @@ CREATE TABLE IF NOT EXISTS play_history (
 );
 CREATE INDEX IF NOT EXISTS idx_play_history_played_at ON play_history(played_at);
 CREATE INDEX IF NOT EXISTS idx_play_history_track_path ON play_history(track_path);
+
+COMMIT;

@@ -13,6 +13,7 @@ import { loadLyricsForTrack, buildLyricsDisplayLines, type LyricsDisplayLine } f
 import { showTrackContextMenu } from "./track-context-menu";
 import { toggleAppFullscreen, exitAppFullscreen, isAppFullscreen } from "../lib/fullscreen";
 import { coverImageSrc } from "../lib/cover-src";
+import { openCoverLightbox } from "./cover-lightbox";
 import { driveMelodyDots, type MelodyDotsHandle } from "../lib/melody-dots-viz";
 
 // butterchurn: puerto en WebGL de MilkDrop, con miles de presets libres de
@@ -106,11 +107,104 @@ const AUTOSWITCH_MODE_LABELS: Record<CinemaAutoSwitchMode, string> = {
   track: "Con cada canción",
 };
 
+// Bug real (reporte del usuario: el visualizador se relentiza en pantalla
+// completa y llega a mostrar "cuadrados extraños" y rastros de cuadros
+// viejos): en esta máquina Linux, WebGL corre por software
+// (LIBGL_ALWAYS_SOFTWARE=1 — ver el comentario grande en run() de lib.rs,
+// necesario para que la ventana no se cierre sola con este driver NVIDIA +
+// Wayland). En pantalla completa el canvas pasa a medir la resolución
+// entera del monitor; sombrear los shaders de butterchurn ahí por software,
+// a cada cuadro, es demasiada carga de CPU — y bajo esa carga, el
+// compositor de WebKitGTK (que sin DMA-BUF pinta el canvas en mosaicos de
+// memoria compartida en vez de vía GPU) llega a mostrar mosaicos viejos o a
+// medio pintar: exactamente los "cuadrados" y "rastros" del reporte, no un
+// efecto del propio visualizador.
+//
+// Dos frenos, solo en Linux (en Windows/con GPU de verdad no hacen falta):
+//  1) Bajar la resolución INTERNA del canvas (la que ve butterchurn al
+//     renderizar) sin tocar su tamaño en pantalla — `.cinema__visualizer
+//     canvas` en global.css ya lo escala al 100% del contenedor por CSS,
+//     independiente del `width`/`height` que le pongamos acá. Menos
+//     píxeles por cuadro alivia tanto la lentitud como los mosaicos
+//     viejos (hay menos datos que el compositor tenga que alcanzar a
+//     mandar a tiempo).
+//  2) Limitar el visualizador a ~30fps en vez de seguir el refresco real
+//     de la pantalla (60Hz o más) — butterchurn calcula su animación por
+//     tiempo real transcurrido (`performance.now()`, no por cuenta de
+//     cuadros), así que se ve más lento pero fluido en vez de más rápido
+//     y entrecortado. La letra y la barra de progreso (`tick()`, más
+//     abajo) NO se frenan — siguen a cuadro completo, no dependen de
+//     WebGL para nada.
+// Punto (reporte del usuario, continuación): 0.65 no alcanzaba — se baja
+// más, a 0.5 (un cuarto de los píxeles originales en vez de ~40%). A este
+// tamaño de contenido (formas de color en movimiento, no texto ni detalle
+// fino) la diferencia de nitidez es chica; la diferencia de CPU no.
+//
+// Punto (reporte del usuario, sigue lento/con artefactos): una escala FIJA
+// no tiene en cuenta la resolución real del monitor — en un 4K, la mitad
+// de los píxeles sigue siendo una cantidad enorme para sombrear por
+// software a cada cuadro; en un monitor chico, la misma escala es más
+// conservadora de lo que hace falta (nitidez tirada a la basura sin
+// necesidad). Ahora se apunta a un PRESUPUESTO de píxeles fijo para el
+// canvas interno, y se calcula la escala que hace falta para no pasarse
+// de ahí — con piso y techo razonables para no irse a extremos. El caso
+// que el reporte original describía ("cuadrados extraños") era
+// específicamente PANTALLA COMPLETA de verdad (el canvas mide la
+// resolución entera del monitor, no la ventana) — ahí se apunta más bajo
+// todavía.
+const LINUX_VISUALIZER_PIXEL_BUDGET = 480_000; // ~800x600
+const LINUX_VISUALIZER_PIXEL_BUDGET_FULLSCREEN = 300_000; // ~630x480
+const LINUX_VISUALIZER_MIN_SCALE = 0.28;
+const LINUX_VISUALIZER_MAX_SCALE = 0.6;
+const LINUX_VISUALIZER_MIN_FRAME_MS = 1000 / 30;
+
+// Solo el modo seguro de Linux (todo dibujado por CPU, ver run() en lib.rs)
+// necesita los dos frenos de arriba; con aceleración de GPU el visualizador
+// va a resolución completa y al refresco real de la ventana.
+function isLinuxEnv(): boolean {
+  return document.body.classList.contains("is-software-render");
+}
+
+// `--duration-medium` es configurable por el usuario (Configuración →
+// Apariencia → velocidad de transición, ver appearance-store.ts) — se lee
+// el valor real en vez de asumir el default de 240ms, para que el fade de
+// portada/letra respete esa misma configuración.
+function getFadeDurationMs(): number {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--duration-medium").trim();
+  const n = parseFloat(raw);
+  return Number.isFinite(n) && n > 0 ? n : 240;
+}
+
+// `isAppFullscreen()` (lib/fullscreen.ts) es async: consulta el estado
+// real de la ventana por IPC a Rust. `visualizerCanvasSize()` necesita la
+// respuesta YA, de forma sincrónica (se llama en medio de construir/
+// redimensionar el DOM) — se aproxima con la propia API sincrónica del
+// navegador: si el tamaño interno de la ventana llega o supera al de la
+// pantalla física, está en pantalla completa de verdad. Puede diferir del
+// estado nativo por un cuadro en el momento exacto de la transición, pero
+// eso no importa acá (solo decide QUÉ TAN chico renderizar el próximo
+// cuadro, no ningún estado persistente).
+function isLikelyTrueFullscreen(): boolean {
+  return window.innerWidth >= window.screen.width && window.innerHeight >= window.screen.height;
+}
+
+function visualizerCanvasSize(): { width: number; height: number } {
+  if (!isLinuxEnv()) return { width: window.innerWidth, height: window.innerHeight };
+  const totalPixels = Math.max(1, window.innerWidth * window.innerHeight);
+  const budget = isLikelyTrueFullscreen() ? LINUX_VISUALIZER_PIXEL_BUDGET_FULLSCREEN : LINUX_VISUALIZER_PIXEL_BUDGET;
+  const scale = Math.min(LINUX_VISUALIZER_MAX_SCALE, Math.max(LINUX_VISUALIZER_MIN_SCALE, Math.sqrt(budget / totalPixels)));
+  return {
+    width: Math.max(1, Math.round(window.innerWidth * scale)),
+    height: Math.max(1, Math.round(window.innerHeight * scale)),
+  };
+}
+
 export function createCinemaMode(): { open: () => void; close: () => void } {
   let el: HTMLElement | null = null;
   let audioCtx: AudioContext | null = null;
   let visualizer: ReturnType<typeof butterchurn.createVisualizer> | null = null;
   let rafId = 0;
+  let lastVisualizerRenderTime = 0;
   let currentLyrics: SyncedLyrics | null = null;
   let lyricsMode: "synced" | "percent" | "none" = "none";
   let lastActiveLyricIdx = -1;
@@ -120,6 +214,27 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   let latestPcm: Float32Array = new Float32Array();
   let visualizerPollHandle: number | undefined;
   let melodyDots: MelodyDotsHandle | null = null;
+  // Última portada mostrada en el modo "fondo oculto" — evita re-desvanecer
+  // cuando updateCoverStage se llama de nuevo sin que la portada real haya
+  // cambiado (ver el comentario grande ahí mismo).
+  let lastCoverStageSrc: string | null = null;
+  // Bug real (auditoría): dos cambios de canción seguidos, más rápido que
+  // la duración del fade, dejaban DOS setTimeout de updateCoverStage en
+  // vuelo — el primero (con la portada ya vieja) podía aplicarse DESPUÉS
+  // del segundo, pisando la portada correcta con una desactualizada. Se
+  // guarda el handle (mismo patrón que `progressRewindHandle` en
+  // player-bar.ts) para cancelar el timeout anterior antes de programar
+  // uno nuevo.
+  let coverStageFadeHandle: number | undefined;
+  // Ver el comentario grande en `ensureVisualizerEngineLoaded` más abajo:
+  // ninguno de los dos motores (completo o liviano) se construye hasta que
+  // hace falta de verdad — esto trackea si ya se hizo, para no repetirlo.
+  let visualizerEngineLoaded = false;
+  // Motor liviano (barras reactivas por Canvas2D, sin WebGL — ver
+  // CinemaVisualizerEngine en cinema-config.ts). Nulo mientras el motor
+  // completo (Butterchurn) esté activo en su lugar.
+  let lightVizCtx: CanvasRenderingContext2D | null = null;
+  let lightVizBars: number[] = [];
 
   function hideControls() {
     controlsHidden = true;
@@ -185,7 +300,25 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const artistEl = el?.querySelector<HTMLDivElement>("#cinema-np-artist");
     if (titleEl) titleEl.textContent = track?.title ?? track?.path.split(/[\\/]/).pop() ?? "";
     if (artistEl) artistEl.textContent = track?.artist ?? "";
+    updateNowPlayingCover();
     updateCoverStage();
+  }
+
+  // Punto (pedido del usuario, fuera de tema): portada chica junto al
+  // nombre/artista. Sin portada (canción sin carátula embebida), se oculta
+  // del todo en vez de dejar un ícono de imagen rota.
+  function updateNowPlayingCover() {
+    const track = store.get().currentTrack;
+    const coverEl = el?.querySelector<HTMLImageElement>("#cinema-np-cover");
+    if (!coverEl) return;
+    const src = track ? coverImageSrc(track) : "";
+    coverEl.src = src;
+    // Sin portada real, o en el estado "hidden" (la portada GRANDE de
+    // #cinema-cover-stage ya cumple ese rol) — `visualizerVisibility`
+    // persiste entre aperturas del modo cine, así que esto tiene que
+    // reflejar el estado actual también al construir la ventana de una,
+    // no solo cuando cycleVisualizerVisibility() lo cambia en caliente.
+    coverEl.classList.toggle("is-hidden", !src || visualizerVisibility === "hidden");
   }
 
   // Punto 135: "Modo Ahora Suena" — reutiliza el mismo botón de "difuminar/
@@ -200,26 +333,116 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const art = el?.querySelector<HTMLImageElement>("#cinema-cover-art");
     if (!bg || !art) return;
     art.classList.toggle("is-vinyl", getCinemaSettings().vinylCoverEnabled);
-    if (!track?.cover_cache_path) {
-      bg.style.backgroundImage = "";
-      art.src = "";
-      return;
-    }
-    const src = coverImageSrc(track);
-    bg.style.backgroundImage = `url('${src}')`;
-    art.src = src;
+    const src = track?.cover_cache_path ? coverImageSrc(track) : "";
+    // Bug real (pedido del usuario: "transición suave... para las
+    // portadas en modo sin fondo"): esto pisaba `backgroundImage`/`src`
+    // de una, sin transición, de una portada a la otra de un salto seco.
+    // Ahora se desvanece la actual, se cambia la fuente ya invisible, y
+    // se vuelve a desvanecer hacia adentro. El guard evita un parpadeo
+    // sin sentido cuando esto se llama de nuevo con la misma portada (p.
+    // ej. al prender/apagar el vinilo).
+    //
+    // Bug real #2 (reporte del usuario: "no parece que esté la
+    // transición"): la primera versión de esto cambiaba la fuente Y
+    // sacaba la clase de fade en el mismo `requestAnimationFrame` que
+    // agregaba la clase un cuadro antes — con solo un cuadro de por
+    // medio, WebKitGTK a veces nunca llega a PINTAR el estado
+    // intermedio (opacity:0) antes de que el siguiente cambio lo
+    // reemplace, y la transición CSS se salta entera (el navegador no
+    // anima algo que nunca renderizó). `setTimeout` con la duración real
+    // del token (no un cuadro cualquiera) le da tiempo de verdad al
+    // desvanecido de salida antes de cambiar el contenido.
+    if (src === lastCoverStageSrc) return;
+    lastCoverStageSrc = src;
+    if (coverStageFadeHandle !== undefined) window.clearTimeout(coverStageFadeHandle);
+    bg.classList.add("cinema__cover-stage-bg--fade");
+    art.classList.add("cinema__cover-stage-art--fade");
+    coverStageFadeHandle = window.setTimeout(() => {
+      coverStageFadeHandle = undefined;
+      bg.style.backgroundImage = src ? `url('${src}')` : "";
+      art.src = src;
+      bg.classList.remove("cinema__cover-stage-bg--fade");
+      art.classList.remove("cinema__cover-stage-art--fade");
+    }, getFadeDurationMs());
   }
 
   function transportExtraButtonHtml(extraId: CinemaTransportExtraId): string {
     if (extraId === "shuffle") {
-      return `<button class="cinema__transport-btn" id="cinema-shuffle" title="Aleatorio">${icon("shuffle", 16)}</button>`;
+      return `<button class="cinema__transport-btn" id="cinema-shuffle" title="Aleatorio" aria-label="Aleatorio">${icon("shuffle", 16)}</button>`;
     }
-    return `<button class="cinema__transport-btn" id="cinema-repeat" title="Repetir">${icon("repeat", 16)}</button>`;
+    return `<button class="cinema__transport-btn" id="cinema-repeat" title="Repetir" aria-label="Repetir">${icon("repeat", 16)}</button>`;
+  }
+
+  // Punto (conectado con `sonora:cinema-settings-changed`, disparado desde
+  // cinema-config.ts): el contenido de la fila de transporte (qué extras
+  // aparecen — aleatorio/repetir — y de qué lado) depende de
+  // getCinemaSettings(). Se separa del resto de buildDom() para poder
+  // reconstruir SOLO esta fila cuando la config cambia en caliente (otra
+  // ventana, ej. Configuración), sin rearmar el modo cine entero (que
+  // reiniciaría el visualizador, la letra, etc.).
+  function transportButtonsInnerHtml(): string {
+    const { transportExtras } = getCinemaSettings();
+    const extrasHtml = transportExtras.map(transportExtraButtonHtml).join("");
+    return `
+          <button class="cinema__transport-btn" id="cinema-prev" title="Anterior" aria-label="Anterior">${icon("skipBack", 18)}</button>
+          <button class="cinema__transport-btn" id="cinema-play" title="Reproducir/Pausar" aria-label="Reproducir/Pausar">${icon("play", 18)}</button>
+          <button class="cinema__transport-btn" id="cinema-next" title="Siguiente" aria-label="Siguiente">${icon("skipForward", 18)}</button>
+          ${extrasHtml}`;
+  }
+
+  // Cablea los listeners de la fila de transporte y pinta su estado
+  // inicial (ícono de play/pausa, aleatorio/repetir activos) — se llama
+  // tanto tras buildDom() como tras cada reconstrucción por
+  // `sonora:cinema-settings-changed` (rebuildTransportRow), porque
+  // reemplazar el innerHTML tira los listeners viejos junto con los nodos.
+  function wireTransportRow() {
+    el!.querySelector("#cinema-play")!.addEventListener("click", (e) => {
+      e.stopPropagation();
+      document.querySelector<HTMLButtonElement>("#btn-play")?.click();
+    });
+    el!.querySelector("#cinema-prev")!.addEventListener("click", (e) => {
+      e.stopPropagation();
+      document.querySelector<HTMLButtonElement>("#btn-prev")?.click();
+    });
+    el!.querySelector("#cinema-next")!.addEventListener("click", (e) => {
+      e.stopPropagation();
+      document.querySelector<HTMLButtonElement>("#btn-next")?.click();
+    });
+    el!.querySelector("#cinema-shuffle")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setShuffleEnabled(!store.get().shuffleEnabled);
+    });
+    el!.querySelector("#cinema-repeat")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const modes: Array<"off" | "all" | "one"> = ["off", "all", "one"];
+      const next = modes[(modes.indexOf(store.get().repeatMode) + 1) % modes.length];
+      store.set({ repeatMode: next });
+    });
+
+    const playBtn = el!.querySelector<HTMLButtonElement>("#cinema-play")!;
+    playBtn.innerHTML = icon(store.get().isPlaying ? "pause" : "play", 18);
+    const shuffleBtn = el!.querySelector<HTMLButtonElement>("#cinema-shuffle");
+    shuffleBtn?.classList.toggle("is-active", store.get().shuffleEnabled);
+    const repeatBtn = el!.querySelector<HTMLButtonElement>("#cinema-repeat");
+    if (repeatBtn) {
+      repeatBtn.classList.toggle("is-active", store.get().repeatMode !== "off");
+      repeatBtn.innerHTML = icon(store.get().repeatMode === "one" ? "music" : "repeat", 16);
+    }
+  }
+
+  function rebuildTransportRow() {
+    if (!el) return; // modo cine no abierto ahora mismo — la próxima open() ya lee el valor fresco
+    const { transportSide } = getCinemaSettings();
+    const transportEl = el.querySelector<HTMLDivElement>(".cinema__transport");
+    const buttonsWrap = el.querySelector<HTMLDivElement>(".cinema__transport-buttons");
+    if (!transportEl || !buttonsWrap) return;
+    transportEl.className = `cinema__transport cinema__transport--${transportSide}`;
+    buttonsWrap.innerHTML = transportButtonsInnerHtml();
+    wireTransportRow();
   }
 
   function buildDom() {
-    const { transportExtras, transportSide } = getCinemaSettings();
-    const extrasHtml = transportExtras.map(transportExtraButtonHtml).join("");
+    const { transportSide } = getCinemaSettings();
 
     el = document.createElement("div");
     el.className = "cinema";
@@ -235,50 +458,67 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       </div>
       <div class="cinema__transport cinema__transport--${transportSide}">
         <div class="cinema__transport-buttons">
-          <button class="cinema__transport-btn" id="cinema-prev" title="Anterior">${icon("skipBack", 18)}</button>
-          <button class="cinema__transport-btn" id="cinema-play" title="Reproducir/Pausar">${icon("play", 18)}</button>
-          <button class="cinema__transport-btn" id="cinema-next" title="Siguiente">${icon("skipForward", 18)}</button>
-          ${extrasHtml}
+          ${transportButtonsInnerHtml()}
         </div>
         <div class="cinema__transport-seek" id="cinema-seek-bar">
           <div class="cinema__transport-seek-track"></div>
           <div class="cinema__transport-seek-fill" id="cinema-seek-fill"></div>
         </div>
       </div>
+      <!-- Punto (pedido del usuario, fuera de tema): portada chica junto al
+           nombre/artista — se oculta en modo "fondo oculto" (la portada
+           GRANDE de #cinema-cover-stage ya cumple ese rol ahí) y vuelve a
+           aparecer en el nuevo estado "fondo oculto sin portada" (ver
+           cycleVisualizerVisibility), donde no queda nada más para
+           identificar qué está sonando. -->
       <div class="cinema__now-playing" id="cinema-now-playing">
-        <div class="cinema__now-playing-title" id="cinema-np-title"></div>
-        <div class="cinema__now-playing-artist" id="cinema-np-artist"></div>
+        <img class="cinema__now-playing-cover" id="cinema-np-cover" alt="" title="Ver portada" />
+        <div class="cinema__now-playing-text">
+          <div class="cinema__now-playing-title" id="cinema-np-title"></div>
+          <div class="cinema__now-playing-artist" id="cinema-np-artist"></div>
+        </div>
       </div>
       <div class="cinema__controls">
         <button class="cinema__chip" id="preset-list-btn" title="Ver todos los visualizadores">${icon("listVideo", 15)}</button>
         <button class="cinema__chip" id="preset-prev" title="Preset anterior">${icon("chevronLeft", 15)}</button>
         <button class="cinema__chip" id="preset-next" title="Siguiente preset">${icon("chevronRight", 15)}</button>
+        <span class="cinema__chip-sep"></span>
         <button class="cinema__chip" id="preset-like" title="Me gusta este visualizador">${icon("thumbsUp", 15)}</button>
         <button class="cinema__chip" id="preset-favonly" title="Ciclar solo entre favoritos">${icon("star", 15)}</button>
+        <span class="cinema__chip-sep"></span>
         <button class="cinema__chip" id="viz-visibility" title="Difuminar / quitar fondo">${icon("eyeOff", 15)}</button>
         <button class="cinema__chip is-active" id="lyrics-toggle" title="Letra">${icon("music", 14)}</button>
+        <span class="cinema__chip-sep"></span>
         <button class="cinema__chip" id="close-cinema" title="Salir (Esc)">${icon("x", 15)}</button>
       </div>
       <div class="cinema__preset-list" id="preset-list"></div>
     `;
     document.body.appendChild(el);
+    // Hallazgo 4 (auditoría): sin esto, abrir el modo cine no movía el foco
+    // a ningún lado — quedaba en el botón que lo abrió (tapado por el
+    // overlay) en vez de entrar al overlay mismo. Se hace acá, no en open(),
+    // porque en este punto `el` ya es el <div> recién creado (TypeScript no
+    // logra mantener ese mismo hecho más allá de la llamada a buildDom()
+    // desde open(), por el `if (el) return;` de ahí).
+    el.querySelector<HTMLButtonElement>("#close-cinema")?.focus();
 
     const canvas = el.querySelector<HTMLCanvasElement>("#cinema-canvas")!;
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    const initialCanvasSize = visualizerCanvasSize();
+    canvas.width = initialCanvasSize.width;
+    canvas.height = initialCanvasSize.height;
+    // Hallazgo (auditoría, al agregar la portada chica): `visualizerVisibility`
+    // persiste entre aperturas del modo cine (ver el comentario grande en
+    // ensureVisualizerEngineLoaded), pero las clases que reflejan ese
+    // estado en el DOM (canvas difuminado/oculto, portada grande visible)
+    // solo se aplicaban DENTRO de cycleVisualizerVisibility() — en un
+    // buildDom() fresco con el estado ya en "hidden"/"hiddenNoCover" de una
+    // sesión anterior, quedaban sin aplicar hasta el próximo clic. Se
+    // repite acá la misma pinta inicial.
+    canvas.classList.toggle("is-blurred", visualizerVisibility === "blurred");
+    canvas.classList.toggle("is-hidden-viz", isBackgroundHidden());
+    el.querySelector<HTMLDivElement>("#cinema-cover-stage")?.classList.toggle("is-visible", visualizerVisibility === "hidden");
 
-    el.querySelector("#cinema-play")!.addEventListener("click", (e) => {
-      e.stopPropagation();
-      document.querySelector<HTMLButtonElement>("#btn-play")?.click();
-    });
-    el.querySelector("#cinema-prev")!.addEventListener("click", (e) => {
-      e.stopPropagation();
-      document.querySelector<HTMLButtonElement>("#btn-prev")?.click();
-    });
-    el.querySelector("#cinema-next")!.addEventListener("click", (e) => {
-      e.stopPropagation();
-      document.querySelector<HTMLButtonElement>("#btn-next")?.click();
-    });
+    wireTransportRow();
     el.querySelector<HTMLDivElement>("#cinema-seek-bar")!.addEventListener("click", async (e) => {
       e.stopPropagation();
       const track = store.get().currentTrack;
@@ -289,16 +529,6 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       const newPos = pct * track.duration_secs;
       setKnownPosition(newPos);
       await api.seekTo(newPos);
-    });
-    el.querySelector("#cinema-shuffle")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      setShuffleEnabled(!store.get().shuffleEnabled);
-    });
-    el.querySelector("#cinema-repeat")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const modes: Array<"off" | "all" | "one"> = ["off", "all", "one"];
-      const next = modes[(modes.indexOf(store.get().repeatMode) + 1) % modes.length];
-      store.set({ repeatMode: next });
     });
 
     let lastTrackPathForLyrics = store.get().currentTrack?.path ?? null;
@@ -335,6 +565,14 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     }
 
     el.querySelector("#close-cinema")!.addEventListener("click", close);
+    // Punto (pedido del usuario): "que se pueda hacer clic para expandir"
+    // — mismo lightbox que ya usan la barra de reproducción y el panel
+    // lateral.
+    el.querySelector<HTMLImageElement>("#cinema-np-cover")!.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const coverEl = e.currentTarget as HTMLImageElement;
+      if (coverEl.src) openCoverLightbox(coverEl.src);
+    });
     el.querySelector("#preset-next")!.addEventListener("click", () => cyclePreset(1));
     el.querySelector("#preset-prev")!.addEventListener("click", () => cyclePreset(-1));
     el.querySelector("#preset-like")!.addEventListener("click", (e) => {
@@ -450,8 +688,9 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     window.addEventListener("resize", onResize);
     window.addEventListener("sonora:track-metadata-updated", onMetadataUpdated);
     window.addEventListener("sonora:visualizer-packs-changed", refreshActivePresetKeys);
+    window.addEventListener("sonora:cinema-settings-changed", rebuildTransportRow);
 
-    setupVisualizer(canvas);
+    if (!isBackgroundHidden()) ensureVisualizerEngineLoaded(canvas);
     loadLyricsForCurrentTrack();
     void syncDragRegionForFullscreen();
     // Punto 126 (reporte del usuario): los personalizados de la carpeta se
@@ -505,7 +744,22 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   // resumen de favoritos/lista negra) — reemplaza ese tramo de la lista en
   // vez de abrir un panel aparte.
   let showingSettings = false;
-  let visualizerVisibility: "normal" | "blurred" | "hidden" = "normal";
+  // Punto (pedido del usuario, fuera de tema): "añade una manera para en
+  // el modo sin fondo, quitar también la portada... y al hacer esto, pon
+  // otra vez la portada al lado del nombre" — "hiddenNoCover" es un 4to
+  // estado nuevo: mismo fondo negro que "hidden", pero SIN la portada
+  // grande de #cinema-cover-stage tampoco — como no queda nada más para
+  // identificar qué está sonando, la portada chica de junto al
+  // nombre/artista (que "hidden" sí esconde) vuelve a aparecer ahí.
+  type VisualizerVisibility = "normal" | "blurred" | "hidden" | "hiddenNoCover";
+  let visualizerVisibility: VisualizerVisibility = "normal";
+  // Fondo (canvas del visualizador) efectivamente invisible en cualquiera
+  // de los dos estados "ocultos" — se usa en todos los chequeos que solo
+  // les importa "¿hay algo dibujándose de fondo ahora mismo?", no CUÁL de
+  // los dos estados es.
+  function isBackgroundHidden(v: VisualizerVisibility = visualizerVisibility): boolean {
+    return v === "hidden" || v === "hiddenNoCover";
+  }
 
   const LIKED_PRESETS_KEY = "sonora:likedPresets";
   function getLikedPresets(): Set<string> {
@@ -586,28 +840,45 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   }
 
   // Difuminar o quitar por completo el fondo del visualizador, para cuando
-  // se quiere que solo quede la letra (o nada) en pantalla.
+  // se quiere que solo quede la letra (o nada) en pantalla. 4 estados: ver
+  // el comentario grande sobre VisualizerVisibility/isBackgroundHidden más
+  // arriba para el porqué de "hiddenNoCover".
   function cycleVisualizerVisibility() {
     const canvas = el?.querySelector<HTMLCanvasElement>("#cinema-canvas");
     const btn = el?.querySelector<HTMLButtonElement>("#viz-visibility");
     const coverStage = el?.querySelector<HTMLDivElement>("#cinema-cover-stage");
+    const npCover = el?.querySelector<HTMLImageElement>("#cinema-np-cover");
     if (!canvas) return;
-    const order: typeof visualizerVisibility[] = ["normal", "blurred", "hidden"];
+    const order: VisualizerVisibility[] = ["normal", "blurred", "hidden", "hiddenNoCover"];
     visualizerVisibility = order[(order.indexOf(visualizerVisibility) + 1) % order.length];
+    // Ver el comentario grande en ensureVisualizerEngineLoaded: si esto es
+    // la primera vez que se sale de "oculto" (nunca se cargó nada antes),
+    // recién ACÁ se construye el motor — no en cada apertura del modo cine.
+    if (!isBackgroundHidden()) ensureVisualizerEngineLoaded(canvas);
     canvas.classList.toggle("is-blurred", visualizerVisibility === "blurred");
-    canvas.classList.toggle("is-hidden-viz", visualizerVisibility === "hidden");
+    canvas.classList.toggle("is-hidden-viz", isBackgroundHidden());
     // Punto 135: "Modo Ahora Suena" — con el fondo del todo oculto, mostrar
     // la portada de la canción en vez de dejar la pantalla en negro.
+    // Punto (pedido del usuario): salvo en "hiddenNoCover" — ahí la
+    // portada GRANDE también se quita, queda negro puro.
     coverStage?.classList.toggle("is-visible", visualizerVisibility === "hidden");
+    // La portada CHICA de junto al nombre/artista hace el papel contrario:
+    // sobra mientras la grande ya está mostrando lo mismo ("hidden"), pero
+    // vuelve en cualquier otro estado — incluido "hiddenNoCover", donde es
+    // lo único que queda para identificar la canción.
+    npCover?.classList.toggle("is-hidden", visualizerVisibility === "hidden");
     if (visualizerVisibility === "hidden") updateCoverStage();
+    if (isBackgroundHidden()) stopMelodyDots();
+    else startMelodyDots();
     // Punto 52: el ícono refleja el estado actual en vez de quedarse
     // siempre igual, para que se note de un vistazo qué modo está activo.
     if (btn) {
-      const iconByState = { normal: "eye", blurred: "eyeDashed", hidden: "eyeClosed" } as const;
+      const iconByState = { normal: "eye", blurred: "eyeDashed", hidden: "eyeClosed", hiddenNoCover: "eyeOff" } as const;
       const titleByState = {
         normal: "Fondo visible (clic para difuminar)",
         blurred: "Fondo difuminado (clic para ocultar)",
-        hidden: "Fondo oculto (clic para mostrar)",
+        hidden: "Fondo oculto, mostrando la portada (clic para ocultar también la portada)",
+        hiddenNoCover: "Fondo negro, sin portada (clic para volver a mostrar el fondo)",
       } as const;
       btn.innerHTML = icon(iconByState[visualizerVisibility], 15);
       btn.title = titleByState[visualizerVisibility];
@@ -1023,19 +1294,222 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     document.addEventListener("click", onDocClickClosePresetList, { capture: true });
   }
 
-  function setupVisualizer(canvas: HTMLCanvasElement) {
+  // Bug real (reporte del usuario: lista de visualizadores "sin
+  // resultados" hasta entrar y salir de la config, y el visualizador en
+  // negro): en Linux, con WEBKIT_DISABLE_DMABUF_RENDERER activado (ver el
+  // comentario grande en run() de lib.rs — necesario para que la ventana
+  // no se cierre sola en varios compositores Wayland con GPU NVIDIA),
+  // WebGL se queda sin contexto utilizable. `butterchurn.createVisualizer`
+  // no lo chequea antes de usarlo y termina lanzando una excepción ASYNC
+  // sin capturar bien adentro de su propio código
+  // ("this.gl.createFramebuffer" sobre null) — como nunca se ve (una
+  // promise rejection que nadie escucha), el resto de `setupVisualizer`
+  // (incluido poblar `presetKeys`, la lista) se cortaba a la mitad sin
+  // ningún aviso, dejando la lista vacía hasta que ALGO MÁS la recalculara
+  // (entrar/salir de la config del visualizador llama a
+  // `refreshActivePresetKeys()` por su cuenta, que no depende de WebGL —
+  // por eso "se arreglaba solo" al volver de ahí).
+  //
+  // Se prueba la disponibilidad real de WebGL ACÁ, en un canvas aparte
+  // (nunca tocando el real — pedirle un contexto a un <canvas> lo
+  // "compromete" a ese tipo para siempre) antes de llamar a butterchurn
+  // para nada, así el resto de esta función corre siempre igual. Si no hay
+  // WebGL, se cae al modo "fondo oculto, mostrar la portada" que ya existe
+  // para cuando el usuario lo elige a mano (ver cycleVisualizerVisibility).
+  function isWebglAvailable(): boolean {
+    try {
+      const probe = document.createElement("canvas");
+      return !!(probe.getContext("webgl2") || probe.getContext("webgl") || probe.getContext("experimental-webgl"));
+    } catch {
+      return false;
+    }
+  }
+
+  // Ver el comentario grande en `ensureVisualizerEngineLoaded` más abajo:
+  // el sondeo de samples de audio por IPC (`get_visualizer_samples`) lo
+  // necesitan LOS DOS motores (completo, para alimentar a Butterchurn; y
+  // liviano, que calcula sus barras directo de estos samples) — se
+  // comparte acá en vez de duplicarlo.
+  // Punto (auditoría): antes esto era un `setInterval` de 16ms sin esperar
+  // a que el pedido anterior resolviera — si un pedido IPC tardaba más de
+  // 16ms (nada raro bajo carga), dos o más quedaban en vuelo al mismo
+  // tiempo, sin orden garantizado de respuesta. Ahora es una recursión de
+  // `setTimeout` disparada recién cuando el pedido anterior termina (éxito
+  // o error) — mismo intervalo de 16ms entre el FIN de uno y el INICIO del
+  // siguiente, pero nunca superpuestos. `visualizerPollHandle` sigue
+  // usándose como bandera de "¿ya está corriendo?" (startVisualizerSamplePolling
+  // no debe arrancar una segunda cadena), aunque ahora guarda el handle de
+  // un timeout en vez de un interval.
+  function pollVisualizerSampleOnce() {
+    // Punto (reporte del usuario): no tiene sentido seguir pidiendo
+    // samples por IPC ~60 veces por segundo si el visualizador está
+    // oculto (opacidad 0, nadie ve el resultado) — se saltea el pedido
+    // entero, no solo el dibujado.
+    const proceed = () => {
+      visualizerPollHandle = window.setTimeout(pollVisualizerSampleOnce, 16);
+    };
+    if (isBackgroundHidden()) {
+      proceed();
+      return;
+    }
+    api
+      .getVisualizerSamples()
+      .then((samples) => {
+        if (samples.length > 0) latestPcm = new Float32Array(samples);
+      })
+      .catch(() => {
+        /* sin reproducción activa todavía */
+      })
+      .finally(proceed);
+  }
+
+  function startVisualizerSamplePolling() {
+    if (visualizerPollHandle !== undefined) return; // ya corriendo
+    // Bandera sincrónica de "ya está corriendo" ANTES de que el primer
+    // pedido (async) siquiera arranque — si no, dos llamadas a esta función
+    // en el mismo instante (ej. ensureVisualizerEngineLoaded seguido de un
+    // cambio de visibilidad) verían las dos `visualizerPollHandle ===
+    // undefined` todavía y arrancarían dos cadenas en paralelo.
+    visualizerPollHandle = -1;
+    pollVisualizerSampleOnce();
+  }
+
+  // El motor liviano no tiene "presets" de Butterchurn — se ocultan (no
+  // solo deshabilitan) los controles que no hacen nada sin ellos, para no
+  // dejar botones fantasma en la barra de controles.
+  function setPresetControlsVisible(visible: boolean) {
+    for (const id of ["preset-list-btn", "preset-prev", "preset-next", "preset-like", "preset-favonly"]) {
+      const btn = el?.querySelector<HTMLButtonElement>(`#${id}`);
+      if (btn) btn.style.display = visible ? "" : "none";
+    }
+  }
+
+  // Bug real (reporte del usuario: "el visualizador completo sigue
+  // lageando incluso reducido") — motor alternativo, SIN WebGL de
+  // ningún tipo: barras reactivas por Canvas2D, mismo cálculo de picos
+  // que ya usa la barra de progreso en su estilo "reactivo" (ver
+  // player-bar.ts, `reactiveFrame`/`drawReactive`) pero a pantalla
+  // completa. Canvas2D acá ni siquiera pasa por Mesa/WebGL — es
+  // composición 2D nativa, muchísimo más liviana en esta máquina
+  // (LIBGL_ALWAYS_SOFTWARE=1, ver el comentario grande en run() de
+  // lib.rs) que cualquier shader. El costo real: sin presets de verdad,
+  // solo barras — por eso es una alternativa, no un reemplazo del motor
+  // completo.
+  const LIGHT_VIZ_BAR_WIDTH_PX = 16;
+  const LIGHT_VIZ_SENSITIVITY = 2.4;
+  const LIGHT_VIZ_DECAY = 0.12;
+  let lightVizAccentColor = "#5ec8e0";
+
+  function drawLightVisualizer(canvas: HTMLCanvasElement) {
+    const ctx = lightVizCtx;
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    if (w === 0 || h === 0) return;
+
+    const barCount = Math.max(8, Math.round(w / LIGHT_VIZ_BAR_WIDTH_PX));
+    if (lightVizBars.length !== barCount) lightVizBars = new Array(barCount).fill(0);
+
+    const samples = latestPcm;
+    const perBar = samples.length > 0 ? Math.max(1, Math.floor(samples.length / barCount)) : 0;
+    for (let i = 0; i < barCount; i++) {
+      let target = 0;
+      if (perBar > 0) {
+        let peak = 0;
+        const start = i * perBar;
+        for (let j = start; j < start + perBar && j < samples.length; j++) {
+          const v = samples[j] < 0 ? -samples[j] : samples[j];
+          if (v > peak) peak = v;
+        }
+        target = Math.min(1, peak * LIGHT_VIZ_SENSITIVITY);
+      }
+      // Ataque fijo y rápido, decaimiento configurable — look de
+      // VU-metro en vez de un temblor nervioso (mismo criterio que
+      // player-bar.ts). Sin audio (pausado), decaen solas a 0 en vez de
+      // quedar congeladas en el último valor.
+      lightVizBars[i] += (target - lightVizBars[i]) * (target > lightVizBars[i] ? 0.6 : LIGHT_VIZ_DECAY);
+    }
+
+    ctx.fillStyle = lightVizAccentColor;
+    const midY = h / 2;
+    const slot = w / barCount;
+    const barWidth = Math.max(1, slot * 0.7);
+    for (let i = 0; i < barCount; i++) {
+      const barH = Math.max(2, lightVizBars[i] * h * 0.4);
+      ctx.fillRect(i * slot + (slot - barWidth) / 2, midY - barH, barWidth, barH * 2);
+    }
+  }
+
+  function loadLightEngine(canvas: HTMLCanvasElement) {
+    // `alpha: false` (el fondo de `.cinema` ya es negro sólido detrás):
+    // le evita al navegador tener que componer con transparencia a cada
+    // cuadro, un respaldo opaco es más barato de pintar en el compositor
+    // sin DMA-BUF de esta máquina (mismo motivo que LINUX_VISUALIZER_*
+    // más arriba).
+    lightVizCtx = canvas.getContext("2d", { alpha: false });
+    lightVizBars = [];
+    const styles = getComputedStyle(document.documentElement);
+    lightVizAccentColor = styles.getPropertyValue("--color-accent-secondary").trim() || "#5ec8e0";
+    setPresetControlsVisible(false);
+    startVisualizerSamplePolling();
+  }
+
+  function loadFullEngine(canvas: HTMLCanvasElement) {
     audioCtx = new AudioContext();
-    visualizer = butterchurn.createVisualizer(audioCtx, canvas, {
-      width: canvas.width,
-      height: canvas.height,
-    });
+    const webglAvailable = isWebglAvailable();
+    if (webglAvailable) {
+      // Bug real (investigado a fondo — WebGL "andaba" pero el
+      // visualizador seguía en negro): butterchurn arma su canvas interno
+      // de render con `OffscreenCanvas` cuando existe (`if
+      // (window.OffscreenCanvas) ...`), y en este WebKitGTK puntual
+      // `OffscreenCanvas.getContext('webgl2')` devuelve `null` SIN tirar
+      // ningún error — mientras que el mismo `webgl2` sobre un `<canvas>`
+      // común funciona perfecto (confirmado a mano, comparando los dos
+      // directamente). Butterchurn YA trae ese camino de respaldo (usa un
+      // `<canvas>` normal si `OffscreenCanvas` no existe) — alcanza con
+      // esconderlo un instante antes de construir el visualizador para
+      // que caiga solo ahí, sin tocar la librería.
+      const isLinux = document.body.classList.contains("is-linux");
+      const savedOffscreenCanvas = isLinux ? window.OffscreenCanvas : undefined;
+      if (isLinux) {
+        // @ts-expect-error truco deliberado — se restaura en el finally
+        window.OffscreenCanvas = undefined;
+      }
+      try {
+        visualizer = butterchurn.createVisualizer(audioCtx, canvas, {
+          width: canvas.width,
+          height: canvas.height,
+        });
+      } catch (err) {
+        console.error("No se pudo iniciar el visualizador (WebGL falló al usarse):", err);
+        visualizer = null;
+      } finally {
+        if (isLinux) window.OffscreenCanvas = savedOffscreenCanvas!;
+      }
+    } else {
+      visualizer = null;
+    }
+    if (!visualizer) {
+      // Punto (reporte del usuario, continuación): antes esto caía
+      // directo a "oculto" (solo portada) sin alternativa. Ahora que
+      // existe el motor liviano (sin WebGL de ningún tipo, prácticamente
+      // nunca falla), tiene más sentido caer ahí que dejar a alguien sin
+      // visualizador de ningún tipo solo porque WebGL no anda en esta
+      // máquina puntual.
+      audioCtx?.close();
+      audioCtx = null;
+      loadLightEngine(canvas);
+      return;
+    }
 
     // Alimentamos el visualizador con el audio REAL que suena (viene del
     // motor de Rust/cpal, no del contexto de audio del navegador). Como el
     // ida y vuelta de IPC es demasiado lento para llamarlo desde el
     // callback de audio en tiempo real, se hace en dos partes:
-    //  1) Se sondea `get_visualizer_samples` a cada frame (rAF, ~60/s) y se
-    //     guarda en `latestPcm` (buffer local, sin bloquear nada).
+    //  1) Se sondea `get_visualizer_samples` a cada frame (~60/s, ver
+    //     startVisualizerSamplePolling) y se guarda en `latestPcm` (buffer
+    //     local, sin bloquear nada).
     //  2) Un ScriptProcessorNode (simple y suficiente para esto; la API
     //     moderna sería un AudioWorklet, pero requeriría un módulo aparte)
     //     escribe ese buffer en su salida en cada `onaudioprocess` — con
@@ -1061,15 +1535,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     silentGain.gain.value = 0;
     processor.connect(silentGain).connect(audioCtx.destination);
     visualizer.connectAudio(processor);
-
-    visualizerPollHandle = window.setInterval(async () => {
-      try {
-        const samples = await api.getVisualizerSamples();
-        if (samples.length > 0) latestPcm = new Float32Array(samples);
-      } catch {
-        /* sin reproducción activa todavía */
-      }
-    }, 16);
+    startVisualizerSamplePolling();
 
     const presets = getActivePresets();
     presetKeys = Object.keys(presets);
@@ -1094,6 +1560,26 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     saveLastPresetName(presetKeys[presetIndex]);
     visualizer.loadPreset(presets[presetKeys[presetIndex]], 0.0);
     updatePresetNameUI();
+  }
+
+  // Bug real (reporte del usuario: "que no cargue ningún visualizador
+  // cuando se está en modo portada"): esto antes se construía SIEMPRE al
+  // abrir el modo cine, sin importar si arrancaba oculto —
+  // `visualizerVisibility` persiste entre aperturas dentro de la misma
+  // sesión de la app (se declara una sola vez arriba de todo, `open()`/
+  // `close()` no la resetean), así que alguien que prefiere "solo
+  // portada" terminaba de todos modos con un contexto WebGL entero
+  // (o el motor liviano) construido y corriendo en segundo plano cada vez
+  // que reabría el modo cine. Ahora es de verdad perezoso: no se
+  // construye nada hasta la primera vez que hace falta mostrar algo —
+  // acá mismo (si ya arranca visible) o al salir de "oculto" con el botón
+  // (ver cycleVisualizerVisibility). `visualizerEngineLoaded` lo hace
+  // idempotente, así no importa si se llega a llamar más de una vez.
+  function ensureVisualizerEngineLoaded(canvas: HTMLCanvasElement) {
+    if (visualizerEngineLoaded) return;
+    visualizerEngineLoaded = true;
+    if (getCinemaSettings().visualizerEngine === "light") loadLightEngine(canvas);
+    else loadFullEngine(canvas);
   }
 
   function cyclePreset(dir: number) {
@@ -1140,6 +1626,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   // colección se apagó), hay que saltar a otro válido en vez de seguir
   // mostrando un preset que ya no existe en el set activo.
   function refreshActivePresetKeys() {
+    if (!visualizer) return; // motor liviano (o sin cargar todavía): no hay presets que refrescar
     const currentName = presetKeys[presetIndex];
     presetKeys = Object.keys(getActivePresets());
     const keptIdx = presetKeys.indexOf(currentName);
@@ -1157,8 +1644,49 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   }
 
   function tick() {
-    if (!visualizer) return;
-    visualizer.render();
+    // Bug real: esto cortaba TODO el loop (incluidas letra y barra de
+    // progreso, que no dependen de WebGL para nada) apenas `visualizer`
+    // fuera null — ahora solo se salta el render en sí.
+    //
+    // Bug real #2 (reporte del usuario: "las letras se ven lentas, y
+    // sigue así incluso cuando [el visualizador] está escondido y solo
+    // está la portada"): "esconder" el visualizador (cycleVisualizerVisibility,
+    // estado "hidden") solo le pone `opacity: 0` al canvas por CSS — el
+    // canvas sigue ahí, y esto seguía llamando `visualizer.render()` a
+    // cuadro completo de todos modos, para dibujar algo que después nadie
+    // ve. Ese render (sobre todo por software en Linux, ver el comentario
+    // grande de LINUX_VISUALIZER_RENDER_SCALE más arriba) puede tardar
+    // bastante — como corre ANTES de `updateLyrics()`/`updateCinemaSeekBar()`
+    // en el mismo cuadro (JS de un solo hilo), un render lento retrasaba
+    // TODO lo demás de ese cuadro por igual, letra incluida, aunque el
+    // visualizador en sí fuera invisible. Ahora, en "hidden", el render
+    // se salta directo — no hay ningún motivo para seguir dibujando algo
+    // con opacidad 0.
+    if (!isBackgroundHidden()) {
+      if (visualizer) {
+        // Ver el comentario grande sobre LINUX_VISUALIZER_MIN_FRAME_MS más
+        // arriba en el archivo — solo se frena en Linux (WebGL por
+        // software); en Windows con GPU de verdad, cuadro completo como
+        // siempre.
+        if (isLinuxEnv()) {
+          const now = performance.now();
+          // -2ms de tolerancia: con rAF a 60Hz (16.7ms) un tope de 33.3ms
+          // exacto se pasaba de largo por jitter y terminaba en ~20fps en vez de 30.
+          if (now - lastVisualizerRenderTime >= LINUX_VISUALIZER_MIN_FRAME_MS - 2) {
+            lastVisualizerRenderTime = now;
+            visualizer.render();
+          }
+        } else {
+          visualizer.render();
+        }
+      } else if (lightVizCtx) {
+        // Motor liviano (Canvas2D) — no necesita el freno de arriba, ni
+        // siquiera por software es comparable de caro a un shader de
+        // WebGL.
+        const canvas = el?.querySelector<HTMLCanvasElement>("#cinema-canvas");
+        if (canvas) drawLightVisualizer(canvas);
+      }
+    }
     updateLyrics();
     updateCinemaSeekBar();
     rafId = requestAnimationFrame(tick);
@@ -1202,6 +1730,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       // falta que deje de mostrar el estado de "buscando".
       const container = el?.querySelector<HTMLDivElement>("#cinema-lyrics");
       if (container) container.innerHTML = "";
+      fadeInLyricsContent();
     } else {
       renderLyricsPlaceholder("Sin letra disponible");
     }
@@ -1210,6 +1739,29 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   function renderLyricsPlaceholder(message: string) {
     const container = el?.querySelector<HTMLDivElement>("#cinema-lyrics");
     if (container) container.innerHTML = `<div class="cinema__lyric-line">${message}</div>`;
+    fadeInLyricsContent();
+  }
+
+  // Bug real (pedido del usuario: "transición suave... para las letras...
+  // en modo sin fondo"): cada cambio de canción reconstruía el carril de
+  // letra entero de un salto (container.innerHTML = "" + append). Truco
+  // estándar de transición CSS disparada por JS: se agrega la clase (que
+  // pone opacity:0) DESPUÉS de que el contenido nuevo ya está en el DOM,
+  // se espera un cuadro real (el primer rAF solo asegura que el navegador
+  // ya pintó ese opacity:0; recién en el segundo se saca la clase) y ahí
+  // sí se dispara la transición hacia opacity:1 — si se sacara en el mismo
+  // cuadro en el que se puso, el navegador puede fusionar ambos cambios y
+  // saltar la animación entera.
+  function fadeInLyricsContent() {
+    const container = el?.querySelector<HTMLDivElement>("#cinema-lyrics");
+    if (!container) return;
+    container.classList.add("cinema__lyrics--fade");
+    // Ver el comentario grande en updateCoverStage sobre por qué esto usa
+    // setTimeout en vez de un doble requestAnimationFrame — acá alcanza
+    // con un retraso chico (el contenido ya está puesto, solo hace falta
+    // asegurar que el navegador pinte el opacity:0 una vez antes de
+    // empezar a animar hacia 1).
+    window.setTimeout(() => container.classList.remove("cinema__lyrics--fade"), 20);
   }
 
   // Punto 48: para el modo "synced" armamos TODAS las líneas una sola vez
@@ -1258,6 +1810,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const initialIdx = lyricsDisplayLines.reduce((acc, dl, i) => (dl.startMs <= positionMs ? i : acc), 0);
     lastActiveLyricIdx = initialIdx;
     applyActiveLyricLine(track, container, initialIdx);
+    fadeInLyricsContent();
   }
 
   // Punto 20: se llama tanto desde setupLyricsDom (una vez, apenas se arma
@@ -1380,26 +1933,40 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   }
 
   function onResize() {
-    if (!el || !visualizer) return;
-    const canvas = el.querySelector<HTMLCanvasElement>("#cinema-canvas")!;
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    visualizer.setRendererSize(canvas.width, canvas.height);
+    if (!el) return;
+    // Bug real (encontrado al agregar el motor liviano): esto se cortaba
+    // entero (ni siquiera `syncDragRegionForFullscreen`) apenas
+    // `!visualizer` — que ahora es el caso normal en modo "oculto" Y en
+    // el motor liviano, no solo cuando WebGL falla. El tamaño del canvas
+    // sí hay que actualizarlo para los dos motores (si no, el liviano
+    // queda con la resolución interna vieja tras un resize real); lo que
+    // es específico de Butterchurn es `setRendererSize`.
+    const canvas = el.querySelector<HTMLCanvasElement>("#cinema-canvas");
+    if (canvas) {
+      const { width, height } = visualizerCanvasSize();
+      canvas.width = width;
+      canvas.height = height;
+      visualizer?.setRendererSize(width, height);
+    }
     void syncDragRegionForFullscreen();
   }
 
-  function open() {
-    if (el) return;
-    buildDom();
-    // Punto 121: mientras el visualizador está abierto, que Windows no
-    // apague la pantalla ni dispare el protector de pantalla solo — igual
-    // que hace cualquier reproductor de video en pantalla completa.
-    if (getCinemaSettings().preventScreensaver) void api.setPreventScreensaver(true);
-    // Punto (pedido del usuario): los puntos de instrumental funcionan
-    // como un mini visualizador real — ver driveMelodyDots. Se le pasan
-    // TODOS los tramos de instrumental que existan ahora mismo (no solo
-    // el activo) para que el driver pueda apagar despacio el que deja de
-    // estarlo en vez de dejarlo congelado o tapado con opacity:0.
+  // Punto (pedido del usuario): los puntos de instrumental funcionan como
+  // un mini visualizador real — ver driveMelodyDots. Se le pasan TODOS
+  // los tramos de instrumental que existan ahora mismo (no solo el
+  // activo) para que el driver pueda apagar despacio el que deja de
+  // estarlo en vez de dejarlo congelado o tapado con opacity:0.
+  //
+  // Bug real (reporte del usuario: "el modo de fondo oculto no debería
+  // cargar nada de visualizador"): esto arrancaba SIEMPRE en `open()`, sin
+  // importar `visualizerVisibility` — el driver sondea audio real por IPC
+  // (~30/s) igual que el visualizador liviano, así que "fondo oculto"
+  // (pensado como el modo ligero de verdad) seguía teniendo ese costo de
+  // fondo aunque el visualizador en sí estuviera apagado. Ahora el driver
+  // se prende/apaga junto con `visualizerVisibility` (ver
+  // cycleVisualizerVisibility), no solo con abrir/cerrar el modo cine.
+  function startMelodyDots() {
+    if (melodyDots) return;
     melodyDots = driveMelodyDots(() => {
       const isPlaying = el!.querySelector("#cinema-lyrics.is-playing") !== null;
       return Array.from(el!.querySelectorAll<HTMLElement>(".cinema__lyric-line--gap")).map((line) => ({
@@ -1408,25 +1975,78 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       }));
     });
   }
+  function stopMelodyDots() {
+    melodyDots?.stop();
+    melodyDots = null;
+  }
+
+  // Hallazgo 4 (auditoría): abrir el modo cine no movía el foco ni impedía
+  // que Tab/lectores de pantalla siguieran navegando el resto de la app
+  // detrás del overlay (biblioteca, barra de reproducción, etc. — todas
+  // siguen montadas debajo, el modo cine solo se agrega encima). `inert` en
+  // cada hijo directo de <body> salvo el propio overlay saca a todo lo
+  // demás del árbol de accesibilidad y del orden de tabulación mientras
+  // está abierto.
+  function setBackgroundInert(inert: boolean) {
+    Array.from(document.body.children).forEach((child) => {
+      if (child === el) return;
+      if (inert) child.setAttribute("inert", "");
+      else child.removeAttribute("inert");
+    });
+  }
+
+  function open() {
+    if (el) return;
+    buildDom();
+    setBackgroundInert(true);
+    // Punto 121: mientras el visualizador está abierto, que Windows no
+    // apague la pantalla ni dispare el protector de pantalla solo — igual
+    // que hace cualquier reproductor de video en pantalla completa.
+    if (getCinemaSettings().preventScreensaver) void api.setPreventScreensaver(true);
+    if (!isBackgroundHidden()) startMelodyDots();
+  }
 
   function close() {
     cancelAnimationFrame(rafId);
-    window.clearInterval(visualizerPollHandle);
+    // Punto (auditoría): el sondeo pasó de `setInterval` a una recursión de
+    // `setTimeout` (ver pollVisualizerSampleOnce) — `clearTimeout` es lo
+    // que corresponde ahora para cortar la cadena (clearInterval seguía
+    // "funcionando" en la práctica por compartir el mismo espacio de ids,
+    // pero no es lo semánticamente correcto).
+    window.clearTimeout(visualizerPollHandle);
+    // Bug real que esto habría introducido: `startVisualizerSamplePolling`
+    // chequea `visualizerPollHandle !== undefined` para no duplicar el
+    // intervalo — sin resetearlo acá, el número viejo (ya cancelado)
+    // seguía ahí, y la PRÓXIMA apertura del modo cine pensaba que el
+    // sondeo "ya estaba corriendo" y nunca arrancaba uno de verdad.
+    visualizerPollHandle = undefined;
     window.clearInterval(autoSwitchTimer);
     window.clearTimeout(autoHideTimer);
     window.removeEventListener("keydown", onKeydown);
     window.removeEventListener("resize", onResize);
     window.removeEventListener("sonora:track-metadata-updated", onMetadataUpdated);
     window.removeEventListener("sonora:visualizer-packs-changed", refreshActivePresetKeys);
+    window.removeEventListener("sonora:cinema-settings-changed", rebuildTransportRow);
     document.removeEventListener("click", onDocClickClosePresetList, { capture: true });
     closePresetContextMenu();
+    closeAutoSwitchModeMenu();
     cinemaUnsubscribe?.();
     cinemaUnsubscribe = null;
     audioCtx?.close();
     audioCtx = null;
     visualizer = null;
-    melodyDots?.stop();
-    melodyDots = null;
+    lightVizCtx = null;
+    lightVizBars = [];
+    visualizerEngineLoaded = false;
+    stopMelodyDots();
+    // Los elementos de portada se recrean de cero en la próxima apertura
+    // (buildDom) — sin resetear esto, si la MISMA canción sigue sonando al
+    // reabrir, updateCoverStage vería "la portada no cambió" y dejaría los
+    // <img>/<div> nuevos, vacíos, sin la fuente puesta.
+    lastCoverStageSrc = null;
+    if (coverStageFadeHandle !== undefined) window.clearTimeout(coverStageFadeHandle);
+    coverStageFadeHandle = undefined;
+    setBackgroundInert(false);
     el?.remove();
     el = null;
     void api.setPreventScreensaver(false);

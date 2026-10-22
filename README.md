@@ -40,8 +40,7 @@ src-tauri/
 │   ├── library/          # lectura de metadata (lofty), portada, letra
 │   ├── lyrics/            # LRC local + LRCLIB
 │   ├── playlist/          # lectura/escritura .m3u8, .mbp (MusicBee), .pls
-│   ├── themes/             # esquema de tema + importadores .wsz/.wmz
-│   ├── legacy_wmp.rs      # handoff a Windows Media Player real (ver abajo)
+│   ├── themes/             # esquema de tema + importador de skins .wsz
 │   ├── native_fullscreen.rs # pantalla completa vía Win32 puro
 │   ├── smtc.rs             # System Media Transport Controls (Windows)
 │   ├── taskbar_media.rs    # botones sobre la vista previa de la barra de tareas
@@ -56,9 +55,8 @@ src/
 └── styles/        # CSS
 ```
 
-Ventana normal vs. modo compacto/mini-reproductor: clases en `<body>`
-(`compact-mode`, `has-skin-layout`) controlan el CSS relevante en
-`src/styles/global.css`.
+Ventana normal vs. modo compacto/mini-reproductor: la clase `compact-mode`
+en `<body>` controla el CSS relevante en `src/styles/global.css`.
 
 ### Motor de audio (`audio/engine.rs`)
 
@@ -106,25 +104,16 @@ de Windows se verificó contra el código fuente del crate, pero conviene
 probarlo con atención (una canción sola, atento a chicharra/silencio) antes
 de dejarlo prendido siempre.
 
-### Skins de Winamp (.wsz) y Windows Media Player (.wmz)
+### Skins de Winamp (.wsz)
 
-- **.wsz**: formato bien documentado (spec clásico de Winamp 2.x),
-  `themes/winamp_wsz.rs` extrae botones/sliders de coordenadas fijas y
-  conocidas.
-- **.wmz**: formato no documentado oficialmente. En vez de reimplementar el
-  motor de skins de WMP adentro de Sonora (se intentó — un iframe aislado
-  ejecutando el script del skin — y se abandonó por decisión del usuario:
-  nunca iba a alcanzar a todos los skins, y perdía la ventaja de simplicidad
-  frente a usar el WMP real), el camino actual (`legacy_wmp.rs`) le pasa el
-  mando al **Windows Media Player legacy real** que el usuario ya tiene
-  instalado: `wmplayer.exe /layout:"skin.wmz"` registra el skin una sola
-  vez, después cualquier cola se pasa como playlist `.wpl` y WMP la abre ya
-  vestido con esa piel — sin que Sonora tenga que interpretar el layout de
-  verdad. Se pierde a propósito: mientras WMP tiene el mando, decodifica y
-  reproduce él (el EQ/efectos de Sonora no aplican ahí), y no hay
-  sincronización de posición al volver. `windows_media_wmz.rs` sigue
-  existiendo como fallback heurístico (botones en posiciones fijas, sin
-  ejecutar nada) para cuando no hay un WMP real disponible.
+Formato bien documentado (spec clásico de Winamp 2.x), `themes/winamp_wsz.rs`
+extrae botones/sliders de coordenadas fijas y conocidas.
+
+El soporte de skins `.wmz` de Windows Media Player (dos intentos sucesivos:
+primero un motor propio con un iframe aislado ejecutando el script del
+skin, después un handoff al WMP legacy real instalado en la máquina del
+usuario) se **descartó por completo, decisión del usuario** — no queda
+código de ninguno de los dos en el repo.
 
 ### Otras piezas nativas de Windows (todas en `src-tauri/src/`, `#[cfg(windows)]`)
 
@@ -163,8 +152,8 @@ visualizadores de apps cerradas.
 
 No hay suite de tests automatizados. El ciclo real de verificación es:
 compilar, instalar la build nueva sobre el .exe que el usuario usa a diario,
-y probarla ahí (hardware de audio real, Windows Media Player real, etc. —
-cosas que no existen en un entorno de desarrollo en la nube). Ver
+y probarla ahí (hardware de audio real, etc. — cosas que no existen en un
+entorno de desarrollo en la nube). Ver
 `CLAUDE.md` para el ciclo completo paso a paso si estás iterando con
 asistencia de un agente.
 

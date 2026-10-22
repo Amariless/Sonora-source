@@ -314,17 +314,29 @@ export function createSidePanel(): HTMLElement {
     lines[activeIdx]?.scrollIntoView({ block: "center", behavior: "smooth" });
   }
 
+  // Hallazgo 2 (auditoría): store.subscribe se dispara con cada notificación
+  // (incluido el sondeo de posición cada ~500ms) — antes esto reconstruía
+  // toda la pestaña "A continuación" en cada una de esas notificaciones,
+  // aunque la cola no hubiera cambiado. `state.queue` siempre se reemplaza
+  // por un array NUEVO cuando cambia de verdad (ver store.ts: insertNextInQueue,
+  // addToEndOfQueue, etc. — nunca lo mutan in-place), así que comparar por
+  // referencia alcanza para saber si hace falta re-renderizar.
+  let lastQueueRef: unknown[] | null = null;
+  let lastQueueIndex = -2;
   store.subscribe((s) => {
     renderInfo();
     // Punto 2: la ondita del marcador de instrumental solo se anima
     // mientras la canción efectivamente suena en ese tramo.
     body.classList.toggle("is-playing", s.isPlaying);
+    const queueChanged = s.queue !== lastQueueRef || s.queueIndex !== lastQueueIndex;
+    lastQueueRef = s.queue;
+    lastQueueIndex = s.queueIndex;
     if (s.currentTrack?.path !== lastTrackPath) {
       void loadLyrics();
-      if (activeTab === "queue") renderQueueTab();
+      if (activeTab === "queue" && queueChanged) renderQueueTab();
     } else {
       updateActiveLyricLine();
-      if (activeTab === "queue") renderQueueTab();
+      if (activeTab === "queue" && queueChanged) renderQueueTab();
     }
   });
 

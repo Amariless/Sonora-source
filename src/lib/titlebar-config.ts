@@ -32,5 +32,6 @@ export function getTitlebarConfig(): TitlebarConfig {
 export function saveTitlebarConfig(patch: Partial<TitlebarConfig>): TitlebarConfig {
   const next = { ...getTitlebarConfig(), ...patch };
   localStorage.setItem(KEY, JSON.stringify(next));
+  window.dispatchEvent(new CustomEvent("sonora:titlebar-config-changed"));
   return next;
 }

@@ -1,6 +1,7 @@
 import { api, type EqBand, type EqProfile } from "../lib/invoke";
 import { icon } from "../lib/icons";
 import { getPersistedEqProfile, savePersistedEqProfile, getPersistedEqActive, savePersistedEqActive } from "../lib/eq-store";
+import { createStyledSelect, type StyledSelectHandle } from "../lib/styled-select";
 
 const TOOLTIP_DELAY_MS = 1200; // "1-2 segundos" pedido: quedamos en el medio
 const BAND_MIN_DB = -12;
@@ -129,6 +130,73 @@ function drawCurve(canvas: HTMLCanvasElement, profile: EqProfile | null, bypasse
   ctx.stroke();
 }
 
+// Punto (pedido del usuario): "añade abajo en texto explicando de manera
+// detallada el estado actual de los cambios hechos (así haya sido con el
+// autoEQ)... pero no de manera individual sino en forma de una frase que
+// tenga sentido" — en vez de leer 10 números de banda sueltos (o peor,
+// una curva de AutoEQ con decenas de puntos que nadie va a interpretar a
+// ojo), esto agrupa las bandas en graves/medios/agudos (por rango de
+// frecuencia, no por índice — así funciona igual de bien con un preset de
+// género de 10 bandas que con un perfil AutoEq que puede traer otra
+// cantidad) y arma una sola oración describiendo el carácter general del
+// sonido resultante.
+const BASS_MAX_HZ = 200; // hasta acá: sub-graves + graves (ver band_explanations en eq.rs)
+const TREBLE_MIN_HZ = 2000; // desde acá: presencia + brillo + extremo agudo
+
+function magnitudeWord(absDb: number): string {
+  if (absDb >= 5) return "mucho";
+  if (absDb >= 2.5) return "bastante";
+  if (absDb >= 1) return "un poco";
+  return "apenas";
+}
+
+function describeRange(label: string, bands: EqBand[]): string {
+  if (bands.length === 0) return "";
+  const avgDb = bands.reduce((sum, b) => sum + b.gain_db, 0) / bands.length;
+  if (Math.abs(avgDb) < 0.4) return `${label} prácticamente sin tocar`;
+  const verb = avgDb > 0 ? "reforzados" : "reducidos";
+  return `${label} ${magnitudeWord(Math.abs(avgDb))} ${verb}`;
+}
+
+function describeEqState(profile: EqProfile | null, bypassed: boolean): string {
+  if (bypassed) {
+    return "El ecualizador está apagado: la canción suena tal cual el archivo original, sin ningún cambio de tono.";
+  }
+  if (!profile) return "";
+
+  const bass = profile.bands.filter((b) => b.hz < BASS_MAX_HZ);
+  const treble = profile.bands.filter((b) => b.hz >= TREBLE_MIN_HZ);
+  const mid = profile.bands.filter((b) => b.hz >= BASS_MAX_HZ && b.hz < TREBLE_MIN_HZ);
+
+  const allFlat = profile.bands.every((b) => Math.abs(b.gain_db) < 0.4);
+  // Sin paréntesis acá — se intercala ANTES del punto final más abajo, no
+  // después (leía raro con el punto en el medio de la oración).
+  const preampNote =
+    Math.abs(profile.preamp_db) >= 3
+      ? profile.preamp_db < 0
+        ? " (con el volumen general un poco más bajo, para dejar margen y que no distorsione)"
+        : " (con el volumen general un poco más alto)"
+      : "";
+
+  const source = profile.name && profile.name !== "Personalizado" ? `Con «${profile.name}»: ` : "";
+
+  if (allFlat) {
+    return `${source}no hay ningún cambio de tono puesto todavía${preampNote}.`;
+  }
+
+  const parts = [describeRange("los graves", bass), describeRange("los medios", mid), describeRange("los agudos", treble)].filter(
+    (p) => p !== ""
+  );
+  let sentence = "";
+  if (parts.length === 1) sentence = parts[0]!;
+  else if (parts.length === 2) sentence = parts.join(" y ");
+  else sentence = `${parts[0]}, ${parts[1]} y ${parts[2]}`;
+  // Mayúscula inicial prolija incluso cuando arranca en minúscula ("los graves...").
+  sentence = sentence.charAt(0).toUpperCase() + sentence.slice(1);
+
+  return `${source}${sentence}${preampNote}.`;
+}
+
 /// Punto 2/21 (décima ronda), bug real: la versión anterior usaba un
 /// <input type="range"> con `-webkit-appearance: slider-vertical` — en la
 /// práctica, dentro de este layout (flex column dentro de un panel con
@@ -146,6 +214,15 @@ function createBandSlider(
 ): { el: HTMLDivElement; setValue: (db: number) => void } {
   const el = document.createElement("div");
   el.className = "eq-band__hitarea";
+  // Hallazgo 4 (auditoría): este slider vertical hecho a mano no
+  // reaccionaba a nada que no fuera mouse/touch — sin tabindex ni role no
+  // era ni siquiera detectable con el teclado. `aria-valuenow` se
+  // mantiene al día desde `paint()` (el único lugar por el que pasan
+  // todos los cambios de valor, sea por arrastre o por flechas).
+  el.tabIndex = 0;
+  el.setAttribute("role", "slider");
+  el.setAttribute("aria-valuemin", String(BAND_MIN_DB));
+  el.setAttribute("aria-valuemax", String(BAND_MAX_DB));
   el.innerHTML = `
     <div class="eq-band__track"></div>
     <div class="eq-band__center-line"></div>
@@ -166,6 +243,7 @@ function createBandSlider(
       fill.style.top = `50%`;
       fill.style.height = `${(frac - 0.5) * 100}%`;
     }
+    el.setAttribute("aria-valuenow", String(db));
   }
 
   function dbFromClientY(clientY: number): number {
@@ -176,23 +254,43 @@ function createBandSlider(
     return Math.min(BAND_MAX_DB, Math.max(BAND_MIN_DB, stepped));
   }
 
+  // Guarda el último valor conocido para que las flechas de teclado partan
+  // de donde haya quedado el arrastre con mouse, no del valor inicial.
+  let currentDb = initialDb;
   let dragging = false;
   el.addEventListener("pointerdown", (e) => {
     dragging = true;
     el.setPointerCapture(e.pointerId);
-    const db = dbFromClientY(e.clientY);
-    paint(db);
-    onChange(db);
+    currentDb = dbFromClientY(e.clientY);
+    paint(currentDb);
+    onChange(currentDb);
   });
   el.addEventListener("pointermove", (e) => {
     if (!dragging) return;
-    const db = dbFromClientY(e.clientY);
-    paint(db);
-    onChange(db);
+    currentDb = dbFromClientY(e.clientY);
+    paint(currentDb);
+    onChange(currentDb);
   });
   const endDrag = () => (dragging = false);
   el.addEventListener("pointerup", endDrag);
   el.addEventListener("pointercancel", endDrag);
+
+  // Hallazgo 4: ArrowUp/ArrowDown para pasos finos (1dB), PageUp/PageDown
+  // para saltos más grandes (3dB) — mismo callback onChange que ya usa el
+  // arrastre con mouse, así que queda todo sincronizado (label, curva,
+  // guardado) sin duplicar lógica.
+  el.addEventListener("keydown", (e) => {
+    let step = 0;
+    if (e.key === "ArrowUp") step = 1;
+    else if (e.key === "ArrowDown") step = -1;
+    else if (e.key === "PageUp") step = 3;
+    else if (e.key === "PageDown") step = -3;
+    else return;
+    e.preventDefault();
+    currentDb = Math.min(BAND_MAX_DB, Math.max(BAND_MIN_DB, currentDb + step));
+    paint(currentDb);
+    onChange(currentDb);
+  });
 
   paint(initialDb);
   return { el, setValue: paint };
@@ -214,8 +312,7 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px; margin-bottom: 20px;">
         <div class="panel">
           <h2>Presets por género</h2>
-          <select id="genre-preset-select" style="width:100%; padding:8px; background:var(--color-bg);
-            border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);"></select>
+          <div id="genre-preset-select-slot"></div>
         </div>
         <div class="panel">
           <h2>Perfil por auricular (AutoEq)</h2>
@@ -261,6 +358,11 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
         </div>
         <div class="eq-bands" id="eq-bands"></div>
       </div>
+
+      <div class="panel eq-summary" style="margin-top:20px;">
+        <h2 style="margin:0 0 6px;">En criollo</h2>
+        <p class="eq-summary__text" id="eq-summary-text"></p>
+      </div>
     </div>
   `;
 
@@ -273,7 +375,8 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
 
   const eqBody = container.querySelector<HTMLDivElement>("#eq-body")!;
   const bandsContainer = container.querySelector<HTMLDivElement>("#eq-bands")!;
-  const genreSelect = container.querySelector<HTMLSelectElement>("#genre-preset-select")!;
+  const genreSelectSlot = container.querySelector<HTMLDivElement>("#genre-preset-select-slot")!;
+  let genreSelect: StyledSelectHandle | null = null;
   const headphoneCombo = container.querySelector<HTMLDivElement>("#headphone-combo")!;
   const headphoneComboTrigger = container.querySelector<HTMLButtonElement>("#headphone-combo-trigger")!;
   const headphoneComboLabel = container.querySelector<HTMLSpanElement>("#headphone-combo-label")!;
@@ -285,11 +388,13 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
   const preampSlider = container.querySelector<HTMLInputElement>("#eq-preamp-slider")!;
   const preampValue = container.querySelector<HTMLSpanElement>("#eq-preamp-value")!;
   const resetBtn = container.querySelector<HTMLButtonElement>("#eq-reset-btn")!;
+  const summaryText = container.querySelector<HTMLParagraphElement>("#eq-summary-text")!;
 
   let currentProfile: EqProfile | null = null;
 
   function redrawCurve() {
     drawCurve(curveCanvas, currentProfile, !bypassCheckbox.checked);
+    summaryText.textContent = describeEqState(currentProfile, !bypassCheckbox.checked);
   }
 
   // Punto 4 (décima ronda): antes esto era un panel aparte ("Ecualizador
@@ -394,6 +499,15 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
 
   window.addEventListener("resize", redrawCurve);
 
+  // Hallazgo 5 (auditoría): cada apertura del panel de EQ (se
+  // desmonta/remonta desde player-bar.ts, no es un singleton) dejaba el
+  // listener de "resize" de arriba y el de "click" del combo de auriculares
+  // (más abajo, dentro de init()) colgando para siempre — ninguno se
+  // limpiaba al cerrar. `renderEqualizerPage` ahora devuelve un cleanup que
+  // saca ambos; falta que player-bar.ts (fuera de este alcance) lo guarde y
+  // lo llame desde closeEqPanel().
+  let headphoneComboClickHandler: ((e: MouseEvent) => void) | null = null;
+
   let currentExplanations: [number, string][] = [];
 
   async function init() {
@@ -404,9 +518,16 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
     ]);
     currentExplanations = explanations;
 
-    genreSelect.innerHTML = genrePresets
-      .map((p, i) => `<option value="${i}">${p.name}</option>`)
-      .join("");
+    genreSelect = createStyledSelect({
+      className: "genre-preset-select",
+      options: genrePresets.map((p, i) => ({ value: String(i), label: p.name })),
+      value: "0",
+      onChange: (value) => {
+        headphoneComboLabel.textContent = "Elegir auricular…";
+        applyProfile(genrePresets[Number(value)]);
+      },
+    });
+    genreSelectSlot.appendChild(genreSelect.el);
 
     // Punto 12 (ronda C): con miles de perfiles reales de AutoEq, ni el
     // <select> gigante original ni el <input list="..."> (autocompletado
@@ -460,9 +581,10 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
       else openHeadphoneMenu();
     });
     headphoneSearch.addEventListener("input", () => renderHeadphoneList(headphoneSearch.value));
-    document.addEventListener("click", (e) => {
+    headphoneComboClickHandler = (e: MouseEvent) => {
       if (!headphoneCombo.contains(e.target as Node)) closeHeadphoneMenu();
-    });
+    };
+    document.addEventListener("click", headphoneComboClickHandler);
     headphoneCombo.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeHeadphoneMenu();
@@ -485,18 +607,18 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
       const matchingHeadphone = sortedHeadphoneProfiles.find((p) => p.name === persisted.name);
       const matchingGenreIdx = genrePresets.findIndex((p) => p.name === persisted.name);
       if (matchingHeadphone) headphoneComboLabel.textContent = matchingHeadphone.name;
-      else if (matchingGenreIdx >= 0) genreSelect.value = String(matchingGenreIdx);
+      else if (matchingGenreIdx >= 0) genreSelect.setValue(String(matchingGenreIdx));
       else headphoneComboLabel.textContent = persisted.name || "Personalizado";
       applyProfile(persisted);
     } else {
       applyProfile(genrePresets[0]);
     }
-
-    genreSelect.addEventListener("change", () => {
-      headphoneComboLabel.textContent = "Elegir auricular…";
-      applyProfile(genrePresets[Number(genreSelect.value)]);
-    });
   }
 
   init();
+
+  return () => {
+    window.removeEventListener("resize", redrawCurve);
+    if (headphoneComboClickHandler) document.removeEventListener("click", headphoneComboClickHandler);
+  };
 }

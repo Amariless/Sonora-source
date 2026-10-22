@@ -36,6 +36,12 @@ pub struct DecodedSource {
     /// sale del decoder arranca siempre exacto, sin importar para qué lado
     /// se haya equivocado la estimación de symphonia.
     trim_to_secs: Option<f64>,
+    /// Hallazgo (auditoría): `next_block` corre en el hilo de decodificación
+    /// en tiempo real — antes creaba un `SampleBuffer` nuevo (con su propia
+    /// allocación interna) en CADA paquete decodificado. Se reusa acá entre
+    /// llamadas, reconstruyéndolo solo si cambia la capacidad/spec del
+    /// paquete (no debería pasar en el mismo archivo, pero por las dudas).
+    sample_buf: Option<SampleBuffer<f32>>,
 }
 
 impl DecodedSource {
@@ -91,6 +97,7 @@ impl DecodedSource {
             source_bit_depth,
             time_base,
             trim_to_secs: None,
+            sample_buf: None,
         })
     }
 
@@ -140,8 +147,18 @@ impl DecodedSource {
             match self.decoder.decode(&packet) {
                 Ok(decoded) => {
                     let spec = *decoded.spec();
-                    let mut sample_buf =
-                        SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
+                    // Hallazgo (auditoría): reusar el `SampleBuffer` entre
+                    // llamadas en vez de allocar uno nuevo por paquete —
+                    // `next_block` corre en el hilo de decodificación en
+                    // tiempo real, y la mayoría de los paquetes de un mismo
+                    // archivo tienen la misma capacidad, así que casi nunca
+                    // hace falta reallocar después del primer paquete.
+                    let needed = decoded.capacity() as usize * spec.channels.count().max(1);
+                    let need_new = self.sample_buf.as_ref().map(|b| b.capacity() < needed).unwrap_or(true);
+                    if need_new {
+                        self.sample_buf = Some(SampleBuffer::<f32>::new(decoded.capacity() as u64, spec));
+                    }
+                    let sample_buf = self.sample_buf.as_mut().unwrap();
                     sample_buf.copy_interleaved_ref(decoded);
                     let mut samples = sample_buf.samples().to_vec();
 

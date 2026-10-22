@@ -103,6 +103,11 @@ pub fn write(playlist: &Playlist, dest: &Path, relative_paths: bool) -> anyhow::
                 .file_stem()
                 .map(|s| s.to_string_lossy().to_string())
                 .unwrap_or_default());
+        // Hallazgo de auditoría (menor): un título (o ruta) con un salto de
+        // línea de verdad adentro escribiría una línea extra sin el prefijo
+        // "#EXTINF:"/fuera de lugar, rompiendo el parseo del archivo entero
+        // al releerlo.
+        let title = sanitize_line(&title);
         out.push_str(&format!("#EXTINF:{},{}\n", dur, title));
 
         let path_out = if relative_paths && !entry.path.contains("://") {
@@ -110,12 +115,16 @@ pub fn write(playlist: &Playlist, dest: &Path, relative_paths: bool) -> anyhow::
         } else {
             entry.path.clone()
         };
-        out.push_str(&path_out);
+        out.push_str(&sanitize_line(&path_out));
         out.push('\n');
     }
 
     fs::write(dest, out)?;
     Ok(())
+}
+
+fn sanitize_line(s: &str) -> String {
+    s.replace(['\n', '\r'], " ")
 }
 
 fn pathdiff(target: &Path, base: &Path) -> String {

@@ -27,7 +27,7 @@ export const AVAILABLE_BROWSE_FIELDS: BrowseFieldDef[] = [
   { field: "folder", label: "Carpetas", icon: "folderOpen" },
 ];
 
-const DEFAULT_CATEGORIES = ["artist", "album", "genre"];
+export const DEFAULT_CATEGORIES = ["artist", "album", "genre"];
 const STORAGE_KEY = "sonora:browseCategories";
 
 export function getBrowseFieldDef(field: string): BrowseFieldDef | undefined {
@@ -44,7 +44,12 @@ export function getBrowseCategories(): string[] {
     // Descarta ids que ya no existan (versión vieja guardada con un campo
     // que dejó de estar disponible).
     const valid = parsed.filter((f): f is string => typeof f === "string" && !!getBrowseFieldDef(f));
-    return valid.length > 0 ? valid : [];
+    // Si el filtrado dejó todo afuera pero había algo guardado (ids viejos/
+    // inválidos, no un vacío a propósito), es un accidente — volvemos al
+    // default en vez de dejar la barra lateral sin categorías. Un array
+    // vacío guardado tal cual (el usuario apagó todo a mano) sí se respeta.
+    if (valid.length === 0 && parsed.length > 0) return [...DEFAULT_CATEGORIES];
+    return valid;
   } catch {
     return [...DEFAULT_CATEGORIES];
   }

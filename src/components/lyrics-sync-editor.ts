@@ -36,6 +36,8 @@ import {
   getLyricsSyncSeekNudgeSecs,
   setLyricsSyncSeekNudgeSecs,
 } from "../lib/lyrics-sync-config";
+import { getLyricsSyncViewConfig, setLyricsSyncViewConfig, type WaveDisplayMode } from "../lib/lyrics-sync-view-config";
+import { showUnsavedChangesConfirm } from "../lib/unsaved-changes-dialog";
 
 interface CommittedLine {
   text: string; // "" = tramo melódico (puntos)
@@ -111,25 +113,58 @@ function parseInitialText(initialText: string): { committed: CommittedLine[]; pe
 export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: string; onDone: (text: string) => void; onCancel: () => void }) {
   const { track, initialText, onDone, onCancel } = opts;
 
+  // Punto (hallazgo de auditoría): ninguno de los dos editores de pantalla
+  // completa devolvía el foco a lo que lo tenía antes de abrir — si se
+  // entró con teclado, cerrar dejaba el foco perdido en <body>. Se guarda
+  // acá, antes de que se dispare cualquier .focus() propio del editor.
+  const previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
   const initial = parseInitialText(initialText);
   const committed: CommittedLine[] = initial.committed.map((l) => ({ ...l }));
   const pendingChunks: string[][] = initial.pendingChunks.map((c) => [...c]);
+  // Punto (pedido del usuario, "pregunte si quiere salir sin guardar"):
+  // esto se compara más abajo contra `resultText()` para decidir si hay
+  // cambios sin guardar — comparar directo contra `initialText` (la
+  // entrada cruda) daría falsos positivos por diferencias de formato que
+  // no son cambios reales (LRC con corchetes vs. el formato de pantalla,
+  // espacios de más, etc.): acá se toma el texto YA renormalizado por el
+  // mismo parseo+re-armado que usaría "Guardar", antes de que el usuario
+  // toque nada, como línea de base real.
+  const initialResultText = resultText();
   let splitAt: number | null = null; // índice de palabra (inclusive) elegido a mano en el trozo actual
   let selectedIdx: number | null = null; // renglón/instrumental ya marcado, seleccionado con un clic (punto 3)
   let lastActiveIdx: number | null = null; // último índice "activo" calculado — evita re-renderizar la letra en cada tick si no cambió
+  // Punto (pedido del usuario): "al hacer clic en una línea, permite
+  // también editarla para cambiarle el texto" — índice del renglón que se
+  // está corrigiendo a mano ahora mismo, o null si no hay ninguno.
+  // Mientras haya uno, renderLyrics() no reconstruye nada (ver el guard
+  // ahí mismo) — si no, cada avance de la posición de reproducción
+  // pisaría el <input> a mitad de escribir.
+  let editingIdx: number | null = null;
   let zoom = 1; // punto (pedido del usuario): zoom con la rueda del mouse sobre la onda
-  let waveAmpScale = 1; // punto (pedido del usuario): "aumentar/disminuir el tamaño de la onda"
+  // Punto (pedido del usuario): "guarda los valores de las configs que
+  // active entre sesiones" — antes waveAmpScale/waveDisplayMode/waveMode
+  // eran controles de SESIÓN a propósito; ahora arrancan desde lo último
+  // guardado (ver lyrics-sync-view-config.ts) en vez de siempre en su
+  // default.
+  const savedViewConfig = getLyricsSyncViewConfig();
+  let waveAmpScale = savedViewConfig.waveAmpScale; // punto (pedido del usuario): "aumentar/disminuir el tamaño de la onda"
+  // Listener de `window` para capturar la próxima tecla al reasignar un
+  // atajo (ver openRebindCapture/cancelRebindCapture) — referenciado acá
+  // para poder sacarlo desde closeEditor si el editor se cierra a mitad de
+  // captura, no solo desde adentro del listener mismo.
+  let activeRebindKeyListener: ((e: KeyboardEvent) => void) | null = null;
 
   const overlay = document.createElement("div");
   overlay.className = "lyrics-sync";
   overlay.innerHTML = `
     <div class="lyrics-sync__header">
       <div class="lyrics-sync__title" data-tauri-drag-region>
-        <div class="lyrics-sync__title-main">${track.title ?? "Sin título"}</div>
-        <div class="lyrics-sync__title-sub">${track.artist ?? ""}</div>
+        <div class="lyrics-sync__title-main">${escapeHtml(track.title ?? "Sin título")}</div>
+        <div class="lyrics-sync__title-sub">${escapeHtml(track.artist ?? "")}</div>
       </div>
       <div class="lyrics-sync__header-spacer" data-tauri-drag-region></div>
-      <button type="button" class="lyrics-sync__close" id="lsync-close" title="Cerrar sin perder lo marcado">${icon("x", 18)}</button>
+      <button type="button" class="lyrics-sync__close" id="lsync-close" title="Cerrar sin guardar">${icon("x", 18)}</button>
     </div>
 
     <div class="lyrics-sync__body">
@@ -141,12 +176,41 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     <div class="lyrics-sync__wave-toolbar">
       <span class="lyrics-sync__wave-hint">Rueda del mouse sobre la onda: zoom · botón central: arrastrar</span>
       <div class="lyrics-sync__wave-controls">
-        <button type="button" class="lyrics-sync__wave-type-btn" id="lsync-wave-contrast" title="Realzar detalle: reescala solo lo que se ve en pantalla, para diferenciar tramos donde la canción suena toda 'pegada' al tope">${icon("contrast", 14)}</button>
+        <!-- Punto (pedido del usuario): "los botones de pico y realzar
+             detalle parecen opuestos" — un solo botón que cicla entre 3
+             estados (ver renderWaveDisplayModeBtn) en vez de 2 booleanos
+             independientes que se podían combinar de formas confusas. -->
+        <button type="button" class="lyrics-sync__wave-type-btn" id="lsync-wave-display-mode"></button>
         <button type="button" class="lyrics-sync__wave-type-btn" id="lsync-wave-type" title="Cambiar tipo de onda">${icon("audioWaveform", 14)}</button>
         <label class="lyrics-sync__wave-scale" title="Alto de la onda">
           ${icon("activity", 13)}
           <input type="range" id="lsync-wave-scale" min="0.3" max="3" step="0.1" value="1" />
         </label>
+        <!-- Punto (pedido del usuario): "poner un slider para el volumen
+             también y permitir modificarlo con scroll", vertical. Este
+             editor reproduce con su propio motor de vista previa aislado
+             (ver ensurePreviewLoaded), que hasta ahora no tenía forma de
+             cambiarle el volumen desde acá adentro.
+             Bug real (reporte del usuario): un <input type=range> con
+             writing-mode:vertical-lr (el truco estándar para orientarlo en
+             vertical) se rompió del todo acá — la manija quedaba mitad
+             afuera de la barra y no se podía arrastrar, dejando el volumen
+             trabado en 0. En vez de pelear con el control nativo, se
+             reusa el MISMO dial vertical armado a mano (track/fill/thumb,
+             arrastre con pointer events) que ya usa y prueba la barra de
+             reproducción principal (ver volTrack/volFill/volThumb en
+             player-bar.ts) — mismas clases CSS, .volume-popover__*. -->
+        <div class="lyrics-sync__volume" id="lsync-volume-wrapper" title="Volumen (rueda del mouse para ajustar)">
+          <div class="volume-popover__track" id="lsync-vol-track">
+            <div class="volume-popover__fill" id="lsync-vol-fill"></div>
+            <div class="volume-popover__thumb" id="lsync-vol-thumb"></div>
+          </div>
+          <!-- Punto (pedido del usuario): "permite también hacer clic en
+               el ícono para mutear/desmutear y al desmutear recupera el
+               volumen que tenía antes" — mismo criterio que volIconBtn en
+               player-bar.ts. -->
+          <button type="button" class="lyrics-sync__wave-type-btn" id="lsync-vol-icon-btn" title="Silenciar/activar sonido"></button>
+        </div>
       </div>
     </div>
     <div class="lyrics-sync__waveform-outer" id="lsync-wave-outer">
@@ -183,8 +247,13 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   const waveOuter = overlay.querySelector<HTMLDivElement>("#lsync-wave-outer")!;
   const waveContent = overlay.querySelector<HTMLDivElement>("#lsync-wave-wrap")!;
   const waveScaleInput = overlay.querySelector<HTMLInputElement>("#lsync-wave-scale")!;
+  const volumeWrapper = overlay.querySelector<HTMLDivElement>("#lsync-volume-wrapper")!;
+  const volTrack = overlay.querySelector<HTMLDivElement>("#lsync-vol-track")!;
+  const volFill = overlay.querySelector<HTMLDivElement>("#lsync-vol-fill")!;
+  const volThumb = overlay.querySelector<HTMLDivElement>("#lsync-vol-thumb")!;
+  const volIconBtn = overlay.querySelector<HTMLButtonElement>("#lsync-vol-icon-btn")!;
   const waveTypeBtn = overlay.querySelector<HTMLButtonElement>("#lsync-wave-type")!;
-  const waveContrastBtn = overlay.querySelector<HTMLButtonElement>("#lsync-wave-contrast")!;
+  const waveDisplayModeBtn = overlay.querySelector<HTMLButtonElement>("#lsync-wave-display-mode")!;
   const playheadEl = overlay.querySelector<HTMLDivElement>("#lsync-playhead")!;
   const markersEl = overlay.querySelector<HTMLDivElement>("#lsync-markers")!;
   const timeEl = overlay.querySelector<HTMLSpanElement>("#lsync-time")!;
@@ -195,35 +264,61 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   const ctx = canvas.getContext("2d")!;
 
   const duration = track.duration_secs > 0 ? track.duration_secs : 1;
-  let peaks: number[] = new Array(300).fill(0.15);
+  // Punto (pedido del usuario): "aumentar el detalle de las cajas de cada
+  // sección de la onda" — antes esto pedía 200 puntos fijos, sin importar
+  // cuánto zoom se hiciera después (a mucho zoom, la MISMA onda gruesa
+  // quedaba estirada más grande, no más detallada). Con muchos más
+  // puntos de base, hacer zoom revela detalle real.
+  const WAVE_RESOLUTION = 2000;
+  let peaks: number[] = new Array(WAVE_RESOLUTION).fill(0.15);
+  // Punto (pedido del usuario): "piensa en algún tipo de visualización
+  // diferente para cuando la onda se vea cuadrada durante básicamente
+  // toda la canción" — un limitador digital de verdad recorta el PICO a
+  // un techo fijo; en una masterización muy comprimida, el pico por
+  // bucket queda pegado ahí de punta a punta y no hay detalle real que
+  // estirar (ver el comentario grande en waveform.rs). La energía (RMS)
+  // sigue variando con lo lleno que suena cada pasaje aunque el pico no
+  // se mueva — se pide junto con el pico y se deja elegir cuál mostrar.
+  let rms: number[] = new Array(WAVE_RESOLUTION).fill(0.15);
+  // Punto (pedido del usuario): "los botones de pico y realzar detalle
+  // parecen opuestos" — un solo estado de 3 valores en vez de 2 booleanos
+  // independientes (`waveSource`/`contrastBoost`, que años atrás sí eran
+  // dos variables separadas acá) que se podían combinar entre sí de
+  // formas confusas. "rms" reemplaza al viejo waveSource==="rms";
+  // "contrast" reemplaza al viejo contrastBoost===true.
+  let waveDisplayMode: WaveDisplayMode = savedViewConfig.waveDisplayMode;
+  function activeSeries(): number[] {
+    return waveDisplayMode === "rms" ? rms : peaks;
+  }
   let currentPosSecs = 0;
   let paused = true;
+  // Bug real (hallazgo de auditoría): el sondeo de posición cada 100ms
+  // (ver `poll` más abajo) pisaba `currentPosSecs` con lo último conocido
+  // por el motor de audio, incluso mientras el usuario tenía el mouse
+  // agarrado arrastrando por la onda (el seek real es async — puede llegar
+  // un tick del sondeo con la posición VIEJA justo entre el pointerdown y
+  // que el backend termine de procesar el seekTo). El cabezal "tironeaba"
+  // hacia atrás durante el arrastre. Mientras `isScrubbing` es true, el
+  // sondeo no toca `currentPosSecs`.
+  let isScrubbing = false;
+  // Punto (pedido del usuario): mientras se arrastra la vista a mano con el
+  // botón central (ver el pointerdown de `waveContent` más abajo),
+  // `centerViewOnPlayhead` no debe pisar ese gesto con su propio scroll.
+  let isPanningView = false;
   // Punto (pedido del usuario): "la onda no es tan descriptiva a veces... ¿puedes
   // añadir un tipo de onda alternativa?" — mismos picos de siempre, pero
   // dibujados como un contorno continuo (relleno tipo "montaña") en vez de
   // barras sueltas — más fácil de leer la forma general de una frase en
   // canciones donde las barras quedan muy parejas entre sí. Al usuario le
-  // gustó más que el de barras, así que arranca como predeterminado. No
-  // persiste entre canciones a propósito, igual que el alto de la onda
-  // (control de sesión, no una preferencia general).
-  let waveMode: "bars" | "line" = "line";
-  // Punto (pedido del usuario, aclaración): con esto de arriba no alcanzaba
-  // para el problema real que había pedido — canciones masterizadas tan
-  // "al tope" que la onda entera se ve como un bloque parejo sin poder
-  // diferenciar nada adentro, ni con más zoom ni con el alto reescalado
-  // (todos los picos siguen estando pegados entre 0.9 y 1.0 más o menos
-  // por igual). "Realzar detalle" reescala SOLO lo que entra en pantalla
-  // en este momento contra su propio mínimo/máximo local (en vez del
-  // máximo de toda la canción, que ya usa el backend) — ver
-  // effectivePeaks() más abajo.
-  let contrastBoost = false;
+  // gustó más que el de barras, así que arranca como predeterminado —
+  // y ahora (pedido del usuario) se recuerda entre sesiones.
+  let waveMode: "bars" | "line" = savedViewConfig.waveShape;
 
   // ── Vista previa aislada (mismo criterio que Cortar canción / el
   // sincronizador chico anterior): reproduce de verdad con el motor de
   // audio, sin tocar el store global, y devuelve todo tal cual al salir. ──
   const previousState = store.get();
   const previousTrack = previousState.currentTrack;
-  const previousWasPlaying = previousState.isPlaying;
   const previousPosition = getInterpolatedPositionSecs();
   let previewLoaded = false;
 
@@ -261,22 +356,23 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   // la diferencia entre "algo de señal" y "casi nada" se note de verdad,
   // no solo el estiramiento lineal.
   function effectivePeaks(): number[] {
-    if (!contrastBoost) return peaks;
+    const series = activeSeries();
+    if (waveDisplayMode !== "contrast") return series;
     const total = canvas.clientWidth || 1;
-    const barCount = peaks.length;
-    if (barCount === 0) return peaks;
+    const barCount = series.length;
+    if (barCount === 0) return series;
     const startIdx = Math.max(0, Math.floor((waveOuter.scrollLeft / total) * barCount));
     const endIdx = Math.min(barCount, Math.ceil(((waveOuter.scrollLeft + waveOuter.clientWidth) / total) * barCount) + 1);
     let lo = Infinity;
     let hi = -Infinity;
     for (let i = startIdx; i < endIdx; i++) {
-      if (peaks[i] < lo) lo = peaks[i];
-      if (peaks[i] > hi) hi = peaks[i];
+      if (series[i] < lo) lo = series[i];
+      if (series[i] > hi) hi = series[i];
     }
     // Rango vacío (silencio real): no hay nada que estirar ahí.
-    if (!isFinite(lo) || !isFinite(hi) || hi - lo < 0.004) return peaks;
+    if (!isFinite(lo) || !isFinite(hi) || hi - lo < 0.004) return series;
     const GAMMA = 0.5; // raíz cuadrada — empuja fuerte hacia arriba lo bajo/medio
-    return peaks.map((p) => Math.pow(Math.max(0, Math.min(1, (p - lo) / (hi - lo))), GAMMA));
+    return series.map((p) => Math.pow(Math.max(0, Math.min(1, (p - lo) / (hi - lo))), GAMMA));
   }
 
   function drawWaveBars(w: number, h: number, playedColor: string, unplayedColor: string, displayPeaks: number[]) {
@@ -355,18 +451,109 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     else drawWaveBars(w, h, playedColor, unplayedColor, displayPeaks);
   }
   api
-    .getWaveformPeaks(track.path)
-    .then((p) => {
-      peaks = p;
+    .getWaveformPeaks(track.path, WAVE_RESOLUTION)
+    .then((data) => {
+      peaks = data.peaks;
+      rms = data.rms;
       drawWave();
     })
     .catch(() => {});
   drawWave();
   window.addEventListener("resize", drawWave);
 
+  // Punto (pedido del usuario): "los botones de pico y realzar detalle
+  // parecen opuestos, haz que sean un botón que vaya cambiando entre los 3
+  // estados" — cicla por defecto → energía (RMS) → realzar detalle → por
+  // defecto. La caja se pinta de amarillo (`.is-active`, ver global.css)
+  // en los 2 estados no-default, no en el default.
+  const WAVE_DISPLAY_MODE_ORDER: WaveDisplayMode[] = ["default", "rms", "contrast"];
+  function renderWaveDisplayModeBtn() {
+    const iconName = waveDisplayMode === "rms" ? "zap" : waveDisplayMode === "contrast" ? "contrast" : "waves";
+    waveDisplayModeBtn.innerHTML = icon(iconName, 14);
+    waveDisplayModeBtn.classList.toggle("is-active", waveDisplayMode !== "default");
+    waveDisplayModeBtn.title =
+      waveDisplayMode === "rms"
+        ? "Mostrando energía (RMS) — clic para pasar a 'realzar detalle'. En canciones muy masterizadas el pico queda pegado al tope sin detalle real que estirar; la energía sigue variando con lo lleno que suena cada pasaje."
+        : waveDisplayMode === "contrast"
+          ? "Realzar detalle — clic para volver al pico (por defecto). Reescala solo lo que se ve en pantalla, para diferenciar tramos donde la canción suena toda 'pegada' al tope."
+          : "Pico (por defecto) — clic para probar energía (RMS), y de nuevo para 'realzar detalle'.";
+  }
+  renderWaveDisplayModeBtn();
+  waveDisplayModeBtn.addEventListener("click", () => {
+    const nextIdx = (WAVE_DISPLAY_MODE_ORDER.indexOf(waveDisplayMode) + 1) % WAVE_DISPLAY_MODE_ORDER.length;
+    waveDisplayMode = WAVE_DISPLAY_MODE_ORDER[nextIdx]!;
+    setLyricsSyncViewConfig({ waveDisplayMode });
+    renderWaveDisplayModeBtn();
+    drawWave();
+  });
+
+  // El valor inicial del slider viene de lo guardado (ver savedViewConfig)
+  // — el HTML de arriba trae "1" fijo nomás como respaldo.
+  waveScaleInput.value = String(waveAmpScale);
   waveScaleInput.addEventListener("input", () => {
     waveAmpScale = Number(waveScaleInput.value);
+    setLyricsSyncViewConfig({ waveAmpScale });
     drawWave();
+  });
+
+  // Punto (pedido del usuario): "poner un slider para el volumen también y
+  // permitir modificarlo con scroll" — a diferencia del resto de este
+  // editor (que reproduce con una vista previa aislada, sin tocar el store
+  // global), el volumen SÍ se cambia de verdad — mismo criterio que el
+  // control de la barra de reproducción principal (`setVolume` en
+  // player-bar.ts), para que quede así después de cerrar el editor en vez
+  // de volver saltando al valor de antes (ver el `store.get().volume` en
+  // restorePreviousPlayback, más abajo).
+  function renderVolumeUI(v: number) {
+    volFill.style.height = `${v * 100}%`;
+    volThumb.style.bottom = `${v * 100}%`;
+    volIconBtn.innerHTML = icon(v === 0 ? "volumeX" : v < 0.5 ? "volume1" : "volume2", 13);
+  }
+  function setEditorVolume(v: number) {
+    const clamped = Math.max(0, Math.min(1, v));
+    store.set({ volume: clamped });
+    api.setVolume(clamped);
+    renderVolumeUI(clamped);
+  }
+  renderVolumeUI(previousState.volume);
+
+  // Mismo patrón que volTrack en player-bar.ts: arriba del track = 100%,
+  // abajo = 0%.
+  function volFromEvent(e: PointerEvent): number {
+    const rect = volTrack.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (rect.bottom - e.clientY) / rect.height));
+  }
+  let draggingVolume = false;
+  volTrack.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+    draggingVolume = true;
+    volTrack.setPointerCapture(e.pointerId);
+    setEditorVolume(volFromEvent(e));
+  });
+  volTrack.addEventListener("pointermove", (e) => {
+    if (draggingVolume) setEditorVolume(volFromEvent(e));
+  });
+  volTrack.addEventListener("pointerup", () => {
+    draggingVolume = false;
+  });
+
+  // Punto (pedido del usuario): "permite también hacer clic en el ícono
+  // para mutear/desmutear y al desmutear recupera el volumen que tenía
+  // antes" — mismo criterio que volIconBtn en player-bar.ts.
+  let volumeBeforeMute: number | null = null;
+  volIconBtn.addEventListener("click", () => {
+    const current = store.get().volume;
+    if (current > 0) {
+      volumeBeforeMute = current;
+      setEditorVolume(0);
+    } else {
+      setEditorVolume(volumeBeforeMute ?? 0.8);
+      volumeBeforeMute = null;
+    }
+  });
+  volumeWrapper.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    setEditorVolume(store.get().volume + (e.deltaY < 0 ? 0.05 : -0.05));
   });
 
   function renderWaveTypeBtn() {
@@ -376,21 +563,17 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   renderWaveTypeBtn();
   waveTypeBtn.addEventListener("click", () => {
     waveMode = waveMode === "bars" ? "line" : "bars";
+    setLyricsSyncViewConfig({ waveShape: waveMode });
     renderWaveTypeBtn();
     drawWave();
   });
 
-  waveContrastBtn.classList.toggle("is-active", contrastBoost);
-  waveContrastBtn.addEventListener("click", () => {
-    contrastBoost = !contrastBoost;
-    waveContrastBtn.classList.toggle("is-active", contrastBoost);
-    drawWave();
-  });
-  // El contraste local depende de qué esté visible ahora mismo — hace
-  // falta recalcularlo al recorrer la onda (scrollbar nativa o arrastre
-  // con el botón central), no solo al hacer zoom.
+  // El "realzar detalle" (uno de los 3 estados de arriba) depende de qué
+  // esté visible ahora mismo — hace falta recalcularlo al recorrer la onda
+  // (scrollbar nativa o arrastre con el botón central), no solo al hacer
+  // zoom.
   waveOuter.addEventListener("scroll", () => {
-    if (contrastBoost) drawWave();
+    if (waveDisplayMode === "contrast") drawWave();
   });
 
   // Punto (pedido del usuario): "hacer zoom en la barra con el scroll para
@@ -413,7 +596,11 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
       const outerWidth = outerRect.width || 1;
       // El punto bajo el cursor (o el centro, si el zoom no vino de la
       // rueda) se acota al ancho del visor — todo lo de abajo asume que
-      // cae adentro de esos límites.
+      // cae adentro de esos límites. Punto (pedido del usuario): mientras
+      // la canción está sonando, este anclaje al cursor queda pisado de
+      // una por `centerViewOnPlayhead()` (llamado desde `updatePlayhead()`
+      // más abajo) — ese es el que de verdad sigue el cabezal, de forma
+      // continua, no solo en el instante de este zoom puntual.
       const cursorInOuter = Math.max(0, Math.min(outerWidth, (anchorClientX ?? outerRect.left + outerWidth / 2) - outerRect.left));
       const contentWidthBefore = waveContent.clientWidth || 1;
       const pct = Math.max(0, Math.min(1, (waveOuter.scrollLeft + cursorInOuter) / contentWidthBefore));
@@ -430,13 +617,34 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     updatePlayhead();
     renderMarkers();
   }
+  // Bug real (hallazgo de auditoría): un trackpad puede disparar varios
+  // eventos "wheel" por cuadro — cada uno llamaba applyZoom() (que redibuja
+  // la onda + el cabezal + los marcadores) de una, sin agrupar nada. Se
+  // acumulan los factores pendientes en `pendingZoomTarget` y se aplican
+  // una sola vez por cuadro con requestAnimationFrame.
+  let pendingZoomTarget: number | null = null;
+  let pendingZoomAnchorX: number | undefined;
+  let zoomFrameScheduled = false;
+  function scheduleZoomFrame() {
+    if (zoomFrameScheduled) return;
+    zoomFrameScheduled = true;
+    requestAnimationFrame(() => {
+      zoomFrameScheduled = false;
+      if (pendingZoomTarget !== null) {
+        applyZoom(pendingZoomTarget, pendingZoomAnchorX);
+        pendingZoomTarget = null;
+      }
+    });
+  }
   waveOuter.addEventListener(
     "wheel",
     (e) => {
       if (e.shiftKey) return; // paneo horizontal nativo
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
-      applyZoom(zoom * factor, e.clientX);
+      pendingZoomTarget = (pendingZoomTarget ?? zoom) * factor;
+      pendingZoomAnchorX = e.clientX;
+      scheduleZoomFrame();
     },
     { passive: false }
   );
@@ -445,8 +653,25 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     return Math.max(0, Math.min(1, ms / 1000 / duration)) * waveContent.clientWidth;
   }
 
+  // Mismo bug que el cabezal (ver el comentario grande en updatePlayhead):
+  // un marcador (12px de ancho, centrado con margin-left:-6px) pegado al
+  // final del todo desbordaba 6px del borde derecho — suficiente para
+  // disparar la scrollbar de más incluso sin zoom.
+  function markerXForMs(ms: number): number {
+    return Math.min(xForMs(ms), waveContent.clientWidth - 6);
+  }
+
   function updatePlayhead() {
-    playheadEl.style.left = `${xForMs(currentPosSecs * 1000)}px`;
+    // Bug real (reporte del usuario): "llegar al final del todo saca una
+    // barra de scroll abajo de la onda" — el cabezal tiene 2px de ancho
+    // centrados con `transform: translateX(-1px)` (ver global.css); al
+    // llegar exactamente al final, `xForMs` da el ancho completo del
+    // contenedor, así que ese medio píxel de más quedaba saliéndose 1px
+    // del borde derecho — suficiente para que `overflow-x:auto` (en
+    // `.lyrics-sync__waveform-outer`) dibuje una scrollbar por ese solo
+    // pixel de desborde, incluso sin zoom. Restarle 1px al tope evita que
+    // llegue a salirse nunca.
+    playheadEl.style.left = `${Math.min(xForMs(currentPosSecs * 1000), waveContent.clientWidth - 1)}px`;
     timeEl.textContent = `${formatClock(currentPosSecs)} / ${formatClock(duration)}`;
     drawWave();
     const activeIdx = activeCommittedIndex();
@@ -456,6 +681,26 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     // la posición.
     if (activeIdx !== lastActiveIdx) renderLyrics();
     updateCurrentMarkerHighlight(activeIdx);
+    centerViewOnPlayhead();
+  }
+
+  // Punto (pedido del usuario, repescado — "todavía no pasa el scroll
+  // automático al tener zoom"): el ajuste anterior solo recentraba en el
+  // INSTANTE de hacer zoom — mientras la canción seguía sonando después de
+  // eso, el cabezal se iba solo de la vista sin que nada lo siguiera hasta
+  // el próximo tic de la rueda. Esto corre en CADA `updatePlayhead()` (o
+  // sea, en cada tic del sondeo de reproducción, ~10 veces por segundo
+  // mientras suena) — así el scroll sigue al cabezal de forma continua, no
+  // solo al momento exacto de zoomear. Sin zoom (zoom<=1) no hay nada que
+  // recorrer. Se salta mientras el usuario arrastra la vista a mano con el
+  // botón central (`isPanningView`) para no pelearle el gesto.
+  function centerViewOnPlayhead() {
+    if (zoom <= 1 || paused || isPanningView) return;
+    const outerWidth = waveOuter.clientWidth || 1;
+    const contentWidth = waveContent.clientWidth || 1;
+    const maxScrollLeft = Math.max(0, contentWidth - outerWidth);
+    const target = xForMs(currentPosSecs * 1000) - outerWidth / 2;
+    waveOuter.scrollLeft = Math.max(0, Math.min(maxScrollLeft, target));
   }
 
   // Punto (pedido del usuario): poder mover la posición de reproducción
@@ -465,13 +710,28 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   // arrastre de un marcador — esos ya cortan la propagación en su propio
   // handler, esto es nomás una red extra por si el pointerdown empieza
   // justo en el borde de uno.
+  // Bug real (hallazgo de auditoría): arrastrar con el mouse dispara un
+  // "pointermove" por cada pixel — llamar updatePlayhead() (que redibuja la
+  // onda entera) directo ahí adentro es tirar trabajo. Se agrupa con un
+  // flag "dirty" + requestAnimationFrame: la posición (`currentPosSecs`) se
+  // actualiza de una para que todo lo demás quede consistente, pero el
+  // redibujado real se hace como mucho una vez por cuadro.
+  let seekRedrawScheduled = false;
+  function scheduleSeekRedraw() {
+    if (seekRedrawScheduled) return;
+    seekRedrawScheduled = true;
+    requestAnimationFrame(() => {
+      seekRedrawScheduled = false;
+      updatePlayhead();
+    });
+  }
   async function seekFromClientX(clientX: number) {
     const rect = waveContent.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const target = pct * duration;
     selectedIdx = null;
     currentPosSecs = target;
-    updatePlayhead();
+    scheduleSeekRedraw();
     await ensurePreviewLoaded();
     await api.seekTo(target);
   }
@@ -481,14 +741,23 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   // clic izquierdo (button === 0) sigue seekeando como siempre.
   waveContent.addEventListener("pointerdown", (e) => {
     if (e.button === 1) {
+      // Punto (pedido del usuario): "bloquea el mover la onda manualmente
+      // cuando se está reproduciendo" — mientras suena, el seguimiento
+      // automático (`centerViewOnPlayhead`) ya es el que manda.
+      if (!paused) return;
       e.preventDefault();
       const startX = e.clientX;
       const startScrollLeft = waveOuter.scrollLeft;
       waveContent.setPointerCapture(e.pointerId);
+      // Mientras se arrastra la vista a mano, `centerViewOnPlayhead` no debe
+      // pelearle el gesto (ver más arriba) — se recupera el seguimiento
+      // automático recién al soltar.
+      isPanningView = true;
       const onMove = (ev: PointerEvent) => {
         waveOuter.scrollLeft = startScrollLeft - (ev.clientX - startX);
       };
       const onUp = () => {
+        isPanningView = false;
         waveContent.removeEventListener("pointermove", onMove);
         waveContent.removeEventListener("pointerup", onUp);
       };
@@ -498,11 +767,13 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     }
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest(".lyrics-sync__marker")) return;
+    isScrubbing = true;
     void seekFromClientX(e.clientX);
     const onMove = (ev: PointerEvent) => void seekFromClientX(ev.clientX);
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      isScrubbing = false;
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -522,7 +793,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
       const marker = document.createElement("div");
       marker.className = `lyrics-sync__marker${line.text === "" ? " lyrics-sync__marker--melodic" : ""}`;
       marker.dataset.order = String(i + 1);
-      marker.style.left = `${xForMs(line.startMs)}px`;
+      marker.style.left = `${markerXForMs(line.startMs)}px`;
       marker.title = `${i + 1}. ${line.text || "Tramo instrumental"}`;
       // Punto (pedido del usuario): "poder hacer clic en el círculo de
       // determinada marca para que me lleve a ese punto y poder hacer
@@ -531,12 +802,32 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
       // se toma como un clic simple (seleccionar + saltar ahí, ver
       // selectRow) en vez de una corrección de posición.
       marker.addEventListener("pointerdown", (e) => {
+        // Solo el botón izquierdo mueve/selecciona marcadores. El botón del
+        // medio (rueda hundida) es únicamente para recorrer la onda con
+        // zoom — se deja subir sin tocarlo hasta `waveContent`, que se
+        // encarga del arrastre de la vista, y el derecho no hace nada acá.
+        if (e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
         marker.setPointerCapture(e.pointerId);
         const downX = e.clientX;
         let moved = false;
+        let snapshotPushed = false;
+        // Bug real (hallazgo de auditoría): renderLyrics() reconstruye TODA
+        // la lista de renglones (innerHTML + re-wiring de listeners) — con
+        // esto adentro de onMove se disparaba una vez por cada pixel de
+        // arrastre. Durante el arrastre solo se mueve el marcador mismo
+        // (`style.left`, barato); la letra se reconstruye una sola vez al
+        // soltar, cuando el orden/posición ya quedó firme.
         const onMove = (ev: PointerEvent) => {
+          // Punto (pedido del usuario, "ctrl+z"): solo se guarda una foto la
+          // PRIMERA vez que este arrastre realmente mueve el marcador — un
+          // clic simple sin arrastre real no debe ensuciar la pila de
+          // deshacer con nada.
+          if (!snapshotPushed) {
+            snapshotPushed = true;
+            pushUndoSnapshot();
+          }
           if (Math.abs(ev.clientX - downX) > 3) moved = true;
           const rect = waveContent.getBoundingClientRect();
           const pct = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
@@ -544,13 +835,13 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
           const floorMs = i > 0 ? committed[i - 1].startMs + 10 : 0;
           const ceilMs = i < committed.length - 1 ? committed[i + 1].startMs - 10 : duration * 1000;
           committed[i].startMs = Math.max(floorMs, Math.min(ceilMs, newMs));
-          marker.style.left = `${xForMs(committed[i].startMs)}px`;
-          renderLyrics();
+          marker.style.left = `${markerXForMs(committed[i].startMs)}px`;
         };
         const onUp = () => {
           marker.removeEventListener("pointermove", onMove);
           marker.removeEventListener("pointerup", onUp);
           if (!moved) void selectRow(i);
+          else renderLyrics();
         };
         marker.addEventListener("pointermove", onMove);
         marker.addEventListener("pointerup", onUp);
@@ -593,6 +884,11 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   // mientras todavía no se marcó nada, para que no arranque pegada arriba
   // del todo.
   function renderLyrics() {
+    // Mientras se está editando el texto de un renglón a mano (ver
+    // startEditingLine), no reconstruir nada — un avance de la posición
+    // de reproducción (o cualquier otro cambio) pisaría el <input> con lo
+    // que se esté escribiendo todavía sin guardar.
+    if (editingIdx !== null) return;
     const activeIdx = activeCommittedIndex();
     lastActiveIdx = activeIdx;
 
@@ -612,11 +908,15 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     if (!chunk) {
       rows.push(`<div class="lyrics-sync__line lyrics-sync__line--pending lyrics-sync__pending-empty">No queda letra pendiente</div>`);
     } else {
-      const cut = splitAt ?? chunk.length - 1;
+      // Punto (pedido del usuario): "al hacer clic en una palabra del
+      // renglón siguiente... se selecciona esa palabra y todas las que
+      // están antes de ella... quita eso" — antes se resaltaban TODAS las
+      // palabras desde el principio hasta la clickeada (`i <= cut`); ahora
+      // solo la palabra clickeada misma marca el punto de corte.
       const wordsHtml = chunk
         .map(
           (word, i) =>
-            `<span class="lyrics-sync__word${i <= cut && splitAt !== null ? " is-selected" : ""}" data-word-idx="${i}">${escapeHtml(word)}</span>`
+            `<span class="lyrics-sync__word${i === splitAt ? " is-selected" : ""}" data-word-idx="${i}">${escapeHtml(word)}</span>`
         )
         .join(" ");
       rows.push(`<div class="lyrics-sync__line lyrics-sync__line--pending">${wordsHtml}</div>`);
@@ -633,11 +933,21 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     // Punto (pedido del usuario): "hacer clic en una línea de renglón/
     // instrumental para seleccionarla, esto envía el cursor a esa
     // dirección y me permite hacer clic en del o supr para eliminarla" —
-    // clic selecciona Y salta la posición de reproducción ahí mismo.
+    // clic en una línea a la que NO se está todavía selecciona y salta ahí.
+    // Punto (pedido del usuario, corrección posterior): "la línea activa
+    // todavía pide 2 clics para editarla, quiero que sea solo 1" — un
+    // primer intento de esto exigía un doble clic de verdad (2 clics
+    // rápidos y en el mismo lugar) incluso para la línea ya activa, lo cual
+    // el usuario terminó pidiendo que se sacara: un clic SUELTO alcanza
+    // para editar, siempre que ya estuvieras en esa línea (si no, ese clic
+    // primero te lleva ahí — recién el clic de DESPUÉS, sobre la que ya
+    // quedó activa, entra a editar).
     lyricsTrackEl.querySelectorAll<HTMLElement>("[data-committed-idx]").forEach((el) => {
       el.addEventListener("click", (e) => {
         e.stopPropagation();
-        void selectRow(Number(el.dataset.committedIdx));
+        const idx = Number(el.dataset.committedIdx);
+        if (idx === activeCommittedIndex()) startEditingLine(idx);
+        else void selectRow(idx);
       });
     });
 
@@ -664,9 +974,43 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     await api.seekTo(currentPosSecs);
   }
 
+  // ── Deshacer (pedido del usuario: "ctrl+z para cancelar las últimas
+  // acciones") — una pila simple de fotos de `committed`/`pendingChunks`.
+  // `pushUndoSnapshot()` se llama ANTES de cada mutación real (marcar,
+  // borrar, partir, editar texto, arrastrar un marcador, reiniciar);
+  // `undo()` repone la última foto. Tope de 50 para no acumular memoria
+  // sin límite en una sesión de edición larga. ──
+  interface SyncSnapshot {
+    committed: CommittedLine[];
+    pendingChunks: string[][];
+  }
+  const undoStack: SyncSnapshot[] = [];
+  const MAX_UNDO_STEPS = 50;
+  function pushUndoSnapshot() {
+    undoStack.push({
+      committed: committed.map((l) => ({ ...l })),
+      pendingChunks: pendingChunks.map((c) => [...c]),
+    });
+    if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+  }
+  function undo() {
+    const snap = undoStack.pop();
+    if (!snap) return;
+    committed.length = 0;
+    committed.push(...snap.committed);
+    pendingChunks.length = 0;
+    pendingChunks.push(...snap.pendingChunks);
+    selectedIdx = null;
+    splitAt = null;
+    editingIdx = null;
+    renderLyrics();
+    renderMarkers();
+  }
+
   function deleteRow(idx: number) {
     const line = committed[idx];
     if (!line) return;
+    pushUndoSnapshot();
     committed.splice(idx, 1);
     // El texto de un renglón borrado (no de un instrumental, que no tiene
     // texto) vuelve al principio de lo pendiente — así no se pierde, queda
@@ -675,6 +1019,135 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     selectedIdx = null;
     renderLyrics();
     renderMarkers();
+  }
+
+  // Punto (pedido del usuario): "al hacer clic en una línea, permite
+  // también editarla para cambiarle el texto" — doble clic (ver el
+  // wiring en renderLyrics) reemplaza el renglón por un <input> in-place;
+  // Enter parte la línea en dos (ver splitLine más abajo), Supr/Backspace
+  // con la caja vacía borra el renglón entero (ver más abajo), perder el
+  // foco guarda, Escape cancela sin tocar nada. Punto (pedido del
+  // usuario): "no puedo abrir los renglones vacíos (instrumentales) para
+  // añadirles texto" — antes esto se negaba a editar un tramo instrumental
+  // (texto vacío) a propósito; ahora se puede, así se puede escribir texto
+  // y convertirlo en un renglón normal.
+  function startEditingLine(idx: number) {
+    const line = committed[idx];
+    if (!line) return;
+    const rowEl = lyricsTrackEl.querySelector<HTMLElement>(`[data-committed-idx="${idx}"]`);
+    if (!rowEl) return;
+    editingIdx = idx;
+    // Bug real (reporte del usuario): "al seleccionar un renglón, este
+    // termina con 2 cuadros de selección" — `rowEl` conserva la clase
+    // `is-selected-row` (el contorno punteado) del último renderLyrics(),
+    // y el <input> de acá abajo trae SU PROPIO borde sólido — quedaban los
+    // dos superpuestos. Con edición activa, el borde del input ya alcanza
+    // como indicador; el punteado de selección sobra.
+    rowEl.classList.remove("is-selected-row");
+    rowEl.innerHTML = "";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "lyrics-sync__line-edit";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.value = line.text;
+    rowEl.appendChild(input);
+    input.focus();
+    input.select();
+
+    let finished = false;
+    function finish(save: boolean) {
+      if (finished) return; // blur dispara DESPUÉS de Enter/Escape si esos ya sacaron el foco — no terminar dos veces
+      finished = true;
+      if (save) {
+        const val = input.value.trim();
+        if (val && val !== line!.text) {
+          pushUndoSnapshot();
+          line!.text = val;
+        }
+      }
+      editingIdx = null;
+      renderLyrics();
+    }
+
+    // Punto (pedido del usuario): "poder dar enter al final o en algún
+    // punto de la línea para crear una nueva línea, ajustando las demás,
+    // creando la línea vacía (si fue al final) o con el texto que tenía
+    // adelante (si fue en algún punto antes)" — parte el texto en la
+    // posición del cursor: lo de antes se queda en ESTE renglón, lo de
+    // después pasa a un renglón NUEVO recién insertado justo debajo (el
+    // resto del arreglo se corre solo al usar `splice`). El nuevo renglón
+    // queda editándose de una, con el cursor al principio — así, escribir y
+    // apretar Enter repetidas veces parte varias líneas seguidas, como en
+    // un editor de texto común.
+    function splitLine() {
+      finished = true; // evita que el blur de más abajo (al mover el foco al renglón nuevo) vuelva a "terminar" esto
+      pushUndoSnapshot();
+      const caret = input.selectionStart ?? input.value.length;
+      const before = input.value.slice(0, caret).trim();
+      const after = input.value.slice(caret).trim();
+      line!.text = before;
+
+      const nextMs = committed[idx + 1]?.startMs ?? duration * 1000;
+      const gapMs = Math.max(2, nextMs - line!.startMs);
+      const newMs = Math.min(nextMs - 1, line!.startMs + Math.round(gapMs / 2));
+      committed.splice(idx + 1, 0, { text: after, startMs: Math.max(line!.startMs + 1, newMs) });
+
+      editingIdx = null;
+      renderLyrics();
+      renderMarkers();
+      startEditingLine(idx + 1);
+      // El nuevo renglón arranca con el cursor al principio (ahí es donde
+      // se cortó) — `startEditingLine` de por sí selecciona todo el texto,
+      // que acá no corresponde.
+      const newInput = lyricsTrackEl.querySelector<HTMLInputElement>(`[data-committed-idx="${idx + 1}"] input`);
+      newInput?.setSelectionRange(0, 0);
+    }
+
+    // stopPropagation: mientras se edita, ninguna tecla de acción (Z/X/
+    // Espacio/flechas/etc.) debe dispararse — ver también el guard de
+    // `editingIdx` al principio de keyHandler, esto es la primera línea
+    // de defensa (más directa, no depende de que keyHandler se escriba
+    // bien para siempre).
+    // Punto (pedido del usuario): "no puedo... eliminarlos (haciendo delete
+    // o suprimir cuando no hay ningún texto)" — mismo criterio que la
+    // "vista simple" de Editar canción (track-context-menu.ts): Supr o
+    // Backspace con la caja vacía borra el renglón ENTERO (marcador
+    // incluido), no solo deja de escribir.
+    function deleteWhileEditing() {
+      finished = true;
+      pushUndoSnapshot();
+      committed.splice(idx, 1);
+      selectedIdx = null;
+      editingIdx = null;
+      renderLyrics();
+      renderMarkers();
+    }
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") {
+        e.preventDefault();
+        splitLine();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        finish(false);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && input.value === "") {
+        e.preventDefault();
+        deleteWhileEditing();
+      }
+    });
+    input.addEventListener("blur", () => finish(true));
+  }
+
+  // Bug real (pedido del usuario): retroceder/avanzar usaba SIEMPRE el
+  // mismo salto fijo (config general, 3s por defecto) sin importar el
+  // zoom — con mucho zoom (ajustando el instante exacto de una palabra)
+  // eso se pasaba de largo de un salto; sin zoom (mirando la canción
+  // entera) el mismo salto se sentía perezoso. Ahora el salto real se
+  // achica en proporción al zoom (más zoom = pasos más finos), con un
+  // piso para no volverse imperceptible a zoom máximo.
+  function seekNudgeSecs(): number {
+    return Math.max(0.05, getLyricsSyncSeekNudgeSecs() / zoom);
   }
 
   // ── Las 5 acciones con tecla ──────────────────────────────────────
@@ -693,6 +1166,15 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   // cine (`#cinema-lyrics.is-playing`).
   function updatePlayingClass() {
     lyricsViewportEl.classList.toggle("is-playing", !paused);
+    // Punto (pedido del usuario): "bloquea el mover la onda manualmente
+    // cuando se está reproduciendo, pues con el centrado automático
+    // simplemente se pone a saltar" — mientras suena, `centerViewOnPlayhead`
+    // (ver más arriba) ya controla el scroll de forma continua; dejar
+    // ADEMÁS que el usuario la arrastre a mano (scrollbar nativa) es
+    // pelearse el control cada ~100ms. Bloqueado, el scroll programático
+    // (`waveOuter.scrollLeft = ...`) sigue funcionando igual — solo se
+    // saca la posibilidad de tocarlo a mano mientras tanto.
+    waveOuter.classList.toggle("is-playback-locked", !paused);
   }
 
   async function togglePause() {
@@ -725,13 +1207,56 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     committed.splice(idx, 0, line);
   }
 
-  function commitLine() {
+  // Bug real (investigado en el marco de unificar el sistema de letras):
+  // esto usaba `currentPosSecs`, que solo se actualiza cada 100ms por el
+  // sondeo de más abajo (`poll`) — un marcador puesto justo entre dos
+  // ticks quedaba hasta 100ms atrasado contra el momento real en que se
+  // apretó la tecla/botón. Se pide la posición real DE UNA en el momento
+  // del commit en vez de reusar el último valor sondeado — más preciso,
+  // a costa de un viaje de ida y vuelta (IPC) más antes de fijar el
+  // marcador (imperceptible).
+  async function freshPosSecs(): Promise<number> {
+    if (!previewLoaded || paused) return currentPosSecs;
+    try {
+      currentPosSecs = await api.getPositionSecs();
+    } catch {
+      /* seguimos con el último valor sondeado si esto falla */
+    }
+    return currentPosSecs;
+  }
+
+  // Bug real (reporte del usuario): "no permitas crear 2 elementos (renglón
+  // o instrumental) en el mismo milisegundo... si es del mismo tipo, no
+  // hace nada, si es de un tipo distinto, lo intercambia al otro" — clic
+  // repetido en "Renglón"/"Instrumental" sin que la posición avanzara ni un
+  // milisegundo (canción en pausa, o dos clics muy rápidos) podía dejar
+  // dos marcadores en el EXACTO mismo instante, cosa que el resto del
+  // código (orden de `committed`, "el marcador en el que estoy" por
+  // posición) no espera. Se redondea al milisegundo entero para comparar
+  // (mismo criterio que usan startMs en todos lados).
+  function findCommittedAtSameMs(startMs: number): number {
+    const rounded = Math.round(startMs);
+    return committed.findIndex((l) => Math.round(l.startMs) === rounded);
+  }
+
+  async function commitLine() {
     const chunk = pendingChunks[0];
     if (!chunk) return;
     const cut = (splitAt ?? chunk.length - 1) + 1;
     const text = chunk.slice(0, cut).join(" ");
     const rest = chunk.slice(cut);
-    insertCommitted({ text, startMs: currentPosSecs * 1000 });
+    const startMs = (await freshPosSecs()) * 1000;
+
+    const existingIdx = findCommittedAtSameMs(startMs);
+    if (existingIdx !== -1) {
+      const existing = committed[existingIdx]!;
+      if (existing.text !== "") return; // ya había un renglón de texto acá — no hace nada
+      pushUndoSnapshot();
+      existing.text = text; // había un instrumental acá — lo convierte en renglón de texto
+    } else {
+      pushUndoSnapshot();
+      insertCommitted({ text, startMs });
+    }
     if (rest.length > 0) pendingChunks[0] = rest;
     else pendingChunks.shift();
     splitAt = null;
@@ -739,22 +1264,55 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     renderMarkers();
   }
 
-  function commitMelodic() {
-    insertCommitted({ text: "", startMs: currentPosSecs * 1000 });
+  async function commitMelodic() {
+    const startMs = (await freshPosSecs()) * 1000;
+
+    const existingIdx = findCommittedAtSameMs(startMs);
+    if (existingIdx !== -1) {
+      const existing = committed[existingIdx]!;
+      if (existing.text === "") return; // ya había un instrumental acá — no hace nada
+      pushUndoSnapshot();
+      // Había un renglón de texto acá — lo convierte en instrumental; el
+      // texto vuelve a lo pendiente (mismo criterio que deleteRow) en vez
+      // de perderse.
+      pendingChunks.unshift(existing.text.split(/\s+/));
+      existing.text = "";
+    } else {
+      pushUndoSnapshot();
+      insertCommitted({ text: "", startMs });
+    }
     renderLyrics();
     renderMarkers();
   }
 
   const ACTIONS: Record<LyricsSyncActionId, () => void> = {
-    back: () => void doSeek(-getLyricsSyncSeekNudgeSecs()),
-    forward: () => void doSeek(getLyricsSyncSeekNudgeSecs()),
+    back: () => void doSeek(-seekNudgeSecs()),
+    forward: () => void doSeek(seekNudgeSecs()),
     line: commitLine,
     melodic: commitMelodic,
     pause: () => void togglePause(),
   };
 
+  // Bug real (reporte del usuario): "al añadir un renglón extra con enter,
+  // pasan cosas extrañas... se mandaron varios marcadores mucho más
+  // adelante en la canción" — `renderLyrics()` se niega a reconstruir el
+  // carril MIENTRAS se está editando un renglón a mano (`editingIdx !==
+  // null`, ver el guard al principio de esa función — necesario para no
+  // pisar el <input> a mitad de escribir). Pero estos botones ("Renglón"/
+  // "Instrumental"/etc.) no chequeaban eso — clickearlos mientras un
+  // renglón recién partido (ver splitLine) seguía en edición insertaba un
+  // marcador nuevo en `committed` de verdad, pero el DOM se quedaba con
+  // los `data-committed-idx` VIEJOS (renderLyrics no los actualizó) — el
+  // resultado era que cualquier fila ya renderizada apuntaba, a partir de
+  // ahí, a un índice del arreglo que ya no le correspondía (todo lo que
+  // venía después del insertado se corrió uno). Mismo criterio que ya usa
+  // `keyHandler` (más abajo) para las teclas: bloqueado por completo
+  // mientras se edita.
   overlay.querySelectorAll<HTMLButtonElement>("[data-action]").forEach((btn) => {
-    btn.addEventListener("click", () => ACTIONS[btn.dataset.action as LyricsSyncActionId]());
+    btn.addEventListener("click", () => {
+      if (editingIdx !== null) return;
+      ACTIONS[btn.dataset.action as LyricsSyncActionId]();
+    });
   });
 
   // ── Reiniciar todo (punto pedido por el usuario) — pizarra en blanco de
@@ -769,6 +1327,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   // preguntar en esta sesión" que ya usa "Eliminar" archivo (ver
   // SESSION_SKIP_DELETE_CONFIRM_KEY en track-context-menu.ts). ──
   function doReset() {
+    pushUndoSnapshot();
     committed.length = 0;
     pendingChunks.length = 0;
     pendingChunks.push(...initial.allTextLines.map((line) => line.split(/\s+/)));
@@ -812,6 +1371,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   }
 
   resetBtn.addEventListener("click", () => {
+    if (editingIdx !== null) return; // mismo motivo que el guard de arriba en [data-action]
     if (sessionStorage.getItem(SESSION_SKIP_RESET_CONFIRM_KEY) === "true") doReset();
     else showResetConfirm();
   });
@@ -832,10 +1392,36 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   renderKeyLabels();
 
   function keyHandler(e: KeyboardEvent) {
-    // Rebind mode le gana a todo — ver openRebindCapture más abajo.
-    if (rebindPopover.classList.contains("is-capturing")) return;
+    // El popover de "cambiar teclas" le gana a todo mientras esté abierto —
+    // no solo en modo "capturando tecla" (is-capturing). Bug real: con el
+    // popover simplemente abierto (el usuario editando el campo numérico de
+    // segundos, sin estar todavía en modo captura) este guard antes NO
+    // aplicaba, así que Escape cerraba el editor ENTERO en vez de nomás el
+    // popover/el campo — ver openRebindCapture y rebindBtn más abajo, donde
+    // se saca/pone la clase "hidden".
+    if (!rebindPopover.classList.contains("hidden")) return;
+    // El <input> de edición de texto (ver startEditingLine) maneja su
+    // propio Enter/Escape y corta la propagación — este chequeo es la
+    // segunda línea de defensa: mientras se edita, NADA de acá abajo debe
+    // dispararse (si no, escribir "z"/"x"/espacio marcaría cosas o
+    // pausaría, y Escape cerraría el editor entero en vez de cancelar
+    // solo el texto).
+    if (editingIdx !== null) return;
+    // Punto (pedido del usuario): "quiero poder usar ctrl+z para cancelar
+    // las últimas acciones... sin que active un nuevo renglón" — bug real:
+    // "z" (sin más) es la tecla configurada por defecto para una de las 5
+    // acciones (línea/instrumental/etc., ver getLyricsSyncKeys) — sin este
+    // chequeo ANTES del `findSyncAction` de más abajo, Ctrl+Z terminaba
+    // marcando un renglón nuevo de paso, además de (o en vez de) deshacer.
+    // Se resuelve ANTES de llegar a esa lógica, sin importar qué tecla
+    // esté configurada para qué acción.
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      undo();
+      return;
+    }
     if (e.key === "Escape") {
-      void closeEditor(false);
+      requestClose();
       return;
     }
     // Punto (pedido del usuario): Del/Supr borra un marcador — el que se
@@ -917,14 +1503,28 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
       if (e.key !== "Escape") {
         setLyricsSyncKey(action, [normalizeSyncKey(e)]);
       }
-      window.removeEventListener("keydown", onKey, true);
-      rebindPopover.classList.remove("is-capturing");
+      cancelRebindCapture();
       renderRebindPopover();
       renderKeyLabels();
     };
+    activeRebindKeyListener = onKey;
     window.addEventListener("keydown", onKey, true);
     void btn; // conserva referencia — el texto se restaura al re-renderizar el popover
     void original;
+  }
+
+  // Bug real: el listener de arriba (captura de tecla para rebind) solo se
+  // sacaba a sí mismo, DESDE ADENTRO de onKey — si el editor se cerraba (la
+  // X) a mitad de "Apretá una tecla...", el listener quedaba colgado en
+  // `window` para siempre, y la PRÓXIMA tecla en cualquier parte de la app
+  // (incluso ya cerrado este editor) quedaba interceptada. `closeEditor`
+  // llama esto explícitamente al salir — `removeEventListener` no hace daño
+  // si ya se había sacado antes (dentro de onKey), así que no hace falta
+  // chequear si sigue activo.
+  function cancelRebindCapture() {
+    if (activeRebindKeyListener) window.removeEventListener("keydown", activeRebindKeyListener, true);
+    activeRebindKeyListener = null;
+    rebindPopover.classList.remove("is-capturing");
   }
 
   rebindBtn.addEventListener("click", () => {
@@ -934,7 +1534,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
 
   // ── Reloj en vivo mientras suena ──────────────────────────────────
   const poll = window.setInterval(async () => {
-    if (!previewLoaded || paused) return;
+    if (!previewLoaded || paused || isScrubbing) return;
     try {
       currentPosSecs = await api.getPositionSecs();
       updatePlayhead();
@@ -955,12 +1555,21 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     window.clearInterval(poll);
     window.removeEventListener("keydown", keyHandler);
     window.removeEventListener("resize", drawWave);
+    cancelRebindCapture(); // por si se cierra el editor a mitad de "Apretá una tecla..."
     melodyDots.stop();
     if (!previewLoaded) return;
+    // Punto (pedido del usuario): "que se quede en pausa al salir" — antes
+    // volvía a como estaba ANTES de entrar (sonando, si sonaba). Ahora
+    // vuelve a la canción/posición de antes, pero siempre en pausa —
+    // entrar y salir del sincronizador nunca deja algo sonando solo.
     if (previousTrack) {
-      await api.playTrack(previousTrack.path, previousState.volume).catch(() => {});
+      // `store.get().volume` (el volumen VIVO, actual) en vez de
+      // `previousState.volume` (una foto de antes de abrir el editor) —
+      // ahora que el slider de volumen de acá adentro cambia el volumen de
+      // verdad (ver más arriba), usar el valor viejo haría que volviera a
+      // saltar al de antes de tocar nada al cerrar.
+      await api.playTrack(previousTrack.path, store.get().volume, true).catch(() => {});
       await api.seekTo(previousPosition).catch(() => {});
-      await api.setPaused(!previousWasPlaying).catch(() => {});
       setKnownPosition(previousPosition);
     } else {
       await api.setPaused(true).catch(() => {});
@@ -982,11 +1591,33 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   async function closeEditor(save: boolean) {
     await restorePreviousPlayback();
     overlay.remove();
+    previouslyFocusedEl?.focus();
     if (save) onDone(resultText());
     else onCancel();
   }
 
-  overlay.querySelector("#lsync-close")!.addEventListener("click", () => void closeEditor(false));
+  // Punto (pedido del usuario): "al hacer cambios y darle a la X, pregunte
+  // si quiere salir sin guardar, guardar y salir o cancelar" — se compara
+  // contra el texto CON el que se abrió el editor (no contra `initial`, el
+  // resultado ya parseado — comparar el TEXTO evita falsos positivos por
+  // reordenar/reparsear sin cambios reales).
+  function hasUnsavedChanges(): boolean {
+    return resultText().trim() !== initialResultText.trim();
+  }
+  function requestClose() {
+    if (!hasUnsavedChanges()) {
+      void closeEditor(false);
+      return;
+    }
+    showUnsavedChangesConfirm({
+      title: "¿Guardar la sincronización?",
+      body: "Marcaste o corregiste líneas que todavía no se guardaron.",
+      onSaveAndExit: () => closeEditor(true),
+      onDiscardAndExit: () => closeEditor(false),
+    });
+  }
+
+  overlay.querySelector("#lsync-close")!.addEventListener("click", requestClose);
   overlay.querySelector("#lsync-done")!.addEventListener("click", () => void closeEditor(true));
 
   // Punto (pedido del usuario): los puntos de instrumental funcionan como
@@ -1010,4 +1641,15 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   updatePlayhead();
   renderLyrics();
   renderMarkers();
+  // Foco inicial (hallazgo de auditoría): dentro de un control real del
+  // editor, no queda en <body> — pausa/reproducir es la acción principal.
+  pauseBtn.focus();
+
+  // Punto (pedido del usuario): "que la canción se ponga en pausa apenas
+  // entro en ese modo" — antes esto era perezoso de verdad (recién cargaba
+  // la vista previa, en pausa, con el primer seek/clic/tecla real), así
+  // que la canción de fondo seguía sonando hasta que el usuario tocara
+  // algo. Ahora se dispara de una al abrir — `ensurePreviewLoaded` ya
+  // arranca la vista previa EN PAUSA (`playTrack(..., true)`).
+  void ensurePreviewLoaded();
 }

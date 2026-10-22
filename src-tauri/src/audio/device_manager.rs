@@ -200,23 +200,42 @@ pub fn spawn_watcher(
 
             let mut last_known = current_default_output_name();
             let mut last_devices = list_output_devices();
+            let mut ticks_since_list_refresh = 0u32;
             while running_thread.load(Ordering::SeqCst) {
                 thread::sleep(poll_interval);
                 let current = current_default_output_name();
+                // La "foto" de dispositivos se refresca también cada ~5s aunque
+                // el predeterminado no cambie: si no, un parlante que se
+                // conectó mientras los auriculares seguían siendo el default
+                // quedaba fuera de la foto vieja y, al caer los auriculares
+                // hacia ese parlante, se contaba como "dispositivo nuevo
+                // conectado" (y la música seguía/arrancaba ahí) en vez de
+                // "se desconectó el que sonaba". No se enumera en cada vuelta
+                // (cada 400ms) porque en Linux enumerar dispositivos de audio
+                // es caro.
+                ticks_since_list_refresh += 1;
+                if current == last_known && ticks_since_list_refresh >= 12 {
+                    last_devices = list_output_devices();
+                    ticks_since_list_refresh = 0;
+                }
                 if current != last_known {
+                    let current_devices = list_output_devices();
+                    ticks_since_list_refresh = 0;
                     if let Some(name) = current.clone() {
-                        let current_devices = list_output_devices();
-                        let kind = if !last_devices.contains(&name) {
-                            DeviceChangeKind::Connected
-                        } else if last_known.as_ref().is_some_and(|old| !current_devices.contains(old)) {
+                        // "Se desconectó" tiene prioridad: el default anterior
+                        // ya no existe. Solo si el anterior sigue existiendo y
+                        // el nuevo no estaba antes, es un dispositivo nuevo.
+                        let kind = if last_known.as_ref().is_some_and(|old| !current_devices.contains(old)) {
                             DeviceChangeKind::Disconnected
+                        } else if !last_devices.contains(&name) {
+                            DeviceChangeKind::Connected
                         } else {
                             DeviceChangeKind::Changed
                         };
                         on_device_changed(DeviceChangeEvent { name, kind });
-                        last_devices = current_devices;
                     }
                     last_known = current;
+                    last_devices = current_devices;
                 }
             }
         })
