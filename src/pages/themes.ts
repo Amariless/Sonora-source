@@ -1,4 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import { escapeHtml } from "../lib/escape-html";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { api, type Theme } from "../lib/invoke";
 import { applyTheme } from "../lib/theme-engine";
@@ -113,7 +114,7 @@ function openColorCustomizer(baseTheme: Theme, onApply: (theme: Theme) => void) 
       });
       row.querySelector(".color-customizer__template-delete")!.addEventListener("click", async (e) => {
         e.stopPropagation();
-        const ok = await confirmDestructiveAction("¿Eliminar esta plantilla?", `Se borra <strong>${tpl.name}</strong>.`);
+        const ok = await confirmDestructiveAction("¿Eliminar esta plantilla?", `Se borra <strong>${escapeHtml(tpl.name)}</strong>.`);
         if (!ok) return;
         deleteTemplate(baseTheme.id, tpl.id);
         renderTemplates();
@@ -388,7 +389,7 @@ function renderThemeGrid(
         e.stopPropagation();
         const ok = await confirmDestructiveAction(
           "¿Eliminar este tema?",
-          `Se borra <strong>${stripParenthetical(activeVariant.name)}</strong> de la lista de temas importados.`
+          `Se borra <strong>${escapeHtml(stripParenthetical(activeVariant.name))}</strong> de la lista de temas importados.`
         );
         if (!ok) return;
         // Tema #3: eliminar un tema importado (Winamp/WMP, o uno "guardado

@@ -1,4 +1,5 @@
 import { api, type SyncedLyrics } from "../lib/invoke";
+import { escapeHtml } from "../lib/escape-html";
 import { store, getInterpolatedPositionSecs, setKnownPosition, setShuffleEnabled } from "../lib/store";
 import { icon } from "../lib/icons";
 import {
@@ -9,7 +10,7 @@ import {
   type CinemaTransportExtraId,
   type CinemaAutoSwitchMode,
 } from "../lib/cinema-config";
-import { loadLyricsForTrack, buildLyricsDisplayLines, type LyricsDisplayLine } from "../lib/lyrics-loader";
+import { loadLyricsForTrack, buildLyricsDisplayLines, findActiveLyricIndex, type LyricsDisplayLine } from "../lib/lyrics-loader";
 import { showTrackContextMenu } from "./track-context-menu";
 import { toggleAppFullscreen, exitAppFullscreen, isAppFullscreen } from "../lib/fullscreen";
 import { coverImageSrc } from "../lib/cover-src";
@@ -1790,7 +1791,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       } else if (dl.line.words && dl.line.words.length > 0) {
         row.className = "cinema__lyric-line";
         row.innerHTML = dl.line.words
-          .map((w) => `<span class="cinema__word" data-start="${w.start_ms}">${w.text}</span>`)
+          .map((w) => `<span class="cinema__word" data-start="${w.start_ms}">${escapeHtml(w.text)}</span>`)
           .join(" ");
       } else {
         row.className = "cinema__lyric-line";
@@ -1817,11 +1818,28 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   // el carril) como desde updateLyrics (cada vez que cambia la línea
   // activa) — antes solo se centraba en updateLyrics, así que quedaba
   // "subida" hasta el primer cambio real de línea al abrir el modo cine.
+  // Para no tocar el estilo de TODAS las filas de la letra en cada cambio de
+  // línea (con cientos de filas y el desenfoque prendido eran cientos de
+  // capas con `filter` recalculándose): solo se actualizan las que están
+  // cerca de la línea activa nueva y de la anterior; las lejanas ya tienen
+  // su estilo de "lejos" puesto desde el primer pase completo.
+  let lastStyledTrackEl: HTMLElement | null = null;
+  let lastStyledIdx = -1;
+  let lastStyledSettingsKey = "";
   function applyActiveLyricLine(trackEl: HTMLDivElement, container: HTMLDivElement, activeIdx: number) {
     const { lyricsFadeLines, lyricsBlurEnabled, lyricsBlurMaxPx } = getCinemaSettings();
-    Array.from(trackEl.children).forEach((rowEl, i) => {
+    const rows = trackEl.children;
+    const reach = (lyricsFadeLines > 0 ? lyricsFadeLines : 6) + 2;
+    // Si el usuario cambió el desvanecido/desenfoque con esto abierto, todas
+    // las filas tienen que re-pintarse (no solo las cercanas).
+    const settingsKey = `${lyricsFadeLines}|${lyricsBlurEnabled}|${lyricsBlurMaxPx}`;
+    const fullPass = lastStyledTrackEl !== trackEl || lastStyledIdx < 0 || settingsKey !== lastStyledSettingsKey;
+    lastStyledSettingsKey = settingsKey;
+    const near = (i: number) => Math.abs(i - activeIdx) <= reach || Math.abs(i - lastStyledIdx) <= reach;
+    for (let i = 0; i < rows.length; i++) {
+      if (!fullPass && !near(i)) continue;
       const dist = Math.abs(i - activeIdx);
-      const el = rowEl as HTMLElement;
+      const el = rows[i] as HTMLElement;
       el.classList.toggle("is-active", i === activeIdx);
       el.classList.toggle("is-near", dist === 1);
       // A partir de cuántas líneas de distancia la letra ya no se muestra
@@ -1838,8 +1856,10 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       } else {
         el.style.filter = "";
       }
-    });
-    const activeRow = trackEl.children[activeIdx] as HTMLElement | undefined;
+    }
+    lastStyledTrackEl = trackEl;
+    lastStyledIdx = activeIdx;
+    const activeRow = rows[activeIdx] as HTMLElement | undefined;
     const centerOffset = activeRow
       ? activeRow.offsetTop + activeRow.offsetHeight / 2 - container.clientHeight / 2
       : 0;
@@ -1863,7 +1883,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     if (lyricsMode === "synced") {
       const trackEl = container.querySelector<HTMLDivElement>("#cinema-lyrics-track");
       if (!trackEl) return;
-      const activeIdx = lyricsDisplayLines.reduce((acc, dl, i) => (dl.startMs <= positionMs ? i : acc), 0);
+      const activeIdx = findActiveLyricIndex(lyricsDisplayLines, positionMs);
 
       if (activeIdx !== lastActiveLyricIdx) {
         lastActiveLyricIdx = activeIdx;
@@ -1891,7 +1911,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       );
       if (idx !== lastActiveLyricIdx) {
         lastActiveLyricIdx = idx;
-        container.innerHTML = `<div class="cinema__lyric-line is-active">${currentLyrics.lines[idx]?.text ?? ""}</div>`;
+        container.innerHTML = `<div class="cinema__lyric-line is-active">${escapeHtml(currentLyrics.lines[idx]?.text ?? "")}</div>`;
       }
     }
   }

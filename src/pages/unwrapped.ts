@@ -1,4 +1,5 @@
 import { api, type UnwrappedStats } from "../lib/invoke";
+import { escapeHtml } from "../lib/escape-html";
 import { coverImageSrc } from "../lib/cover-src";
 import { icon } from "../lib/icons";
 import { createStyledSelect } from "../lib/styled-select";
@@ -73,7 +74,7 @@ export async function renderUnwrappedPage(container: HTMLElement) {
         ${
           stats.top_genre
             ? `<div class="unwrapped__stat-card">
-                <div class="unwrapped__stat-value">${stats.top_genre}</div>
+                <div class="unwrapped__stat-value">${escapeHtml(stats.top_genre)}</div>
                 <div class="unwrapped__stat-label">Género favorito</div>
               </div>`
             : ""
@@ -95,8 +96,8 @@ export async function renderUnwrappedPage(container: HTMLElement) {
                     : `<div class="unwrapped__cover unwrapped__cover--placeholder">${icon("music", 14)}</div>`
                 }
                 <span class="unwrapped__list-text">
-                  <span class="unwrapped__list-title">${t.title ?? t.path.split(/[\\/]/).pop()}</span>
-                  <span class="unwrapped__list-subtitle">${t.artist ?? ""}</span>
+                  <span class="unwrapped__list-title">${escapeHtml(t.title ?? t.path.split(/[\\/]/).pop())}</span>
+                  <span class="unwrapped__list-subtitle">${escapeHtml(t.artist ?? "")}</span>
                 </span>
                 <span class="unwrapped__list-count">${t.play_count}×</span>
               </div>`
@@ -113,7 +114,7 @@ export async function renderUnwrappedPage(container: HTMLElement) {
               <div class="unwrapped__list-row">
                 <span class="unwrapped__rank">${i + 1}</span>
                 <span class="unwrapped__list-text">
-                  <span class="unwrapped__list-title">${artist}</span>
+                  <span class="unwrapped__list-title">${escapeHtml(artist)}</span>
                 </span>
                 <span class="unwrapped__list-count">${count}×</span>
               </div>`

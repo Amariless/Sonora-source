@@ -1,4 +1,5 @@
 import { icon } from "../lib/icons";
+import { escapeHtml } from "../lib/escape-html";
 import { createStyledSelect } from "../lib/styled-select";
 import { COLUMN_LABELS, type VisibleColumns } from "./track-table";
 import { wireDragReorder } from "../lib/drag-reorder";
@@ -324,7 +325,7 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
       const custom = isCustomGenre(name);
       row.className = "view-options-panel__genre-row" + (isActive ? " is-active" : "");
       row.innerHTML = `
-        <span class="view-options-panel__genre-name">${name}</span>
+        <span class="view-options-panel__genre-name">${escapeHtml(name)}</span>
         ${custom ? `<button class="view-options-panel__genre-delete" title="Eliminar género agregado">${icon("x", 12)}</button>` : ""}
       `;
       row.querySelector(".view-options-panel__genre-name")!.addEventListener("click", () => {

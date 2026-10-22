@@ -112,7 +112,7 @@ impl PlaybackHandle {
     }
 
     pub fn seek_to(&self, position_secs: f64) {
-        *self.seek_request.lock().unwrap() = Some(position_secs);
+        *self.seek_request.lock().unwrap_or_else(|e| e.into_inner()) = Some(position_secs);
         // Se corrige de una el contador de posición mostrado en la UI; el
         // valor exacto se re-sincroniza solo con el próximo audio real que
         // llegue, pero esto evita que la barra "salte para atrás" mientras
@@ -246,9 +246,14 @@ pub fn play_file_on_device(
             seek_epoch,
         }),
         Ok(SetupResult::Err(msg)) => Err(anyhow::anyhow!(msg)),
-        Err(_) => Err(anyhow::anyhow!(
-            "Tiempo de espera agotado abriendo el dispositivo de audio"
-        )),
+        Err(_) => {
+            // Si el dispositivo termina de abrirse DESPUÉS del timeout, el hilo
+            // de audio seguiría sonando sin dueño: se le pide que pare.
+            stop_flag.store(true, std::sync::atomic::Ordering::SeqCst);
+            Err(anyhow::anyhow!(
+                "Tiempo de espera agotado abriendo el dispositivo de audio"
+            ))
+        }
     }
 }
 
@@ -416,6 +421,7 @@ fn run_audio_thread(
     eq.lock().unwrap().set_sample_rate(output_rate as f32);
 
     let channels = config.channels as usize;
+    eq.lock().unwrap().set_channels(channels);
     let (mut producer, mut consumer) = RingBuffer::<f32>::new(RING_CAPACITY_SAMPLES);
 
     // --- Hilo hijo de decodificación (productor) ---
@@ -461,7 +467,8 @@ fn run_audio_thread(
                 break;
             }
 
-            if let Some(target_secs) = seek_request.lock().unwrap().take() {
+            let pending_seek = seek_request.lock().unwrap_or_else(|e| e.into_inner()).take();
+            if let Some(target_secs) = pending_seek {
                 pending_seek_epoch = Some(seek_epoch_decode.load(Ordering::SeqCst));
                 if let Err(e) = source.seek(target_secs) {
                     log::error!("Error haciendo seek: {e}");

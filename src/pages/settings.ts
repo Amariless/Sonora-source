@@ -1,4 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import { escapeHtml } from "../lib/escape-html";
 import { open as openExternal } from "@tauri-apps/plugin-shell";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
@@ -1260,7 +1261,7 @@ export function renderSettingsPage(container: HTMLElement) {
         if (!pl) return;
         const ok = await confirmDestructiveAction(
           "Eliminar playlist",
-          `¿Eliminar "${pl.name}"? Esto borra el archivo de la playlist del disco.`
+          `¿Eliminar "${escapeHtml(pl.name)}"? Esto borra el archivo de la playlist del disco.`
         );
         if (!ok) return;
         try {
@@ -1372,7 +1373,7 @@ export function renderSettingsPage(container: HTMLElement) {
         "display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 12px; background:var(--color-bg); border-radius:var(--radius-sm); font-size:12.5px;";
       row.innerHTML = `
         <span style="overflow:hidden; flex:1; min-width:0;">
-          <span style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${def.name}</span>
+          <span style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(def.name)}</span>
           ${
             def.description
               ? `<span style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--color-text-secondary); margin-top:2px;">${def.description}</span>`
@@ -1395,7 +1396,7 @@ export function renderSettingsPage(container: HTMLElement) {
       row.querySelector('[data-act="delete"]')!.addEventListener("click", async () => {
         const ok = await confirmDestructiveAction(
           "¿Eliminar esta playlist inteligente?",
-          `Se borra <strong>${def.name}</strong> y sus reglas. No borra las canciones, solo la playlist.`
+          `Se borra <strong>${escapeHtml(def.name)}</strong> y sus reglas. No borra las canciones, solo la playlist.`
         );
         if (!ok) return;
         await deleteSmartPlaylistDef(def.id);

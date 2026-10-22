@@ -45,17 +45,26 @@ pub struct SyncedLyrics {
 }
 
 fn parse_timestamp(s: &str) -> Option<u32> {
-    // "mm:ss.xx" o "mm:ss.xxx"
+    // "mm:ss", "mm:ss.xx" o "mm:ss.xxx" (algunos .lrc omiten la fracción)
     let (min_str, rest) = s.split_once(':')?;
-    let (sec_str, frac_str) = rest.split_once('.')?;
+    let (sec_str, frac_str) = match rest.split_once('.') {
+        Some((sec, frac)) => (sec, frac),
+        None => (rest, ""),
+    };
     let min: u32 = min_str.parse().ok()?;
     let sec: u32 = sec_str.parse().ok()?;
-    let frac_digits = frac_str.len();
-    let frac: u32 = frac_str.parse().ok()?;
-    let frac_ms = match frac_digits {
-        1 => frac * 100,
-        2 => frac * 10,
-        _ => frac,
+    let frac_ms = if frac_str.is_empty() {
+        0
+    } else {
+        // Se normaliza a milisegundos mirando los primeros 3 dígitos
+        // ("5" -> 500, "25" -> 250, "250" -> 250, "2500" -> 250).
+        let digits: String = frac_str.chars().take(3).collect();
+        let value: u32 = digits.parse().ok()?;
+        match digits.len() {
+            1 => value * 100,
+            2 => value * 10,
+            _ => value,
+        }
     };
     Some(min * 60_000 + sec * 1000 + frac_ms)
 }

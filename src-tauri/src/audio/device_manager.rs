@@ -211,10 +211,13 @@ pub fn spawn_watcher(
                 // hacia ese parlante, se contaba como "dispositivo nuevo
                 // conectado" (y la música seguía/arrancaba ahí) en vez de
                 // "se desconectó el que sonaba". No se enumera en cada vuelta
-                // (cada 400ms) porque en Linux enumerar dispositivos de audio
-                // es caro.
+                // (cada 400ms) ni seguido: en Linux enumerar dispositivos de
+                // audio abre cada PCM de ALSA e intenta conectarse a JACK, lo
+                // que cuesta CPU y puede entrecortar el audio. Cada ~60s
+                // alcanza para esta foto (el chequeo de "se desconectó"
+                // usa siempre una lista recién pedida).
                 ticks_since_list_refresh += 1;
-                if current == last_known && ticks_since_list_refresh >= 12 {
+                if current == last_known && ticks_since_list_refresh >= 150 {
                     last_devices = list_output_devices();
                     ticks_since_list_refresh = 0;
                 }

@@ -111,7 +111,7 @@ pub async fn scan_library(
     .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_tracks(
     state: State<'_, AppState>,
     search: Option<String>,
@@ -573,7 +573,7 @@ fn track_row_from_full_row(row: &rusqlite::Row) -> rusqlite::Result<TrackRow> {
 //     reclama un número: si al terminar de abrir ya no es el más nuevo (el
 //     usuario siguió saltando mientras tanto), se para de una sin llegar a
 //     guardarse ni sonar un instante.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn play_track(
     state: State<'_, AppState>,
     path: String,
@@ -678,7 +678,7 @@ pub fn reopen_output_stream(state: State<'_, AppState>, path: String, volume: f3
 /// sección de la onda") pide una resolución bastante más alta, para que
 /// hacer zoom ahí adentro revele detalle real en vez de estirar los mismos
 /// 200 valores más grandes.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_waveform_peaks(path: String, num_peaks: Option<usize>) -> Result<waveform::WaveformData, String> {
     waveform::extract_peaks(&PathBuf::from(path), num_peaks.unwrap_or(200)).map_err(|e| e.to_string())
 }
@@ -709,16 +709,19 @@ pub fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
 /// grande en `library/cut.rs`. Devuelve la ruta final (puede ser la misma
 /// que la original, o cambiar solo de extensión si el original no era ya
 /// un .wav: esta app no tiene forma de re-codificar a mp3/flac/etc.).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cut_track(
     state: State<'_, AppState>,
     path: String,
     start_secs: f64,
     end_secs: f64,
     overwrite: bool,
+    removed: Option<Vec<(f64, f64)>>,
 ) -> Result<String, String> {
     let mode = if overwrite { cut::CutSaveMode::Overwrite } else { cut::CutSaveMode::Copy };
-    let new_path = cut::cut_track(&PathBuf::from(&path), start_secs, end_secs, mode).map_err(|e| e.to_string())?;
+    let removed = removed.unwrap_or_default();
+    let new_path =
+        cut::cut_track(&PathBuf::from(&path), start_secs, end_secs, &removed, mode).map_err(|e| e.to_string())?;
     let new_path_str = new_path.to_string_lossy().to_string();
 
     // Actualiza la fila YA EXISTENTE de `tracks` (misma id) en vez de dejar
@@ -728,8 +731,10 @@ pub fn cut_track(
     // por id, no por ruta) y no se resetean sus estadísticas de
     // reproducción. Si la canción no estaba en la biblioteca (archivo
     // suelto nunca escaneado), no hay fila que actualizar — no es un error.
-    if let Err(e) = refresh_track_row_after_cut(&state, &path, &new_path_str) {
-        eprintln!("[sonora] No se pudo actualizar la fila de la biblioteca tras el corte: {e}");
+    if overwrite {
+        if let Err(e) = refresh_track_row_after_cut(&state, &path, &new_path_str) {
+            eprintln!("[sonora] No se pudo actualizar la fila de la biblioteca tras el corte: {e}");
+        }
     }
 
     Ok(new_path_str)
@@ -1003,7 +1008,7 @@ pub fn match_eq_profile_for_device(state: State<'_, AppState>, device_name: Stri
     device_profiles::best_match(&device_name, &profiles).cloned()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn update_track_metadata(
     state: State<'_, AppState>,
     path: String,
@@ -1056,7 +1061,7 @@ pub fn update_track_metadata(
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn rename_track_file(
     state: State<'_, AppState>,
     old_path: String,
@@ -1064,25 +1069,60 @@ pub fn rename_track_file(
 ) -> Result<String, String> {
     let old = PathBuf::from(&old_path);
     let parent = old.parent().ok_or("Ruta inválida")?;
+    // Tiene que ser un nombre de archivo suelto: nada de "../" ni rutas.
+    let name_ok = !new_file_name.is_empty()
+        && std::path::Path::new(&new_file_name).file_name().map(|n| n == std::ffi::OsStr::new(&new_file_name)) == Some(true);
+    if !name_ok {
+        return Err("El nombre de archivo no es válido.".into());
+    }
     let new_path = parent.join(&new_file_name);
-
-    std::fs::rename(&old, &new_path).map_err(|e| format!("No se pudo renombrar: {e}"))?;
+    if new_path == old {
+        return Ok(old_path);
+    }
+    // `rename` pisa en silencio un archivo existente (con una canción
+    // distinta adentro) — se rechaza antes.
+    if new_path.exists() {
+        return Err("Ya existe un archivo con ese nombre en la carpeta.".into());
+    }
 
     let new_path_str = new_path.to_string_lossy().to_string();
     let conn = state.db.lock().map_err(|e| e.to_string())?;
-    conn.execute(
+
+    std::fs::rename(&old, &new_path).map_err(|e| format!("No se pudo renombrar: {e}"))?;
+    if let Err(e) = conn.execute(
         "UPDATE tracks SET path = ?1 WHERE path = ?2",
         rusqlite::params![new_path_str, old_path],
-    )
-    .map_err(|e| e.to_string())?;
+    ) {
+        // La base no aceptó el cambio: se deshace el renombrado para que
+        // archivo y base sigan apuntando a lo mismo.
+        let _ = std::fs::rename(&new_path, &old);
+        return Err(e.to_string());
+    }
+    // La letra sincronizada (.lrc) y el historial viajan con la canción.
+    let old_lrc = old.with_extension("lrc");
+    if old_lrc.exists() {
+        let _ = std::fs::rename(&old_lrc, new_path.with_extension("lrc"));
+    }
+    let _ = conn.execute(
+        "UPDATE play_history SET track_path = ?1 WHERE track_path = ?2",
+        rusqlite::params![new_path_str, old_path],
+    );
 
     Ok(new_path_str)
 }
 
 #[tauri::command]
 pub fn delete_track_file(state: State<'_, AppState>, path: String) -> Result<(), String> {
-    std::fs::remove_file(&path).map_err(|e| format!("No se pudo borrar el archivo: {e}"))?;
     let conn = state.db.lock().map_err(|e| e.to_string())?;
+    // Defensa en profundidad: solo se borran archivos que son canciones de
+    // la biblioteca (nunca una ruta cualquiera que llegue desde la interfaz).
+    let is_library_track: bool = conn
+        .query_row("SELECT 1 FROM tracks WHERE path = ?1", rusqlite::params![path], |_| Ok(true))
+        .unwrap_or(false);
+    if !is_library_track {
+        return Err("Ese archivo no es una canción de la biblioteca.".into());
+    }
+    std::fs::remove_file(&path).map_err(|e| format!("No se pudo borrar el archivo: {e}"))?;
     // Punto M-9: sacar también la portada en caché de esta pista, si tenía
     // — si no, queda huérfana en disco (nada más la vuelve a referenciar).
     let cover_cache_path: Option<String> = conn
@@ -1115,6 +1155,15 @@ pub fn load_playlist_file(path: String) -> Result<playlist::Playlist, String> {
 // sin la limpieza de la base (una playlist no tiene fila en `tracks`).
 #[tauri::command]
 pub fn delete_playlist_file(path: String) -> Result<(), String> {
+    // Solo archivos de playlist, nunca cualquier otro tipo de archivo.
+    let ext_ok = std::path::Path::new(&path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| matches!(e.to_ascii_lowercase().as_str(), "m3u8" | "m3u" | "mbp" | "pls"))
+        .unwrap_or(false);
+    if !ext_ok {
+        return Err("Eso no es un archivo de playlist.".into());
+    }
     std::fs::remove_file(&path).map_err(|e| format!("No se pudo borrar el archivo: {e}"))
 }
 
@@ -1127,7 +1176,7 @@ pub struct PlaylistFileInfo {
 /// Escanea una carpeta buscando .m3u8/.m3u/.mbp ya existentes — pensado
 /// para que al apuntar a la carpeta de playlists de MusicBee, la app
 /// detecte lo que ya estaba ahí en vez de solo crear archivos nuevos.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn scan_playlists_folder(dir: String) -> Vec<PlaylistFileInfo> {
     playlist::scan_playlists_dir(&PathBuf::from(dir))
         .into_iter()
@@ -1201,7 +1250,7 @@ pub async fn fetch_lyrics(
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_local_lyrics(audio_path: String) -> Option<crate::lyrics::lrc::SyncedLyrics> {
     crate::lyrics::load_local_lyrics(&PathBuf::from(audio_path))
 }

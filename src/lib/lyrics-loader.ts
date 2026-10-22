@@ -54,6 +54,25 @@ export function buildLyricsDisplayLines(lines: LyricLine[], durationSecs?: numbe
   return out;
 }
 
+/// Índice de la última línea cuyo inicio ya pasó (0 si ninguna todavía). La
+/// lista siempre viene ordenada por tiempo, así que alcanza con una búsqueda
+/// binaria en vez de recorrerla entera en cada cuadro de animación.
+export function findActiveLyricIndex(lines: { startMs: number }[], positionMs: number): number {
+  let lo = 0;
+  let hi = lines.length - 1;
+  let found = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (lines[mid]!.startMs <= positionMs) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return found;
+}
+
 export interface LyricsLoadResult {
   lyrics: SyncedLyrics | null;
   mode: LyricsMode;

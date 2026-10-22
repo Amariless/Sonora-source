@@ -1,4 +1,5 @@
 import { api, type TrackRow } from "../lib/invoke";
+import { escapeHtml } from "../lib/escape-html";
 import { store, playFromQueue } from "../lib/store";
 import { icon } from "../lib/icons";
 import { getRating, setRating } from "../lib/ratings";
@@ -629,13 +630,13 @@ export function createTrackTable(
             `<span class="track-row__now-playing-dot${isCurrent ? " is-visible" : ""}">${icon(
               "disc3",
               13
-            )}</span><span>${t.title ?? "(sin título)"}</span>`,
+            )}</span><span>${escapeHtml(t.title ?? "(sin título)")}</span>`,
             "track-row__title"
           ),
-        artist: () => cell(t.artist ?? "—", "track-row__secondary"),
-        album: () => cell(t.album ?? "—", "track-row__secondary"),
+        artist: () => cell(escapeHtml(t.artist ?? "—"), "track-row__secondary"),
+        album: () => cell(escapeHtml(t.album ?? "—"), "track-row__secondary"),
         year: () => cell(t.year ? String(t.year) : "—", "track-row__secondary mono"),
-        genre: () => cell(t.genre ?? "—", "track-row__secondary"),
+        genre: () => cell(escapeHtml(t.genre ?? "—"), "track-row__secondary"),
         duration: () => cell(formatDuration(t.duration_secs), "track-row__secondary mono"),
         quality: () => cell(formatQuality(t), "track-row__secondary mono"),
         rating: () => {
@@ -700,10 +701,18 @@ export function createTrackTable(
 
     table.querySelector("tbody")?.remove();
     table.appendChild(tbody);
+    lastHighlightedPath = currentPath;
   }
 
+  // El store avisa ~2 veces por segundo mientras suena algo (posición) —
+  // recorrer TODAS las filas (miles) en cada aviso para no cambiar nada era
+  // lo más caro de esta tabla. Solo hace falta repintar cuando la canción
+  // que suena es otra.
+  let lastHighlightedPath: string | undefined | null = null;
   function refreshPlayingHighlight() {
     const currentPath = store.get().currentTrack?.path;
+    if (currentPath === lastHighlightedPath) return;
+    lastHighlightedPath = currentPath;
     table.querySelectorAll<HTMLTableRowElement>(".track-row").forEach((tr) => {
       const t = tr.dataset.trackId ? lastTracksById.get(tr.dataset.trackId) : undefined;
       const isCurrent = !!t && t.path === currentPath;

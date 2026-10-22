@@ -45,12 +45,18 @@ export function showUnsavedChangesConfirm(opts: {
 
   function close() {
     overlay.remove();
-    document.removeEventListener("keydown", onKey);
+    document.removeEventListener("keydown", onKey, true);
   }
+  // En captura y cortando la propagación: el diálogo de abajo ("Editar
+  // canción", editor de letra) también escucha Escape y volvía a abrir este
+  // mismo aviso en el mismo evento.
   function onKey(e: KeyboardEvent) {
-    if (e.key === "Escape") close();
+    if (e.key === "Escape") {
+      e.stopImmediatePropagation();
+      close();
+    }
   }
-  document.addEventListener("keydown", onKey);
+  document.addEventListener("keydown", onKey, true);
   overlay.addEventListener("click", (e) => {
     if (e.target === overlay) close(); // clic afuera = "Cancelar", quedarse
   });

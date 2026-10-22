@@ -1,4 +1,5 @@
 import { api } from "./lib/invoke";
+import { escapeHtml } from "./lib/escape-html";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { applyActiveTheme, applyMiniPlayerTheme } from "./lib/theme-engine";
@@ -397,7 +398,7 @@ async function bootstrap() {
       btn.dataset.navId = `playlist:${pl.id}`;
       btn.innerHTML = `<span class="nav-item__playlist-icon" style="color:${pl.color ?? "var(--color-accent)"}">${
         pl.iconName ? icon(pl.iconName, 17) : `<span class="nav-item__playlist-dot" style="background:${pl.color ?? "var(--color-accent)"}"></span>`
-      }</span><span>${pl.name}</span>`;
+      }</span><span>${escapeHtml(pl.name)}</span>`;
       btn.addEventListener("click", () => navigateFromNav({ playlistId: pl.id }));
       btn.addEventListener("contextmenu", (e) => {
         e.preventDefault();
@@ -469,7 +470,7 @@ async function bootstrap() {
       closePlaylistEditMenu();
       const ok = await confirmDestructiveAction(
         "Eliminar playlist",
-        `¿Eliminar "${pl.name}"? Esto borra el archivo de la playlist del disco.`
+        `¿Eliminar "${escapeHtml(pl.name)}"? Esto borra el archivo de la playlist del disco.`
       );
       if (!ok) return;
       if (isSmart) await deleteSmartPlaylistDef(pl.id);
@@ -554,7 +555,12 @@ async function bootstrap() {
     cinema.open();
   });
 
-  await applyActiveTheme();
+  // Un tema importado roto no debe impedir que arranque el resto de la app.
+  try {
+    await applyActiveTheme();
+  } catch (err) {
+    console.error("No se pudo aplicar el tema:", err);
+  }
 
   // Punto 12: Configuración vive en su propia ventana — localStorage es
   // compartido entre ventanas de la app, y "storage" avisa a esta ventana

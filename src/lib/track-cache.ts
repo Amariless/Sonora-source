@@ -25,11 +25,16 @@ export async function getAllTracksCached(): Promise<TrackRow[]> {
   // dispararía su propio `list_tracks` completo en paralelo en vez de
   // compartir el mismo pedido en vuelo.
   if (inFlight) return inFlight;
-  inFlight = api
+  const request: Promise<TrackRow[]> = api
     .listTracks("", 100000, 0)
     .then((tracks) => {
-      cachedTracks = tracks;
-      inFlight = null;
+      // Si mientras tanto se invalidó la cache (terminó un escaneo, se editó
+      // una canción), esta respuesta ya es vieja: se devuelve pero no se
+      // guarda como si fuera la actual.
+      if (inFlight === request) {
+        cachedTracks = tracks;
+        inFlight = null;
+      }
       return tracks;
     })
     .catch((err) => {
@@ -39,10 +44,11 @@ export async function getAllTracksCached(): Promise<TrackRow[]> {
       // limpiaba fuera del `.then()` de éxito, toda llamada futura a
       // getAllTracksCached() devolvía ese mismo error viejo sin volver a
       // intentar nada.
-      inFlight = null;
+      if (inFlight === request) inFlight = null;
       throw err;
     });
-  return inFlight;
+  inFlight = request;
+  return request;
 }
 
 // Punto (pedido del usuario): filtro de género adaptativo — el menú de

@@ -6306,3 +6306,111 @@ body.compact-mode .now-playing-mini__album {
   color: var(--color-text-secondary);
   text-align: center;
 }
+
+/* --- Pines para quitar tramos de adentro de la canción (cortador) --- */
+.cut-editor__pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cut-editor__frag {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-danger, #e5484d) 38%, transparent) 0 6px,
+    color-mix(in srgb, var(--color-danger, #e5484d) 16%, transparent) 6px 12px
+  );
+  border-left: 1px solid var(--color-danger, #e5484d);
+  border-right: 1px solid var(--color-danger, #e5484d);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cut-editor__frag.is-warn {
+  outline: 2px dashed #f5c518;
+  outline-offset: -2px;
+}
+.cut-editor__frag-label {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-primary);
+  background: rgba(0, 0, 0, 0.55);
+  padding: 1px 6px;
+  border-radius: 3px;
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+.cut-editor__frag-warn {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #f5c518;
+  background: rgba(0, 0, 0, 0.65);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+.cut-editor__pin {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+  margin-left: -8px;
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.cut-editor__pin::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 2px;
+  background: var(--color-danger, #e5484d);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.cut-editor__pin-label {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-danger, #e5484d);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.cut-editor__pin.is-pending .cut-editor__pin-label {
+  background: var(--color-surface);
+  color: var(--color-danger, #e5484d);
+  border: 2px solid var(--color-danger, #e5484d);
+}
+.cut-editor__pin.is-selected .cut-editor__pin-label {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 1px;
+}
+.cut-editor__pins-hint {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  min-height: 16px;
+  text-align: center;
+}
+.cut-editor__pins-hint.is-warn {
+  color: #f5c518;
+}

@@ -131,8 +131,11 @@ export const api = {
   // de letra pide más resolución (ver lyrics-sync-editor.ts).
   getWaveformPeaks: (path: string, numPeaks?: number) =>
     invoke<WaveformData>("get_waveform_peaks", { path, numPeaks }),
-  cutTrack: (path: string, startSecs: number, endSecs: number, overwrite: boolean) =>
-    invoke<string>("cut_track", { path, startSecs, endSecs, overwrite }),
+  // `removed`: tramos de ADENTRO de [startSecs, endSecs] que no entran en el
+  // archivo resultante (pares [desde, hasta] en segundos, ya ordenados y sin
+  // superposiciones).
+  cutTrack: (path: string, startSecs: number, endSecs: number, overwrite: boolean, removed: [number, number][] = []) =>
+    invoke<string>("cut_track", { path, startSecs, endSecs, overwrite, removed }),
   openSettingsWindow: () => invoke<void>("open_settings_window"),
 
   listTracks: (search: string, limit = 200, offset = 0, defaultSort = "mtime_desc") =>

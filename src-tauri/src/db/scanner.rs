@@ -59,8 +59,25 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
 ) -> anyhow::Result<()> {
     // 1) Recolectar candidatos de todas las carpetas raíz configuradas.
     let mut candidates: Vec<PathBuf> = Vec::new();
+    // Si alguna carpeta no se pudo recorrer entera (disco externo/red sin
+    // montar, permisos), lo que "no apareció" NO significa que se borró: en
+    // ese caso no se limpia nada de la base (ver más abajo). Sin esto, abrir
+    // la app con el USB desconectado borraba toda la biblioteca, con sus
+    // reproducciones y su lugar en las playlists.
+    let mut scan_complete = true;
     for root in library_roots {
-        for entry in WalkDir::new(root).into_iter().filter_map(|e| e.ok()) {
+        if !root.is_dir() {
+            scan_complete = false;
+            continue;
+        }
+        let walker = WalkDir::new(root).into_iter().filter_map(|e| match e {
+            Ok(entry) => Some(entry),
+            Err(_) => {
+                scan_complete = false;
+                None
+            }
+        });
+        for entry in walker {
             if !entry.file_type().is_file() {
                 continue;
             }
@@ -206,7 +223,7 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
                 .collect();
 
             for (db_path, cover_cache_path) in all_db_rows {
-                if !seen_paths.contains(&db_path) {
+                if scan_complete && total_candidates > 0 && !seen_paths.contains(&db_path) {
                     tx.execute("DELETE FROM tracks WHERE path = ?1", params![db_path])?;
                     // Punto M-9: la portada en caché de esta pista no tiene otra
                     // fila que la referencie a partir de acá — si no se borra

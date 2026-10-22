@@ -69,6 +69,7 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
     <div class="cut-editor__body">
       ${durationUnknown ? `<div class="cut-editor__duration-warning">${icon("triangle", 15)} Duración desconocida — no se puede cortar esta pista con precisión. "Guardar corte" está deshabilitado.</div>` : ""}
       <div class="cut-editor__range-readout mono" id="ce-range-readout">0:00 — 0:00 · 0:00</div>
+      <div class="cut-editor__pins-hint" id="ce-pins-hint"></div>
     </div>
 
     <div class="cut-editor__wave-toolbar">
@@ -91,6 +92,7 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
           <canvas class="cut-editor__waveform" id="ce-canvas"></canvas>
         </div>
         <div class="cut-editor__playhead" id="ce-playhead"></div>
+        <div class="cut-editor__pins" id="ce-pins-layer"></div>
         <div class="cut-editor__handle cut-editor__handle--start" id="ce-handle-start" title="Inicio del corte"></div>
         <div class="cut-editor__handle cut-editor__handle--end" id="ce-handle-end" title="Fin del corte"></div>
       </div>
@@ -106,6 +108,10 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
         <button type="button" class="cut-editor__btn" id="ce-goto-end" title="Ir a 5s antes del fin del corte">Fin ${icon("chevronRight", 15)}</button>
         <button type="button" class="cut-editor__btn" id="ce-mark-start" title="Poner el inicio del corte en la posición actual">${icon("pin", 14)} Marcar inicio acá</button>
         <button type="button" class="cut-editor__btn" id="ce-mark-end" title="Poner el fin del corte en la posición actual">${icon("pin", 14)} Marcar fin acá</button>
+      </div>
+      <div class="cut-editor__buttons">
+        <button type="button" class="cut-editor__btn" id="ce-add-pin" title="Quitar un tramo de adentro de la canción: el primer pin marca dónde empieza lo que se quita, el segundo dónde termina (atajo: P)">${icon("scissors", 14)} Poner pin para quitar un tramo</button>
+        <button type="button" class="cut-editor__btn" id="ce-remove-pin" disabled title="Borrar el pin seleccionado (atajo: Supr)">${icon("trash2", 14)} Quitar pin</button>
       </div>
       <label class="cut-editor__save-mode" id="ce-save-mode-label" title="Por defecto el corte reemplaza al archivo original (mismos metadatos, mismo nombre). Marcá esto para dejar el original intacto y guardar el corte aparte.">
         <input type="checkbox" id="ce-save-as-copy" />
@@ -138,6 +144,10 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
   const cancelBtn = overlay.querySelector<HTMLButtonElement>("#ce-cancel")!;
   const saveBtn = overlay.querySelector<HTMLButtonElement>("#ce-save")!;
   const saveAsCopyCheckbox = overlay.querySelector<HTMLInputElement>("#ce-save-as-copy")!;
+  const pinsLayer = overlay.querySelector<HTMLDivElement>("#ce-pins-layer")!;
+  const pinsHint = overlay.querySelector<HTMLDivElement>("#ce-pins-hint")!;
+  const addPinBtn = overlay.querySelector<HTMLButtonElement>("#ce-add-pin")!;
+  const removePinBtn = overlay.querySelector<HTMLButtonElement>("#ce-remove-pin")!;
   saveAsCopyCheckbox.checked = getCutSaveAsCopy();
   saveAsCopyCheckbox.addEventListener("change", () => setCutSaveAsCopy(saveAsCopyCheckbox.checked));
 
@@ -390,15 +400,246 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
     timeEl.textContent = `${formatClockShort(currentPosSecs)} / ${formatClockShort(duration)}`;
     drawWave();
   }
+  // Un elemento posicionado justo en el borde derecho de la onda agrandaba el
+  // área desplazable (aparecía una barra de scroll horizontal al llegar al
+  // final) — se deja a medio ancho del elemento de distancia del borde.
+  function edgeClampX(x: number, halfWidth: number): number {
+    const w = waveWrap.clientWidth;
+    return Math.max(halfWidth, Math.min(w - halfWidth, x));
+  }
+
   function updateRangeUI() {
-    handleStart.style.left = `${xForSecs(startSecs)}px`;
-    handleEnd.style.left = `${xForSecs(endSecs)}px`;
+    handleStart.style.left = `${edgeClampX(xForSecs(startSecs), 7)}px`;
+    handleEnd.style.left = `${edgeClampX(xForSecs(endSecs), 7)}px`;
     const contentWidth = waveWrap.clientWidth;
     shadeLeft.style.width = `${xForSecs(startSecs)}px`;
     shadeRight.style.left = `${xForSecs(endSecs)}px`;
     shadeRight.style.width = `${Math.max(0, contentWidth - xForSecs(endSecs))}px`;
-    rangeReadout.textContent = `${formatClock(startSecs)} — ${formatClock(endSecs)} · ${formatClockShort(endSecs - startSecs)}`;
+    const removed = removedRanges();
+    const result = resultDuration();
+    rangeReadout.textContent =
+      `${formatClock(startSecs)} — ${formatClock(endSecs)} · ${formatClockShort(endSecs - startSecs)}` +
+      (removed.length > 0
+        ? `  (quitando ${removed.length} tramo${removed.length === 1 ? "" : "s"} → queda ${formatClockShort(result)})`
+        : "");
+    if (!durationUnknown) {
+      saveBtn.disabled = result < MIN_GAP_SECS;
+      saveBtn.title = result < MIN_GAP_SECS ? "No quedaría nada de la canción con estos tramos quitados" : "";
+    }
+    renderPins();
   }
+
+  // ── Pines para quitar tramos de ADENTRO de la canción ──────────────────
+  // Cada vez que se aprieta el botón dos veces queda una "conexión": el
+  // primer pin marca dónde empieza lo que se quita y el segundo dónde
+  // termina (después el 3º y el 4º forman otra, y así). Al reproducir la
+  // vista previa, al llegar al inicio de una conexión salta directo a su
+  // final, y al guardar esos tramos no entran en el archivo. Si se borra
+  // un pin, su compañero queda "suelto" y el próximo pin que se ponga se
+  // conecta con ese.
+  interface CutPin {
+    id: number;
+    secs: number;
+    partnerId: number | null;
+  }
+  interface Fragment {
+    a: CutPin;
+    b: CutPin;
+    start: number;
+    end: number;
+    n: number;
+    warn: "overlap" | "touch" | null;
+  }
+  let pins: CutPin[] = [];
+  let nextPinId = 1;
+  let selectedPinId: number | null = null;
+  const SNAP_PX = 8;
+  const PIN_EPS = 0.001;
+
+  function computeFragments(): Fragment[] {
+    const seen = new Set<number>();
+    const out: Fragment[] = [];
+    for (const p of pins) {
+      if (p.partnerId === null || seen.has(p.id)) continue;
+      const q = pins.find((x) => x.id === p.partnerId);
+      if (!q) continue;
+      seen.add(p.id);
+      seen.add(q.id);
+      out.push({ a: p, b: q, start: Math.min(p.secs, q.secs), end: Math.max(p.secs, q.secs), n: 0, warn: null });
+    }
+    out.sort((x, y) => x.start - y.start).forEach((f, i) => (f.n = i + 1));
+    for (let i = 0; i < out.length; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        const f = out[i]!;
+        const g = out[j]!;
+        const overlap = f.start < g.end - PIN_EPS && g.start < f.end - PIN_EPS;
+        const touch = !overlap && (Math.abs(f.end - g.start) <= PIN_EPS || Math.abs(g.end - f.start) <= PIN_EPS);
+        if (overlap) {
+          f.warn = "overlap";
+          g.warn = "overlap";
+        } else if (touch) {
+          f.warn = f.warn ?? "touch";
+          g.warn = g.warn ?? "touch";
+        }
+      }
+    }
+    return out;
+  }
+
+  // Tramos que de verdad se quitan: las conexiones recortadas al rango
+  // inicio/fin del corte, y fundidas si se pisan o están pegadas.
+  function removedRanges(): [number, number][] {
+    const clipped = computeFragments()
+      .map((f) => [Math.max(f.start, startSecs), Math.min(f.end, endSecs)] as [number, number])
+      .filter((r) => r[1] - r[0] > 0.0005)
+      .sort((x, y) => x[0] - y[0]);
+    const merged: [number, number][] = [];
+    for (const r of clipped) {
+      const last = merged[merged.length - 1];
+      if (last && r[0] <= last[1] + 1e-6) last[1] = Math.max(last[1], r[1]);
+      else merged.push([r[0], r[1]]);
+    }
+    return merged;
+  }
+  function resultDuration(): number {
+    return endSecs - startSecs - removedRanges().reduce((sum, r) => sum + (r[1] - r[0]), 0);
+  }
+
+  function addPinAt(secs: number) {
+    const clamped = Math.max(0, Math.min(duration, secs));
+    // El pin más viejo que sigue sin compañero es con quien se conecta el nuevo.
+    const pending = pins.filter((p) => p.partnerId === null).sort((x, y) => x.id - y.id)[0];
+    if (pending && Math.abs(pending.secs - clamped) < 0.01) {
+      pinsHint.textContent = "El segundo pin tiene que estar en otro momento: moviste la posición antes de ponerlo.";
+      return;
+    }
+    const pin: CutPin = { id: nextPinId++, secs: clamped, partnerId: pending ? pending.id : null };
+    if (pending) pending.partnerId = pin.id;
+    pins.push(pin);
+    selectedPinId = pin.id;
+    updateRangeUI();
+  }
+  function removePin(id: number) {
+    const pin = pins.find((p) => p.id === id);
+    if (!pin) return;
+    const partner = pin.partnerId !== null ? pins.find((p) => p.id === pin.partnerId) : undefined;
+    if (partner) partner.partnerId = null;
+    pins = pins.filter((p) => p.id !== id);
+    if (selectedPinId === id) selectedPinId = null;
+    updateRangeUI();
+  }
+
+  // Un pin no puede atravesar otra conexión: queda acotado por el borde más
+  // cercano de las demás, y si se acerca a ese borde se "pega" ahí (en vez
+  // de pasar de largo o quedar a un pelo).
+  function constrainPin(pin: CutPin, raw: number, origin: number): number {
+    const others = computeFragments().filter((f) => f.a.id !== pin.id && f.b.id !== pin.id);
+    let lo = 0;
+    let hi = duration;
+    let loIsFrag = false;
+    let hiIsFrag = false;
+    for (const f of others) {
+      if (f.end <= origin + 1e-9) {
+        if (f.end >= lo) {
+          lo = f.end;
+          loIsFrag = true;
+        }
+      } else if (f.start >= origin - 1e-9) {
+        if (f.start <= hi) {
+          hi = f.start;
+          hiIsFrag = true;
+        }
+      }
+    }
+    let secs = Math.max(lo, Math.min(hi, raw));
+    const snapSecs = (SNAP_PX / (waveWrap.clientWidth || 1)) * duration;
+    if (loIsFrag && secs - lo <= snapSecs) secs = lo;
+    if (hiIsFrag && hi - secs <= snapSecs) secs = hi;
+    return secs;
+  }
+
+  function renderPins() {
+    pinsLayer.innerHTML = "";
+    const frags = computeFragments();
+    for (const f of frags) {
+      const band = document.createElement("div");
+      band.className = `cut-editor__frag${f.warn ? " is-warn" : ""}`;
+      band.style.left = `${xForSecs(f.start)}px`;
+      band.style.width = `${Math.max(0, xForSecs(f.end) - xForSecs(f.start))}px`;
+      band.innerHTML = `<span class="cut-editor__frag-label">Se quita</span>`;
+      if (f.warn) {
+        const warn = document.createElement("span");
+        warn.className = "cut-editor__frag-warn";
+        warn.innerHTML = icon("triangle", 15);
+        warn.title =
+          f.warn === "overlap"
+            ? "Esta conexión se superpone con otra: los tramos se funden en uno solo."
+            : "Esta conexión está pegada a otra: es lo mismo que quitar un solo tramo más largo.";
+        band.appendChild(warn);
+      }
+      pinsLayer.appendChild(band);
+    }
+    const numberOf = new Map<number, number>();
+    frags.forEach((f) => {
+      numberOf.set(f.a.id, f.n);
+      numberOf.set(f.b.id, f.n);
+    });
+    for (const pin of pins) {
+      const el = document.createElement("div");
+      const connected = numberOf.has(pin.id);
+      el.className = `cut-editor__pin${connected ? "" : " is-pending"}${pin.id === selectedPinId ? " is-selected" : ""}`;
+      el.style.left = `${edgeClampX(xForSecs(pin.secs), 8)}px`;
+      el.title = connected
+        ? `Pin del tramo ${numberOf.get(pin.id)} — arrastrá para moverlo, Supr para borrarlo`
+        : "Pin suelto: el próximo pin que pongas se conecta con este";
+      el.innerHTML = `<span class="cut-editor__pin-label">${connected ? numberOf.get(pin.id) : "·"}</span>`;
+      el.addEventListener("pointerdown", (e) => {
+        // Solo el botón izquierdo: el del medio es para recorrer la onda con
+        // zoom y tiene que llegar hasta ella sin que el pin lo intercepte.
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        selectedPinId = pin.id;
+        const origin = pin.secs;
+        const downX = e.clientX;
+        let moved = false;
+        const onMove = (ev: PointerEvent) => {
+          if (!moved && Math.abs(ev.clientX - downX) <= 2) return;
+          moved = true;
+          const rect = waveWrap.getBoundingClientRect();
+          const pct = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+          pin.secs = constrainPin(pin, pct * duration, origin);
+          updateRangeUI();
+        };
+        const onUp = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          updateRangeUI();
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        updateRangeUI();
+      });
+      pinsLayer.appendChild(el);
+    }
+    removePinBtn.disabled = selectedPinId === null;
+    const pendingCount = pins.filter((p) => p.partnerId === null).length;
+    const hasWarn = frags.some((f) => f.warn);
+    pinsHint.textContent =
+      pendingCount > 0
+        ? "Pin suelto puesto: poné otro pin donde termina el tramo que querés quitar."
+        : frags.length > 0
+          ? hasWarn
+            ? "Atención: hay conexiones pegadas o superpuestas (ver el ícono de advertencia)."
+            : `${frags.length} tramo${frags.length === 1 ? "" : "s"} de adentro se quita${frags.length === 1 ? "" : "n"}; la vista previa los salta.`
+          : "";
+    pinsHint.classList.toggle("is-warn", hasWarn);
+  }
+  addPinBtn.addEventListener("click", () => addPinAt(currentPosSecs));
+  removePinBtn.addEventListener("click", () => {
+    if (selectedPinId !== null) removePin(selectedPinId);
+  });
+
   updateRangeUI();
   updatePlayheadUI();
   // Foco inicial (hallazgo de auditoría): dentro de un control real del
@@ -493,7 +734,9 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
     paused = !paused;
     if (!paused) {
       const pos = await api.getPositionSecs().catch(() => currentPosSecs);
+      const insideRemoved = removedRanges().find((r) => pos >= r[0] && pos < r[1]);
       if (pos < startSecs || pos >= endSecs) await api.seekTo(startSecs);
+      else if (insideRemoved) await api.seekTo(insideRemoved[1]);
     }
     await api.setPaused(paused);
     playBtn.innerHTML = icon(paused ? "play" : "pause", 16);
@@ -551,6 +794,30 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
     }
   }, 100);
 
+  // Salto de los tramos quitados durante la vista previa. Va aparte del
+  // sondeo de la posición de arriba (100ms) y solo corre si hay tramos y
+  // está sonando — así el salto cae casi justo en el pin y no 100ms tarde.
+  let skipBusy = false;
+  const skipHandle = window.setInterval(async () => {
+    if (skipBusy || !previewLoaded || paused || isScrubbing) return;
+    const ranges = removedRanges();
+    if (ranges.length === 0) return;
+    skipBusy = true;
+    try {
+      const pos = await api.getPositionSecs();
+      const hit = ranges.find((r) => pos >= r[0] - 0.03 && pos < r[1] - 0.001);
+      if (hit) {
+        currentPosSecs = hit[1];
+        await api.seekTo(hit[1]);
+        updatePlayheadUI();
+      }
+    } catch {
+      /* sin reproducción activa todavía */
+    } finally {
+      skipBusy = false;
+    }
+  }, 30);
+
   function keyHandler(e: KeyboardEvent) {
     const isTextInput = document.activeElement instanceof HTMLInputElement && document.activeElement.type !== "range";
     if (isTextInput) return;
@@ -561,12 +828,19 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
     if (e.key === " ") {
       e.preventDefault();
       void togglePause();
+    } else if ((e.key === "p" || e.key === "P") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      addPinAt(currentPosSecs);
+    } else if ((e.key === "Delete" || e.key === "Backspace") && selectedPinId !== null) {
+      e.preventDefault();
+      removePin(selectedPinId);
     }
   }
   window.addEventListener("keydown", keyHandler);
 
   async function restorePreviousPlayback() {
     window.clearInterval(pollHandle);
+    window.clearInterval(skipHandle);
     window.removeEventListener("resize", drawWave);
     window.removeEventListener("keydown", keyHandler);
     // Además del caso de siempre (la vista previa de acá adentro tocó el
@@ -607,7 +881,7 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
         await api.stopPlayback().catch(() => {});
         releasedForSave = true;
       }
-      const newPath = await api.cutTrack(track.path, startSecs, endSecs, !saveAsCopy);
+      const newPath = await api.cutTrack(track.path, startSecs, endSecs, !saveAsCopy, removedRanges());
       if (wasCurrentTrack && !saveAsCopy) restorePath = newPath;
       await closeEditor();
       // Punto (pedido del usuario): el corte ahora reemplaza al original por

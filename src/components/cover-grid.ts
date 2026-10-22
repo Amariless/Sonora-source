@@ -1,4 +1,5 @@
 import { type TrackRow } from "../lib/invoke";
+import { escapeHtml } from "../lib/escape-html";
 import { store, playFromQueue } from "../lib/store";
 import { coverThumbSrc } from "../lib/cover-src";
 import { showTrackContextMenu } from "./track-context-menu";
@@ -69,12 +70,13 @@ export function createCoverGrid(
           t.id === selectedId ? " is-selected" : ""
         }" data-index="${index}">
         <span class="cover-grid__art-wrap">${coverTileHtml(t)}</span>
-        <span class="cover-grid__title">${t.title ?? t.path.split(/[\\/]/).pop() ?? "(sin título)"}</span>
-        <span class="cover-grid__artist">${t.artist ?? "—"}</span>
+        <span class="cover-grid__title">${escapeHtml(t.title ?? t.path.split(/[\\/]/).pop() ?? "(sin título)")}</span>
+        <span class="cover-grid__artist">${escapeHtml(t.artist ?? "—")}</span>
         <span class="cover-grid__duration mono">${formatDuration(t.duration_secs)}</span>
       </button>`
       )
       .join("");
+    lastHighlightedPath = currentPath;
 
     wrapper.querySelectorAll<HTMLButtonElement>(".cover-grid__item").forEach((el) => {
       const index = Number(el.dataset.index);
@@ -106,8 +108,13 @@ export function createCoverGrid(
     });
   }
 
+  // Ver el mismo comentario en track-table.ts: solo repintar si cambió la
+  // canción que suena, no en cada aviso de posición del store.
+  let lastHighlightedPath: string | undefined | null = null;
   function refreshPlayingHighlight() {
     const currentPath = store.get().currentTrack?.path;
+    if (currentPath === lastHighlightedPath) return;
+    lastHighlightedPath = currentPath;
     wrapper.querySelectorAll<HTMLButtonElement>(".cover-grid__item").forEach((el) => {
       const t = lastTracks[Number(el.dataset.index)];
       el.classList.toggle("is-playing", !!t && t.path === currentPath);

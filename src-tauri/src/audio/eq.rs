@@ -36,6 +36,14 @@ struct BiquadState {
 
 impl BiquadState {
     fn from_peaking(hz: f32, sample_rate: f32, gain_db: f32, q: f32) -> Self {
+        // Valores fuera de rango (una banda de 16 kHz a 22 kHz de muestreo, un
+        // perfil con Q=0, un NaN) producían coeficientes inválidos que
+        // dejaban el filtro "envenenado" (ruido o silencio) hasta cambiar de
+        // perfil.
+        let sample_rate = sample_rate.max(8_000.0);
+        let hz = if hz.is_finite() { hz.clamp(10.0, sample_rate * 0.45) } else { 1_000.0 };
+        let q = if q.is_finite() { q.max(0.1) } else { 1.0 };
+        let gain_db = if gain_db.is_finite() { gain_db.clamp(-24.0, 24.0) } else { 0.0 };
         let a = 10f32.powf(gain_db / 40.0);
         let w0 = 2.0 * PI * hz / sample_rate;
         let alpha = w0.sin() / (2.0 * q);
@@ -155,7 +163,12 @@ impl Default for LoudnessNormalizer {
 }
 
 pub struct EqEngine {
-    stages: Vec<BiquadState>,
+    /// Un juego de filtros POR CANAL: el audio llega intercalado (L,R,L,R…)
+    /// y un único estado compartido mezclaba los dos canales y hacía que
+    /// cada banda actuara a la frecuencia equivocada.
+    stages: Vec<Vec<BiquadState>>,
+    profile: Option<EqProfile>,
+    channels: usize,
     preamp_linear: f32,
     sample_rate: f32,
     bypass: bool,
@@ -166,6 +179,8 @@ impl EqEngine {
     pub fn new(sample_rate: f32) -> Self {
         Self {
             stages: Vec::new(),
+            profile: None,
+            channels: 2,
             preamp_linear: 1.0,
             sample_rate,
             bypass: true,
@@ -181,21 +196,40 @@ impl EqEngine {
         self.normalizer.set_extra_gain_db(gain_db);
     }
 
+    pub fn set_channels(&mut self, channels: usize) {
+        self.channels = channels.max(1);
+        self.rebuild_stages();
+    }
+
+    fn rebuild_stages(&mut self) {
+        let Some(profile) = self.profile.as_ref() else {
+            self.stages.clear();
+            return;
+        };
+        self.stages = (0..self.channels)
+            .map(|_| {
+                profile
+                    .bands
+                    .iter()
+                    .map(|b| BiquadState::from_peaking(b.hz, self.sample_rate, b.gain_db, b.q))
+                    .collect()
+            })
+            .collect();
+    }
+
     pub fn set_sample_rate(&mut self, sample_rate: f32) {
         self.sample_rate = sample_rate;
         // Hallazgo (auditoría): el normalizador tiene sus propias constantes
         // calibradas por-muestra (ver `LoudnessNormalizer::process`) que
         // también necesitan saber el sample rate real para escalarse bien.
         self.normalizer.set_sample_rate(sample_rate.round().max(1.0) as u32);
+        self.rebuild_stages();
     }
 
     pub fn set_profile(&mut self, profile: &EqProfile) {
         self.preamp_linear = 10f32.powf(profile.preamp_db / 20.0);
-        self.stages = profile
-            .bands
-            .iter()
-            .map(|b| BiquadState::from_peaking(b.hz, self.sample_rate, b.gain_db, b.q))
-            .collect();
+        self.profile = Some(profile.clone());
+        self.rebuild_stages();
         self.bypass = false;
     }
 
@@ -206,12 +240,16 @@ impl EqEngine {
     /// Procesa un buffer intercalado (stereo: L,R,L,R,...) in-place.
     pub fn process(&mut self, buffer: &mut [f32]) {
         if !self.bypass && !self.stages.is_empty() {
-            for sample in buffer.iter_mut() {
-                let mut v = *sample * self.preamp_linear;
-                for stage in self.stages.iter_mut() {
-                    v = stage.process(v);
+            let channels = self.channels.max(1);
+            let last_stage_set = self.stages.len() - 1;
+            for frame in buffer.chunks_mut(channels) {
+                for (ch, sample) in frame.iter_mut().enumerate() {
+                    let mut v = *sample * self.preamp_linear;
+                    for stage in self.stages[ch.min(last_stage_set)].iter_mut() {
+                        v = stage.process(v);
+                    }
+                    *sample = v.clamp(-1.0, 1.0);
                 }
-                *sample = v.clamp(-1.0, 1.0);
             }
         }
         // La normalización es independiente del bypass del EQ (son dos

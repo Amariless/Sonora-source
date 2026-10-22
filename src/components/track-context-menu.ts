@@ -1,4 +1,5 @@
 import { api, type TrackRow, type SyncedLyrics } from "../lib/invoke";
+import { escapeHtml } from "../lib/escape-html";
 import { insertNextInQueue, addToEndOfQueue, store, getInterpolatedPositionSecs, setKnownPosition } from "../lib/store";
 import { icon } from "../lib/icons";
 import { getVisiblePlaylists, getPlaylistWritePaths, createNewNormalPlaylist } from "../lib/playlists-store";
@@ -191,7 +192,7 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
     for (const pl of playlists) {
       const plBtn = document.createElement("button");
       plBtn.className = "ctx-menu__item";
-      plBtn.innerHTML = `<span class="ctx-menu__item-check"></span><span>${pl.name}</span>`;
+      plBtn.innerHTML = `<span class="ctx-menu__item-check"></span><span>${escapeHtml(pl.name)}</span>`;
       plBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
         try {
@@ -379,11 +380,11 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
     <div class="confirm-dialog edit-track-dialog">
       <div class="confirm-dialog__title">Editar canción</div>
       <div class="edit-track-dialog__grid">
-        <label>Título<input id="edit-title" value="${track.title ?? ""}" autocomplete="off" /></label>
-        <label>Artista<input id="edit-artist" value="${track.artist ?? ""}" autocomplete="off" /></label>
-        <label>Álbum<input id="edit-album" value="${track.album ?? ""}" autocomplete="off" /></label>
+        <label>Título<input id="edit-title" value="${escapeHtml(track.title ?? "")}" autocomplete="off" /></label>
+        <label>Artista<input id="edit-artist" value="${escapeHtml(track.artist ?? "")}" autocomplete="off" /></label>
+        <label>Álbum<input id="edit-album" value="${escapeHtml(track.album ?? "")}" autocomplete="off" /></label>
         <label>Año<input id="edit-year" type="number" value="${track.year ?? ""}" autocomplete="off" /></label>
-        <label>Género<input id="edit-genre" value="${track.genre ?? ""}" autocomplete="off" /></label>
+        <label>Género<input id="edit-genre" value="${escapeHtml(track.genre ?? "")}" autocomplete="off" /></label>
         <label>Nombre de archivo
           <!-- Punto (pedido del usuario): la extensión se muestra aparte, en
                gris y sin poder editarla ni siquiera con el teclado (no es un
@@ -898,7 +899,7 @@ function showDeleteConfirm(track: TrackRow, onChanged?: () => void) {
     <div class="confirm-dialog">
       <div class="confirm-dialog__title">¿Eliminar este archivo?</div>
       <div class="confirm-dialog__body">
-        Esto borra <strong>${track.title ?? track.path}</strong> del disco de forma permanente, no solo de
+        Esto borra <strong>${escapeHtml(track.title ?? track.path)}</strong> del disco de forma permanente, no solo de
         la biblioteca.
       </div>
       <label class="confirm-dialog__checkbox">

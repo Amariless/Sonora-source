@@ -1,7 +1,8 @@
 import { api, type SyncedLyrics } from "../lib/invoke";
+import { escapeHtml } from "../lib/escape-html";
 import { coverImageSrc } from "../lib/cover-src";
 import { store, jumpToQueueIndex, getFullQueueView, getInterpolatedPositionSecs, setKnownPosition, peekNextQueueTrack } from "../lib/store";
-import { loadLyricsForTrack, buildLyricsDisplayLines, type LyricsMode, type LyricsDisplayLine } from "../lib/lyrics-loader";
+import { loadLyricsForTrack, findActiveLyricIndex, buildLyricsDisplayLines, type LyricsMode, type LyricsDisplayLine } from "../lib/lyrics-loader";
 import { playTrackNow } from "../lib/playback";
 import { icon } from "../lib/icons";
 import {
@@ -124,8 +125,18 @@ export function createSidePanel(): HTMLElement {
   let lastManualScrollAtMs = 0;
   const MANUAL_SCROLL_PAUSE_MS = 4000;
 
+  // renderInfo corre con CADA aviso del store (~2 veces por segundo mientras
+  // suena algo): reconstruir el HTML y reasignar la portada sin que nada haya
+  // cambiado era trabajo tirado. Solo se vuelve a armar si cambió la canción
+  // (el objeto es nuevo cuando se edita su metadata) o el orden de campos.
+  let lastInfoTrack: object | null | undefined;
+  let lastInfoFieldKey = "";
   function renderInfo() {
     const track = store.get().currentTrack;
+    const fieldKey = getSidePanelFieldOrder().join(",");
+    if (track === lastInfoTrack && fieldKey === lastInfoFieldKey) return;
+    lastInfoTrack = track;
+    lastInfoFieldKey = fieldKey;
     if (!track) {
       title.textContent = "Nada reproduciéndose";
       artist.textContent = "";
@@ -142,10 +153,10 @@ export function createSidePanel(): HTMLElement {
     const fieldOrder = getSidePanelFieldOrder();
     const parts: string[] = [];
     for (const field of fieldOrder) {
-      if (field === "album" && track.album) parts.push(`<span class="np-extra__link" data-nav="album">${track.album}</span>`);
+      if (field === "album" && track.album) parts.push(`<span class="np-extra__link" data-nav="album">${escapeHtml(track.album)}</span>`);
       else if (field === "year" && track.year) parts.push(String(track.year));
       else if (field === "genre" && track.genre)
-        parts.push(`<span class="np-extra__link" data-nav="genre">${track.genre}</span>`);
+        parts.push(`<span class="np-extra__link" data-nav="genre">${escapeHtml(track.genre)}</span>`);
       else if (field === "quality") {
         const q = [
           track.sample_rate ? `${(track.sample_rate / 1000).toFixed(1)}kHz` : null,
@@ -189,8 +200,8 @@ export function createSidePanel(): HTMLElement {
         <button class="${classes.join(" ")}" data-raw-index="${rawIndex}">
           <img class="side-panel__queue-item-cover" src="${cover}" style="visibility:${cover ? "visible" : "hidden"};" alt="" />
           <span class="side-panel__queue-item-text">
-            <span class="side-panel__queue-item-title">${track.title ?? track.path.split(/[\\/]/).pop() ?? ""}</span>
-            <span class="side-panel__queue-item-artist">${track.artist ?? ""}</span>
+            <span class="side-panel__queue-item-title">${escapeHtml(track.title ?? track.path.split(/[\\/]/).pop() ?? "")}</span>
+            <span class="side-panel__queue-item-artist">${escapeHtml(track.artist ?? "")}</span>
           </span>
         </button>`;
       })
@@ -227,7 +238,7 @@ export function createSidePanel(): HTMLElement {
         .map((dl) =>
           dl.kind === "gap"
             ? `<div class="side-panel__lyric-line side-panel__lyric-line--gap${clickableCls}"><span class="side-panel__gap-wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span></div>`
-            : `<div class="side-panel__lyric-line${clickableCls}">${dl.line.text}</div>`
+            : `<div class="side-panel__lyric-line${clickableCls}">${escapeHtml(dl.line.text)}</div>`
         )
         .join("") +
       `</div>`;
@@ -303,7 +314,7 @@ export function createSidePanel(): HTMLElement {
   function updateActiveLyricLine() {
     if (activeTab !== "lyrics" || lyricsMode !== "synced" || !currentLyrics) return;
     const positionMs = getInterpolatedPositionSecs() * 1000;
-    const activeIdx = lyricsDisplayLines.reduce((acc, dl, i) => (dl.startMs <= positionMs ? i : acc), 0);
+    const activeIdx = findActiveLyricIndex(lyricsDisplayLines, positionMs);
     if (activeIdx === lastActiveLyricIdx) return;
     lastActiveLyricIdx = activeIdx;
     const lines = body.querySelectorAll<HTMLDivElement>(".side-panel__lyric-line");
@@ -311,7 +322,16 @@ export function createSidePanel(): HTMLElement {
     // Si el usuario scrolleó a mano hace poco, no le pisamos el lugar
     // donde está mirando.
     if (performance.now() - lastManualScrollAtMs < MANUAL_SCROLL_PAUSE_MS) return;
-    lines[activeIdx]?.scrollIntoView({ block: "center", behavior: "smooth" });
+    // Se desplaza SOLO este panel (no `scrollIntoView`, que además puede
+    // arrastrar a los contenedores de arriba) y reusa la lista de filas ya
+    // consultada.
+    const activeEl = lines[activeIdx];
+    if (activeEl) {
+      const bodyRect = body.getBoundingClientRect();
+      const lineRect = activeEl.getBoundingClientRect();
+      const target = body.scrollTop + (lineRect.top - bodyRect.top) - body.clientHeight / 2 + lineRect.height / 2;
+      body.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+    }
   }
 
   // Hallazgo 2 (auditoría): store.subscribe se dispara con cada notificación

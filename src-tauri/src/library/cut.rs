@@ -52,7 +52,23 @@ pub enum CutSaveMode {
     Copy,
 }
 
-pub fn cut_track(path: &Path, start_secs: f64, end_secs: f64, mode: CutSaveMode) -> anyhow::Result<PathBuf> {
+/// `removed`: tramos de ADENTRO de `[start_secs, end_secs]` que no entran en
+/// el archivo resultante (el usuario los marcó con pines en el editor) —
+/// pares `(desde, hasta)` en segundos. Vacío = recorte común de los dos
+/// extremos. Con mp3 sin pérdida, cada empalme también se ajusta al frame
+/// MPEG más cercano (~26ms); en el instante exacto del empalme puede
+/// notarse un clic mínimo, como en cualquier editor de mp3 sin
+/// re-codificar.
+pub fn cut_track(
+    path: &Path,
+    start_secs: f64,
+    end_secs: f64,
+    removed: &[(f64, f64)],
+    mode: CutSaveMode,
+) -> anyhow::Result<PathBuf> {
+    if !(end_secs > start_secs) {
+        anyhow::bail!("el final del corte tiene que ser posterior al inicio");
+    }
     let use_mp3_lossless = has_extension(path, "mp3");
     let out_ext = if use_mp3_lossless { "mp3" } else { "wav" };
 
@@ -60,9 +76,9 @@ pub fn cut_track(path: &Path, start_secs: f64, end_secs: f64, mode: CutSaveMode)
     let temp_path = temp_path_in(parent, out_ext);
 
     let write_result = if use_mp3_lossless {
-        write_mp3_lossless(&temp_path, path, start_secs, end_secs)
+        write_mp3_lossless(&temp_path, path, start_secs, end_secs, removed)
     } else {
-        write_wav_fallback(&temp_path, path, start_secs, end_secs)
+        write_wav_fallback(&temp_path, path, start_secs, end_secs, removed)
     };
     if let Err(e) = write_result {
         let _ = std::fs::remove_file(&temp_path);
@@ -78,6 +94,13 @@ pub fn cut_track(path: &Path, start_secs: f64, end_secs: f64, mode: CutSaveMode)
             "[sonora] No se pudieron copiar los metadatos al corte de '{}': {e}",
             path.display()
         );
+        // Reemplazar el original con un corte SIN sus metadatos perdería
+        // título, artista y portada para siempre: en ese modo se aborta y el
+        // original queda intacto (guardar como copia sí sigue siendo posible).
+        if mode == CutSaveMode::Overwrite {
+            let _ = std::fs::remove_file(&temp_path);
+            anyhow::bail!("no se pudieron copiar los metadatos al corte, así que no se reemplazó el original ({e}). Probá \"Guardar como copia\".");
+        }
     }
 
     match mode {
@@ -102,7 +125,17 @@ fn has_extension(path: &Path, ext: &str) -> bool {
 /// estimar la duración total) ni siquiera llega a aparecer acá —
 /// `symphonia` ya lo consume aparte al abrir el archivo, nunca lo entrega
 /// como paquete. No hace falta detectarlo/saltarlo a mano.
-fn write_mp3_lossless(temp_path: &Path, original: &Path, start_secs: f64, end_secs: f64) -> anyhow::Result<()> {
+fn is_removed(removed: &[(f64, f64)], secs: f64) -> bool {
+    removed.iter().any(|&(from, to)| secs >= from && secs < to)
+}
+
+fn write_mp3_lossless(
+    temp_path: &Path,
+    original: &Path,
+    start_secs: f64,
+    end_secs: f64,
+    removed: &[(f64, f64)],
+) -> anyhow::Result<()> {
     use symphonia::core::codecs::CODEC_TYPE_NULL;
     use symphonia::core::errors::Error as SymphoniaError;
     use symphonia::core::formats::FormatOptions;
@@ -149,11 +182,14 @@ fn write_mp3_lossless(temp_path: &Path, original: &Path, start_secs: f64, end_se
         if pkt_start_secs >= end_secs {
             break;
         }
-        if pkt_start_secs >= start_secs {
+        if pkt_start_secs >= start_secs && !is_removed(removed, pkt_start_secs) {
             out_buf.extend_from_slice(packet.buf());
         }
     }
 
+    if out_buf.is_empty() {
+        anyhow::bail!("el corte no dejaría nada de audio (revisá el inicio, el fin y los tramos quitados)");
+    }
     std::fs::write(temp_path, &out_buf)?;
     Ok(())
 }
@@ -162,7 +198,13 @@ fn write_mp3_lossless(temp_path: &Path, original: &Path, start_secs: f64, end_se
 /// sea mp3): se decodifica a PCM y se vuelve a escribir como WAV — sin
 /// pérdida (WAV es PCM sin comprimir), pero cambia de extensión si el
 /// original no era ya un .wav.
-fn write_wav_fallback(temp_path: &Path, original: &Path, start_secs: f64, end_secs: f64) -> anyhow::Result<()> {
+fn write_wav_fallback(
+    temp_path: &Path,
+    original: &Path,
+    start_secs: f64,
+    end_secs: f64,
+    removed: &[(f64, f64)],
+) -> anyhow::Result<()> {
     let mut source = DecodedSource::open(original)?;
     let sample_rate = source.spec.rate;
     let channels = source.spec.channels.count().max(1) as u16;
@@ -179,13 +221,20 @@ fn write_wav_fallback(temp_path: &Path, original: &Path, start_secs: f64, end_se
     };
     let mut writer = hound::WavWriter::new(BufWriter::new(file), spec)?;
 
-    let total_frames_to_keep = ((end_secs - start_secs).max(0.0) * sample_rate as f64) as u64;
-    let mut frames_written = 0u64;
+    // Posición (en segundos del original) del frame que se está mirando:
+    // arranca en el inicio pedido y avanza un frame por vuelta, se escriba
+    // o no — así los tramos quitados se saltan por tiempo real.
+    let mut frames_read = 0u64;
 
     'decode: while let Some(block) = source.next_block()? {
         for frame in block.chunks(channels as usize) {
-            if frames_written >= total_frames_to_keep {
+            let pos_secs = start_secs + frames_read as f64 / sample_rate as f64;
+            if pos_secs >= end_secs {
                 break 'decode;
+            }
+            frames_read += 1;
+            if is_removed(removed, pos_secs) {
+                continue;
             }
             for &sample in frame {
                 let clamped = sample.clamp(-1.0, 1.0);
@@ -194,10 +243,13 @@ fn write_wav_fallback(temp_path: &Path, original: &Path, start_secs: f64, end_se
                 // wasapi_exclusive.rs, redondear es lo correcto acá.
                 writer.write_sample((clamped * i16::MAX as f32).round() as i16)?;
             }
-            frames_written += 1;
         }
     }
 
+    if frames_read == 0 {
+        drop(writer);
+        anyhow::bail!("el corte no dejaría nada de audio (revisá el inicio, el fin y los tramos quitados)");
+    }
     writer.finalize()?;
     Ok(())
 }

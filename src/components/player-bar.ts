@@ -1,4 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
+import { escapeHtml } from "../lib/escape-html";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
@@ -866,9 +867,9 @@ export function createPlayerBar(): HTMLElement {
   function renderExtraInfo(track: NonNullable<ReturnType<typeof store.get>["currentTrack"]>) {
     const fields = getExtraInfoFields();
     const parts: string[] = [];
-    if (fields.album && track.album) parts.push(`<span class="np-extra__link" data-nav="album">${track.album}</span>`);
+    if (fields.album && track.album) parts.push(`<span class="np-extra__link" data-nav="album">${escapeHtml(track.album)}</span>`);
     if (fields.year && track.year) parts.push(String(track.year));
-    if (fields.genre && track.genre) parts.push(`<span class="np-extra__link" data-nav="genre">${track.genre}</span>`);
+    if (fields.genre && track.genre) parts.push(`<span class="np-extra__link" data-nav="genre">${escapeHtml(track.genre)}</span>`);
     if (fields.quality) {
       const q = [
         track.sample_rate ? `${(track.sample_rate / 1000).toFixed(1)}kHz` : null,
@@ -962,7 +963,20 @@ export function createPlayerBar(): HTMLElement {
       const fromPosition = getInterpolatedPositionSecs();
       playInfoFadeVisual(crossfadeSecs);
       runProgressRewind(crossfadeSecs, fromDuration, fromPosition);
-      await api.crossfadeTo(track.path, crossfadeSecs, s.volume);
+      try {
+        await api.crossfadeTo(track.path, crossfadeSecs, s.volume);
+      } catch (err) {
+        // El archivo pudo haberse movido o borrado: sin esto quedaban los
+        // flags de crossfade en "true" para siempre y la barra de progreso y
+        // el avance automático dejaban de funcionar.
+        console.error("Sonora: no se pudo pasar a la canción siguiente:", err);
+        if (myToken === switchToken) {
+          crossfadeTriggeredForCurrent = false;
+          endedHandledForCurrent = false;
+          isSwitchingTrack = false;
+        }
+        return;
+      }
       if (myToken !== switchToken) return; // una llamada más nueva ya está en curso — no la pisamos
       store.set({ currentTrack: track, isPlaying: true });
       setKnownPosition(0);
@@ -987,7 +1001,13 @@ export function createPlayerBar(): HTMLElement {
       // desvanece la info (portada/título/artista), con una duración corta
       // fija.
       playInfoFadeVisual(0.35);
-      await api.playTrack(track.path, store.get().volume);
+      try {
+        await api.playTrack(track.path, store.get().volume);
+      } catch (err) {
+        console.error("Sonora: no se pudo reproducir la canción:", err);
+        if (myToken === switchToken) isSwitchingTrack = false;
+        return;
+      }
       // Si ya hay una llamada más nueva en curso, esta se descarta tal
       // cual — sin tocar `isSwitchingTrack` (la llamada nueva ya lo puso
       // en `true` y es la que le corresponde volver a apagarlo).
@@ -1069,7 +1089,16 @@ export function createPlayerBar(): HTMLElement {
   let sleepTargetAtMs: number | null = null;
   let sleepTotalMs = 0;
 
+  // Listener de "Al terminar" — se guarda para poder cancelarlo (antes quedaba
+  // vivo aunque se desactivara el temporizador o se eligiera otro, y la
+  // reproducción se pausaba igual al terminar la canción).
+  let sleepEndHandler: (() => void) | null = null;
+  function clearSleepEndHandler() {
+    if (sleepEndHandler) window.removeEventListener("sonora:track-ended-once", sleepEndHandler);
+    sleepEndHandler = null;
+  }
   function stopSleepTimer() {
+    clearSleepEndHandler();
     window.clearTimeout(sleepTimeoutHandle);
     window.clearInterval(sleepIntervalHandle);
     sleepTargetAtMs = null;
@@ -1088,6 +1117,7 @@ export function createPlayerBar(): HTMLElement {
   }
 
   function startSleepTimer(minutes: number) {
+    clearSleepEndHandler();
     window.clearTimeout(sleepTimeoutHandle);
     window.clearInterval(sleepIntervalHandle);
     sleepTotalMs = minutes * 60_000;
@@ -1139,18 +1169,20 @@ export function createPlayerBar(): HTMLElement {
 
   sleepEndOption.addEventListener("click", (e) => {
     e.stopPropagation();
+    clearSleepEndHandler();
     window.clearTimeout(sleepTimeoutHandle);
     window.clearInterval(sleepIntervalHandle);
     sleepTargetAtMs = null;
     sleepBtn.classList.add("is-active");
     sleepDialLabel.textContent = "Al terminar";
     paintSleepDial(0);
-    window.addEventListener("sonora:track-ended-once", async function onEnd() {
+    sleepEndHandler = async () => {
+      sleepEndHandler = null;
       await api.setPaused(true);
       store.set({ isPlaying: false });
       stopSleepTimer();
-      window.removeEventListener("sonora:track-ended-once", onEnd);
-    });
+    };
+    window.addEventListener("sonora:track-ended-once", sleepEndHandler, { once: true });
   });
 
   sleepBtn.addEventListener("click", (e) => {
@@ -1549,6 +1581,11 @@ export function createPlayerBar(): HTMLElement {
     // sincronizador esté abierto — él ya maneja sus propias teclas de
     // punta a punta, incluido Escape para cerrar.
     if (document.querySelector(".lyrics-sync")) return;
+    // Lo mismo con el editor de corte, los diálogos de confirmación y los
+    // menús abiertos: manejan Espacio/Enter/flechas por su cuenta, y sin esto
+    // el reproductor de atrás también los ejecutaba (pausaba, subía/bajaba el
+    // volumen, calificaba la canción).
+    if (document.querySelector(".cut-editor, .confirm-overlay, .ctx-menu, .styled-select__menu")) return;
     // Punto 3 (reporte del usuario): esto antes cortaba TODOS los atajos
     // configurables mientras el modo cine estaba abierto — Espacio, M,
     // volumen, F11, calificar con números, nada funcionaba ahí. El modo

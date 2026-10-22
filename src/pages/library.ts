@@ -1,4 +1,5 @@
 import { coverThumbSrc } from "../lib/cover-src";
+import { escapeHtml } from "../lib/escape-html";
 import { api, type TrackRow } from "../lib/invoke";
 import { createTrackTable, loadVisibleColumns, getColumnOrder, type VisibleColumns } from "../components/track-table";
 import { createCoverGrid } from "../components/cover-grid";
@@ -561,7 +562,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
       item.className = "group-list__item" + (activeGroup === value ? " is-active" : "");
       item.innerHTML = `${groupThumbHtml(groupBy, value, covers.get(value) ?? null)}
         <span class="group-list__text">
-          <span class="group-list__name">${value}</span>
+          <span class="group-list__name">${escapeHtml(value)}</span>
           <span class="group-list__count">${count} canci${count === 1 ? "ón" : "ones"}</span>
         </span>`;
       item.addEventListener("click", () => {
@@ -675,7 +676,7 @@ async function renderPlaylistView(container: HTMLElement, playlistId: string): P
   // mostrarla igual que el "hint" de las 3 auto-playlists fijas.
   const smartDescription = getSmartPlaylistDef(playlistId)?.description;
   container.innerHTML = `
-    <h1>${playlist?.name ?? "Playlist"}</h1>
+    <h1>${escapeHtml(playlist?.name ?? "Playlist")}</h1>
     ${
       smartDescription
         ? `<div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:16px; max-width:640px;">${smartDescription}</div>`
@@ -722,7 +723,7 @@ async function renderPlaylistView(container: HTMLElement, playlistId: string): P
         .filter((t): t is TrackRow => t !== undefined);
       return true;
     } catch (err) {
-      tableContainer.innerHTML = `<div class="panel">No se pudo leer la playlist: ${err}</div>`;
+      tableContainer.innerHTML = `<div class="panel">No se pudo leer la playlist: ${escapeHtml(err)}</div>`;
       return false;
     }
   }
