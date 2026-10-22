@@ -137,7 +137,8 @@
         "name": "Lista PLS",
         "role": "Viewer"
       }
-    ]
+    ],
+    "category": "Music"
   },
   "plugins": {
     "updater": {
