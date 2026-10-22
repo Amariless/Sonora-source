@@ -165,11 +165,13 @@ if [ "${add_desktop:-s}" != "n" ] && [ "${add_desktop:-s}" != "N" ]; then
 Type=Application
 Name=Sonora
 Comment=Reproductor de música
-Exec=$INSTALL_DIR/sonora
+Exec=$INSTALL_DIR/sonora %F
 Icon=$INSTALL_DIR/icon.png
 Terminal=false
-Categories=Audio;Music;Player;
+Categories=AudioVideo;Audio;Music;Player;
+MimeType=audio/aac;audio/mp4;audio/mpeg;audio/mpegurl;audio/ogg;audio/vnd.rn-realaudio;audio/vorbis;audio/x-flac;audio/x-mp3;audio/x-mpegurl;audio/x-ms-wma;audio/x-musepack;audio/x-oggflac;audio/x-pn-realaudio;audio/x-scpls;audio/x-speex;audio/x-vorbis;audio/x-vorbis+ogg;audio/x-wav;audio/flac;audio/wav;audio/opus;audio/x-opus+ogg;audio/x-m4a;audio/x-aac;audio/aiff;audio/x-aiff;audio/x-ape;audio/mp3;audio/x-matroska;
 EOF
+    command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
     echo "Agregado al menú de aplicaciones (puede tardar un rato en aparecer)."
 fi
 

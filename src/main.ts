@@ -1,4 +1,4 @@
-import { api } from "./lib/invoke";
+import { api, type TrackRow } from "./lib/invoke";
 import { escapeHtml } from "./lib/escape-html";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -17,7 +17,7 @@ import { openSmartPlaylistEditorDialog } from "./lib/smart-playlist-editor-dialo
 import { openPlaylistEditDialog } from "./lib/playlist-edit-dialog";
 import { confirmDestructiveAction } from "./components/confirm-dialog";
 import { setAppearanceVar, loadAllCustomFontFaces } from "./lib/appearance-store";
-import { store, setKnownPosition, recomputeShuffleOrderIfActive } from "./lib/store";
+import { store, setKnownPosition, recomputeShuffleOrderIfActive, playFromQueue } from "./lib/store";
 import { startSessionAutoSave, loadSession, getRememberSession, getAutoResumePlayback } from "./lib/session-store";
 import { reapplyPersistedEq } from "./lib/eq-store";
 import { getBrowseCategories, getBrowseFieldDef } from "./lib/browse-categories-config";
@@ -229,7 +229,10 @@ async function bootstrap() {
   // (punto 105: ambas cosas — si recordar sesión, y si retomar reproducción
   // sola — son configurables desde Configuración → Biblioteca).
   startSessionAutoSave();
-  const savedSession = getRememberSession() ? loadSession() : null;
+  // Archivos con los que se abrió Sonora ("Abrir con…", reproductor
+  // predeterminado): si hay, mandan sobre la sesión recordada.
+  const launchFiles = await api.takeLaunchFiles().catch(() => [] as string[]);
+  const savedSession = launchFiles.length === 0 && getRememberSession() ? loadSession() : null;
   if (savedSession) {
     const track = savedSession.queue[savedSession.queueIndex];
     const autoResume = getAutoResumePlayback();
@@ -538,6 +541,33 @@ async function bootstrap() {
       requestAnimationFrame(tryScroll);
     }, 0);
   });
+
+  // --- Abrir archivos desde afuera (open_files.rs) ---
+  async function openExternalFiles(paths: string[]) {
+    const audioPaths: string[] = [];
+    for (const p of paths) {
+      if (/\.(m3u8?|pls)$/i.test(p)) {
+        try {
+          const pl = (await api.loadPlaylistFile(p)) as { entries: { path: string }[] };
+          audioPaths.push(...pl.entries.map((e) => e.path));
+        } catch (err) {
+          console.error("No se pudo leer la playlist:", err);
+        }
+      } else {
+        audioPaths.push(p);
+      }
+    }
+    const tracks: TrackRow[] = [];
+    for (const p of audioPaths) {
+      const t = await api.getTrackForFile(p).catch(() => null);
+      if (t) tracks.push(t);
+    }
+    if (tracks.length === 0) return;
+    playFromQueue(tracks, 0, null);
+    window.dispatchEvent(new CustomEvent("sonora:play-track-request", { detail: tracks[0] }));
+  }
+  if (launchFiles.length > 0) void openExternalFiles(launchFiles);
+  void listen<string[]>("open-files", (ev) => void openExternalFiles(ev.payload));
 
   // --- Bandeja del sistema (tray.rs) ---
   // Preferencia "seguir en la bandeja al cerrar la ventana" (por defecto sí).

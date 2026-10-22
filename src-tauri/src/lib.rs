@@ -3,6 +3,7 @@ pub mod commands;
 pub mod db;
 pub mod dev_updater;
 pub mod library;
+pub mod open_files;
 pub mod lyrics;
 // Equivalente Linux de smtc.rs (Windows) — ver el comentario grande al
 // principio de mpris.rs para el porqué.
@@ -100,11 +101,17 @@ pub fn run() {
         // ya hay una corriendo, esta simplemente le avisa (enfocando su
         // ventana) y termina — no llega a tocar la base de datos, el audio,
         // ni ninguna otra ventana.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
+            }
+            // Un segundo arranque con archivos ("Abrir con Sonora" estando ya
+            // abierta): se los pasa a la interfaz de esta instancia.
+            let files = open_files::files_from_args(&argv, Some(&cwd));
+            if !files.is_empty() {
+                let _ = app.emit("open-files", files);
             }
         }))
         // Miniaturas de portadas (ver library/thumbs.rs): listas y cuadrículas
@@ -161,6 +168,10 @@ pub fn run() {
                 std::fs::create_dir_all(&visualizer_presets_dir)?;
             }
 
+            app.manage(open_files::LaunchFiles(Mutex::new(open_files::files_from_args(
+                &std::env::args().skip(1).collect::<Vec<_>>(),
+                None,
+            ))));
             app.manage(AppState {
                 db: Mutex::new(conn),
                 playback: Mutex::new(None),
@@ -409,6 +420,8 @@ pub fn run() {
             commands::get_smart_playlists_dir,
             commands::get_user_playlists_dir,
             commands::get_render_mode,
+            open_files::take_launch_files,
+            open_files::get_track_for_file,
             tray::tray_update,
             tray::set_close_to_tray,
             updater::update_check,

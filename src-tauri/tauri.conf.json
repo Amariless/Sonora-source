@@ -62,7 +62,82 @@
       "icons/icon.png",
       "icons/icon.ico"
     ],
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": true,
+    "linux": {
+      "deb": {
+        "desktopTemplate": "sonora.desktop"
+      }
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "mp3"
+        ],
+        "mimeType": "audio/mpeg",
+        "name": "MP3",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "flac"
+        ],
+        "mimeType": "audio/x-flac",
+        "name": "FLAC",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "ogg",
+          "oga",
+          "opus"
+        ],
+        "mimeType": "audio/ogg",
+        "name": "Ogg",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "m4a",
+          "aac"
+        ],
+        "mimeType": "audio/mp4",
+        "name": "AAC / M4A",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "wav"
+        ],
+        "mimeType": "audio/x-wav",
+        "name": "WAV",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "wma"
+        ],
+        "mimeType": "audio/x-ms-wma",
+        "name": "WMA",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "m3u",
+          "m3u8"
+        ],
+        "mimeType": "audio/x-mpegurl",
+        "name": "Lista M3U",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "pls"
+        ],
+        "mimeType": "audio/x-scpls",
+        "name": "Lista PLS",
+        "role": "Viewer"
+      }
+    ]
   },
   "plugins": {
     "updater": {

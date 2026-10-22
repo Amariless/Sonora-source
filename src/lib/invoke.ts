@@ -238,6 +238,8 @@ export const api = {
   getUserPlaylistsDir: () => invoke<string>("get_user_playlists_dir"),
   trayUpdate: (playing: boolean, tooltip: string) => invoke<void>("tray_update", { playing, tooltip }),
   setCloseToTray: (enabled: boolean) => invoke<void>("set_close_to_tray", { enabled }),
+  takeLaunchFiles: () => invoke<string[]>("take_launch_files"),
+  getTrackForFile: (path: string) => invoke<TrackRow | null>("get_track_for_file", { path }),
   getRenderMode: () => invoke<"gpu" | "software">("get_render_mode"),
   deletePlaylistFile: (path: string) => invoke<void>("delete_playlist_file", { path }),
 
