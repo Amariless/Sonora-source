@@ -18,7 +18,6 @@
 
 use super::m3u8::{Playlist, PlaylistEntry};
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 
 pub fn parse(file_path: &Path) -> anyhow::Result<Playlist> {
@@ -42,7 +41,13 @@ pub fn parse(file_path: &Path) -> anyhow::Result<Playlist> {
         }
     }
 
-    let declared: usize = kv.get("numberofentries").and_then(|s| s.parse().ok()).unwrap_or(0);
+    let declared: usize = kv
+        .get("numberofentries")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0)
+        // Un valor inflado (archivo dañado o malicioso) no puede pasar de la
+        // cantidad de claves que el archivo realmente trae.
+        .min(kv.len());
     // Si el .pls no declaraba (o mentía sobre) NumberOfEntries, se sigue
     // buscando FileN correlativo hasta un hueco — más tolerante que
     // confiar ciegamente en ese campo.
@@ -95,7 +100,7 @@ pub fn write(playlist: &Playlist, dest: &Path) -> anyhow::Result<()> {
     }
     out.push_str(&format!("NumberOfEntries={}\n", playlist.entries.len()));
     out.push_str("Version=2\n");
-    fs::write(dest, out)?;
+    crate::fsutil::atomic_write(dest, out)?;
     Ok(())
 }
 
@@ -107,6 +112,15 @@ fn resolve_entry_path(entry: &str, base_dir: &Path) -> String {
     if entry.contains("://") {
         return entry.to_string();
     }
+    // Playlists hechas en Windows traen rutas relativas con "\" — en Linux
+    // son un nombre de archivo raro; se las convierte a "/".
+    let normalized;
+    let entry = if !cfg!(windows) && entry.contains('\\') && !entry.contains(':') {
+        normalized = entry.replace('\\', "/");
+        normalized.as_str()
+    } else {
+        entry
+    };
     let p = Path::new(entry);
     if p.is_absolute() {
         entry.to_string()

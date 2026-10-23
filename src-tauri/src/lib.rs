@@ -2,6 +2,7 @@ pub mod audio;
 pub mod commands;
 pub mod db;
 pub mod dev_updater;
+pub mod fsutil;
 pub mod library;
 pub mod open_files;
 pub mod lyrics;

@@ -1264,7 +1264,7 @@ pub fn get_local_lyrics(audio_path: String) -> Option<crate::lyrics::lrc::Synced
 pub fn save_local_lyrics(audio_path: String, lrc_text: String) -> Result<(), String> {
     let audio_path = PathBuf::from(&audio_path);
     let lrc_path = audio_path.with_extension("lrc");
-    std::fs::write(&lrc_path, lrc_text).map_err(|e| format!("No se pudo guardar el .lrc: {e}"))?;
+    crate::fsutil::atomic_write(&lrc_path, lrc_text).map_err(|e| format!("No se pudo guardar el .lrc: {e}"))?;
     // Unificación de letras (pedido del usuario): a partir de acá el .lrc
     // es la única fuente real para esta canción — si quedaba un SYLT
     // embebido (de Alejo Tools u otra fuente, quizás desactualizado

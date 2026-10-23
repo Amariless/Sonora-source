@@ -257,6 +257,36 @@ pub fn play_file_on_device(
     }
 }
 
+/// Convierte un bloque intercalado de `from` canales a `to` canales.
+/// Mono se duplica; varios canales a menos se mezclan (5.1 → estéreo con la
+/// fórmula habitual, el resto promediando/tomando los primeros); estéreo
+/// hacia más canales deja los extra en silencio.
+fn remap_channels(block: Vec<f32>, from: usize, to: usize) -> Vec<f32> {
+    if from == to || from == 0 || to == 0 {
+        return block;
+    }
+    let frames = block.len() / from;
+    let mut out = Vec::with_capacity(frames * to);
+    for frame in block.chunks_exact(from) {
+        if from == 1 {
+            out.extend(std::iter::repeat(frame[0]).take(to));
+        } else if to == 1 {
+            out.push(frame.iter().sum::<f32>() / from as f32);
+        } else if to == 2 && from >= 6 {
+            // Orden estándar: FL FR C LFE SL SR (...). Se baja el LFE.
+            let c = frame[2] * 0.707;
+            let (sl, sr) = (frame[4] * 0.707, frame[5] * 0.707);
+            out.push((frame[0] + c + sl) * 0.6);
+            out.push((frame[1] + c + sr) * 0.6);
+        } else {
+            for ch in 0..to {
+                out.push(if ch < from { frame[ch] } else { 0.0 });
+            }
+        }
+    }
+    out
+}
+
 /// Cuerpo del hilo de audio dedicado. Todo lo que no es Send (Device,
 /// Stream) vive únicamente en variables locales de esta función y nunca
 /// se devuelve ni se comparte.
@@ -344,6 +374,13 @@ fn run_audio_thread(
             host.output_devices().ok()?.find(|d| d.name().map(|n| n == wanted).unwrap_or(false))
         })
         .or_else(|| {
+            // Solo en Windows hace falta buscar el "default real" por nombre.
+            // En Linux enumerar los dispositivos abre cada PCM de ALSA e
+            // intenta conectarse a JACK en CADA canción (CPU y posibles
+            // cortes) — ahí alcanza con el default de cpal.
+            if !cfg!(windows) {
+                return None;
+            }
             let real_default_name = crate::audio::device_manager::current_default_output_name()?;
             host.output_devices()
                 .ok()?
@@ -453,6 +490,11 @@ fn run_audio_thread(
     // más abajo, junto a `pending_seek_epoch`, sobre por qué.
     let seek_epoch_decode = seek_epoch.clone();
     let decode_thread = thread::Builder::new().name("sonora-decode".into()).spawn(move || {
+      // Un archivo corrupto puede hacer entrar en pánico al decodificador: sin
+      // esto el hilo moría en silencio, la app quedaba muda y nunca se enteraba
+      // de que la canción "terminó".
+      let ended_on_panic = ended.clone();
+      let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         // Hallazgo (auditoría): epoch visto ANTES de tomar un `seek_request`
         // pendiente — si cambia mientras se decodifica ese seek (porque llegó
         // uno más nuevo), los samples que este bloque está por empujar
@@ -492,6 +534,12 @@ fn run_audio_thread(
 
             match source.next_block() {
                 Ok(Some(block)) => {
+                    // El ring buffer y el callback de salida hablan en los
+                    // canales del DISPOSITIVO: si el archivo tiene otra
+                    // cantidad (mono en un dispositivo estéreo, 5.1 en
+                    // estéreo) se convierte acá — sin esto sonaba al doble
+                    // de velocidad (mono) o desfasado.
+                    let block = remap_channels(block, source_channels as usize, channels);
                     let block = match resampler.as_mut() {
                         Some(r) => r.push(&block),
                         None => block,
@@ -509,7 +557,7 @@ fn run_audio_thread(
                         // ese espacio recién liberado para terminar de
                         // meter el resto del audio VIEJO, reintroduciendo
                         // el mismo glitch que se estaba arreglando.
-                        if seek_request.lock().unwrap().is_some() {
+                        if seek_request.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
                             break;
                         }
                         match producer.push(block[idx]) {
@@ -558,6 +606,11 @@ fn run_audio_thread(
                 }
             }
         }
+      }));
+      if outcome.is_err() {
+          log::error!("El hilo de decodificación entró en pánico (archivo dañado)");
+          ended_on_panic.store(true, Ordering::SeqCst);
+      }
     });
 
     let volume_cb = volume;
@@ -811,3 +864,30 @@ fn run_audio_thread_exclusive(
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::remap_channels;
+
+    #[test]
+    fn mono_se_duplica_a_estereo() {
+        assert_eq!(remap_channels(vec![0.1, 0.2, 0.3], 1, 2), vec![0.1, 0.1, 0.2, 0.2, 0.3, 0.3]);
+    }
+
+    #[test]
+    fn estereo_a_mono_promedia() {
+        assert_eq!(remap_channels(vec![0.2, 0.4, 1.0, 0.0], 2, 1), vec![0.3, 0.5]);
+    }
+
+    #[test]
+    fn cinco_punto_uno_baja_a_estereo() {
+        let out = remap_channels(vec![0.5; 12], 6, 2);
+        assert_eq!(out.len(), 4); // 2 frames de entrada -> 2 frames estéreo
+    }
+
+    #[test]
+    fn mismo_numero_de_canales_no_toca_nada() {
+        let v = vec![0.1, 0.2, 0.3, 0.4];
+        assert_eq!(remap_channels(v.clone(), 2, 2), v);
+    }
+}

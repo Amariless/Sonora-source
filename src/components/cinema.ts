@@ -517,6 +517,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     // repite acá la misma pinta inicial.
     canvas.classList.toggle("is-blurred", visualizerVisibility === "blurred");
     canvas.classList.toggle("is-hidden-viz", isBackgroundHidden());
+    paintVisibilityButton();
     el.querySelector<HTMLDivElement>("#cinema-cover-stage")?.classList.toggle("is-visible", visualizerVisibility === "hidden");
 
     wireTransportRow();
@@ -844,6 +845,23 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   // se quiere que solo quede la letra (o nada) en pantalla. 4 estados: ver
   // el comentario grande sobre VisualizerVisibility/isBackgroundHidden más
   // arriba para el porqué de "hiddenNoCover".
+  // Punto 52: el ícono refleja el estado actual en vez de quedarse siempre
+  // igual, para que se note de un vistazo qué modo está activo. Se usa también
+  // al abrir el modo cine (el estado se recuerda entre aperturas).
+  function paintVisibilityButton() {
+    const btn = el?.querySelector<HTMLButtonElement>("#viz-visibility");
+    if (!btn) return;
+    const iconByState = { normal: "eye", blurred: "eyeDashed", hidden: "eyeClosed", hiddenNoCover: "eyeOff" } as const;
+    const titleByState = {
+      normal: "Fondo visible (clic para difuminar)",
+      blurred: "Fondo difuminado (clic para ocultar)",
+      hidden: "Fondo oculto, mostrando la portada (clic para ocultar también la portada)",
+      hiddenNoCover: "Fondo negro, sin portada (clic para volver a mostrar el fondo)",
+    } as const;
+    btn.innerHTML = icon(iconByState[visualizerVisibility], 15);
+    btn.title = titleByState[visualizerVisibility];
+  }
+
   function cycleVisualizerVisibility() {
     const canvas = el?.querySelector<HTMLCanvasElement>("#cinema-canvas");
     const btn = el?.querySelector<HTMLButtonElement>("#viz-visibility");
@@ -871,19 +889,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     if (visualizerVisibility === "hidden") updateCoverStage();
     if (isBackgroundHidden()) stopMelodyDots();
     else startMelodyDots();
-    // Punto 52: el ícono refleja el estado actual en vez de quedarse
-    // siempre igual, para que se note de un vistazo qué modo está activo.
-    if (btn) {
-      const iconByState = { normal: "eye", blurred: "eyeDashed", hidden: "eyeClosed", hiddenNoCover: "eyeOff" } as const;
-      const titleByState = {
-        normal: "Fondo visible (clic para difuminar)",
-        blurred: "Fondo difuminado (clic para ocultar)",
-        hidden: "Fondo oculto, mostrando la portada (clic para ocultar también la portada)",
-        hiddenNoCover: "Fondo negro, sin portada (clic para volver a mostrar el fondo)",
-      } as const;
-      btn.innerHTML = icon(iconByState[visualizerVisibility], 15);
-      btn.title = titleByState[visualizerVisibility];
-    }
+    paintVisibilityButton();
   }
 
   // Punto 6 (ronda H): el clic afuera de la lista nunca la cerraba (nada

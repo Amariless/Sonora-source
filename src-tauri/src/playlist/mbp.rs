@@ -207,6 +207,17 @@ fn read_7bit_encoded_length(bytes: &[u8]) -> Option<(usize, usize)> {
 }
 
 pub fn write(playlist: &Playlist, dest: &Path) -> anyhow::Result<()> {
+    // Si el .mbp que ya existe es el formato BINARIO de MusicBee (no XML),
+    // reescribirlo como XML lo dejaría ilegible para MusicBee: se rechaza el
+    // cambio en vez de pisarlo.
+    if let Ok(existing) = fs::read(dest) {
+        let head: &[u8] = &existing[..existing.len().min(64)];
+        let text = String::from_utf8_lossy(head);
+        let trimmed = text.trim_start_matches('\u{feff}').trim_start();
+        if !existing.is_empty() && !trimmed.starts_with('<') {
+            anyhow::bail!("este .mbp es el formato binario de MusicBee: Sonora no puede modificarlo sin dañarlo");
+        }
+    }
     let mut xml_buf = Vec::new();
     {
         let mut writer = Writer::new_with_indent(Cursor::new(&mut xml_buf), b' ', 2);
@@ -230,6 +241,6 @@ pub fn write(playlist: &Playlist, dest: &Path) -> anyhow::Result<()> {
             })?;
     }
 
-    fs::write(dest, xml_buf)?;
+    crate::fsutil::atomic_write(dest, xml_buf)?;
     Ok(())
 }

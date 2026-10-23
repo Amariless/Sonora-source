@@ -322,10 +322,25 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   const previousPosition = getInterpolatedPositionSecs();
   let previewLoaded = false;
 
+  // La promesa de carga queda guardada: si se cierra el editor mientras
+  // todavía está cargando, el cierre la espera antes de restaurar (si no,
+  // `playTrack` terminaba DESPUÉS y dejaba cargada la pista del editor en el
+  // motor mientras la interfaz mostraba la anterior).
+  let previewLoading: Promise<void> | null = null;
   async function ensurePreviewLoaded() {
     if (previewLoaded) return;
-    await api.playTrack(track.path, previousState.volume, true);
-    previewLoaded = true;
+    if (!previewLoading) {
+      previewLoading = api
+        .playTrack(track.path, previousState.volume, true)
+        .then(() => {
+          previewLoaded = true;
+        })
+        .catch((err) => {
+          previewLoading = null;
+          console.error("No se pudo cargar la pista en el editor:", err);
+        });
+    }
+    await previewLoading;
   }
 
   // Alto de un pico dado, ya recortado al contenedor — compartido por los
@@ -1557,6 +1572,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     window.removeEventListener("resize", drawWave);
     cancelRebindCapture(); // por si se cierra el editor a mitad de "Apretá una tecla..."
     melodyDots.stop();
+    if (previewLoading) await previewLoading;
     if (!previewLoaded) return;
     // Punto (pedido del usuario): "que se quede en pausa al salir" — antes
     // volvía a como estaba ANTES de entrar (sonando, si sonaba). Ahora
@@ -1588,7 +1604,12 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     return [...lines, ...leftover].join("\n");
   }
 
+  let closing = false;
   async function closeEditor(save: boolean) {
+    // Doble clic en "Guardar y volver" (o Escape + clic) no debe correr el
+    // cierre dos veces.
+    if (closing) return;
+    closing = true;
     await restorePreviousPlayback();
     overlay.remove();
     previouslyFocusedEl?.focus();

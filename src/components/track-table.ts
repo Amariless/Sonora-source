@@ -513,8 +513,10 @@ export function createTrackTable(
   // reiniciaba el hover/estado visual de la lista para nada.
   let lastRenderSignature = "";
 
+  let renderGeneration = 0;
   async function renderRows(search = "") {
     lastSearch = search;
+    const myGeneration = ++renderGeneration;
     // Bug real (reporte del usuario: "al buscar el programa se congela y
     // crashea", causa real: un pánico en el backend leyendo un mp3 con
     // ID3 corrupto dejaba la conexión a la base "envenenada" — ver el
@@ -525,7 +527,11 @@ export function createTrackTable(
     let tracks: TrackRow[];
     try {
       tracks = sortTracks(await fetchTracks(search));
+      // Si mientras tanto se pidió otra búsqueda/refresco, este resultado ya es
+      // viejo y no debe pisar a uno más nuevo que resuelva antes.
+      if (myGeneration !== renderGeneration) return;
     } catch (err) {
+      if (myGeneration !== renderGeneration) return;
       console.error("No se pudo buscar/cargar canciones:", err);
       const tbody = document.createElement("tbody");
       const tr = document.createElement("tr");

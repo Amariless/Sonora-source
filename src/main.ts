@@ -68,6 +68,17 @@ async function bootstrapSettingsWindow() {
   });
 }
 
+// Carpetas de la biblioteca guardadas — un valor dañado en localStorage no
+// puede impedir que arranque el resto de la app.
+function readLibraryRoots(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem("sonora:libraryRoots") ?? "[]");
+    return Array.isArray(raw) ? raw.filter((r): r is string => typeof r === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 // Punto M-11: "sonora:pauseOnDisconnect" (booleano) quedó reemplazado por
 // "sonora:onDeviceChange" (pause/follow/ignore) hace un tiempo, pero nunca
 // se migró de verdad — ambas claves convivían en localStorage para
@@ -296,6 +307,7 @@ async function bootstrap() {
     currentViewCleanup = null;
     playViewEnterAnimation();
     let cleanup: (() => void) | undefined;
+    try {
     if (typeof view === "string") {
       setActiveNav(view);
       if (view === "library") cleanup = await renderLibraryPage(mainView, { groupBy: null });
@@ -311,6 +323,15 @@ async function bootstrap() {
     } else {
       setActiveNav(`playlist:${view.playlistId}`);
       cleanup = await renderLibraryPage(mainView, { playlistId: view.playlistId });
+    }
+    } catch (err) {
+      // Si falla la carga (la biblioteca no respondió, un dato roto), la vista
+      // no puede quedar a medias y en silencio: se avisa y se puede reintentar.
+      console.error("No se pudo mostrar la vista:", err);
+      if (myGeneration === renderGeneration) {
+        mainView.innerHTML = `<div class="panel" style="margin:24px;">No se pudo cargar esta vista. Probá de nuevo en un momento.</div>`;
+      }
+      return;
     }
     if (myGeneration !== renderGeneration) {
       cleanup?.();
@@ -712,7 +733,7 @@ async function bootstrap() {
   });
 
   // --- Revisar cambios en la carpeta de música (punto 17) ---
-  const libraryRoots: string[] = JSON.parse(localStorage.getItem("sonora:libraryRoots") ?? "[]");
+  const libraryRoots: string[] = readLibraryRoots();
   if (libraryRoots.length > 0) {
     api.scanLibrary(libraryRoots); // siempre al iniciar, silencioso
     const mode = localStorage.getItem("sonora:rescanMode") ?? "startup";

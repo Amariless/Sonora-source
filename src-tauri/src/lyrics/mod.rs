@@ -206,14 +206,31 @@ fn migrate_embedded_sync_to_lrc(audio_path: &Path) -> Option<lrc::SyncedLyrics> 
     }
     let synced = read_embedded_synced_lyrics(audio_path)?;
     let lrc_path = audio_path.with_extension("lrc");
-    if std::fs::write(&lrc_path, lrc::to_lrc_text(&synced)).is_err() {
+    if crate::fsutil::atomic_write(&lrc_path, lrc::to_lrc_text(&synced)).is_err() {
         return None;
     }
     strip_embedded_synced_lyrics(audio_path);
     Some(synced)
 }
 
+/// Igual que `load_local_lyrics_inner`, pero un pánico de las librerías de
+/// etiquetas con un archivo dañado se corta acá: el escaneo de la biblioteca
+/// llama a esto con el candado de la base tomado, y un pánico ahí dejaba la
+/// base inutilizable hasta reiniciar la app.
 pub fn load_local_lyrics(audio_path: &Path) -> Option<lrc::SyncedLyrics> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| load_local_lyrics_inner(audio_path))) {
+        Ok(result) => result,
+        Err(_) => {
+            eprintln!(
+                "[sonora] Pánico leyendo la letra de '{}' (etiquetas dañadas) — se salta.",
+                audio_path.display()
+            );
+            None
+        }
+    }
+}
+
+fn load_local_lyrics_inner(audio_path: &Path) -> Option<lrc::SyncedLyrics> {
     if let Some(path) = find_local_lrc(audio_path) {
         // El .lrc ya es la fuente real acá — si además queda un SYLT
         // viejo dando vueltas (de antes de que existiera este .lrc), se
@@ -295,16 +312,25 @@ pub async fn fetch_from_lrclib(
         },
     );
 
-    if let Some(result) = exact? {
-        return Ok(Some(result));
+    // Se elige el primer resultado válido en orden de preferencia; el error de
+    // red de UNA de las 4 consultas ya no descarta los resultados buenos de
+    // las otras. Si ninguna dio nada y alguna falló, recién ahí se propaga.
+    let mut first_error: Option<anyhow::Error> = None;
+    for outcome in [exact, fuzzy, clean_exact, clean_fuzzy] {
+        match outcome {
+            Ok(Some(result)) => return Ok(Some(result)),
+            Ok(None) => {}
+            Err(e) => {
+                if first_error.is_none() {
+                    first_error = Some(e);
+                }
+            }
+        }
     }
-    if let Some(result) = fuzzy? {
-        return Ok(Some(result));
+    match first_error {
+        Some(e) => Err(e),
+        None => Ok(None),
     }
-    if let Some(result) = clean_exact? {
-        return Ok(Some(result));
-    }
-    clean_fuzzy
 }
 
 /// Saca sufijos/paréntesis que suelen aparecer en la metadata local pero

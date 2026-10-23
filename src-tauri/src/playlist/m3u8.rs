@@ -6,7 +6,6 @@
 //! <ruta o URI del archivo>
 
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -79,6 +78,15 @@ fn resolve_entry_path(entry: &str, base_dir: &Path) -> String {
     if entry.contains("://") {
         return entry.to_string();
     }
+    // Playlists hechas en Windows traen rutas relativas con "\" — en Linux
+    // son un nombre de archivo raro; se las convierte a "/".
+    let normalized;
+    let entry = if !cfg!(windows) && entry.contains('\\') && !entry.contains(':') {
+        normalized = entry.replace('\\', "/");
+        normalized.as_str()
+    } else {
+        entry
+    };
     let p = Path::new(entry);
     if p.is_absolute() {
         entry.to_string()
@@ -119,7 +127,7 @@ pub fn write(playlist: &Playlist, dest: &Path, relative_paths: bool) -> anyhow::
         out.push('\n');
     }
 
-    fs::write(dest, out)?;
+    crate::fsutil::atomic_write(dest, out)?;
     Ok(())
 }
 

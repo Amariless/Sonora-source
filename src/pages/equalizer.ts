@@ -510,12 +510,16 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
 
   let currentExplanations: [number, string][] = [];
 
+  // Si el panel se cierra mientras `init` todavía espera datos, no debe
+  // registrar listeners globales que nadie va a quitar.
+  let destroyed = false;
   async function init() {
     const [genrePresets, headphoneProfiles, explanations] = await Promise.all([
       api.getEqGenrePresets(),
       api.getHeadphoneEqProfiles(),
       api.getEqBandExplanations(),
     ]);
+    if (destroyed) return;
     currentExplanations = explanations;
 
     genreSelect = createStyledSelect({
@@ -615,9 +619,13 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
     }
   }
 
-  init();
+  init().catch((err) => {
+    console.error("No se pudo preparar el ecualizador:", err);
+    container.innerHTML = `<div class="panel">No se pudo cargar el ecualizador.</div>`;
+  });
 
   return () => {
+    destroyed = true;
     window.removeEventListener("resize", redrawCurve);
     if (headphoneComboClickHandler) document.removeEventListener("click", headphoneComboClickHandler);
   };

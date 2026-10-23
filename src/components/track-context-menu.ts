@@ -130,6 +130,22 @@ export interface TrackContextMenuOptions {
 
 const SESSION_SKIP_DELETE_CONFIRM_KEY = "sonora:skipDeleteConfirmSession";
 
+// Escribe la playlist en todas sus rutas (la propia, el par, las copias en
+// las carpetas del usuario) aunque alguna falle — por ejemplo un .mbp binario
+// de MusicBee que no se puede tocar — y recién al final avisa de los errores.
+async function saveToAllPaths(parsed: unknown, paths: string[]) {
+  const failures: string[] = [];
+  for (const writePath of paths) {
+    try {
+      await api.savePlaylistFile(parsed, writePath);
+    } catch (err) {
+      failures.push(`${writePath}: ${err}`);
+    }
+  }
+  if (failures.length === paths.length) throw new Error(failures.join("\n"));
+  if (failures.length > 0) alert(`Se guardó, pero no en todos los archivos:\n${failures.join("\n")}`);
+}
+
 export function showTrackContextMenu(x: number, y: number, opts: TrackContextMenuOptions) {
   closeMenu();
   const { track, playlistContext, onChanged } = opts;
@@ -205,9 +221,7 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
           // playlist (la .mbp local y su .m3u8 externa pareada, si la
           // tiene) — si no, el cambio queda "local" y otra app que lea
           // el otro archivo nunca lo ve.
-          for (const writePath of getPlaylistWritePaths(pl)) {
-            await api.savePlaylistFile(parsed, writePath);
-          }
+          await saveToAllPaths(parsed, getPlaylistWritePaths(pl));
         } catch (err) {
           alert(`No se pudo agregar a la playlist: ${err}`);
         }
@@ -328,9 +342,7 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
         // Se relee de la lista guardada para incluir las copias en las
         // carpetas del usuario aunque se hayan prendido con esta vista abierta.
         const fresh = getVisiblePlaylists().find((p) => p.path === playlistContext.path) ?? playlistContext;
-        for (const writePath of getPlaylistWritePaths(fresh)) {
-          await api.savePlaylistFile(parsed, writePath);
-        }
+        await saveToAllPaths(parsed, getPlaylistWritePaths(fresh));
         onChanged?.();
       } catch (err) {
         alert(`No se pudo quitar de la playlist: ${err}`);
