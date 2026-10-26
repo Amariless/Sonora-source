@@ -341,7 +341,7 @@ export function createTrackTable(
   // quedan en su mínimo y el resto se reparte lo que sobra.
   function computeColumnWidthsPx(headers: [keyof VisibleColumns, string][]): Partial<Record<keyof VisibleColumns, number>> {
     const weights = getColumnWeights();
-    const total = wrapper.getBoundingClientRect().width;
+    const total = widthOverride ?? wrapper.getBoundingClientRect().width;
     const result: Partial<Record<keyof VisibleColumns, number>> = {};
     const mins = new Map(headers.map(([key], i) => [key, columnMinPx(key, i === 0)] as const));
     let free = headers.map(([key]) => key).filter((key) => key !== "rating");
@@ -390,9 +390,11 @@ export function createTrackTable(
 
   // Columnas elegidas por el usuario que no entran en el ancho actual.
   let autoHidden = new Set<keyof VisibleColumns>();
+  // Ancho final de la tabla mientras un panel se abre/cierra (null = el real).
+  let widthOverride: number | null = null;
   function computeAutoHidden(): Set<keyof VisibleColumns> {
     const hidden = new Set<keyof VisibleColumns>();
-    const available = wrapper.clientWidth;
+    const available = widthOverride ?? wrapper.clientWidth;
     if (available <= 0) return hidden; // contenedor todavía sin medir/oculto
     const shown = new Set(order.filter((key) => columns[key]));
     const needed = () => [...shown].reduce((sum, key) => sum + COLUMN_MIN_PX[key], 0);
@@ -846,6 +848,9 @@ export function createTrackTable(
   // siente a tirones).
   let settleTimer: number | undefined;
   resizeObserver = new ResizeObserver(() => {
+    // Con un cambio de ancho anunciado (ver `onLayoutWillChange`) las columnas ya
+    // están resueltas para el ancho final: no se toca nada mientras dura.
+    if (widthOverride !== null) return;
     if (document.querySelector(".app-shell.is-panel-toggling, .grouped-browser.is-toggling")) {
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => relayout(), 160);
@@ -853,6 +858,36 @@ export function createTrackTable(
     }
     relayout();
   });
+  // Un panel (lista de "Ver por", panel derecho) está por abrirse o cerrarse y
+  // anuncia cuánto va a cambiar el ancho de la tabla. Se resuelve de entrada qué
+  // columnas entran en el ancho FINAL y se les da su ancho en porcentaje: durante
+  // la animación escalan solas con la tabla y al terminar no hay saltos.
+  let overrideTimer: number | undefined;
+  const onLayoutWillChange = (e: Event) => {
+    const delta = (e as CustomEvent<{ delta: number }>).detail?.delta ?? 0;
+    const finalWidth = wrapper.getBoundingClientRect().width + delta;
+    if (finalWidth <= 0) return;
+    widthOverride = finalWidth;
+    const next = computeAutoHidden();
+    if (!sameSet(next, autoHidden)) {
+      autoHidden = next;
+      table.querySelector("thead")?.remove();
+      table.prepend(renderHeader());
+      void renderRows(lastSearch);
+    }
+    const ths = [...table.querySelectorAll<HTMLElement>("thead th")];
+    const widths = computeColumnWidthsPx(ths.map((th) => [th.dataset.columnKey as keyof VisibleColumns, ""]));
+    ths.forEach((th) => {
+      const px = widths[th.dataset.columnKey as keyof VisibleColumns];
+      if (px != null) th.style.width = `${(px / finalWidth) * 100}%`;
+    });
+    window.clearTimeout(overrideTimer);
+    overrideTimer = window.setTimeout(() => {
+      widthOverride = null;
+      relayout();
+    }, 520);
+  };
+  window.addEventListener("sonora:layout-will-change", onLayoutWillChange);
   function relayout() {
     const next = computeAutoHidden();
     if (!sameSet(next, autoHidden)) {
@@ -873,6 +908,8 @@ export function createTrackTable(
   swapActiveLibraryView(() => {
     document.removeEventListener("click", onDocumentClick);
     unsubscribeStore();
+    window.removeEventListener("sonora:layout-will-change", onLayoutWillChange);
+    window.clearTimeout(overrideTimer);
     resizeObserver?.disconnect();
   });
 

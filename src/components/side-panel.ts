@@ -82,6 +82,10 @@ export function createSidePanel(): HTMLElement {
   toggleBtn.addEventListener("click", () => {
     // La columna se anima solo al abrir/cerrar a mano (no al arrastrar el ancho).
     const shell = document.querySelector<HTMLElement>(".app-shell");
+    // Se avisa cuánto va a cambiar el ancho de la vista (ver track-table.ts).
+    window.dispatchEvent(
+      new CustomEvent("sonora:layout-will-change", { detail: { delta: (getSidePanelVisible() ? 1 : -1) * (getSidePanelWidth() + 1) } })
+    );
     shell?.classList.add("is-panel-toggling");
     window.setTimeout(() => shell?.classList.remove("is-panel-toggling"), 420);
     const next = !getSidePanelVisible();

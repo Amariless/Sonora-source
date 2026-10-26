@@ -434,23 +434,30 @@ body.is-settings-window {
 .main-view > *:first-child {
   margin-top: 28px;
 }
-/* Barra de scroll principal: más ancha por fuera (los últimos 3 px quedan bajo
-   la franja de agrandar la ventana) y fina por dentro, así se puede agarrar. */
+/* Barra de scroll de las canciones: fina (5 px), con un colchón de 5 px hacia el
+   borde de la ventana (así no choca con la esquina de agrandar) y al acercarle el
+   mouse crece a 9 px acercándose un poco al borde. */
 body .main-view::-webkit-scrollbar,
 body.thin-scrollbars .main-view::-webkit-scrollbar,
 body .grouped-browser__scroll::-webkit-scrollbar,
 body.thin-scrollbars .grouped-browser__scroll::-webkit-scrollbar {
-  width: 12px;
+  width: 14px;
 }
 body .main-view::-webkit-scrollbar-thumb,
-body .grouped-browser__scroll::-webkit-scrollbar-thumb {
-  border-width: 4px;
+body.thin-scrollbars .main-view::-webkit-scrollbar-thumb,
+body .grouped-browser__scroll::-webkit-scrollbar-thumb,
+body.thin-scrollbars .grouped-browser__scroll::-webkit-scrollbar-thumb {
+  border-width: 2px 5px 2px 4px;
 }
 body .main-view::-webkit-scrollbar-thumb:hover,
+body.thin-scrollbars .main-view::-webkit-scrollbar-thumb:hover,
 body .grouped-browser__scroll::-webkit-scrollbar-thumb:hover,
+body.thin-scrollbars .grouped-browser__scroll::-webkit-scrollbar-thumb:hover,
 body .main-view::-webkit-scrollbar-thumb:active,
-body .grouped-browser__scroll::-webkit-scrollbar-thumb:active {
-  border-width: 2px;
+body.thin-scrollbars .main-view::-webkit-scrollbar-thumb:active,
+body .grouped-browser__scroll::-webkit-scrollbar-thumb:active,
+body.thin-scrollbars .grouped-browser__scroll::-webkit-scrollbar-thumb:active {
+  border-width: 2px 3px 2px 2px;
 }
 
 /* ---------- Panel lateral (punto 16) ---------- */

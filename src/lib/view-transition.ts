@@ -76,6 +76,8 @@ export function snapshotView(container: HTMLElement, kind: string): ViewSnapshot
 
 /** La vista nueva no llegó (error): se deshace el desvanecido. */
 export function discardSnapshot(container: HTMLElement) {
+  armed?.disconnect();
+  armed = null;
   contentOf(container).forEach((t) => t.style.removeProperty("opacity"));
 }
 
@@ -156,10 +158,80 @@ function swapText(el: HTMLElement, k: number, delay: number) {
   clearAfter(a, [el], ["opacity", "transform"]);
 }
 
-/** Entrada de la vista nueva: llamar cuando ya está armada. */
+// Lo que NO depende de los datos (título, descripción, barra de búsqueda, botones
+// de al lado) entra en el mismo instante en que se arma la vista, antes de que se
+// pinte el primer cuadro: así la barra nunca se ve un momento en su lugar final
+// y después salta al de partida. Lo que sí depende de los datos (tabla, lista)
+// entra después, en `playViewEnter`.
+let armed: MutationObserver | null = null;
+let earlyDone = false;
+
+function earlyEnter(container: HTMLElement, snap: ViewSnapshot | null, kind: string) {
+  earlyDone = true;
+  const k = speedFactor();
+  if (k === 0) return;
+  const same = !!snap && snap.kind === kind;
+
+  // Lo que la vista anterior tenía a los lados de la barra y esta no (botón de la
+  // lista, descripción) se despide con un fundido.
+  for (const g of snap?.ghosts ?? []) {
+    const stays = g.kind === "toggle" ? container.querySelector(".grouped-browser__toggle") : container.querySelector(".view-hint");
+    if (!stays) ghostOut(g.node, g.rect, k);
+  }
+
+  // Título y descripción: no se mueven de lugar; si cambia el texto, el nuevo
+  // sube suave desde un poco más abajo.
+  const h1 = container.querySelector<HTMLElement>("h1");
+  if (h1) {
+    if (!snap) slideIn(h1, -14, 0, 0.4, 0.04);
+    else if (snap.title !== h1.textContent) swapText(h1, k, 0);
+  }
+  const hint = container.querySelector<HTMLElement>(".view-hint");
+  if (hint && snap && snap.hint !== hint.textContent) swapText(hint, k, 0.06);
+
+  // La barra de búsqueda viaja de donde estaba a donde queda (si no cambia de
+  // lugar ni de ancho, no se mueve).
+  const bar = container.querySelector<HTMLElement>(".search-bar");
+  if (bar) {
+    if (snap?.search) morphSearchBar(bar, snap.search, k);
+    else if (!snap) slideIn(bar, 0, -8, 0.35, 0.05);
+  }
+
+  if (!same) {
+    // Los botones que la vista anterior no tenía solo aparecen (sin moverse:
+    // se mueven la barra y la lista).
+    if (!snap?.hasOptionsBtn) fadeOnly(container.querySelector("#view-options-btn"), k, 0.14);
+    if (!snap?.hasToggle) fadeOnly(container.querySelector(".grouped-browser__toggle"), k, 0.14);
+  }
+}
+
+/**
+ * Llamar justo ANTES de pedir la vista nueva: en cuanto su estructura llega al
+ * contenedor se arranca la parte de la entrada que no espera datos.
+ */
+export function armViewEnter(container: HTMLElement, snap: ViewSnapshot | null, kind: string) {
+  armed?.disconnect();
+  earlyDone = false;
+  const observer = new MutationObserver((records) => {
+    if (!records.some((r) => r.addedNodes.length > 0)) return;
+    observer.disconnect();
+    if (armed === observer) armed = null;
+    earlyEnter(container, snap, kind);
+  });
+  observer.observe(container, { childList: true });
+  armed = observer;
+}
+
+/** Entrada de la vista nueva: llamar cuando ya está armada con sus datos. */
 export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null, kind: string) {
   const k = speedFactor();
   const content = contentOf(container);
+  if (armed) {
+    // Nada alcanzó a dispararla (vista que no cambió el contenedor): se hace ahora.
+    armed.disconnect();
+    armed = null;
+    if (!earlyDone) earlyEnter(container, snap, kind);
+  }
   if (k === 0) {
     content.forEach((t) => t.style.removeProperty("opacity"));
     return;
@@ -180,46 +252,14 @@ export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null,
     clearAfter(fade, [t], ["opacity"]);
   }
 
-  // Lo que la vista anterior tenía a los lados de la barra y esta no (botón de la
-  // lista, descripción) se despide con un fundido.
-  for (const g of snap?.ghosts ?? []) {
-    const stays = g.kind === "toggle" ? container.querySelector(".grouped-browser__toggle") : container.querySelector(".view-hint");
-    if (!stays) ghostOut(g.node, g.rect, k);
-  }
-
-  // Título y descripción: no se mueven de lugar; si cambia el texto, el nuevo
-  // sube suave desde un poco más abajo.
-  const h1 = container.querySelector<HTMLElement>("h1");
-  if (h1) {
-    if (!snap) slideIn(h1, -14, 0, 0.4, 0.04);
-    else if (snap.title !== h1.textContent) swapText(h1, k, 0);
-  }
-  const hint = container.querySelector<HTMLElement>(".view-hint");
-  if (hint && snap && snap.hint !== hint.textContent) swapText(hint, k, 0.1);
-
-  // La barra de búsqueda viaja de donde estaba a donde queda (si no cambia de
-  // lugar ni de ancho, no se mueve): también entre vistas de la misma familia,
-  // porque la lista de "Ver por" abierta o cerrada la desplaza.
-  const bar = container.querySelector<HTMLElement>(".search-bar");
-  if (bar) {
-    if (snap?.search) morphSearchBar(bar, snap.search, k);
-    else if (!same && !snap) slideIn(bar, 0, -8, 0.35, 0.05);
-  }
-
-  if (same) {
-    // Misma interfaz: solo entran los elementos de la lista, de a uno.
-    if (listWrap) staggerIn([...listWrap.querySelectorAll(".group-list__item")], 14, { y: 6, step: 0.014, delay: 0.04 });
-    return;
-  }
-
-  // Los botones que la vista anterior no tenía salen de su costado.
-  // (sin moverse: se mueven la barra y la lista, y estos botones solo aparecen)
-  if (!snap?.hasOptionsBtn) fadeOnly(container.querySelector("#view-options-btn"), k, 0.2);
-  if (!snap?.hasToggle) fadeOnly(container.querySelector(".grouped-browser__toggle"), k, 0.2);
-
   if (listWrap) {
-    slideIn(listWrap, -22, 0, 0.42, 0.06);
-    staggerIn([...listWrap.querySelectorAll(".group-list__item")], 16, { y: 6, step: 0.016, delay: 0.16 });
-    popIn(container.querySelector(".grouped-browser__list-sort-btn"), -10, 0.26);
+    if (same) {
+      // Misma interfaz: solo entran los elementos de la lista, de a uno.
+      staggerIn([...listWrap.querySelectorAll(".group-list__item")], 14, { y: 6, step: 0.014, delay: 0.04 });
+    } else {
+      slideIn(listWrap, -22, 0, 0.42, 0.06);
+      staggerIn([...listWrap.querySelectorAll(".group-list__item")], 16, { y: 6, step: 0.016, delay: 0.16 });
+      popIn(container.querySelector(".grouped-browser__list-sort-btn"), -10, 0.26);
+    }
   }
 }

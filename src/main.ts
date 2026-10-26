@@ -25,7 +25,7 @@ import { getSmartNavItems, getSmartNavDef } from "./lib/smart-nav-config";
 import { refreshAllSmartPlaylists } from "./lib/smart-playlist-store";
 import { setupMouseNavTracker } from "./lib/mouse-nav-tracker";
 import { initCoverColor } from "./lib/cover-color";
-import { snapshotView, playViewEnter, discardSnapshot } from "./lib/view-transition";
+import { snapshotView, armViewEnter, playViewEnter, discardSnapshot } from "./lib/view-transition";
 import { markAppShown, firstContentReady } from "./lib/boot";
 import { speedFactor } from "./lib/motion";
 import { playQuitAnimation } from "./lib/close-animation";
@@ -429,6 +429,7 @@ async function bootstrap() {
         ? "grouped"
         : "playlist";
 
+  let lastViewKind = "";
   async function renderView(view: ViewId) {
     currentView = view;
     const myGeneration = ++renderGeneration;
@@ -439,10 +440,13 @@ async function bootstrap() {
     // La pestaña se marca al instante, no cuando termina de cargar la vista.
     setActiveNav(navIdOf(view));
     const kind = viewKind(view);
-    const snapshot = snapshotView(mainView, kind);
+    const previousKind = lastViewKind;
+    lastViewKind = kind;
+    const snapshot = snapshotView(mainView, previousKind);
     if (snapshot) await Promise.race([snapshot.faded, new Promise((r) => setTimeout(r, 300))]);
     if (myGeneration !== renderGeneration) return;
     let cleanup: (() => void) | undefined;
+    armViewEnter(mainView, snapshot, kind);
     // "Ver por" reparte la altura en dos columnas que scrollean por separado.
     mainView.classList.toggle("is-grouped", kind === "grouped");
     try {

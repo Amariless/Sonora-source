@@ -419,6 +419,9 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   applyListVisible(listVisible);
   toggleBtn.addEventListener("click", () => {
     // Las transiciones de la columna solo corren al abrir/cerrar a mano.
+    // Se avisa cuánto va a cambiar el ancho de la tabla (ver track-table.ts).
+    const listW = Number(getComputedStyle(document.documentElement).getPropertyValue("--group-list-width").replace("px", "")) || 280;
+    window.dispatchEvent(new CustomEvent("sonora:layout-will-change", { detail: { delta: (listVisible ? 1 : -1) * (listW + 24) } }));
     browserEl.classList.add("is-toggling");
     window.clearTimeout(toggleTimer);
     toggleTimer = window.setTimeout(() => browserEl.classList.remove("is-toggling"), 500);
