@@ -786,15 +786,24 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     window.addEventListener("sonora:visualizer-packs-changed", refreshActivePresetKeys);
     window.addEventListener("sonora:cinema-settings-changed", onCinemaSettingsChanged);
 
-    if (!isBackgroundHidden()) ensureVisualizerEngineLoaded(canvas);
-    loadLyricsForCurrentTrack();
     void syncDragRegionForFullscreen();
-    // Punto 126 (reporte del usuario): los personalizados de la carpeta se
-    // leen de disco (async) — no se puede esperar acá sin volver todo
-    // buildDom() async, así que setupVisualizer arranca sin ellos y, en
-    // cuanto están listos, se refresca la lista (si el pack "custom" está
-    // activo, entran a jugar recién ahí).
-    void loadCustomPresets().then(refreshActivePresetKeys);
+    // Lo pesado (armar WebGL, compilar el primer preset, buscar la letra,
+    // leer los presets propios del disco) espera a que termine la animación
+    // de apertura: hacerlo antes congelaba la pantalla y la transición solo
+    // se veía al final. Mientras tanto se ve el fondo negro y los controles.
+    runAfterEnter(() => {
+      if (!el) return;
+      if (!isBackgroundHidden()) {
+        ensureVisualizerEngineLoaded(canvas);
+        canvas.classList.add("is-live");
+      }
+      loadLyricsForCurrentTrack();
+      // Punto 126 (reporte del usuario): los personalizados de la carpeta se
+      // leen de disco (async) — setupVisualizer arranca sin ellos y, en
+      // cuanto están listos, se refresca la lista (si el pack "custom" está
+      // activo, entran a jugar recién ahí).
+      void loadCustomPresets().then(refreshActivePresetKeys);
+    });
     tick();
   }
 
@@ -2239,6 +2248,19 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     });
   }
 
+  let enterTimer: number | undefined;
+  /** Ejecuta `fn` cuando termina la animación de apertura (o ya, sin animación). */
+  function runAfterEnter(fn: () => void) {
+    window.clearTimeout(enterTimer);
+    const wait = speedFactor() === 0 ? 0 : 600 * speedFactor() + 40;
+    enterTimer = window.setTimeout(() => {
+      enterTimer = undefined;
+      fn();
+      // La app de abajo ya no se ve: se deja de pintar mientras el modo cine está abierto.
+      if (el) document.body.classList.add("cinema-open");
+    }, wait);
+  }
+
   // Origen de la apertura/cierre: el botón de modo cine de la barra de
   // reproducción (si se ve) o el centro de la pantalla.
   function transitionOrigin() {
@@ -2314,6 +2336,9 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   }
 
   function close() {
+    window.clearTimeout(enterTimer);
+    enterTimer = undefined;
+    document.body.classList.remove("cinema-open");
     cancelAnimationFrame(rafId);
     // Punto (auditoría): el sondeo pasó de `setInterval` a una recursión de
     // `setTimeout` (ver pollVisualizerSampleOnce) — `clearTimeout` es lo

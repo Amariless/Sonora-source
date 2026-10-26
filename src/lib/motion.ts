@@ -47,6 +47,8 @@ export function staggerIn(elements: Element[], max = 24, options: CascadeOptions
   const k = speedFactor();
   if (k === 0 || elements.length === 0) return;
   const targets = elements.slice(0, max);
+  // Ocultos desde ya: mientras esperan su turno (retraso) no pueden verse.
+  targets.forEach((el) => ((el as HTMLElement).style.opacity = "0"));
   const controls = animate(
     targets,
     { opacity: [0, 1], y: [options.y ?? 10, 0] },
@@ -80,6 +82,7 @@ export function fadeIn(el: Element | null | undefined) {
 export function popIn(el: Element | null | undefined, fromX = 0, delay = 0) {
   const k = speedFactor();
   if (!el || k === 0) return;
+  (el as HTMLElement).style.opacity = "0";
   const controls = animate(
     el,
     { opacity: [0, 1], scale: [0.45, 1], x: [fromX, 0] },
@@ -92,6 +95,7 @@ export function popIn(el: Element | null | undefined, fromX = 0, delay = 0) {
 export function slideIn(el: Element | null | undefined, x: number, y: number, duration = 0.4, delay = 0) {
   const k = speedFactor();
   if (!el || k === 0) return;
+  (el as HTMLElement).style.opacity = "0";
   const controls = animate(
     el,
     { opacity: [0, 1], x: [x, 0], y: [y, 0] },

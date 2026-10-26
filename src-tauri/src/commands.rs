@@ -1281,7 +1281,7 @@ static SPLASH_LOADED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceL
 /// Tiempo mínimo que la pantalla de carga se queda a la vista desde que
 /// aparece, para que su animación alcance a verse completa. Es el único
 /// "relleno" del arranque: si la app tarda más en cargar, no suma nada.
-const MIN_SPLASH_MS: u64 = 1200;
+const MIN_SPLASH_MS: u64 = 2700;
 
 /// La pantalla de carga terminó de cargar (empieza a verse).
 pub fn note_splash_loaded() {
@@ -1328,21 +1328,23 @@ pub fn startup_log(stage: String) {
 
 /// La interfaz ya dibujó la primera pantalla: se puede mostrar la app.
 #[tauri::command]
-pub fn app_ready(app: tauri::AppHandle) {
-    // Si la pantalla de carga lleva poco a la vista, se espera lo que falta
-    // (en otro hilo: este comando corre en el hilo de la interfaz).
+pub async fn app_ready(app: tauri::AppHandle, fast: Option<bool>) {
+    // Si la pantalla de carga lleva poco a la vista, se espera lo que falta.
+    // "Abrir rápido" (Configuración) se salta esa espera. La interfaz espera
+    // la respuesta de este comando: arranca su animación de entrada recién
+    // cuando la ventana ya se muestra.
     let wait = SPLASH_LOADED
         .get()
+        .filter(|_| fast != Some(true))
         .map(|t| std::time::Duration::from_millis(MIN_SPLASH_MS).saturating_sub(t.elapsed()))
         .unwrap_or_default();
-    if wait.is_zero() {
-        show_main_and_close_splash(&app);
-    } else {
-        std::thread::spawn(move || {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        if !wait.is_zero() {
             std::thread::sleep(wait);
-            show_main_and_close_splash(&app);
-        });
-    }
+        }
+        show_main_and_close_splash(&app);
+    })
+    .await;
 }
 
 /// Cambia el ícono de la app (ventana, bandeja y accesos directos) sin

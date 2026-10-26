@@ -766,6 +766,15 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <label class="switch"><input type="checkbox" id="close-to-tray" /><span></span></label>
       </div>
+      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div style="font-weight:600;">Abrir rápido</div>
+          <div class="settings-desc" style="margin-top:4px;">
+            Muestra la ventana apenas la app está lista, sin esperar a que termine la animación de la pantalla de carga.
+          </div>
+        </div>
+        <label class="switch"><input type="checkbox" id="fast-open" /><span></span></label>
+      </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Actualizaciones</h2>
         <div class="settings-desc" style="margin-bottom:6px;">
@@ -2769,6 +2778,12 @@ export function renderSettingsPage(container: HTMLElement) {
   closeToTrayToggle.addEventListener("change", () => {
     localStorage.setItem("sonora:closeToTray", String(closeToTrayToggle.checked));
     void api.setCloseToTray(closeToTrayToggle.checked).catch(() => {});
+  });
+
+  const fastOpenToggle = container.querySelector<HTMLInputElement>("#fast-open")!;
+  fastOpenToggle.checked = localStorage.getItem("sonora:fastOpen") === "true";
+  fastOpenToggle.addEventListener("change", () => {
+    localStorage.setItem("sonora:fastOpen", String(fastOpenToggle.checked));
   });
 
   container.querySelectorAll<HTMLAnchorElement>("[data-credit-url]").forEach((a) => {

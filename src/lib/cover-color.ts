@@ -68,11 +68,11 @@ function syncBodyClasses() {
 
 function applyColor(c: Hsl | null) {
   const root = document.documentElement;
-  if (!c) {
-    document.body.classList.remove("has-cover-color");
-    return;
-  }
-  root.style.setProperty("--cover-color", toAccentCss(c, isDarkTheme()));
+  // Sin portada (o sin color) no se apaga el efecto de golpe: el color
+  // vuelve suavemente al acento del tema, igual que cualquier otro cambio.
+  const css = c ? toAccentCss(c, isDarkTheme()) : getComputedStyle(root).getPropertyValue("--color-accent").trim();
+  if (!css) return;
+  root.style.setProperty("--cover-target", css);
   document.body.classList.add("has-cover-color");
 }
 

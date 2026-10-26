@@ -2,59 +2,43 @@ import { animate } from "motion";
 import { clearAfter, popIn, slideIn, speedFactor, staggerIn } from "./motion";
 
 // Cambio de vista (Biblioteca, "Ver por", inteligentes, playlists) sin salto:
-// la vista vieja se queda de "fantasma" encima mientras la nueva se arma y se
-// desvanece cuando está lista; la barra de búsqueda se estira o se encoge
+// la vista vieja se desvanece rápido, y la nueva entra por piezas: la barra de búsqueda se estira o se encoge
 // hasta su lugar nuevo, el título entra desde la izquierda y los botones que
 // aparecen (columnas y filtros, ordenar, mostrar lista) "salen" de un costado.
 // Las filas de canciones las anima la propia tabla (ver track-table.ts).
 
 export interface ViewSnapshot {
-  ghost: HTMLElement | null;
   search: { left: number; top: number; width: number } | null;
   hasOptionsBtn: boolean;
+  /** Se resuelve cuando la vista vieja ya se desvaneció. */
+  faded: Promise<void>;
 }
 
-/** Foto de la vista actual: llamar ANTES de reemplazar su contenido. */
+/** Cuánto tarda en desvanecerse la vista vieja (s, antes de aplicar la velocidad). */
+const FADE_OUT = 0.1;
+
+/**
+ * Foto de la vista actual y salida rápida: llamar ANTES de reemplazar su
+ * contenido y esperar `faded`. No se copia nada del DOM (una copia de cientos
+ * de filas y portadas era lo que hacía lento cada clic).
+ */
 export function snapshotView(container: HTMLElement): ViewSnapshot | null {
-  if (speedFactor() === 0 || !container.firstElementChild) return null;
-  const rect = container.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) return null;
-
-  const ghost = container.cloneNode(true) as HTMLElement;
-  ghost.removeAttribute("id");
-  ghost.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
-  ghost.querySelectorAll("img").forEach((img) => img.setAttribute("loading", "eager"));
-  ghost.classList.remove("view-enter");
-  ghost.classList.add("view-ghost");
-  Object.assign(ghost.style, {
-    position: "fixed",
-    left: `${rect.left}px`,
-    top: `${rect.top}px`,
-    width: `${rect.width}px`,
-    height: `${rect.height}px`,
-    boxSizing: "border-box",
-    margin: "0",
-    overflow: "hidden",
-    pointerEvents: "none",
-    zIndex: "5",
-  });
-  ghost.setAttribute("aria-hidden", "true");
-  document.body.appendChild(ghost);
-  ghost.scrollTop = container.scrollTop;
-  ghost.scrollLeft = container.scrollLeft;
-
-  const search = container.querySelector<HTMLElement>(".search-bar");
-  const sr = search?.getBoundingClientRect();
+  const k = speedFactor();
+  if (k === 0 || !container.firstElementChild) return null;
+  const sr = container.querySelector<HTMLElement>(".search-bar")?.getBoundingClientRect();
+  const fade = animate(container, { opacity: [1, 0] }, { duration: FADE_OUT * k, ease: "easeIn" });
   return {
-    ghost,
     search: sr ? { left: sr.left, top: sr.top, width: sr.width } : null,
     hasOptionsBtn: !!container.querySelector("#view-options-btn"),
+    faded: fade.finished.then(() => {
+      container.style.opacity = "0";
+    }),
   };
 }
 
-/** Quita el fantasma sin animar (error al cargar la vista nueva). */
-export function discardSnapshot(snap: ViewSnapshot | null) {
-  snap?.ghost?.remove();
+/** La vista nueva no llegó (error): se deshace el desvanecido. */
+export function discardSnapshot(container: HTMLElement) {
+  container.style.removeProperty("opacity");
 }
 
 function clearInline(el: HTMLElement, ...props: string[]) {
@@ -92,16 +76,15 @@ function morphSearchBar(bar: HTMLElement, from: NonNullable<ViewSnapshot["search
 /** Entrada de la vista nueva: llamar cuando ya está armada. */
 export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null) {
   const k = speedFactor();
-  const ghost = snap?.ghost ?? null;
   if (k === 0) {
-    ghost?.remove();
+    container.style.removeProperty("opacity");
     return;
   }
-
-  if (ghost) {
-    const fade = animate(ghost, { opacity: [1, 0], y: [0, -6] }, { duration: 0.22 * k, ease: "easeOut" });
-    void fade.finished.then(() => ghost.remove());
-  }
+  // El contenedor vuelve a aparecer mientras cada pieza entra a su manera.
+  const fade = animate(container, { opacity: [0, 1] }, { duration: 0.16 * k, ease: "easeOut" });
+  clearAfter(fade, [container], ["opacity"]);
+  // Seguro: pase lo que pase, la vista no puede quedar invisible.
+  window.setTimeout(() => container.style.removeProperty("opacity"), 1500);
 
   slideIn(container.querySelector("h1"), -14, 0, 0.4, 0.04);
 

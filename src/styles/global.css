@@ -6495,22 +6495,28 @@ body.compact-mode .now-playing-mini__album {
 }
 
 
-/* ---------- Color según la portada (ver lib/cover-color.ts) ---------- */
-
-/* Registrada como <color> para que el cambio entre canciones se anime solo. */
+/* ---------- Color según la portada (ver lib/cover-color.ts) ----------
+   JS solo escribe `--cover-target` (el color al que ir). Cada zona que se
+   tiñe lleva su propio `--cover-color`, registrado como <color> y SIN
+   herencia, y lo anima ella sola: así el cambio entre canciones es una
+   transición suave y solo se recalcula esa zona, no toda la app. */
 @property --cover-color {
   syntax: "<color>";
-  inherits: true;
+  inherits: false;
   initial-value: transparent;
 }
-:root {
+.side-panel__info,
+.cinema,
+body.cover-color-app {
+  --cover-color: var(--cover-target, transparent);
+  --cover-now: var(--cover-color);
   --cover-color-soft: color-mix(in srgb, var(--cover-color) 30%, transparent);
   --cover-color-glow: color-mix(in srgb, var(--cover-color) 45%, transparent);
-  transition: --cover-color 700ms ease;
+  transition: --cover-color 1000ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 /* "Toda la app": el acento sigue a la portada. */
 body.cover-color-app.has-cover-color {
-  --color-accent: var(--cover-color);
+  --color-accent: var(--cover-now);
   --color-accent-glow: var(--cover-color-glow);
 }
 /* Panel lateral: un tinte suave arriba, detrás de la portada. */
@@ -6531,7 +6537,7 @@ body.cover-color-on.has-cover-color .cinema__lyric-line.is-active {
   text-shadow: 0 0 28px var(--cover-color-glow);
 }
 body.cover-color-on.has-cover-color .cinema__transport-seek-fill {
-  background: var(--cover-color);
+  background: var(--cover-now);
 }
 
 /* ---------- Micro-animaciones ---------- */
@@ -6585,23 +6591,18 @@ body.is-booting .side-panel {
 }
 @keyframes boot-down {
   from { opacity: 0; transform: translateY(-12px); }
-  to { opacity: 1; transform: none; }
 }
 @keyframes boot-right {
   from { opacity: 0; transform: translateX(-22px); }
-  to { opacity: 1; transform: none; }
 }
 @keyframes boot-left {
   from { opacity: 0; transform: translateX(22px); }
-  to { opacity: 1; transform: none; }
 }
 @keyframes boot-up {
   from { opacity: 0; transform: translateY(26px); }
-  to { opacity: 1; transform: none; }
 }
 @keyframes boot-fade {
   from { opacity: 0; }
-  to { opacity: 1; }
 }
 body.is-revealing .titlebar {
   animation: boot-down calc(var(--duration-medium) * 2.2) var(--ease-standard) both;
@@ -6620,20 +6621,14 @@ body.is-revealing .player-bar {
 }
 
 /* ---------- Cambio de vista y modo cine ---------- */
-.view-ghost {
-  background: var(--color-bg);
-}
 @keyframes cinema-drop {
   from { opacity: 0; transform: translateY(-14px); }
-  to { opacity: 1; transform: none; }
 }
 @keyframes cinema-rise {
   from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: none; }
 }
 @keyframes cinema-settle {
   from { opacity: 0; transform: translateX(-16px); }
-  to { opacity: 1; transform: none; }
 }
 .cinema.is-entering .cinema__controls {
   animation: cinema-drop calc(var(--duration-medium) * 2) calc(var(--duration-medium) * 1.4) var(--ease-standard) backwards;
@@ -6644,10 +6639,20 @@ body.is-revealing .player-bar {
 .cinema.is-entering .cinema__transport {
   animation: cinema-rise calc(var(--duration-medium) * 2) calc(var(--duration-medium) * 1.5) var(--ease-standard) backwards;
 }
-.cinema.is-entering .cinema__lyrics,
-.cinema.is-entering .cinema__cover-stage {
+/* Sin `to`: cada pieza termina en su estado real (la portada grande, por
+   ejemplo, empieza oculta y no debe forzarse a verse). */
+.cinema.is-entering .cinema__lyrics {
   animation: boot-fade calc(var(--duration-medium) * 2.4) calc(var(--duration-medium) * 1.2) ease-out backwards;
 }
 .cinema.is-leaving {
   pointer-events: none;
+}
+/* Con el modo cine abierto, la app de abajo no se ve: no se pinta. */
+body.cinema-open .app-shell {
+  visibility: hidden;
+}
+/* El visualizador aparece suave cuando por fin está listo (sin `to`: termina
+   en la opacidad que le toque según difuminado/oculto). */
+#cinema-canvas.is-live {
+  animation: boot-fade calc(var(--duration-medium) * 2.5) ease-out backwards;
 }

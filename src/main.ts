@@ -161,7 +161,7 @@ async function bootstrap() {
   // animación (ver signalAppReady y body.is-revealing en global.css).
   document.body.classList.add("is-booting");
   // Seguro: si el arranque se trabara, la interfaz no puede quedar invisible.
-  window.setTimeout(() => document.body.classList.remove("is-booting"), 6000);
+  window.setTimeout(() => document.body.classList.remove("is-booting"), 9000);
   loadAllCustomFontFaces();
   void applyUiScale();
   initCoverColor();
@@ -332,8 +332,11 @@ async function bootstrap() {
     const myGeneration = ++renderGeneration;
     currentViewCleanup?.();
     currentViewCleanup = null;
-    // La vista vieja queda de "fantasma" encima hasta que la nueva esté lista.
+    // La vista vieja se desvanece rápido (sin copiarla: eso pesaba) y recién
+    // entonces se arma la nueva.
     const snapshot = snapshotView(mainView);
+    if (snapshot) await Promise.race([snapshot.faded, new Promise((r) => setTimeout(r, 300))]);
+    if (myGeneration !== renderGeneration) return;
     let cleanup: (() => void) | undefined;
     try {
     if (typeof view === "string") {
@@ -356,15 +359,14 @@ async function bootstrap() {
       // Si falla la carga (la biblioteca no respondió, un dato roto), la vista
       // no puede quedar a medias y en silencio: se avisa y se puede reintentar.
       console.error("No se pudo mostrar la vista:", err);
-      discardSnapshot(snapshot);
       if (myGeneration === renderGeneration) {
+        discardSnapshot(mainView);
         mainView.innerHTML = `<div class="panel" style="margin:24px;">No se pudo cargar esta vista. Probá de nuevo en un momento.</div>`;
       }
       return;
     }
     if (myGeneration !== renderGeneration) {
       cleanup?.();
-      discardSnapshot(snapshot);
       return;
     }
     currentViewCleanup = cleanup ?? null;
@@ -649,12 +651,17 @@ async function bootstrap() {
       cinema?.close();
       return;
     }
-    if (!cinema) {
-      const { createCinemaMode } = await import("./components/cinema");
-      cinema = createCinemaMode();
-    }
-    cinema.open();
+    await loadCinema();
+    cinema?.open();
   });
+  async function loadCinema() {
+    if (cinema) return;
+    const { createCinemaMode } = await import("./components/cinema");
+    cinema ??= createCinemaMode();
+  }
+  // El módulo del modo cine pesa varios MB (visualizador y presets): se
+  // descarga y prepara con la app ya quieta, así al abrirlo no hay espera.
+  window.setTimeout(() => void loadCinema().catch(() => {}), 8000);
 
   // Un tema importado roto no debe impedir que arranque el resto de la app.
   try {
@@ -803,13 +810,21 @@ async function signalAppReady() {
     new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
     new Promise((r) => setTimeout(r, 120)),
   ]);
-  // La interfaz arranca su entrada (filas que cargan de arriba hacia abajo,
-  // paneles que se deslizan) y recién después se muestra la ventana.
+  let fastOpen = false;
+  try {
+    fastOpen = localStorage.getItem("sonora:fastOpen") === "true";
+  } catch {
+    /* sin almacenamiento: animación completa */
+  }
+  // Rust muestra la ventana (tras la espera mínima de la pantalla de carga, si
+  // no es "abrir rápido") y recién entonces responde: la entrada de la
+  // interfaz (filas que cargan de arriba hacia abajo, paneles que se
+  // deslizan) empieza a la vista, no durante la espera.
+  await api.appReady(fastOpen).catch(() => {});
   document.body.classList.remove("is-booting");
   document.body.classList.add("is-revealing");
   window.setTimeout(() => document.body.classList.remove("is-revealing"), 1400);
   markAppShown();
-  void api.appReady().catch(() => {});
 }
 
 bootstrap()
