@@ -797,6 +797,9 @@ async function bootstrap() {
 // La ventana principal nace oculta (ver tauri.conf.json): se muestra recién
 // con la primera pantalla ya dibujada y las fuentes cargadas, para evitar el
 // parpadeo de la carga inicial.
+/** Cuánto se ve, como mínimo, la animación de carga antes de mostrar la app. */
+const MIN_BOOT_MS = 2700;
+
 async function signalAppReady() {
   if (new URLSearchParams(window.location.search).get("view") === "settings") return;
   void api.startupLog("bootstrap terminado").catch(() => {});
@@ -825,7 +828,14 @@ async function signalAppReady() {
   // no es "abrir rápido") y recién entonces responde: la entrada de la
   // interfaz (filas que cargan de arriba hacia abajo, paneles que se
   // deslizan) empieza a la vista, no durante la espera.
-  await api.appReady(fastOpen).catch(() => {});
+  const singleWindow = await api.appReady(fastOpen).catch(() => false);
+  // Ventana única (Linux): la carga se anima dentro de esta misma página, así
+  // que la espera mínima para verla completa la hace la interfaz.
+  if (singleWindow && !fastOpen) {
+    const t0 = (window as unknown as { __bootT0?: number }).__bootT0 ?? 0;
+    const left = MIN_BOOT_MS - (performance.now() - t0);
+    if (left > 0) await new Promise((r) => setTimeout(r, left));
+  }
   revealApp();
 }
 

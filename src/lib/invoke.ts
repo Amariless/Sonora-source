@@ -248,7 +248,8 @@ export const api = {
   // Ícono personalizado de la app (ventana, bandeja, accesos directos). Sin
   // ruta, vuelve al original. Devuelve un texto con lo que se actualizó.
   // La interfaz ya dibujó la primera pantalla: muestra la ventana y cierra la carga.
-  appReady: (fast: boolean) => invoke<void>("app_ready", { fast }),
+  // Responde `true` si la carga se animó dentro de la propia ventana (Linux).
+  appReady: (fast: boolean) => invoke<boolean>("app_ready", { fast }),
   startupLog: (stage: string) => invoke<void>("startup_log", { stage }),
   setCustomIcon: (sourcePath: string | null) => invoke<string>("set_custom_icon", { sourcePath }),
 };

@@ -13,7 +13,8 @@ import {
 import { loadLyricsForTrack, buildLyricsDisplayLines, findActiveLyricIndex, type LyricsDisplayLine } from "../lib/lyrics-loader";
 import { showTrackContextMenu } from "./track-context-menu";
 import { toggleAppFullscreen, exitAppFullscreen, isAppFullscreen } from "../lib/fullscreen";
-import { coverImageSrc, coverThumbSrc } from "../lib/cover-src";
+import { coverImageSrc } from "../lib/cover-src";
+import { playBlob } from "../lib/blob-reveal";
 import { openCoverLightbox } from "./cover-lightbox";
 import { speedFactor, cssDurationMs } from "../lib/motion";
 import { driveMelodyDots, type MelodyDotsHandle } from "../lib/melody-dots-viz";
@@ -580,10 +581,6 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       <div class="cinema__preset-list" id="preset-list"></div>
     `;
     document.body.appendChild(el);
-    const ambientTrack = store.get().currentTrack;
-    if (ambientTrack?.cover_cache_path) {
-      el.querySelector<HTMLElement>("#cinema-ambient")!.style.backgroundImage = `url("${coverThumbSrc(ambientTrack, 96)}")`;
-    }
     // Hallazgo 4 (auditoría): sin esto, abrir el modo cine no movía el foco
     // a ningún lado — quedaba en el botón que lo abrió (tapado por el
     // overlay) en vez de entrar al overlay mismo. Se hace acá, no en open(),
@@ -2268,7 +2265,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   /** Ejecuta `fn` cuando termina la animación de apertura (o ya, sin animación). */
   function runAfterEnter(fn: () => void) {
     window.clearTimeout(enterTimer);
-    const wait = speedFactor() === 0 ? 0 : 600 * speedFactor() + 40;
+    const wait = speedFactor() === 0 ? 0 : ENTER_MS * speedFactor() + 40;
     enterTimer = window.setTimeout(() => {
       enterTimer = undefined;
       fn();
@@ -2288,60 +2285,63 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   function revealRadius(o: { x: number; y: number }) {
     return Math.hypot(Math.max(o.x, window.innerWidth - o.x), Math.max(o.y, window.innerHeight - o.y)) + 8;
   }
-  // Anillo de luz que viaja por el borde del círculo de apertura/cierre.
-  const RING_SIZE = 400;
-  function makeRing(o: { x: number; y: number }): HTMLDivElement {
-    const ring = document.createElement("div");
-    ring.className = "cinema__ring";
-    ring.style.left = `${o.x}px`;
-    ring.style.top = `${o.y}px`;
-    document.body.appendChild(ring);
-    return ring;
+  // La app de abajo se aleja un poco al abrir (y vuelve al cerrar): da
+  // profundidad a la mancha que sale del botón.
+  function recedeApp(entering: boolean, o: { x: number; y: number }, duration: number, delay = 0) {
+    const shell = document.querySelector<HTMLElement>(".app-shell");
+    if (!shell) return;
+    const away = { transform: "scale(0.955)", opacity: 0.45 };
+    const here = { transform: "scale(1)", opacity: 1 };
+    shell.animate(entering ? [here, away] : [away, here], {
+      duration,
+      delay,
+      easing: "cubic-bezier(0.3, 0.6, 0.2, 1)",
+      fill: entering ? "none" : "backwards",
+    });
+    shell.style.transformOrigin = `${o.x}px ${o.y}px`;
+    window.setTimeout(() => shell.style.removeProperty("transform-origin"), duration + delay + 80);
   }
 
-  // Al abrir: un círculo se expande desde el botón con un anillo de luz en el
-  // borde; detrás aparece un fondo ambiental hecho con la portada (en vez de
-  // negro), y los controles, la portada y la letra llegan por turnos. Lo
-  // pesado (WebGL) espera a que esto termine. Con render por software (sin
-  // GPU) el recorte animado sería pesado: ahí solo se desvanece.
+  // Un pulso en el botón de modo cine: de ahí sale (o ahí se recoge) todo.
+  function pulseButton(delay: number) {
+    document.querySelector<HTMLElement>("#btn-cinema")?.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(1.35)", offset: 0.4 }, { transform: "scale(1)" }],
+      { duration: 380, delay, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+    );
+  }
+
+  // Al abrir: una mancha irregular (distinta cada vez) crece desde el botón;
+  // dos capas de color la siguen con otra forma y dejan un borde líquido de
+  // grosor cambiante. Detrás, un fondo de luces de color sacado de la
+  // portada (no la portada misma). Los controles, la portada pequeña y la
+  // letra llegan por turnos. Lo pesado (WebGL) espera a que esto termine. Con
+  // render por software (sin GPU) el recorte animado sería pesado: ahí solo
+  // se desvanece.
+  const ENTER_MS = 980;
   function playEnter(node: HTMLElement) {
     const k = speedFactor();
     if (k === 0) return;
     node.classList.add("is-entering");
-    window.setTimeout(() => node.classList.remove("is-entering"), 1300 * k);
+    window.setTimeout(() => node.classList.remove("is-entering"), 1500 * k);
     if (document.body.classList.contains("is-software-render")) {
       node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 * k, easing: "ease-out" });
       return;
     }
     const o = transitionOrigin();
-    const easing = "cubic-bezier(0.2, 0.7, 0.1, 1)";
-    node.animate(
-      [
-        { clipPath: `circle(0px at ${o.x}px ${o.y}px)` },
-        { clipPath: `circle(${revealRadius(o)}px at ${o.x}px ${o.y}px)` },
-      ],
-      { duration: 620 * k, easing }
-    );
-    const ring = makeRing(o);
-    const full = (2 * revealRadius(o)) / RING_SIZE;
-    const grow = ring.animate(
-      [
-        { transform: "translate(-50%, -50%) scale(0.001)", opacity: 1, offset: 0 },
-        { opacity: 0.9, offset: 0.7 },
-        { transform: `translate(-50%, -50%) scale(${full})`, opacity: 0, offset: 1 },
-      ],
-      { duration: 620 * k, easing }
-    );
-    grow.onfinish = () => ring.remove();
-    grow.oncancel = () => ring.remove();
+    pulseButton(0);
+    recedeApp(true, o, ENTER_MS * k);
+    cancelBlob = playBlob({ node, origin: o, full: revealRadius(o), direction: "in", duration: ENTER_MS * k, onDone: () => (cancelBlob = null) });
   }
 
   // Al cerrar: la letra se deshace (se desenfoca, se abre y sube, de a poco
   // desde las líneas lejanas a la activa), los controles se van hacia sus
-  // bordes y después el círculo se recoge hacia el botón con el anillo.
+  // bordes y después la mancha se recoge girando hacia el botón.
+  const LEAVE_MS = 760;
   function playLeave(node: HTMLElement) {
     const k = speedFactor();
     node.classList.add("is-leaving");
+    cancelBlob?.();
+    cancelBlob = null;
     const done = () => {
       node.remove();
       void exitAppFullscreen();
@@ -2359,35 +2359,18 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       if (dist > 7) row.style.display = "none";
     });
     const wait = 150 * k;
-    let anim: Animation;
     if (document.body.classList.contains("is-software-render")) {
-      anim = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 * k, delay: wait, easing: "ease-in", fill: "forwards" });
-    } else {
-      const o = transitionOrigin();
-      const easing = "cubic-bezier(0.5, 0, 0.8, 0.3)";
-      anim = node.animate(
-        [
-          { clipPath: `circle(${revealRadius(o)}px at ${o.x}px ${o.y}px)` },
-          { clipPath: `circle(0px at ${o.x}px ${o.y}px)` },
-        ],
-        { duration: 460 * k, delay: wait, easing, fill: "forwards" }
-      );
-      const ring = makeRing(o);
-      const full = (2 * revealRadius(o)) / RING_SIZE;
-      const shrink = ring.animate(
-        [
-          { transform: `translate(-50%, -50%) scale(${full})`, opacity: 0, offset: 0 },
-          { opacity: 0.9, offset: 0.3 },
-          { transform: "translate(-50%, -50%) scale(0.001)", opacity: 1, offset: 1 },
-        ],
-        { duration: 460 * k, delay: wait, easing, fill: "both" }
-      );
-      shrink.onfinish = () => ring.remove();
-      shrink.oncancel = () => ring.remove();
+      const anim = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 * k, delay: wait, easing: "ease-in", fill: "forwards" });
+      anim.onfinish = done;
+      anim.oncancel = done;
+      return;
     }
-    anim.onfinish = done;
-    anim.oncancel = done;
+    const o = transitionOrigin();
+    recedeApp(false, o, LEAVE_MS * k, wait);
+    pulseButton(wait + LEAVE_MS * k - 120);
+    playBlob({ node, origin: o, full: revealRadius(o), direction: "out", duration: LEAVE_MS * k, delay: wait, onDone: done });
   }
+  let cancelBlob: (() => void) | null = null;
 
   function open() {
     if (el) return;

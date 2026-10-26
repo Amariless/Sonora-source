@@ -233,17 +233,42 @@ body.side-panel-hidden .app-shell {
 body.is-linux [data-windows-only] {
   display: none !important;
 }
-.sidebar__resize-handle::after {
+/* Las tres barras de arrastre (lateral, panel derecho, lista de "Ver por")
+   comparten el mismo gesto: una línea suave del color de acento que se abre
+   desde el centro hacia arriba y abajo y se ensancha un poco. Sin relleno
+   ni contraste fuerte. */
+.sidebar__resize-handle::after,
+.side-panel__resize-handle::after,
+.grouped-browser__resize-handle::after {
   content: "";
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 2px;
-  width: 1px;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  opacity: 0;
+  transform: scale(0.4, 0.18);
+  pointer-events: none;
+  transition: opacity 140ms ease-out, transform 140ms ease-out, box-shadow 140ms ease-out;
 }
 .sidebar__resize-handle.is-hot::after,
-.sidebar__resize-handle.is-dragging::after {
-  background: var(--color-text-primary);
+.side-panel__resize-handle:hover::after,
+.grouped-browser__resize-handle:hover::after {
+  opacity: 0.55;
+  transform: none;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-accent) 35%, transparent);
+  transition: opacity 220ms ease-out 70ms, transform 340ms cubic-bezier(0.2, 0.8, 0.2, 1) 70ms, box-shadow 340ms ease-out 70ms;
+}
+.sidebar__resize-handle.is-dragging::after,
+.side-panel__resize-handle.is-dragging::after,
+.grouped-browser__resize-handle.is-dragging::after {
+  opacity: 0.85;
+  transform: scale(1.5, 1);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 45%, transparent);
+  transition-delay: 0s;
 }
 
 .sidebar__brand {
@@ -409,11 +434,6 @@ body.is-settings-window {
   cursor: col-resize;
   z-index: 3;
   touch-action: none;
-}
-.side-panel__resize-handle:hover,
-.side-panel__resize-handle.is-dragging {
-  background: var(--color-accent);
-  opacity: 0.35;
 }
 .side-panel__toggle {
   display: flex;
@@ -1501,11 +1521,17 @@ h2 {
   left: 3px;
   width: 1px;
   background: var(--color-border);
+  transition: top 160ms ease-out, bottom 160ms ease-out, left 160ms ease-out, width 160ms ease-out, background 160ms ease-out, box-shadow 160ms ease-out;
 }
-.track-table__col-resize:hover,
-.track-table__col-resize.is-dragging {
-  background: var(--color-accent);
-  opacity: 0.35;
+.track-table__col-resize:hover::after,
+.track-table__col-resize.is-dragging::after {
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
 .track-table__th-inner {
   /* Punto 5: antes el ícono de orden (display:block) forzaba un salto de
@@ -3434,6 +3460,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
      desaparecía/aparecía de un salto seco. Chromium/WebView2 sí puede
      animar grid-template-columns entre pistas del mismo tipo (largo→largo,
      fr→fr), así que alcanza con transicionarlo acá. */
+}
+.grouped-browser.is-toggling {
   transition: grid-template-columns var(--duration-medium) var(--ease-standard), gap var(--duration-medium) var(--ease-standard);
 }
 /* Punto 3: la lista se puede achicar a nada y sacar del medio del todo. */
@@ -3459,6 +3487,13 @@ input[type="range"]::-webkit-slider-thumb:hover {
   align-self: start;
   min-width: 0;
   opacity: 1;
+}
+/* El fundido solo corre al abrir/cerrar a mano: una transición permanente
+   competía con la animación de entrada de la vista y la hacía parpadear. */
+.grouped-browser.is-toggling .grouped-browser__list-wrap {
+  transition: opacity var(--duration-fast) var(--ease-standard), visibility 0s linear var(--duration-fast);
+}
+.grouped-browser.is-toggling:not(.is-list-hidden) .grouped-browser__list-wrap {
   transition: opacity var(--duration-fast) var(--ease-standard);
 }
 /* Sin display:none (no transiciona): el ancho de la columna ya lo lleva a
@@ -3469,6 +3504,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .grouped-browser.is-list-hidden .grouped-browser__list-wrap {
   opacity: 0;
   pointer-events: none;
+  /* Además de transparente, oculta de verdad: una animación de entrada pisa la
+     opacidad y dejaba ver los tres puntos y la barra de la lista cerrada. */
+  visibility: hidden;
 }
 .grouped-browser__resize-handle {
   position: absolute;
@@ -3479,11 +3517,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
   cursor: col-resize;
   z-index: 3;
   touch-action: none;
-}
-.grouped-browser__resize-handle:hover,
-.grouped-browser__resize-handle.is-dragging {
-  background: var(--color-accent);
-  opacity: 0.35;
 }
 .grouped-browser__content-header {
   display: flex;
@@ -3595,6 +3628,10 @@ input[type="range"]::-webkit-slider-thumb:hover {
      alcanza; un padding chico es solo aire visual, no evita solape. */
   padding-right: 2px;
   scrollbar-gutter: stable;
+}
+.group-list__spacer {
+  flex-shrink: 0;
+  pointer-events: none;
 }
 .group-list__item {
   display: flex;
@@ -6657,35 +6694,27 @@ body.cinema-open .app-shell {
 /* ---------- Modo cine: fondo ambiental, anillo de luz, letra que entra y se deshace ---------- */
 .cinema__ambient {
   position: absolute;
-  inset: -4%;
+  inset: -25%;
   z-index: 0;
   pointer-events: none;
-  background-color: #000;
-  background-size: cover;
-  background-position: center;
-  filter: saturate(1.7) brightness(0.8);
+  /* Luces de color sacadas de la portada (no la portada misma). */
+  background:
+    radial-gradient(38% 42% at 24% 30%, color-mix(in srgb, var(--cover-target, #8f7dff) 80%, transparent), transparent 70%),
+    radial-gradient(34% 38% at 76% 68%, color-mix(in srgb, var(--cover-target, #8f7dff) 45%, #4d7cff), transparent 70%),
+    radial-gradient(30% 34% at 62% 18%, color-mix(in srgb, var(--cover-target, #8f7dff) 55%, #ff5acb), transparent 70%),
+    radial-gradient(46% 36% at 50% 96%, color-mix(in srgb, var(--cover-target, #8f7dff) 75%, #fff), transparent 72%),
+    #05060a;
   opacity: 0;
-  transition: opacity calc(var(--duration-medium) * 3) ease-out;
 }
-/* Mientras abre, el fondo no es negro: es la portada ampliada y suave, con
-   un zoom lento; después se desvanece mientras el visualizador entra. */
+/* Mientras abre, el fondo no es negro: son esas luces a la deriva; después se
+   desvanecen solas (la animación termina en 0) mientras el visualizador entra. */
 .cinema.is-entering .cinema__ambient {
-  opacity: 0.85;
-  animation: cinema-ambient-in calc(var(--duration-medium) * 4) var(--ease-standard) backwards;
+  animation: cinema-ambient-drift calc(var(--duration-medium) * 6.1) ease-in-out both;
 }
-@keyframes cinema-ambient-in {
-  from { opacity: 0; transform: scale(1.28); }
-}
-.cinema__ring {
-  position: fixed;
-  z-index: 1500;
-  width: 400px;
-  height: 400px;
-  border-radius: 50%;
-  pointer-events: none;
-  border: 3px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 0 60px 12px var(--cover-target, rgba(130, 110, 255, 0.8)), inset 0 0 50px 4px var(--cover-target, rgba(130, 110, 255, 0.5));
-  transform: translate(-50%, -50%) scale(0.001);
+@keyframes cinema-ambient-drift {
+  0% { opacity: 0.55; transform: rotate(-9deg) scale(1.25); }
+  25% { opacity: 0.95; }
+  100% { opacity: 0; transform: rotate(7deg) scale(1.05); }
 }
 @keyframes cinema-pop {
   from { opacity: 0; transform: scale(0.55); }

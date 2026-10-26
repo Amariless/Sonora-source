@@ -76,5 +76,9 @@ búsqueda que se estira/encoge + botones que "salen", filas que cargan de arriba
 zoom de portada desde la miniatura, apertura/cierre del modo cine en círculo desde su botón,
 entrada de la interfaz al abrir la app y pantalla de carga nueva (trazo de la palabra sobre
 ondas, sin librerías).
+Tercera ronda: barras de arrastre con el mismo gesto suave (lateral, panel derecho, lista de
+"Ver por", columnas), "Ver por" sin parpadeo ni puntos sueltos al abrir (lista cerrada de verdad,
+espaciador para la barra), arranque en Linux con ventana única transparente (el panel de carga
+se expande hasta ser la app) y modo cine con mancha irregular + capas de color (sin portada de fondo).
 Pendiente: virtualizar la tabla, fondo propio con OGL, estados vacíos ilustrados, uPlot para
 Unwrapped (se decide con esa fase).

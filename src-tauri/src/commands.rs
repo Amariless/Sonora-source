@@ -1327,8 +1327,16 @@ pub fn startup_log(stage: String) {
 }
 
 /// La interfaz ya dibujó la primera pantalla: se puede mostrar la app.
+///
+/// Devuelve `true` cuando no hay ventanita de carga aparte (Linux: la ventana
+/// principal es transparente y ella misma muestra la carga): en ese caso la
+/// espera mínima la hace la propia interfaz, que sabe cuándo empezó su animación.
 #[tauri::command]
-pub async fn app_ready(app: tauri::AppHandle, fast: Option<bool>) {
+pub async fn app_ready(app: tauri::AppHandle, fast: Option<bool>) -> bool {
+    if app.get_webview_window("splash").is_none() {
+        show_main_and_close_splash(&app);
+        return true;
+    }
     // Si la pantalla de carga lleva poco a la vista, se espera lo que falta.
     // "Abrir rápido" (Configuración) se salta esa espera. La interfaz espera
     // la respuesta de este comando: arranca su animación de entrada recién
@@ -1345,6 +1353,7 @@ pub async fn app_ready(app: tauri::AppHandle, fast: Option<bool>) {
         show_main_and_close_splash(&app);
     })
     .await;
+    false
 }
 
 /// Cambia el ícono de la app (ventana, bandeja y accesos directos) sin

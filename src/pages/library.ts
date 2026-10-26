@@ -366,9 +366,12 @@ async function renderFlatView(container: HTMLElement): Promise<() => void> {
 
 async function renderGroupedView(container: HTMLElement, groupBy: string, selectGroupValue?: string): Promise<() => void> {
   const label = getBrowseFieldDef(groupBy)?.label ?? "Biblioteca";
+  // La lista nace ya abierta o cerrada (clase puesta desde el HTML): si se
+  // cerrara después de armarse, la columna se vería encogerse un instante.
+  let listVisible = localStorage.getItem("sonora:groupListVisible") !== "false";
   container.innerHTML = `
     <h1>${label}</h1>
-    <div class="grouped-browser" id="grouped-browser">
+    <div class="grouped-browser${listVisible ? "" : " is-list-hidden"}" id="grouped-browser">
       <div class="grouped-browser__list-wrap" id="group-list-wrap">
         <div class="grouped-browser__list-header">
           <button class="grouped-browser__list-sort-btn" id="group-list-sort-btn" title="Ordenar esta lista">${icon("moreVertical", 16)}</button>
@@ -405,7 +408,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   const savedWidth = Number(localStorage.getItem("sonora:groupListWidth") ?? 280);
   document.documentElement.style.setProperty("--group-list-width", `${savedWidth}px`);
 
-  let listVisible = localStorage.getItem("sonora:groupListVisible") !== "false";
+  let toggleTimer: number | undefined;
   function applyListVisible(visible: boolean) {
     browserEl.classList.toggle("is-list-hidden", !visible);
     toggleBtn.innerHTML = icon(visible ? "panelLeft" : "panelRight", 16);
@@ -413,6 +416,10 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   }
   applyListVisible(listVisible);
   toggleBtn.addEventListener("click", () => {
+    // Las transiciones de la columna solo corren al abrir/cerrar a mano.
+    browserEl.classList.add("is-toggling");
+    window.clearTimeout(toggleTimer);
+    toggleTimer = window.setTimeout(() => browserEl.classList.remove("is-toggling"), 500);
     listVisible = !listVisible;
     localStorage.setItem("sonora:groupListVisible", String(listVisible));
     applyListVisible(listVisible);
@@ -662,12 +669,36 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
     const first = document.createDocumentFragment();
     for (; next < firstEnd; next++) first.appendChild(buildItem(visibleGroups[next]));
     groupList.appendChild(first);
+    // Lo que falta por armar se reserva con un espaciador del alto exacto, así
+    // la barra de desplazamiento tiene su tamaño final desde el primer
+    // momento y no salta mientras llegan las tandas.
+    let spacer: HTMLDivElement | null = null;
+    let stride = 0;
+    const syncSpacer = () => {
+      if (!spacer) return;
+      if (next >= visibleGroups.length) {
+        spacer.remove();
+        spacer = null;
+      } else {
+        spacer.style.height = `${Math.max(0, (visibleGroups.length - next) * stride - 4)}px`;
+      }
+    };
+    if (next < visibleGroups.length) {
+      const first0 = groupList.firstElementChild as HTMLElement | null;
+      stride = (first0?.getBoundingClientRect().height || 60) + 4;
+      spacer = document.createElement("div");
+      spacer.className = "group-list__spacer";
+      groupList.appendChild(spacer);
+      syncSpacer();
+    }
     const pump = () => {
       if (token !== listBuildToken) return;
       const end = Math.min(visibleGroups.length, next + 60);
       const frag = document.createDocumentFragment();
       for (; next < end; next++) frag.appendChild(buildItem(visibleGroups[next]));
-      groupList.appendChild(frag);
+      if (spacer) groupList.insertBefore(frag, spacer);
+      else groupList.appendChild(frag);
+      syncSpacer();
       if (next < visibleGroups.length) window.setTimeout(pump, 24);
     };
     if (next < visibleGroups.length) window.setTimeout(pump, 24);

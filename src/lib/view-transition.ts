@@ -97,11 +97,14 @@ export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null)
   // cuando la vista anterior no lo tenía.
   if (!snap?.hasOptionsBtn) popIn(container.querySelector("#view-options-btn"), 26, 0.22);
 
-  const listWrap = container.querySelector<HTMLElement>(".grouped-browser__list-wrap");
+  // Con la lista cerrada no hay nada que animar (y animarla la mostraba a medias).
+  const listWrap = container.querySelector(".grouped-browser.is-list-hidden")
+    ? null
+    : container.querySelector<HTMLElement>(".grouped-browser__list-wrap");
   if (listWrap) {
     slideIn(listWrap, -22, 0, 0.42, 0.06);
     staggerIn([...listWrap.querySelectorAll(".group-list__item")], 16, { y: 6, step: 0.016, delay: 0.16 });
   }
   popIn(container.querySelector(".grouped-browser__toggle"), -16, 0.2);
-  popIn(container.querySelector(".grouped-browser__list-sort-btn"), -10, 0.26);
+  if (listWrap) popIn(container.querySelector(".grouped-browser__list-sort-btn"), -10, 0.26);
 }

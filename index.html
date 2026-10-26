@@ -8,7 +8,12 @@
     <link rel="stylesheet" href="/src/styles/theme.css" />
     <link rel="stylesheet" href="/src/styles/global.css" />
     <style>
+      /* Mientras arranca, la ventana principal solo muestra la pantalla de carga.
+         En Linux (ventana transparente) esta capa hace TODA la animación de
+         carga y la interfaz se expande desde ella; en Windows la animación la
+         hace la ventanita aparte y aquí queda el último cuadro (ver main.ts). */
       html.booting, html.booting body { background: #0a0a10; }
+      html.booting.boot-transparent, html.booting.boot-transparent body { background: transparent; }
       #boot-overlay { display: none; position: fixed; inset: 0; z-index: 99999; pointer-events: none; }
       html.booting #boot-overlay { display: block; }
       .boot-panel {
@@ -20,13 +25,58 @@
           #0a0a10;
         box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
       }
-      #boot-waves { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .boot-transparent .boot-panel { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 22px 70px rgba(0, 0, 0, 0.55); }
+      #boot-waves { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; }
       .boot-mark { position: absolute; left: 50%; top: 47%; width: 62%; transform: translate(-50%, -50%); overflow: visible; }
-      .boot-scan { position: absolute; left: 50%; bottom: 17%; width: 140px; height: 2px; margin-left: -70px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
+      .boot-scan { position: absolute; left: 50%; bottom: 17%; width: 140px; height: 2px; margin-left: -70px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+      .boot-ring { display: none; }
+      /* Última imagen de la carga (Windows): palabra rellena, sin trazo. */
+      .bol { opacity: 0; }
+      .bfl { fill: url(#bg-fg); }
+      /* Animación completa (Linux, ventana única). */
+      .boot-transparent .bol {
+        opacity: 1; fill: none; stroke: url(#bg-og); stroke-width: 11; stroke-linejoin: round; stroke-linecap: round;
+        stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 5px rgba(130, 110, 255, 0.9));
+        animation:
+          boot-trace 0.56s cubic-bezier(0.55, 0, 0.25, 1) calc(0.34s + var(--i) * 0.07s) forwards,
+          boot-ol-out 0.34s ease-out 1.1s forwards;
+      }
+      .boot-transparent .bfl {
+        opacity: 0; transform-box: fill-box; transform-origin: 50% 100%;
+        animation: boot-fill-in 0.46s cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.78s + var(--i) * 0.045s) forwards;
+      }
+      .boot-transparent .boot-mark { animation: boot-breathe 2.8s ease-in-out 1.5s infinite; }
+      .boot-transparent .boot-ring {
+        display: block; position: absolute; left: 50%; top: 47%; width: 40px; height: 40px; margin: -20px 0 0 -20px;
+        border-radius: 50%; border: 1.5px solid rgba(160, 140, 255, 0.8); opacity: 0;
+        animation: boot-ring 0.8s cubic-bezier(0.1, 0.6, 0.3, 1) 0.88s forwards;
+      }
+      .boot-transparent .boot-scan { opacity: 0; animation: boot-fade-in 0.4s ease 1.2s forwards; }
+      .boot-transparent .boot-scan::after {
+        content: ""; position: absolute; top: 0; bottom: 0; width: 46px;
+        background: linear-gradient(90deg, transparent, #a99bff, #5ad7ff, transparent);
+        animation: boot-scan 1.3s ease-in-out infinite;
+      }
+      @keyframes boot-trace { to { stroke-dashoffset: 0; } }
+      @keyframes boot-ol-out { to { opacity: 0; } }
+      @keyframes boot-fill-in { from { opacity: 0; transform: translateY(16%) scale(0.9); } to { opacity: 1; transform: none; } }
+      @keyframes boot-ring { 0% { opacity: 0.9; transform: scale(0.3); } 100% { opacity: 0; transform: scale(11); } }
+      @keyframes boot-fade-in { to { opacity: 1; } }
+      @keyframes boot-scan { from { left: -46px; } to { left: 140px; } }
+      @keyframes boot-breathe {
+        0%, 100% { filter: drop-shadow(0 0 0 rgba(130, 110, 255, 0)); }
+        50% { filter: drop-shadow(0 0 14px rgba(130, 110, 255, 0.45)); }
+      }
     </style>
     <script>
       // La ventana principal arranca con la capa de arranque (no la de Configuración).
-      if (!location.search.includes("view=settings")) document.documentElement.classList.add("booting");
+      // En Linux la ventana es transparente (ver tauri.linux.conf.json): ahí la
+      // carga se anima entera en esta página.
+      if (!location.search.includes("view=settings")) {
+        document.documentElement.classList.add("booting");
+        if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) document.documentElement.classList.add("boot-transparent");
+        window.__bootT0 = performance.now();
+      }
     </script>
   </head>
   <body>
@@ -38,50 +88,99 @@
     <div id="boot-overlay" aria-hidden="true">
       <div class="boot-panel">
         <canvas id="boot-waves"></canvas>
+        <div class="boot-ring"></div>
         <svg class="boot-mark" viewBox="4 -744 3624 788">
-          <defs>
-            <linearGradient id="boot-fg" gradientUnits="userSpaceOnUse" x1="4" y1="0" x2="3628" y2="0">
-              <stop offset="0" stop-color="#e9e5ff" /><stop offset="1" stop-color="#cfc6ff" />
-            </linearGradient>
-          </defs>
-          <g fill="url(#boot-fg)"><path d="M309 14Q228 14 166 -15Q104 -44 69 -98Q34 -152 34 -228V-256H164V-228Q164 -165 203 -133.5Q242 -102 309 -102Q377 -102 410.5 -129Q444 -156 444 -198Q444 -227 427.5 -245Q411 -263 379.5 -274.5Q348 -286 303 -296L280 -301Q208 -317 156.5 -341.5Q105 -366 77.5 -406Q50 -446 50 -510Q50 -574 80.5 -619.5Q111 -665 166.5 -689.5Q222 -714 297 -714Q372 -714 430.5 -688.5Q489 -663 522.5 -612.5Q556 -562 556 -486V-456H426V-486Q426 -526 410.5 -550.5Q395 -575 366 -586.5Q337 -598 297 -598Q237 -598 208.5 -575.5Q180 -553 180 -514Q180 -488 193.5 -470Q207 -452 234 -440Q261 -428 303 -419L326 -414Q401 -398 456.5 -373Q512 -348 543 -307Q574 -266 574 -202Q574 -138 541.5 -89.5Q509 -41 449.5 -13.5Q390 14 309 14Z" /><path d="M952 14Q878 14 819 -16Q760 -46 726 -103Q692 -160 692 -240V-256Q692 -336 726 -393Q760 -450 819 -480Q878 -510 952 -510Q1026 -510 1085 -480Q1144 -450 1178 -393Q1212 -336 1212 -256V-240Q1212 -160 1178 -103Q1144 -46 1085 -16Q1026 14 952 14ZM952 -98Q1010 -98 1048 -135.5Q1086 -173 1086 -243V-253Q1086 -323 1048.5 -360.5Q1011 -398 952 -398Q894 -398 856 -360.5Q818 -323 818 -253V-243Q818 -173 856 -135.5Q894 -98 952 -98Z" /><path d="M1368 0V-496H1492V-431H1510Q1522 -457 1555 -480.5Q1588 -504 1655 -504Q1713 -504 1756.5 -477.5Q1800 -451 1824 -404.5Q1848 -358 1848 -296V0H1722V-286Q1722 -342 1694.5 -370Q1667 -398 1616 -398Q1558 -398 1526 -359.5Q1494 -321 1494 -252V0Z" /><path d="M2260 14Q2186 14 2127 -16Q2068 -46 2034 -103Q2000 -160 2000 -240V-256Q2000 -336 2034 -393Q2068 -450 2127 -480Q2186 -510 2260 -510Q2334 -510 2393 -480Q2452 -450 2486 -393Q2520 -336 2520 -256V-240Q2520 -160 2486 -103Q2452 -46 2393 -16Q2334 14 2260 14ZM2260 -98Q2318 -98 2356 -135.5Q2394 -173 2394 -243V-253Q2394 -323 2356.5 -360.5Q2319 -398 2260 -398Q2202 -398 2164 -360.5Q2126 -323 2126 -253V-243Q2126 -173 2164 -135.5Q2202 -98 2260 -98Z" /><path d="M2676 0V-496H2800V-440H2818Q2829 -470 2854.5 -484Q2880 -498 2914 -498H2974V-386H2912Q2864 -386 2833 -360.5Q2802 -335 2802 -282V0Z" /><path d="M3266 14Q3213 14 3171 -4.5Q3129 -23 3104.5 -58.5Q3080 -94 3080 -145Q3080 -196 3104.5 -230.5Q3129 -265 3172.5 -282.5Q3216 -300 3272 -300H3408V-328Q3408 -363 3386 -385.5Q3364 -408 3316 -408Q3269 -408 3246 -386.5Q3223 -365 3216 -331L3100 -370Q3112 -408 3138.5 -439.5Q3165 -471 3209.5 -490.5Q3254 -510 3318 -510Q3416 -510 3473 -461Q3530 -412 3530 -319V-134Q3530 -104 3558 -104H3598V0H3514Q3477 0 3453 -18Q3429 -36 3429 -66V-67H3410Q3406 -55 3392 -35.5Q3378 -16 3348 -1Q3318 14 3266 14ZM3288 -88Q3341 -88 3374.5 -117.5Q3408 -147 3408 -196V-206H3281Q3246 -206 3226 -191Q3206 -176 3206 -149Q3206 -122 3227 -105Q3248 -88 3288 -88Z" /></g>
-        </svg>
+      <defs>
+        <linearGradient id="bg-og" gradientUnits="userSpaceOnUse" x1="34" y1="0" x2="3598" y2="0">
+          <stop offset="0" stop-color="#8f7dff" />
+          <stop offset="0.5" stop-color="#5ad7ff" />
+          <stop offset="1" stop-color="#ff7ad9" />
+        </linearGradient>
+        <linearGradient id="bg-fg" gradientUnits="userSpaceOnUse" x1="34" y1="0" x2="3598" y2="0">
+          <stop id="bg-fg0" offset="0" stop-color="#e9e5ff" />
+          <stop id="bg-fg1" offset="0.4" stop-color="#e9e5ff" />
+          <stop id="bg-fg2" offset="0.5" stop-color="#ffffff" />
+          <stop id="bg-fg3" offset="0.6" stop-color="#e9e5ff" />
+          <stop id="bg-fg4" offset="1" stop-color="#cfc6ff" />
+        </linearGradient>
+      </defs>
+      <g class="bl" style="--i:0">
+        <path class="bfl" d="M309 14Q228 14 166 -15Q104 -44 69 -98Q34 -152 34 -228V-256H164V-228Q164 -165 203 -133.5Q242 -102 309 -102Q377 -102 410.5 -129Q444 -156 444 -198Q444 -227 427.5 -245Q411 -263 379.5 -274.5Q348 -286 303 -296L280 -301Q208 -317 156.5 -341.5Q105 -366 77.5 -406Q50 -446 50 -510Q50 -574 80.5 -619.5Q111 -665 166.5 -689.5Q222 -714 297 -714Q372 -714 430.5 -688.5Q489 -663 522.5 -612.5Q556 -562 556 -486V-456H426V-486Q426 -526 410.5 -550.5Q395 -575 366 -586.5Q337 -598 297 -598Q237 -598 208.5 -575.5Q180 -553 180 -514Q180 -488 193.5 -470Q207 -452 234 -440Q261 -428 303 -419L326 -414Q401 -398 456.5 -373Q512 -348 543 -307Q574 -266 574 -202Q574 -138 541.5 -89.5Q509 -41 449.5 -13.5Q390 14 309 14Z" />
+        <path class="bol" pathLength="1" d="M309 14Q228 14 166 -15Q104 -44 69 -98Q34 -152 34 -228V-256H164V-228Q164 -165 203 -133.5Q242 -102 309 -102Q377 -102 410.5 -129Q444 -156 444 -198Q444 -227 427.5 -245Q411 -263 379.5 -274.5Q348 -286 303 -296L280 -301Q208 -317 156.5 -341.5Q105 -366 77.5 -406Q50 -446 50 -510Q50 -574 80.5 -619.5Q111 -665 166.5 -689.5Q222 -714 297 -714Q372 -714 430.5 -688.5Q489 -663 522.5 -612.5Q556 -562 556 -486V-456H426V-486Q426 -526 410.5 -550.5Q395 -575 366 -586.5Q337 -598 297 -598Q237 -598 208.5 -575.5Q180 -553 180 -514Q180 -488 193.5 -470Q207 -452 234 -440Q261 -428 303 -419L326 -414Q401 -398 456.5 -373Q512 -348 543 -307Q574 -266 574 -202Q574 -138 541.5 -89.5Q509 -41 449.5 -13.5Q390 14 309 14Z" />
+      </g>
+      <g class="bl" style="--i:1">
+        <path class="bfl" d="M952 14Q878 14 819 -16Q760 -46 726 -103Q692 -160 692 -240V-256Q692 -336 726 -393Q760 -450 819 -480Q878 -510 952 -510Q1026 -510 1085 -480Q1144 -450 1178 -393Q1212 -336 1212 -256V-240Q1212 -160 1178 -103Q1144 -46 1085 -16Q1026 14 952 14ZM952 -98Q1010 -98 1048 -135.5Q1086 -173 1086 -243V-253Q1086 -323 1048.5 -360.5Q1011 -398 952 -398Q894 -398 856 -360.5Q818 -323 818 -253V-243Q818 -173 856 -135.5Q894 -98 952 -98Z" />
+        <path class="bol" pathLength="1" d="M952 14Q878 14 819 -16Q760 -46 726 -103Q692 -160 692 -240V-256Q692 -336 726 -393Q760 -450 819 -480Q878 -510 952 -510Q1026 -510 1085 -480Q1144 -450 1178 -393Q1212 -336 1212 -256V-240Q1212 -160 1178 -103Q1144 -46 1085 -16Q1026 14 952 14ZM952 -98Q1010 -98 1048 -135.5Q1086 -173 1086 -243V-253Q1086 -323 1048.5 -360.5Q1011 -398 952 -398Q894 -398 856 -360.5Q818 -323 818 -253V-243Q818 -173 856 -135.5Q894 -98 952 -98Z" />
+      </g>
+      <g class="bl" style="--i:2">
+        <path class="bfl" d="M1368 0V-496H1492V-431H1510Q1522 -457 1555 -480.5Q1588 -504 1655 -504Q1713 -504 1756.5 -477.5Q1800 -451 1824 -404.5Q1848 -358 1848 -296V0H1722V-286Q1722 -342 1694.5 -370Q1667 -398 1616 -398Q1558 -398 1526 -359.5Q1494 -321 1494 -252V0Z" />
+        <path class="bol" pathLength="1" d="M1368 0V-496H1492V-431H1510Q1522 -457 1555 -480.5Q1588 -504 1655 -504Q1713 -504 1756.5 -477.5Q1800 -451 1824 -404.5Q1848 -358 1848 -296V0H1722V-286Q1722 -342 1694.5 -370Q1667 -398 1616 -398Q1558 -398 1526 -359.5Q1494 -321 1494 -252V0Z" />
+      </g>
+      <g class="bl" style="--i:3">
+        <path class="bfl" d="M2260 14Q2186 14 2127 -16Q2068 -46 2034 -103Q2000 -160 2000 -240V-256Q2000 -336 2034 -393Q2068 -450 2127 -480Q2186 -510 2260 -510Q2334 -510 2393 -480Q2452 -450 2486 -393Q2520 -336 2520 -256V-240Q2520 -160 2486 -103Q2452 -46 2393 -16Q2334 14 2260 14ZM2260 -98Q2318 -98 2356 -135.5Q2394 -173 2394 -243V-253Q2394 -323 2356.5 -360.5Q2319 -398 2260 -398Q2202 -398 2164 -360.5Q2126 -323 2126 -253V-243Q2126 -173 2164 -135.5Q2202 -98 2260 -98Z" />
+        <path class="bol" pathLength="1" d="M2260 14Q2186 14 2127 -16Q2068 -46 2034 -103Q2000 -160 2000 -240V-256Q2000 -336 2034 -393Q2068 -450 2127 -480Q2186 -510 2260 -510Q2334 -510 2393 -480Q2452 -450 2486 -393Q2520 -336 2520 -256V-240Q2520 -160 2486 -103Q2452 -46 2393 -16Q2334 14 2260 14ZM2260 -98Q2318 -98 2356 -135.5Q2394 -173 2394 -243V-253Q2394 -323 2356.5 -360.5Q2319 -398 2260 -398Q2202 -398 2164 -360.5Q2126 -323 2126 -253V-243Q2126 -173 2164 -135.5Q2202 -98 2260 -98Z" />
+      </g>
+      <g class="bl" style="--i:4">
+        <path class="bfl" d="M2676 0V-496H2800V-440H2818Q2829 -470 2854.5 -484Q2880 -498 2914 -498H2974V-386H2912Q2864 -386 2833 -360.5Q2802 -335 2802 -282V0Z" />
+        <path class="bol" pathLength="1" d="M2676 0V-496H2800V-440H2818Q2829 -470 2854.5 -484Q2880 -498 2914 -498H2974V-386H2912Q2864 -386 2833 -360.5Q2802 -335 2802 -282V0Z" />
+      </g>
+      <g class="bl" style="--i:5">
+        <path class="bfl" d="M3266 14Q3213 14 3171 -4.5Q3129 -23 3104.5 -58.5Q3080 -94 3080 -145Q3080 -196 3104.5 -230.5Q3129 -265 3172.5 -282.5Q3216 -300 3272 -300H3408V-328Q3408 -363 3386 -385.5Q3364 -408 3316 -408Q3269 -408 3246 -386.5Q3223 -365 3216 -331L3100 -370Q3112 -408 3138.5 -439.5Q3165 -471 3209.5 -490.5Q3254 -510 3318 -510Q3416 -510 3473 -461Q3530 -412 3530 -319V-134Q3530 -104 3558 -104H3598V0H3514Q3477 0 3453 -18Q3429 -36 3429 -66V-67H3410Q3406 -55 3392 -35.5Q3378 -16 3348 -1Q3318 14 3266 14ZM3288 -88Q3341 -88 3374.5 -117.5Q3408 -147 3408 -196V-206H3281Q3246 -206 3226 -191Q3206 -176 3206 -149Q3206 -122 3227 -105Q3248 -88 3288 -88Z" />
+        <path class="bol" pathLength="1" d="M3266 14Q3213 14 3171 -4.5Q3129 -23 3104.5 -58.5Q3080 -94 3080 -145Q3080 -196 3104.5 -230.5Q3129 -265 3172.5 -282.5Q3216 -300 3272 -300H3408V-328Q3408 -363 3386 -385.5Q3364 -408 3316 -408Q3269 -408 3246 -386.5Q3223 -365 3216 -331L3100 -370Q3112 -408 3138.5 -439.5Q3165 -471 3209.5 -490.5Q3254 -510 3318 -510Q3416 -510 3473 -461Q3530 -412 3530 -319V-134Q3530 -104 3558 -104H3598V0H3514Q3477 0 3453 -18Q3429 -36 3429 -66V-67H3410Q3406 -55 3392 -35.5Q3378 -16 3348 -1Q3318 14 3266 14ZM3288 -88Q3341 -88 3374.5 -117.5Q3408 -147 3408 -196V-206H3281Q3246 -206 3226 -191Q3206 -176 3206 -149Q3206 -122 3227 -105Q3248 -88 3288 -88Z" />
+      </g>
+    </svg>
         <div class="boot-scan"></div>
       </div>
     </div>
 
     <script>
-      // Las ondas de la pantalla de carga, ya asentadas, para que el cambio de
-      // ventana no se note.
+      // Las ondas de la pantalla de carga. En Linux (ventana única) hacen toda
+      // la animación desde cero; en Windows arrancan ya asentadas para que el
+      // cambio desde la ventanita no se note.
       (function () {
         var c = document.getElementById("boot-waves");
-        if (!c || !document.documentElement.classList.contains("booting")) return;
+        var root = document.documentElement;
+        if (!c || !root.classList.contains("booting")) return;
+        var full = root.classList.contains("boot-transparent");
         var ctx = c.getContext("2d"), W = 520, H = 300, dpr = Math.min(window.devicePixelRatio || 1, 2);
         c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        var g = ctx.createLinearGradient(0, 0, W, 0);
-        g.addColorStop(0, "rgba(120,96,255,0)"); g.addColorStop(0.18, "rgba(120,96,255,1)");
-        g.addColorStop(0.5, "rgba(90,215,255,1)"); g.addColorStop(0.82, "rgba(255,122,217,1)"); g.addColorStop(1, "rgba(255,122,217,0)");
+        var grad = ctx.createLinearGradient(0, 0, W, 0);
+        grad.addColorStop(0, "rgba(120,96,255,0)"); grad.addColorStop(0.18, "rgba(120,96,255,1)");
+        grad.addColorStop(0.5, "rgba(90,215,255,1)"); grad.addColorStop(0.82, "rgba(255,122,217,1)"); grad.addColorStop(1, "rgba(255,122,217,0)");
         var rb = [];
         for (var i = 0; i < 9; i++) { var u = i / 8; rb.push({ amp: 22 + 46 * Math.sin(Math.PI * u) + (i % 2) * 6, freq: 1.1 + u * 1.7, speed: 0.9 + (i % 3) * 0.35, phase: i * 1.7, alpha: 0.2 + 0.5 * Math.sin(Math.PI * u), width: 0.9 + (i % 3) * 0.55, lift: (u - 0.5) * 16 }); }
-        var t0 = performance.now(), raf = 0;
-        function draw(now) {
-          var t = 3 + (now - t0) / 1000, A = 0.7;
+        function ease(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
+        function easeBack(x) { x = Math.max(0, Math.min(1, x)); var c1 = 1.3, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
+        var stops = [];
+        for (var s = 0; s < 5; s++) stops.push(document.getElementById("bg-fg" + s));
+        function draw(t) {
           ctx.clearRect(0, 0, W, H); ctx.globalCompositeOperation = "lighter";
+          var cy = H * 0.47, reach = ease(t / 0.34), A = easeBack((t - 0.24) / 0.72) * (1 - 0.3 * ease((t - 1.2) / 0.8));
+          var x0 = W * (0.5 - 0.5 * reach), x1 = W * (0.5 + 0.5 * reach);
           for (var r = 0; r < rb.length; r++) {
             var b = rb[r]; ctx.beginPath();
-            for (var x = 0; x <= W; x += 3) {
+            for (var x = x0; x <= x1; x += 3) {
               var p = x / W, env = Math.pow(Math.sin(Math.PI * p), 1.15);
               var w1 = Math.sin(p * Math.PI * 2 * b.freq + t * b.speed * 2.1 + b.phase);
               var w2 = 0.5 * Math.sin(p * Math.PI * 2 * b.freq * 2.3 - t * b.speed * 1.4 + b.phase * 0.6);
-              var y = H * 0.47 + b.lift * A + b.amp * A * env * (w1 + w2) * 0.62;
-              if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+              var y = cy + b.lift * A + b.amp * A * env * (w1 + w2) * 0.62;
+              if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
             }
-            ctx.strokeStyle = g; ctx.globalAlpha = b.alpha; ctx.lineWidth = b.width; ctx.stroke();
+            ctx.strokeStyle = grad; ctx.globalAlpha = b.alpha * Math.min(1, t / 0.4); ctx.lineWidth = b.width; ctx.stroke();
           }
+          var flat = Math.max(0, 1 - A * 1.6);
+          if (flat > 0.01) { ctx.globalAlpha = flat; ctx.lineWidth = 1.6; ctx.strokeStyle = grad; ctx.beginPath(); ctx.moveTo(x0, cy); ctx.lineTo(x1, cy); ctx.stroke(); }
           ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
-          raf = requestAnimationFrame(draw);
+          if (full) {
+            // brillo que recorre la palabra una vez rellena
+            var sh = (t - 0.92) / 0.62, cc = sh < 0 ? -0.3 : sh > 1 ? 1.3 : -0.2 + 1.5 * (1 - Math.pow(1 - sh, 2));
+            var offs = [cc - 0.3, cc - 0.12, cc, cc + 0.12, cc + 0.3];
+            for (var k = 0; k < 5; k++) stops[k].setAttribute("offset", String(Math.max(0, Math.min(1, offs[k]))));
+          }
         }
-        raf = requestAnimationFrame(draw);
+        var t0 = window.__bootT0 || performance.now(), raf = 0;
+        function frame(now) { draw((full ? 0 : 3) + Math.max(0, now - t0) / 1000); raf = requestAnimationFrame(frame); }
+        raf = requestAnimationFrame(frame);
         window.__stopBootWaves = function () { cancelAnimationFrame(raf); };
       })();
     </script>
