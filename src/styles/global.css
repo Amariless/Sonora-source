@@ -2481,6 +2481,26 @@ h2 {
   height: 20px;
   background: rgba(255, 255, 255, 0.2);
 }
+.cinema__viz-notice {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  max-width: 80vw;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 13px;
+  pointer-events: none;
+}
+.cinema__preset-list-tag {
+  margin-left: 6px;
+  font-style: normal;
+  font-size: 11px;
+  opacity: 0.7;
+}
 .cinema__now-playing {
   position: absolute;
   top: 24px;

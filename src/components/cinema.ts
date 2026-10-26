@@ -21,6 +21,7 @@ import { driveMelodyDots, type MelodyDotsHandle } from "../lib/melody-dots-viz";
 // la comunidad de Winamp/MilkDrop — la alternativa abierta que reemplaza a
 // "tomar" los visualizadores cerrados de Poweramp (ver conversación).
 import butterchurn from "butterchurn";
+import measuredReactivity from "../lib/preset-reactivity.json";
 // Punto 126 (reporte del usuario): el paquete "butterchurn-presets" trae
 // varias colecciones aparte (base ~107, extra ~186, imagen ~151, MilkDrop 1
 // ~87, minimal, nonMinimal) — antes solo se usaba "base". Se importan las 6
@@ -85,6 +86,40 @@ async function loadCustomPresets(): Promise<void> {
   } catch {
     customPresetsCache = {};
   }
+}
+
+// Qué tanto reacciona un preset al audio:
+//  2 = reacciona claramente, 1 = apenas, 0 = corre solo como simulación.
+// Para los 472 presets incluidos viene MEDIDO (`preset-reactivity.json`:
+// cada uno se dibujó con silencio y con música sintética y se comparó la
+// imagen). Los presets propios de la carpeta no están ahí, y para esos se
+// estima leyendo sus fórmulas y shaders (menos exacto: que una fórmula
+// nombre los graves no prueba que se note).
+type PresetReactivity = 0 | 1 | 2;
+const AUDIO_VARS = /\b(bass|mid|treb|bass_att|mid_att|treb_att)\b/;
+const reactivityCache = new WeakMap<object, PresetReactivity>();
+
+function collectStrings(node: unknown, out: string[]) {
+  if (typeof node === "string") out.push(node);
+  else if (node && typeof node === "object") for (const v of Object.values(node)) collectStrings(v, out);
+}
+
+const MEASURED_REACTIVITY = measuredReactivity.levels as Record<string, PresetReactivity>;
+
+function presetReactivity(name: string, preset: unknown): PresetReactivity {
+  const measured = MEASURED_REACTIVITY[name];
+  if (measured !== undefined) return measured;
+  if (!preset || typeof preset !== "object") return 0;
+  const cached = reactivityCache.get(preset);
+  if (cached !== undefined) return cached;
+  const p = preset as { baseVals?: { wave_a?: number }; waves?: { baseVals?: { enabled?: number } }[] };
+  const texts: string[] = [];
+  collectStrings(preset, texts);
+  let level: PresetReactivity = 0;
+  if (AUDIO_VARS.test(texts.join("\n"))) level = 2;
+  else if ((p.baseVals?.wave_a ?? 0) > 0.001 || (p.waves ?? []).some((w) => w.baseVals?.enabled)) level = 1;
+  reactivityCache.set(preset, level);
+  return level;
 }
 
 function getActivePresets(): Record<string, unknown> {
@@ -485,6 +520,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
         <button class="cinema__chip" id="preset-next" title="Siguiente preset">${icon("chevronRight", 15)}</button>
         <span class="cinema__chip-sep"></span>
         <button class="cinema__chip" id="preset-like" title="Me gusta este visualizador">${icon("thumbsUp", 15)}</button>
+        <button class="cinema__chip" id="preset-reactive" title="Visualizadores: todos">${icon("audioWaveform", 15)}</button>
         <button class="cinema__chip" id="preset-favonly" title="Ciclar solo entre favoritos">${icon("star", 15)}</button>
         <span class="cinema__chip-sep"></span>
         <button class="cinema__chip" id="viz-visibility" title="Difuminar / quitar fondo">${icon("eyeOff", 15)}</button>
@@ -581,6 +617,15 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       e.stopPropagation();
       toggleLikeCurrentPreset();
     });
+    el.querySelector("#preset-reactive")!.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const order: ReactiveFilter[] = ["off", "reactive", "strong"];
+      presetReactiveFilter = order[(order.indexOf(presetReactiveFilter) + 1) % order.length];
+      updateReactiveButtonUI();
+      if (el?.querySelector<HTMLDivElement>("#preset-list")?.classList.contains("is-visible") && !showingBlacklist) {
+        renderPresetListResults(el?.querySelector<HTMLInputElement>("#preset-list-search-input")?.value ?? "");
+      }
+    });
     el.querySelector("#preset-favonly")!.addEventListener("click", (e) => {
       e.stopPropagation();
       // Punto 6 (reporte del usuario): un solo clic cicla el modo de
@@ -621,6 +666,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     });
     el.querySelector("#lyrics-toggle")!.addEventListener("click", toggleLyricsVisibility);
     updateFavOnlyButtonUI();
+    updateReactiveButtonUI();
 
     applyOpacityMode();
     applyLyricsFontScale(getCinemaSettings().lyricsFontScale);
@@ -734,6 +780,16 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   // pero contando 3) salta directo a la vista de lista negra.
   type PresetFilterMode = "off" | "favOnly" | "neutralOnly";
   let presetFilterMode: PresetFilterMode = "off";
+  // Filtro por audioreactividad (botón junto al de favoritos): "off" = todos,
+  // "reactive" = salvo los que corren solos, "strong" = solo los que usan
+  // graves/medios/agudos. Se combina con el de favoritos.
+  type ReactiveFilter = "off" | "reactive" | "strong";
+  let presetReactiveFilter: ReactiveFilter = "off";
+  function passesReactiveFilter(name: string): boolean {
+    if (presetReactiveFilter === "off") return true;
+    const level = presetReactivity(name, getActivePresets()[name]);
+    return presetReactiveFilter === "reactive" ? level >= 1 : level >= 2;
+  }
   let favBtnClickCount = 0;
   let favBtnClickTimer: number | undefined;
   // Punto 6 (reporte del usuario): la lista de visualizadores puede ponerse
@@ -802,6 +858,92 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const blacklisted = getBlacklistedPresets();
     blacklisted.delete(name);
     saveBlacklistedPresets(blacklisted);
+    unmarkBroken(name);
+  }
+
+  // Visualizadores que fallaron al cargarse o dibujarse. Se ocultan igual
+  // que la lista negra (se saltean al ciclar) pero quedan marcados "falló"
+  // ahí, y sacarlos de la lista negra los devuelve.
+  const BROKEN_PRESETS_KEY = "sonora:brokenPresets";
+  function getBrokenPresets(): Set<string> {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(BROKEN_PRESETS_KEY) ?? "[]"));
+    } catch {
+      return new Set();
+    }
+  }
+  function unmarkBroken(name: string) {
+    const broken = getBrokenPresets();
+    if (!broken.delete(name)) return;
+    localStorage.setItem(BROKEN_PRESETS_KEY, JSON.stringify([...broken]));
+  }
+
+  // Presets incluidos que se comprobó que fallan en cada cuadro. Se ocultan
+  // una sola vez, así el usuario puede devolverlos desde la lista negra.
+  function hideKnownBrokenPresets() {
+    const FLAG = "sonora:knownBrokenHidden";
+    if (localStorage.getItem(FLAG) === "1") return;
+    const known = measuredReactivity.broken;
+    const blacklisted = getBlacklistedPresets();
+    known.forEach((n) => blacklisted.add(n));
+    saveBlacklistedPresets(blacklisted);
+    const broken = getBrokenPresets();
+    known.forEach((n) => broken.add(n));
+    localStorage.setItem(BROKEN_PRESETS_KEY, JSON.stringify([...broken]));
+    localStorage.setItem(FLAG, "1");
+  }
+
+  function showVizNotice(text: string) {
+    if (!el) return;
+    el.querySelector(".cinema__viz-notice")?.remove();
+    const note = document.createElement("div");
+    note.className = "cinema__viz-notice";
+    note.textContent = text;
+    el.appendChild(note);
+    window.setTimeout(() => note.remove(), 4000);
+  }
+
+  // Un preset que lanza una excepción (al cargarse o en cada cuadro) antes
+  // cortaba el ciclo de dibujado entero. Ahora se lo marca como roto y se
+  // pasa al siguiente. Si fallan 5 seguidos el problema no es de los presets
+  // (contexto de WebGL perdido, por ejemplo): se deja de dibujar y se
+  // deshacen las marcas, para no ocultar visualizadores sanos.
+  let presetFailStreak = 0;
+  let presetFailedNames: string[] = [];
+  let framesRenderedOk = 0;
+  let vizGaveUp = false;
+  function reportPresetFailure(name: string | undefined, err: unknown) {
+    framesRenderedOk = 0;
+    if (vizGaveUp || !name || getBrokenPresets().has(name)) return;
+    console.error(`El visualizador "${name}" falló:`, err);
+    if (++presetFailStreak > 4) {
+      vizGaveUp = true;
+      presetFailedNames.forEach(unmarkBroken);
+      const blacklisted = getBlacklistedPresets();
+      presetFailedNames.forEach((n) => blacklisted.delete(n));
+      saveBlacklistedPresets(blacklisted);
+      presetFailedNames = [];
+      showVizNotice("El visualizador dejó de responder. Cerrá y volvé a abrir el modo cine.");
+      return;
+    }
+    presetFailedNames.push(name);
+    const broken = getBrokenPresets();
+    broken.add(name);
+    localStorage.setItem(BROKEN_PRESETS_KEY, JSON.stringify([...broken]));
+    showVizNotice(`"${name}" falló y se salteó`);
+    blacklistPreset(name);
+  }
+
+  function loadPresetByName(name: string, blendTime: number) {
+    const preset = getActivePresets()[name];
+    if (!visualizer || !preset) return;
+    try {
+      // loadPreset es asíncrono: un fallo llega como promesa rechazada, que
+      // un try/catch común no atrapa.
+      Promise.resolve(visualizer.loadPreset(preset, blendTime)).catch((err) => reportPresetFailure(name, err));
+    } catch (err) {
+      reportPresetFailure(name, err);
+    }
   }
 
   function updatePresetNameUI() {
@@ -827,6 +969,17 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   // Punto 6 (reporte del usuario): refleja el modo de filtro actual en el
   // ícono/título del botón — 3 estados distintos, para que se note de un
   // vistazo cuál está activo sin tener que abrir la lista.
+  function updateReactiveButtonUI() {
+    const btn = el?.querySelector<HTMLButtonElement>("#preset-reactive");
+    if (!btn) return;
+    btn.classList.toggle("is-active", presetReactiveFilter !== "off");
+    btn.title = {
+      off: "Visualizadores: todos (clic para solo reactivos)",
+      reactive: "Solo reactivos al audio (clic para solo muy reactivos)",
+      strong: "Solo muy reactivos (clic para quitar el filtro)",
+    }[presetReactiveFilter];
+  }
+
   function updateFavOnlyButtonUI() {
     const btn = el?.querySelector<HTMLButtonElement>("#preset-favonly");
     if (!btn) return;
@@ -931,6 +1084,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     if (!list || !results) return;
     const liked = getLikedPresets();
     const blacklisted = getBlacklistedPresets();
+    const broken = getBrokenPresets();
 
     if (footerBtn) {
       footerBtn.innerHTML = showingBlacklist
@@ -960,6 +1114,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     // Punto 6 (ronda H): con miles de presets disponibles, encontrar uno
     // puntual a pura vista/scroll era poco práctico — buscador simple por
     // nombre.
+    if (!showingBlacklist) visibleNames = visibleNames.filter(passesReactiveFilter);
     const term = searchTerm.trim().toLowerCase();
     if (term) visibleNames = visibleNames.filter((name) => name.toLowerCase().includes(term));
 
@@ -970,11 +1125,15 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
             .map((name) => {
               const i = presetKeys.indexOf(name);
               return `
-              <button class="cinema__preset-list-item${i === presetIndex ? " is-active" : ""}" data-index="${i}" data-name="${name.replace(/"/g, "&quot;")}" title="${
-                showingBlacklist ? "Clic para sacar de la lista negra" : "Clic derecho para ocultar"
+              <button class="cinema__preset-list-item${i === presetIndex ? " is-active" : ""}" data-index="${i}" data-name="${escapeHtml(name)}" title="${
+                showingBlacklist
+                  ? broken.has(name)
+                    ? "Falló al cargarse. Clic para devolverlo a la lista"
+                    : "Clic para sacar de la lista negra"
+                  : "Clic derecho para ocultar"
               }">
                 <span>${showingBlacklist ? icon("x", 12) : liked.has(name) ? icon("thumbsUp", 12) : ""}</span>
-                <span>${name}</span>
+                <span>${escapeHtml(name)}${showingBlacklist && broken.has(name) ? ' <em class="cinema__preset-list-tag">falló</em>' : ""}</span>
               </button>`;
             })
             .join("");
@@ -994,8 +1153,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       itemBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         presetIndex = Number(itemBtn.dataset.index);
-        const presets = getActivePresets();
-        visualizer?.loadPreset(presets[presetKeys[presetIndex]], 1.0);
+        loadPresetByName(presetKeys[presetIndex], 1.0);
         saveLastPresetName(presetKeys[presetIndex]);
         updatePresetNameUI();
         closePresetList();
@@ -1463,6 +1621,10 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   }
 
   function loadFullEngine(canvas: HTMLCanvasElement) {
+    vizGaveUp = false;
+    presetFailStreak = 0;
+    presetFailedNames = [];
+    hideKnownBrokenPresets();
     audioCtx = new AudioContext();
     const webglAvailable = isWebglAvailable();
     if (webglAvailable) {
@@ -1565,7 +1727,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     // sigue cayendo en random para siempre, porque nunca hay nada guardado
     // todavía.
     saveLastPresetName(presetKeys[presetIndex]);
-    visualizer.loadPreset(presets[presetKeys[presetIndex]], 0.0);
+    loadPresetByName(presetKeys[presetIndex], 0.0);
     updatePresetNameUI();
   }
 
@@ -1596,13 +1758,17 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     // Punto 6 (reporte del usuario): ciclar (flechas, auto-cambio, botones
     // siguiente/anterior) nunca debe caer en un visualizador oculto.
     const notBlacklisted = presetKeys.filter((k) => !blacklisted.has(k));
-    const pool =
+    const byFavorites =
       presetFilterMode === "favOnly" && liked.size > 0
         ? notBlacklisted.filter((k) => liked.has(k))
         : presetFilterMode === "neutralOnly"
           ? notBlacklisted.filter((k) => !liked.has(k))
           : notBlacklisted;
-    if (pool.length === 0) return;
+    const pool = byFavorites.filter(passesReactiveFilter);
+    if (pool.length === 0) {
+      showVizNotice("Ningún visualizador cumple el filtro");
+      return;
+    }
 
     const currentName = presetKeys[presetIndex];
     let nextName: string;
@@ -1622,8 +1788,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     presetIndex = presetKeys.indexOf(nextName);
     saveLastPresetName(nextName);
 
-    const presets = getActivePresets();
-    visualizer.loadPreset(presets[presetKeys[presetIndex]], 1.5);
+    loadPresetByName(presetKeys[presetIndex], 1.5);
     updatePresetNameUI();
   }
 
@@ -1641,8 +1806,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       presetIndex = keptIdx;
     } else if (presetKeys.length > 0) {
       presetIndex = 0;
-      const presets = getActivePresets();
-      visualizer?.loadPreset(presets[presetKeys[0]], 1.0);
+      loadPresetByName(presetKeys[0], 1.0);
       saveLastPresetName(presetKeys[0]);
     } else {
       presetIndex = 0;
@@ -1650,53 +1814,54 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     updatePresetNameUI();
   }
 
-  function tick() {
-    // Bug real: esto cortaba TODO el loop (incluidas letra y barra de
-    // progreso, que no dependen de WebGL para nada) apenas `visualizer`
-    // fuera null — ahora solo se salta el render en sí.
-    //
-    // Bug real #2 (reporte del usuario: "las letras se ven lentas, y
-    // sigue así incluso cuando [el visualizador] está escondido y solo
-    // está la portada"): "esconder" el visualizador (cycleVisualizerVisibility,
-    // estado "hidden") solo le pone `opacity: 0` al canvas por CSS — el
-    // canvas sigue ahí, y esto seguía llamando `visualizer.render()` a
-    // cuadro completo de todos modos, para dibujar algo que después nadie
-    // ve. Ese render (sobre todo por software en Linux, ver el comentario
-    // grande de LINUX_VISUALIZER_RENDER_SCALE más arriba) puede tardar
-    // bastante — como corre ANTES de `updateLyrics()`/`updateCinemaSeekBar()`
-    // en el mismo cuadro (JS de un solo hilo), un render lento retrasaba
-    // TODO lo demás de ese cuadro por igual, letra incluida, aunque el
-    // visualizador en sí fuera invisible. Ahora, en "hidden", el render
-    // se salta directo — no hay ningún motivo para seguir dibujando algo
-    // con opacidad 0.
-    if (!isBackgroundHidden()) {
-      if (visualizer) {
-        // Ver el comentario grande sobre LINUX_VISUALIZER_MIN_FRAME_MS más
-        // arriba en el archivo — solo se frena en Linux (WebGL por
-        // software); en Windows con GPU de verdad, cuadro completo como
-        // siempre.
-        if (isLinuxEnv()) {
-          const now = performance.now();
-          // -2ms de tolerancia: con rAF a 60Hz (16.7ms) un tope de 33.3ms
-          // exacto se pasaba de largo por jitter y terminaba en ~20fps en vez de 30.
-          if (now - lastVisualizerRenderTime >= LINUX_VISUALIZER_MIN_FRAME_MS - 2) {
-            lastVisualizerRenderTime = now;
-            visualizer.render();
-          }
-        } else {
-          visualizer.render();
-        }
-      } else if (lightVizCtx) {
-        // Motor liviano (Canvas2D) — no necesita el freno de arriba, ni
-        // siquiera por software es comparable de caro a un shader de
-        // WebGL.
-        const canvas = el?.querySelector<HTMLCanvasElement>("#cinema-canvas");
-        if (canvas) drawLightVisualizer(canvas);
+  function drawBackground() {
+    if (isBackgroundHidden()) return;
+    if (visualizer) {
+      if (vizGaveUp) return;
+      // Ver el comentario grande sobre LINUX_VISUALIZER_MIN_FRAME_MS más
+      // arriba: el freno de cuadros solo aplica en el modo seguro de Linux
+      // (todo por CPU); con GPU, cuadro completo.
+      if (isLinuxEnv()) {
+        const now = performance.now();
+        // -2ms de tolerancia: con rAF a 60Hz (16.7ms) un tope de 33.3ms
+        // exacto se pasaba de largo por jitter y terminaba en ~20fps en vez de 30.
+        if (now - lastVisualizerRenderTime < LINUX_VISUALIZER_MIN_FRAME_MS - 2) return;
+        lastVisualizerRenderTime = now;
       }
+      try {
+        visualizer.render();
+        // 3 segundos sanos seguidos: la racha de fallos no era sistemática.
+        if (++framesRenderedOk >= 90) {
+          presetFailStreak = 0;
+          presetFailedNames = [];
+        }
+      } catch (err) {
+        reportPresetFailure(presetKeys[presetIndex], err);
+      }
+    } else if (lightVizCtx) {
+      // Motor liviano (Canvas2D): no necesita el freno de cuadros.
+      const canvas = el?.querySelector<HTMLCanvasElement>("#cinema-canvas");
+      if (canvas) drawLightVisualizer(canvas);
     }
-    updateLyrics();
-    updateCinemaSeekBar();
-    rafId = requestAnimationFrame(tick);
+  }
+
+  let tickErrorLogged = false;
+  function tick() {
+    // El visualizador no puede frenar la letra ni la barra de progreso (no
+    // dependen de WebGL), y ninguna excepción puede cortar el ciclo:
+    // el siguiente cuadro se agenda siempre.
+    try {
+      drawBackground();
+      updateLyrics();
+      updateCinemaSeekBar();
+    } catch (err) {
+      if (!tickErrorLogged) {
+        tickErrorLogged = true;
+        console.error("Error en el ciclo del modo cine:", err);
+      }
+    } finally {
+      rafId = requestAnimationFrame(tick);
+    }
   }
 
   function updateCinemaSeekBar() {
