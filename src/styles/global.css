@@ -148,8 +148,14 @@ body.is-window-filled .window-resize-edge {
   grid-template-rows: var(--titlebar-height) 1fr var(--player-bar-height);
   height: 100vh;
 }
+/* Panel lateral oculto: la columna se cierra del todo (0 px, sin línea ni
+   franja); solo asoma el botón en la esquina. Al abrir/cerrar a mano la
+   columna se anima (clase `is-panel-toggling`, puesta desde side-panel.ts). */
 body.side-panel-hidden .app-shell {
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 0px;
+}
+.app-shell.is-panel-toggling {
+  transition: grid-template-columns 340ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .titlebar {
@@ -317,11 +323,11 @@ body.is-linux [data-windows-only] {
   transition: height var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard);
   pointer-events: none;
 }
-.nav-item:hover {
+.nav-item.is-hover {
   background: color-mix(in srgb, var(--color-surface-elevated) 65%, transparent);
   color: var(--color-text-primary);
 }
-.nav-item:hover::before {
+.nav-item.is-hover::before {
   height: 38%;
   opacity: 0.45;
 }
@@ -332,7 +338,7 @@ body.is-linux [data-windows-only] {
 /* La raya de la pestaña activa es `.nav-indicator` (una sola pieza que viaja
    entre pestañas); la marca propia de cada pestaña solo es la del mouse. */
 .nav-item.is-active::before,
-.nav-item.is-active:hover::before {
+.nav-item.is-active.is-hover::before {
   height: 0;
   opacity: 0;
   transition: none;
@@ -451,43 +457,65 @@ body.is-settings-window {
   z-index: 3;
   touch-action: none;
 }
+/* El botón flota sobre el panel (no ocupa una fila propia): así el color de la
+   portada de abajo llega hasta el borde de arriba sin cortarse. */
 .side-panel__toggle {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 26px;
   height: 26px;
-  margin: 10px 0 0 10px;
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
-  flex-shrink: 0;
 }
 .side-panel__toggle:hover {
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);
 }
-/* Punto 3: cuando está cerrado, el panel no desaparece del todo — queda
-   como una franja angosta pegada al borde derecho de la ventana con el
-   mismo botón para volver a abrirlo, sin depender de la barra de título. */
+/* El contenido conserva su ancho mientras la columna se cierra (solo se recorta). */
+.side-panel__info,
+.side-panel__tabs,
+.side-panel__body {
+  min-width: var(--side-panel-width);
+}
+/* Cerrado: sin franja ni borde; el botón asoma por la esquina superior derecha
+   y se muestra entero al pasar el mouse. */
 body.side-panel-hidden .side-panel {
-  position: fixed;
-  top: var(--titlebar-height);
-  right: 0;
-  bottom: var(--player-bar-height);
-  width: 30px;
-  z-index: 5;
+  border-left-width: 0;
+  /* Cerrado de verdad: no se pinta (después de que termina de cerrarse). */
+  visibility: hidden;
+  transition: visibility 0s linear 360ms;
 }
 body.side-panel-hidden .side-panel__toggle {
-  margin: 10px auto 0;
+  visibility: visible;
 }
-body.side-panel-hidden .side-panel__info,
-body.side-panel-hidden .side-panel__tabs,
-body.side-panel-hidden .side-panel__body,
 body.side-panel-hidden .side-panel__resize-handle {
   display: none;
 }
+body.side-panel-hidden .side-panel__toggle {
+  position: fixed;
+  top: calc(var(--titlebar-height) + 10px);
+  left: auto;
+  right: 0;
+  width: 30px;
+  height: 32px;
+  border-radius: 10px 0 0 10px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-right: 0;
+  transform: translateX(11px);
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), background var(--duration-fast);
+  z-index: 6;
+}
+body.side-panel-hidden .side-panel__toggle:hover {
+  transform: none;
+}
 .side-panel__info {
-  padding: 20px 18px 14px;
+  padding: 56px 18px 14px;
   border-bottom: 1px solid var(--color-border);
 }
 .side-panel__cover {
@@ -1497,12 +1525,28 @@ h2 {
   top: 0;
   background: var(--color-bg);
   z-index: 2;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* No se recorta el <th>: el recorte con "…" lo hace el texto de adentro, así
+     el separador de arrastre entra entero (si no, solo se podía agarrar la
+     mitad). */
+  overflow: visible;
   white-space: nowrap;
+  transition: color var(--duration-fast);
+}
+/* El texto del título arranca donde el de las canciones (que llevan adelante
+   el ícono de "sonando"). */
+.track-table th:first-child {
+  padding-left: 28px;
 }
 .track-table th.is-sortable {
   cursor: pointer;
+}
+.track-table th.is-sortable:hover {
+  color: var(--color-text-primary);
+}
+body.is-col-resizing,
+body.is-col-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 /* Sin caja/borde alrededor de la lista — en vez de un corte abrupto en
    los extremos de cada fila, el fondo se difumina suavemente.
@@ -1522,8 +1566,8 @@ h2 {
 .track-table__col-resize {
   position: absolute;
   top: 0;
-  right: -3px;
-  width: 7px;
+  right: -5px;
+  width: 11px;
   height: 100%;
   cursor: col-resize;
   z-index: 3;
@@ -1534,7 +1578,7 @@ h2 {
   position: absolute;
   top: 4px;
   bottom: 4px;
-  left: 3px;
+  left: 5px;
   width: 1px;
   background: var(--color-border);
   transition: top 160ms ease-out, bottom 160ms ease-out, left 160ms ease-out, width 160ms ease-out, background 160ms ease-out, box-shadow 160ms ease-out;
@@ -1543,11 +1587,16 @@ h2 {
 .track-table__col-resize.is-dragging::after {
   top: 0;
   bottom: 0;
-  left: 2px;
+  left: 4px;
   width: 3px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--color-accent) 60%, transparent);
   box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+.track-table__th-inner > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 .track-table__th-inner {
   /* Punto 5: antes el ícono de orden (display:block) forzaba un salto de
@@ -1556,6 +1605,8 @@ h2 {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  overflow: hidden;
 }
 .track-table__th-arrow {
   /* Punto 4: el ícono se agregaba/quitaba del DOM según el estado de
@@ -3117,11 +3168,31 @@ input[type="range"]::-webkit-slider-thumb:hover {
   z-index: 200;
   width: 280px;
   max-height: 70vh;
-  overflow-y: auto;
+  /* El recorte redondeado lo hace este contenedor; el scroll vive en el de
+     adentro, así la barra nunca se sale de las esquinas. */
+  overflow: hidden;
   background: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  transform-origin: top right;
+  animation: menu-pop 170ms var(--ease-standard, ease-out);
+}
+.view-options-panel.is-closing {
+  animation: menu-out 110ms ease-in forwards;
+  pointer-events: none;
+}
+@keyframes menu-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97) translateY(-4px);
+  }
+}
+.view-options-panel__scroll {
+  max-height: 70vh;
+  overflow-y: auto;
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -3629,7 +3700,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
      el contenido entra, el resto queda vacío pero la caja ocupa el
      espacio real; si no entra, sigue scrolleando con overflow-y como
      siempre. */
-  height: calc(100vh - 220px);
+  height: calc(100vh - 266px);
   overflow-y: auto;
   /* Punto 8: durante la transición de colapso, el ancho de la columna baja
      antes que el contenido — sin esto el texto se desborda hacia la
@@ -4037,9 +4108,20 @@ input[type="range"]::-webkit-slider-thumb:hover {
   color: var(--color-text-secondary);
   flex-shrink: 0;
 }
+.drag-reorder-row {
+  user-select: none;
+}
 .drag-reorder-row--dragging {
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
   background: var(--color-surface-elevated);
+  border-color: var(--color-border);
+  scale: 1.02;
+  cursor: grabbing;
+}
+body.is-reordering,
+body.is-reordering * {
+  cursor: grabbing !important;
+  user-select: none !important;
 }
 
 /* ---------- Rating de estrellas en la tabla ---------- */
@@ -5898,7 +5980,7 @@ body.compact-mode .now-playing-mini__album {
 [data-theme="surco"] .nav-item {
   transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
 }
-[data-theme="surco"] .nav-item:hover {
+[data-theme="surco"] .nav-item.is-hover {
   background: rgba(201, 138, 63, 0.12);
   transform: translateX(3px);
 }
@@ -6059,7 +6141,7 @@ body.compact-mode .now-playing-mini__album {
      aparece de golpe al pasar el mouse, no se desliza. */
   transition: background var(--duration-fast) linear;
 }
-[data-theme="traza"] .nav-item:hover {
+[data-theme="traza"] .nav-item.is-hover {
   background: rgba(31, 215, 215, 0.08);
 }
 [data-theme="traza"] .nav-item::before {
@@ -6139,8 +6221,8 @@ body.compact-mode .now-playing-mini__album {
 [data-theme="nativo-light"] .nav-item {
   transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
 }
-[data-theme="nativo-dark"] .nav-item:hover,
-[data-theme="nativo-light"] .nav-item:hover {
+[data-theme="nativo-dark"] .nav-item.is-hover,
+[data-theme="nativo-light"] .nav-item.is-hover {
   background: rgba(239, 111, 91, 0.1);
   transform: translateX(2px);
 }
@@ -6209,7 +6291,7 @@ body.compact-mode .now-playing-mini__album {
   background: rgba(255, 62, 201, 0.12);
   box-shadow: 0 0 10px rgba(255, 62, 201, 0.3);
 }
-[data-theme="neon"] .nav-item:hover {
+[data-theme="neon"] .nav-item.is-hover {
   background: rgba(62, 232, 255, 0.1);
   color: var(--color-accent-secondary);
 }
@@ -6268,7 +6350,7 @@ body.compact-mode .now-playing-mini__album {
 [data-theme="musgo"] .nav-item.is-active {
   background: rgba(217, 142, 74, 0.16);
 }
-[data-theme="musgo"] .nav-item:hover {
+[data-theme="musgo"] .nav-item.is-hover {
   background: rgba(107, 144, 112, 0.14);
 }
 [data-theme="musgo"] .track-row:hover {

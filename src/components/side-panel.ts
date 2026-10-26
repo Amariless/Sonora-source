@@ -78,6 +78,10 @@ export function createSidePanel(): HTMLElement {
   };
   applyVisible(getSidePanelVisible());
   toggleBtn.addEventListener("click", () => {
+    // La columna se anima solo al abrir/cerrar a mano (no al arrastrar el ancho).
+    const shell = document.querySelector<HTMLElement>(".app-shell");
+    shell?.classList.add("is-panel-toggling");
+    window.setTimeout(() => shell?.classList.remove("is-panel-toggling"), 420);
     const next = !getSidePanelVisible();
     saveSidePanelVisible(next);
     applyVisible(next);

@@ -19,8 +19,12 @@ export interface ViewFilters {
 
 const DEFAULT_FILTERS: ViewFilters = { minRating: 0, genre: null, yearFrom: null, yearTo: null };
 
-function columnsKey(viewKey: string): string {
-  return `sonora:viewColumns:${viewKey}`;
+// Columnas visibles, su orden y sus anchos son UNA sola configuración para
+// todas las vistas (biblioteca, "Ver por", inteligentes, playlists): cambiar
+// el encabezado en una se ve en todas, y restablecer las restablece a todas.
+// (`viewKey` se sigue recibiendo para no tocar a quien llama.)
+function columnsKey(_viewKey: string): string {
+  return "sonora:viewColumns:*";
 }
 function filtersKey(viewKey: string): string {
   return `sonora:viewFilters:${viewKey}`;
@@ -48,8 +52,8 @@ export function clearViewColumnsOverride(viewKey: string): void {
   localStorage.removeItem(columnsKey(viewKey));
 }
 
-function orderKey(viewKey: string): string {
-  return `sonora:viewColumnOrder:${viewKey}`;
+function orderKey(_viewKey: string): string {
+  return "sonora:viewColumnOrder:*";
 }
 
 // Punto 2 (ronda H, continuación): mismo criterio que las columnas

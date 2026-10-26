@@ -160,7 +160,7 @@ async function renderSmartPlaylistView(
   const meta = SMART_PLAYLIST_META[kind];
   container.innerHTML = `
     <h1>${meta.title}</h1>
-    <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:16px; max-width:640px;">${meta.hint}</div>
+    <div class="view-hint" style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:16px; max-width:640px;">${meta.hint}</div>
     ${searchBarHtml()}
     <div id="track-table-container"></div>
   `;

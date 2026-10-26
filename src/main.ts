@@ -354,6 +354,24 @@ async function bootstrap() {
     navIndicator.style.height = `${height}px`;
     navIndicator.style.opacity = "1";
   }
+  // El "mouse encima" del menú lo lleva este código, no `:hover`: con la ventana
+  // sin foco el navegador a veces no apaga `:hover` y dejaba una pestaña con el
+  // efecto pegado. Cualquier movimiento del puntero en la ventana lo corrige, y
+  // al perder el foco o salir de la ventana se apaga.
+  {
+    let hovered: Element | null = null;
+    const setHover = (el: Element | null) => {
+      if (el === hovered) return;
+      hovered?.classList.remove("is-hover");
+      el?.classList.add("is-hover");
+      hovered = el;
+    };
+    document.addEventListener("pointermove", (e) => setHover((e.target as Element | null)?.closest?.(".nav-item") ?? null), {
+      passive: true,
+    });
+    document.documentElement.addEventListener("mouseleave", () => setHover(null));
+    window.addEventListener("blur", () => setHover(null));
+  }
   function setActiveNav(matchId: string) {
     activeNavId = matchId;
     applyActiveClasses();

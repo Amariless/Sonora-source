@@ -1,7 +1,7 @@
 import { icon } from "../lib/icons";
 import { escapeHtml } from "../lib/escape-html";
 import { createStyledSelect } from "../lib/styled-select";
-import { COLUMN_LABELS, type VisibleColumns } from "./track-table";
+import { COLUMN_LABELS, resetColumnWidths, type VisibleColumns } from "./track-table";
 import { wireDragReorder } from "../lib/drag-reorder";
 import {
   getViewColumns,
@@ -80,8 +80,8 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     openPanel = buildPanel();
     document.body.appendChild(openPanel);
     const rect = anchorBtn.getBoundingClientRect();
-    const panelRect = openPanel.getBoundingClientRect();
-    let left = rect.right - panelRect.width;
+    // offsetWidth: el panel arranca con un leve zoom y getBoundingClientRect lo mediría achicado.
+    let left = rect.right - openPanel.offsetWidth;
     if (left < 8) left = 8;
     openPanel.style.left = `${left}px`;
     openPanel.style.top = `${rect.bottom + 6}px`;
@@ -110,7 +110,10 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     closeCurrent = () => {
       document.removeEventListener("click", onDocClick, { capture: true });
       document.removeEventListener("keydown", onPanelKeydown);
-      openPanel?.remove();
+      // Se va con un fundido corto en vez de desaparecer de golpe.
+      const closing = openPanel;
+      closing?.classList.add("is-closing");
+      window.setTimeout(() => closing?.remove(), 120);
     };
   });
 
@@ -122,6 +125,9 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     const panel = document.createElement("div");
     panel.className = "view-options-panel";
     panel.addEventListener("click", (e) => e.stopPropagation());
+    const scroller = document.createElement("div");
+    scroller.className = "view-options-panel__scroll";
+    panel.appendChild(scroller);
 
     const columnsSection = document.createElement("div");
     columnsSection.className = "view-options-panel__section";
@@ -162,7 +168,7 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
       });
     }
     renderColumnsList();
-    panel.appendChild(columnsSection);
+    scroller.appendChild(columnsSection);
 
     // Punto 2 (reporte del usuario): orden por defecto de esta vista puntual
     // — solo entra en juego cuando no hay una columna de tabla clickeada
@@ -222,7 +228,7 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
       onSortChanged(sort);
     }
 
-    panel.appendChild(sortSection);
+    scroller.appendChild(sortSection);
 
     const filtersSection = document.createElement("div");
     filtersSection.className = "view-options-panel__section";
@@ -408,10 +414,13 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
 
     const resetBtn = document.createElement("button");
     resetBtn.className = "btn-secondary view-options-panel__reset";
-    resetBtn.innerHTML = `${icon("rotateCcw", 13)} Restablecer esta vista`;
+    resetBtn.innerHTML = `${icon("rotateCcw", 13)} Restablecer`;
+    resetBtn.title = "Restablece las columnas (visibles, orden y anchos) en todas las vistas, y el orden y los filtros de esta vista";
     resetBtn.addEventListener("click", () => {
+      // Las columnas son las mismas en todas las vistas: se restablecen todas.
       clearViewColumnsOverride(viewKey);
       clearViewColumnOrderOverride(viewKey);
+      resetColumnWidths();
       clearViewSortOverride(viewKey);
       const resetCols = getViewColumns(viewKey, fallbackColumns);
       Object.assign(columns, resetCols);
@@ -429,7 +438,7 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     });
     filtersSection.appendChild(resetBtn);
 
-    panel.appendChild(filtersSection);
+    scroller.appendChild(filtersSection);
 
     function applyFilters() {
       saveViewFilters(viewKey, filters);

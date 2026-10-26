@@ -15,6 +15,7 @@ export interface ViewSnapshot {
   /** Familia de interfaz de la vista que se va ("flat", "grouped", "smart", "playlist"). */
   kind: string;
   title: string | null;
+  hint: string | null;
   search: { left: number; top: number; width: number } | null;
   hasOptionsBtn: boolean;
   hasToggle: boolean;
@@ -46,6 +47,7 @@ export function snapshotView(container: HTMLElement, kind: string): ViewSnapshot
   return {
     kind,
     title: container.querySelector("h1")?.textContent ?? null,
+    hint: container.querySelector(".view-hint")?.textContent ?? null,
     search: sr ? { left: sr.left, top: sr.top, width: sr.width } : null,
     hasOptionsBtn: !!container.querySelector("#view-options-btn"),
     hasToggle: !!container.querySelector(".grouped-browser__toggle"),
@@ -92,6 +94,13 @@ function morphSearchBar(bar: HTMLElement, from: NonNullable<ViewSnapshot["search
   clearAfter(controls, [bar], ["width", "transform"]);
 }
 
+/** El texto nuevo aparece subiendo unos píxeles (nada de saltos secos). */
+function swapText(el: HTMLElement, k: number, delay: number) {
+  el.style.opacity = "0";
+  const a = animate(el, { opacity: [0, 1], y: [7, 0] }, { duration: 0.3 * k, delay: delay * k, ease: [0.2, 0.8, 0.2, 1] });
+  clearAfter(a, [el], ["opacity", "transform"]);
+}
+
 /** Entrada de la vista nueva: llamar cuando ya está armada. */
 export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null, kind: string) {
   const k = speedFactor();
@@ -115,17 +124,21 @@ export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null,
     clearAfter(fade, [t], ["opacity"]);
   }
 
-  // Título: igual de lugar; si cambia el texto, un leve "respiro".
+  // Título y descripción: no se mueven de lugar; si cambia el texto, el nuevo
+  // sube suave desde un poco más abajo.
   const h1 = container.querySelector<HTMLElement>("h1");
   if (h1) {
     if (!snap) slideIn(h1, -14, 0, 0.4, 0.04);
-    else if (snap.title !== h1.textContent) {
-      const dip = animate(h1, { opacity: [0.25, 1] }, { duration: 0.26 * k, ease: "easeOut" });
-      clearAfter(dip, [h1], ["opacity"]);
-    }
+    else if (snap.title !== h1.textContent) swapText(h1, k, 0);
   }
+  const hint = container.querySelector<HTMLElement>(".view-hint");
+  if (hint && snap && snap.hint !== hint.textContent) swapText(hint, k, 0.06);
 
-  if (same) return;
+  if (same) {
+    // Misma interfaz: solo entran los elementos de la lista, de a uno.
+    if (listWrap) staggerIn([...listWrap.querySelectorAll(".group-list__item")], 14, { y: 6, step: 0.014, delay: 0.04 });
+    return;
+  }
 
   const bar = container.querySelector<HTMLElement>(".search-bar");
   if (bar) {

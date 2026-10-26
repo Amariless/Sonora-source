@@ -138,6 +138,12 @@ const DEFAULT_COLUMN_WEIGHTS: Record<keyof VisibleColumns, number> = {
 };
 const COLUMN_WEIGHTS_KEY = "sonora:columnWeights";
 
+/** Vuelve los anchos de columna a los de fábrica (en todas las vistas). */
+export function resetColumnWidths() {
+  localStorage.removeItem(COLUMN_WEIGHTS_KEY);
+  localStorage.removeItem("sonora:ratingColumnWidthPx");
+}
+
 function getColumnWeights(): Record<keyof VisibleColumns, number> {
   try {
     return { ...DEFAULT_COLUMN_WEIGHTS, ...JSON.parse(localStorage.getItem(COLUMN_WEIGHTS_KEY) ?? "{}") };
@@ -352,7 +358,6 @@ export function createTrackTable(
     const headers: [keyof VisibleColumns, string][] = order
       .map((key) => [key, labels[key]] as [keyof VisibleColumns, string])
       .filter(([key]) => columns[key] && !autoHidden.has(key));
-    const weights = getColumnWeights();
     const widthsPx = computeColumnWidthsPx(headers);
     function widthStyleFor(key: keyof VisibleColumns): string {
       return `${widthsPx[key] ?? 0}px`;
@@ -386,7 +391,7 @@ export function createTrackTable(
           renderRows(lastSearch);
         });
       } else {
-        th.textContent = label;
+        th.innerHTML = `<span class="track-table__th-inner"><span>${label}</span></span>`;
       }
 
       // Separador arrastrable entre columnas — solo vive en la fila del
@@ -406,62 +411,55 @@ export function createTrackTable(
         handle.addEventListener("pointerdown", (e) => {
           e.stopPropagation();
           e.preventDefault();
+          // El separador solo reparte ancho entre las DOS columnas que toca:
+          // todas las demás se quedan exactamente donde están (se fijan sus
+          // anchos actuales), la suma no cambia (no aparece scroll horizontal)
+          // y cada columna respeta su mínimo.
+          const ths = [...tr.children] as HTMLElement[];
+          const startPx = ths.map((t) => t.getBoundingClientRect().width);
+          ths.forEach((t, idx) => (t.style.width = `${startPx[idx]}px`));
+          const a = i;
+          const b = i + 1;
+          const sum = startPx[a] + startPx[b];
+          // Mínimo al arrastrar: lo bastante para que el nombre de la columna se lea.
+          const minOf = (k: keyof VisibleColumns) => (k === "rating" ? RATING_COLUMN_MIN_PX : Math.max(64, Math.round(COLUMN_MIN_PX[k] * 0.65)));
+          const maxOf = (k: keyof VisibleColumns) => (k === "rating" ? RATING_COLUMN_MAX_PX : Infinity);
+          const lo = Math.max(minOf(key), sum - maxOf(nextKey));
+          const hi = Math.min(maxOf(key), sum - minOf(nextKey));
           const startX = e.clientX;
-          const startWidthA = th.getBoundingClientRect().width;
-          const nextTh = tr.children[i + 1] as HTMLElement;
-          const startWidthB = nextTh.getBoundingClientRect().width;
-          const pairWeight = weights[key] + weights[nextKey];
-          // "rating" no tiene peso relativo (ancho fijo en px) — si es una
-          // de las dos columnas del par, arrastrar cambia ese ancho fijo
-          // directamente en vez de repartir pesos.
-          const draggingRating = key === "rating" || nextKey === "rating";
-          // Ancho de tabla + suma de pesos "no rating" al empezar el
-          // arrastre — se usan para el lado no-rating del par (siempre en
-          // PX literales, ver comentario grande junto a computeColumnWidthsPx
-          // más arriba: calc() no anda para esto).
-          const dragTableWidthPx = wrapper.getBoundingClientRect().width;
-          const dragNonRatingWeightTotal = headers.filter(([k]) => k !== "rating").reduce((sum, [k]) => sum + weights[k], 0);
-          handle.setPointerCapture(e.pointerId);
+          try {
+            handle.setPointerCapture(e.pointerId);
+          } catch {
+            /* sin captura (puntero ya soltado): el arrastre sigue por los eventos del propio separador */
+          }
           handle.classList.add("is-dragging");
+          document.body.classList.add("is-col-resizing");
 
           const onMove = (ev: PointerEvent) => {
-            const delta = ev.clientX - startX;
-            const minPx = 40;
-            if (key === "rating") {
-              const px = Math.max(RATING_COLUMN_MIN_PX, Math.min(RATING_COLUMN_MAX_PX, startWidthA + delta));
-              th.style.width = `${px}px`;
-              const remaining = Math.max(0, dragTableWidthPx - px);
-              nextTh.style.width = `${remaining * (weights[nextKey] / dragNonRatingWeightTotal)}px`;
-            } else if (nextKey === "rating") {
-              const px = Math.max(RATING_COLUMN_MIN_PX, Math.min(RATING_COLUMN_MAX_PX, startWidthB - delta));
-              nextTh.style.width = `${px}px`;
-              const remaining = Math.max(0, dragTableWidthPx - px);
-              th.style.width = `${remaining * (weights[key] / dragNonRatingWeightTotal)}px`;
-            } else {
-              const widthA = Math.max(minPx, Math.min(startWidthA + startWidthB - minPx, startWidthA + delta));
-              const widthB = startWidthA + startWidthB - widthA;
-              const newWeightA = pairWeight * (widthA / (widthA + widthB));
-              const newWeightB = pairWeight - newWeightA;
-              weights[key] = newWeightA;
-              weights[nextKey] = newWeightB;
-              th.style.width = `${widthA}px`;
-              nextTh.style.width = `${widthB}px`;
-            }
+            const wanted = startPx[a] + (ev.clientX - startX);
+            const widthA = lo <= hi ? Math.min(hi, Math.max(lo, wanted)) : startPx[a];
+            ths[a].style.width = `${widthA}px`;
+            ths[b].style.width = `${sum - widthA}px`;
           };
           const onUp = () => {
             handle.classList.remove("is-dragging");
+            document.body.classList.remove("is-col-resizing");
             handle.removeEventListener("pointermove", onMove);
             handle.removeEventListener("pointerup", onUp);
             handle.removeEventListener("pointercancel", onUp);
-            saveColumnWeights(weights);
-            if (draggingRating) {
-              const finalPx = parseFloat((key === "rating" ? th : nextTh).style.width);
-              saveRatingColumnWidthPx(finalPx);
-              // Las demás columnas quedaron con el `calc()` de ANTES del
-              // arrastre embebido en su propio string — se re-arma el
-              // header entero para que todas vuelvan a sumar 100% de
-              // verdad contra el ancho fijo nuevo.
-              thead.replaceWith(renderHeader());
+            // Se guarda lo que quedó: el ancho fijo del rating y los pesos del
+            // resto (en la misma escala que ya tenían, así las columnas
+            // ocultas no se desacomodan).
+            const px = ths.map((t) => parseFloat(t.style.width));
+            const ratingIdx = headers.findIndex(([k]) => k === "rating");
+            if (ratingIdx >= 0) saveRatingColumnWidthPx(px[ratingIdx]);
+            const weights = getColumnWeights();
+            const idxs = headers.map((_, idx) => idx).filter((idx) => headers[idx][0] !== "rating");
+            const oldSum = idxs.reduce((s2, idx) => s2 + weights[headers[idx][0]], 0);
+            const pxSum = idxs.reduce((s2, idx) => s2 + px[idx], 0);
+            if (pxSum > 0) {
+              for (const idx of idxs) weights[headers[idx][0]] = (px[idx] * oldSum) / pxSum;
+              saveColumnWeights(weights);
             }
           };
           handle.addEventListener("pointermove", onMove);
