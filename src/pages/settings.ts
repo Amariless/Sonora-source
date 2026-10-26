@@ -77,6 +77,7 @@ import {
   DEFAULT_CINEMA_SETTINGS,
   type CinemaTransportExtraId,
   type CinemaVisualizerEngine,
+  type CinemaVisualizerQuality,
 } from "../lib/cinema-config";
 import {
   AVAILABLE_BROWSE_FIELDS,
@@ -367,6 +368,8 @@ export function renderSettingsPage(container: HTMLElement) {
           barras reactivas simples que nunca usan WebGL — mucho más suave, sin presets.
         </div>
         <div id="cinema-visualizer-engine-slot" style="width:100%; max-width:280px;"></div>
+        <div style="font-size:12.5px; margin:14px 0 6px;">Calidad (solo modo completo)</div>
+        <div id="cinema-visualizer-quality-slot" style="width:100%; max-width:280px;"></div>
       </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Ocultar controles</h2>
@@ -1724,6 +1727,16 @@ export function renderSettingsPage(container: HTMLElement) {
       onChange: (value) => saveCinemaSettings({ visualizerEngine: value as CinemaVisualizerEngine }),
     });
     container.querySelector<HTMLDivElement>("#cinema-visualizer-engine-slot")!.appendChild(visualizerEngine.el);
+    const visualizerQuality = createStyledSelect({
+      options: [
+        { value: "high", label: "Alta (resolución completa, 60 fps)" },
+        { value: "medium", label: "Media (70 % de resolución, 60 fps)" },
+        { value: "low", label: "Baja (mitad de resolución, 30 fps)" },
+      ],
+      value: s.visualizerQuality,
+      onChange: (value) => saveCinemaSettings({ visualizerQuality: value as CinemaVisualizerQuality }),
+    });
+    container.querySelector<HTMLDivElement>("#cinema-visualizer-quality-slot")!.appendChild(visualizerQuality.el);
 
     autoHideSecs.value = String(s.autoHideSecs);
     const wakeMode = createStyledSelect({
@@ -1818,6 +1831,7 @@ export function renderSettingsPage(container: HTMLElement) {
     registerReset("cinema", () => {
       saveCinemaSettings({ ...DEFAULT_CINEMA_SETTINGS });
       visualizerEngine.setValue(DEFAULT_CINEMA_SETTINGS.visualizerEngine);
+      visualizerQuality.setValue(DEFAULT_CINEMA_SETTINGS.visualizerQuality);
       autoHideSecs.value = String(DEFAULT_CINEMA_SETTINGS.autoHideSecs);
       wakeMode.setValue(DEFAULT_CINEMA_SETTINGS.wakeMode);
       opacityMode.setValue(DEFAULT_CINEMA_SETTINGS.opacityMode);

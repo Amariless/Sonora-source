@@ -225,6 +225,19 @@ async function bootstrap() {
   };
   sidebarResizeHandle.addEventListener("pointerup", endSidebarDrag);
   sidebarResizeHandle.addEventListener("pointercancel", endSidebarDrag);
+  // Un arrastre que pierde el puntero (soltar fuera de la ventana, cambiar de
+  // vista a mitad) no puede dejar la barra marcada para siempre.
+  sidebarResizeHandle.addEventListener("lostpointercapture", () => {
+    draggingSidebar = false;
+    sidebarResizeHandle.classList.remove("is-dragging");
+  });
+  // La marca de "puntero encima" sigue al puntero real: se apaga apenas el
+  // puntero se mueve a otro lado, aunque el navegador no avise de la salida.
+  sidebarResizeHandle.addEventListener("pointerenter", () => sidebarResizeHandle.classList.add("is-hot"));
+  document.addEventListener("pointermove", (e) => {
+    if (e.target !== sidebarResizeHandle) sidebarResizeHandle.classList.remove("is-hot");
+  });
+  window.addEventListener("blur", () => sidebarResizeHandle.classList.remove("is-hot", "is-dragging"));
   app.querySelector<HTMLDivElement>("#side-panel-slot")!.replaceWith(createSidePanel());
 
   const navContainer = app.querySelector<HTMLDivElement>("#nav-items")!;

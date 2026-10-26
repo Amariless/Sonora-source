@@ -106,7 +106,33 @@ function collectStrings(node: unknown, out: string[]) {
 
 const MEASURED_REACTIVITY = measuredReactivity.levels as Record<string, PresetReactivity>;
 
+// Categoría puesta a mano por el usuario (clic derecho en un visualizador).
+// Manda sobre la medida y sobre la estimación, y sirve sobre todo para los
+// presets propios.
+const REACTIVITY_OVERRIDES_KEY = "sonora:presetReactivityOverrides";
+function getReactivityOverrides(): Record<string, PresetReactivity> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(REACTIVITY_OVERRIDES_KEY) ?? "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+function setReactivityOverride(name: string, level: PresetReactivity | null) {
+  const all = getReactivityOverrides();
+  if (level === null) delete all[name];
+  else all[name] = level;
+  try {
+    localStorage.setItem(REACTIVITY_OVERRIDES_KEY, JSON.stringify(all));
+  } catch {
+    /* sin almacenamiento: la categoría vale solo hasta cerrar */
+  }
+}
+const REACTIVITY_LABELS: Record<PresetReactivity, string> = { 0: "No reactivo", 1: "Reactivo", 2: "Muy reactivo" };
+
 function presetReactivity(name: string, preset: unknown): PresetReactivity {
+  const manual = getReactivityOverrides()[name];
+  if (manual !== undefined) return manual;
   const measured = MEASURED_REACTIVITY[name];
   if (measured !== undefined) return measured;
   if (!preset || typeof preset !== "object") return 0;
@@ -224,8 +250,22 @@ function isLikelyTrueFullscreen(): boolean {
   return window.innerWidth >= window.screen.width && window.innerHeight >= window.screen.height;
 }
 
+// Calidad elegida en Configuración (solo con aceleración por GPU; el modo
+// seguro de Linux usa sus propios topes de más arriba).
+const QUALITY_PROFILES = {
+  high: { scale: 1, minFrameMs: 1000 / 60 },
+  medium: { scale: 0.7, minFrameMs: 1000 / 60 },
+  low: { scale: 0.5, minFrameMs: 1000 / 30 },
+} as const;
+
 function visualizerCanvasSize(): { width: number; height: number } {
-  if (!isLinuxEnv()) return { width: window.innerWidth, height: window.innerHeight };
+  if (!isLinuxEnv()) {
+    const { scale } = QUALITY_PROFILES[getCinemaSettings().visualizerQuality] ?? QUALITY_PROFILES.high;
+    return {
+      width: Math.max(1, Math.round(window.innerWidth * scale)),
+      height: Math.max(1, Math.round(window.innerHeight * scale)),
+    };
+  }
   const totalPixels = Math.max(1, window.innerWidth * window.innerHeight);
   const budget = isLikelyTrueFullscreen() ? LINUX_VISUALIZER_PIXEL_BUDGET_FULLSCREEN : LINUX_VISUALIZER_PIXEL_BUDGET;
   const scale = Math.min(LINUX_VISUALIZER_MAX_SCALE, Math.max(LINUX_VISUALIZER_MIN_SCALE, Math.sqrt(budget / totalPixels)));
@@ -237,10 +277,17 @@ function visualizerCanvasSize(): { width: number; height: number } {
 
 export function createCinemaMode(): { open: () => void; close: () => void } {
   let el: HTMLElement | null = null;
-  let audioCtx: AudioContext | null = null;
   let visualizer: ReturnType<typeof butterchurn.createVisualizer> | null = null;
   let rafId = 0;
   let lastVisualizerRenderTime = 0;
+  // Tope de cuadros del visualizador según la calidad elegida (se relee solo
+  // cuando cambia la configuración, no en cada cuadro).
+  let vizMinFrameMs = (QUALITY_PROFILES[getCinemaSettings().visualizerQuality] ?? QUALITY_PROFILES.high).minFrameMs;
+  function onCinemaSettingsChanged() {
+    vizMinFrameMs = (QUALITY_PROFILES[getCinemaSettings().visualizerQuality] ?? QUALITY_PROFILES.high).minFrameMs;
+    rebuildTransportRow();
+    onResize(); // la resolución interna también depende de la calidad
+  }
   let currentLyrics: SyncedLyrics | null = null;
   let lyricsMode: "synced" | "percent" | "none" = "none";
   let lastActiveLyricIdx = -1;
@@ -520,7 +567,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
         <button class="cinema__chip" id="preset-next" title="Siguiente preset">${icon("chevronRight", 15)}</button>
         <span class="cinema__chip-sep"></span>
         <button class="cinema__chip" id="preset-like" title="Me gusta este visualizador">${icon("thumbsUp", 15)}</button>
-        <button class="cinema__chip" id="preset-reactive" title="Visualizadores: todos">${icon("audioWaveform", 15)}</button>
+        <button class="cinema__chip" id="preset-reactive" title="Visualizadores: todos">${icon("waves", 15)}</button>
         <button class="cinema__chip" id="preset-favonly" title="Ciclar solo entre favoritos">${icon("star", 15)}</button>
         <span class="cinema__chip-sep"></span>
         <button class="cinema__chip" id="viz-visibility" title="Difuminar / quitar fondo">${icon("eyeOff", 15)}</button>
@@ -736,7 +783,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     window.addEventListener("resize", onResize);
     window.addEventListener("sonora:track-metadata-updated", onMetadataUpdated);
     window.addEventListener("sonora:visualizer-packs-changed", refreshActivePresetKeys);
-    window.addEventListener("sonora:cinema-settings-changed", rebuildTransportRow);
+    window.addEventListener("sonora:cinema-settings-changed", onCinemaSettingsChanged);
 
     if (!isBackgroundHidden()) ensureVisualizerEngineLoaded(canvas);
     loadLyricsForCurrentTrack();
@@ -973,6 +1020,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const btn = el?.querySelector<HTMLButtonElement>("#preset-reactive");
     if (!btn) return;
     btn.classList.toggle("is-active", presetReactiveFilter !== "off");
+    btn.innerHTML = icon(({ off: "waves", reactive: "activity", strong: "zap" } as const)[presetReactiveFilter], 15);
     btn.title = {
       off: "Visualizadores: todos (clic para solo reactivos)",
       reactive: "Solo reactivos al audio (clic para solo muy reactivos)",
@@ -1192,13 +1240,23 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     closeAutoSwitchModeMenu();
     const liked = getLikedPresets().has(name);
     const blacklisted = getBlacklistedPresets().has(name);
+    const currentLevel = presetReactivity(name, getActivePresets()[name]);
+    const hasOverride = getReactivityOverrides()[name] !== undefined;
     const menu = document.createElement("div");
     menu.id = "preset-context-menu";
     menu.className = "cinema__preset-context-menu";
     menu.innerHTML = `
-      <div class="cinema__preset-context-menu-title">${name}</div>
+      <div class="cinema__preset-context-menu-title">${escapeHtml(name)}</div>
       <button type="button" data-act="like">${icon("thumbsUp", 13)} ${liked ? "Quitar de favoritos" : "Marcar como favorito"}</button>
       <button type="button" data-act="blacklist">${icon("eyeOff", 13)} ${blacklisted ? "Sacar de la lista negra" : "Ocultar (lista negra)"}</button>
+      <div class="cinema__preset-context-menu-title">Reactividad al audio</div>
+      ${([0, 1, 2] as PresetReactivity[])
+        .map(
+          (lvl) =>
+            `<button type="button" data-react="${lvl}">${icon(lvl === 0 ? "waves" : lvl === 1 ? "activity" : "zap", 13)} ${REACTIVITY_LABELS[lvl]}${lvl === currentLevel ? " (actual)" : ""}</button>`
+        )
+        .join("")}
+      ${hasOverride ? `<button type="button" data-react="auto">${icon("rotateCcw", 13)} Volver a automática</button>` : ""}
     `;
     menu.addEventListener("click", (e) => e.stopPropagation());
     menu.querySelector('[data-act="like"]')!.addEventListener("click", () => {
@@ -1209,6 +1267,14 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       updatePresetNameUI();
       closePresetContextMenu();
       onChanged();
+    });
+    menu.querySelectorAll<HTMLButtonElement>("[data-react]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const v = btn.dataset.react!;
+        setReactivityOverride(name, v === "auto" ? null : (Number(v) as PresetReactivity));
+        closePresetContextMenu();
+        onChanged();
+      });
     });
     menu.querySelector('[data-act="blacklist"]')!.addEventListener("click", () => {
       if (blacklisted) unblacklistPreset(name);
@@ -1520,7 +1586,8 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     api
       .getVisualizerSamples()
       .then((samples) => {
-        if (samples.length > 0) latestPcm = new Float32Array(samples);
+        // También cuando viene vacío (pausa): el visualizador debe quedar en silencio.
+        latestPcm = new Float32Array(samples);
       })
       .catch(() => {
         /* sin reproducción activa todavía */
@@ -1625,7 +1692,6 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     presetFailStreak = 0;
     presetFailedNames = [];
     hideKnownBrokenPresets();
-    audioCtx = new AudioContext();
     const webglAvailable = isWebglAvailable();
     if (webglAvailable) {
       // Bug real (investigado a fondo — WebGL "andaba" pero el
@@ -1646,7 +1712,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
         window.OffscreenCanvas = undefined;
       }
       try {
-        visualizer = butterchurn.createVisualizer(audioCtx, canvas, {
+        visualizer = butterchurn.createVisualizer(null, canvas, {
           width: canvas.width,
           height: canvas.height,
         });
@@ -1666,44 +1732,16 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       // nunca falla), tiene más sentido caer ahí que dejar a alguien sin
       // visualizador de ningún tipo solo porque WebGL no anda en esta
       // máquina puntual.
-      audioCtx?.close();
-      audioCtx = null;
       loadLightEngine(canvas);
       return;
     }
 
-    // Alimentamos el visualizador con el audio REAL que suena (viene del
-    // motor de Rust/cpal, no del contexto de audio del navegador). Como el
-    // ida y vuelta de IPC es demasiado lento para llamarlo desde el
-    // callback de audio en tiempo real, se hace en dos partes:
-    //  1) Se sondea `get_visualizer_samples` a cada frame (~60/s, ver
-    //     startVisualizerSamplePolling) y se guarda en `latestPcm` (buffer
-    //     local, sin bloquear nada).
-    //  2) Un ScriptProcessorNode (simple y suficiente para esto; la API
-    //     moderna sería un AudioWorklet, pero requeriría un módulo aparte)
-    //     escribe ese buffer en su salida en cada `onaudioprocess` — con
-    //     ganancia 0 antes de destino, para no duplicar el sonido (el
-    //     audio real ya suena vía cpal), solo para que Butterchurn tenga
-    //     una señal de verdad de la cual sacar su análisis de frecuencia.
-    const bufferSize = 2048;
-    const processor = audioCtx.createScriptProcessor(bufferSize, 1, 1);
-    let readPos = 0;
-    processor.onaudioprocess = (e) => {
-      const out = e.outputBuffer.getChannelData(0);
-      const src = latestPcm;
-      if (src.length === 0) {
-        out.fill(0);
-        return;
-      }
-      for (let i = 0; i < out.length; i++) {
-        out[i] = src[readPos % src.length];
-        readPos++;
-      }
-    };
-    const silentGain = audioCtx.createGain();
-    silentGain.gain.value = 0;
-    processor.connect(silentGain).connect(audioCtx.destination);
-    visualizer.connectAudio(processor);
+    // El audio REAL que suena viene del motor de Rust, no del navegador:
+    // se sondea `get_visualizer_samples` (ver startVisualizerSamplePolling)
+    // y cada cuadro se le entrega directo a butterchurn como ventana mono
+    // de 1024 muestras (`currentAudioLevels`). Antes pasaba por un
+    // AudioContext + ScriptProcessor que repetía y cortaba trozos de
+    // audio (ruido en el análisis) y abría una salida de audio extra.
     startVisualizerSamplePolling();
 
     const presets = getActivePresets();
@@ -1814,6 +1852,21 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     updatePresetNameUI();
   }
 
+  // Ventana de audio en el formato que espera butterchurn: 1024 bytes con
+  // el silencio en 128. Se reutilizan los arreglos para no generar basura
+  // en cada cuadro.
+  const levelsBytes = new Uint8Array(1024);
+  const audioLevelsBuffers = { timeByteArray: levelsBytes, timeByteArrayL: levelsBytes, timeByteArrayR: levelsBytes };
+  function currentAudioLevels() {
+    const pcm = latestPcm;
+    const offset = levelsBytes.length - pcm.length;
+    for (let i = 0; i < levelsBytes.length; i++) {
+      const v = i < offset ? 0 : pcm[i - offset];
+      levelsBytes[i] = 128 + Math.round(Math.max(-1, Math.min(1, v)) * 127);
+    }
+    return audioLevelsBuffers;
+  }
+
   function drawBackground() {
     if (isBackgroundHidden()) return;
     if (visualizer) {
@@ -1821,15 +1874,14 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       // Ver el comentario grande sobre LINUX_VISUALIZER_MIN_FRAME_MS más
       // arriba: el freno de cuadros solo aplica en el modo seguro de Linux
       // (todo por CPU); con GPU, cuadro completo.
-      if (isLinuxEnv()) {
-        const now = performance.now();
-        // -2ms de tolerancia: con rAF a 60Hz (16.7ms) un tope de 33.3ms
-        // exacto se pasaba de largo por jitter y terminaba en ~20fps en vez de 30.
-        if (now - lastVisualizerRenderTime < LINUX_VISUALIZER_MIN_FRAME_MS - 2) return;
-        lastVisualizerRenderTime = now;
-      }
+      const minFrameMs = isLinuxEnv() ? LINUX_VISUALIZER_MIN_FRAME_MS : vizMinFrameMs;
+      const now = performance.now();
+      // -2ms de tolerancia: con rAF a 60Hz (16.7ms) un tope de 33.3ms
+      // exacto se pasaba de largo por jitter y terminaba en ~20fps en vez de 30.
+      if (now - lastVisualizerRenderTime < minFrameMs - 2) return;
+      lastVisualizerRenderTime = now;
       try {
-        visualizer.render();
+        visualizer.render({ audioLevels: currentAudioLevels() });
         // 3 segundos sanos seguidos: la racha de fallos no era sistemática.
         if (++framesRenderedOk >= 90) {
           presetFailStreak = 0;
@@ -2217,14 +2269,12 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     window.removeEventListener("resize", onResize);
     window.removeEventListener("sonora:track-metadata-updated", onMetadataUpdated);
     window.removeEventListener("sonora:visualizer-packs-changed", refreshActivePresetKeys);
-    window.removeEventListener("sonora:cinema-settings-changed", rebuildTransportRow);
+    window.removeEventListener("sonora:cinema-settings-changed", onCinemaSettingsChanged);
     document.removeEventListener("click", onDocClickClosePresetList, { capture: true });
     closePresetContextMenu();
     closeAutoSwitchModeMenu();
     cinemaUnsubscribe?.();
     cinemaUnsubscribe = null;
-    audioCtx?.close();
-    audioCtx = null;
     visualizer = null;
     lightVizCtx = null;
     lightVizBars = [];

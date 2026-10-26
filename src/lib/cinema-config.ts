@@ -17,6 +17,10 @@ export type CinemaTransportSide = "left" | "center" | "right";
  *  de progreso en su estilo "reactivo") — mucho más liviano porque nunca
  *  toca WebGL, a costa de no tener presets de verdad. */
 export type CinemaVisualizerEngine = "full" | "light";
+/** Calidad del visualizador completo: resolución interna y tope de cuadros
+ *  por segundo. "high" = resolución completa a 60 cuadros; "medium" = 70%
+ *  de resolución a 60; "low" = mitad de resolución a 30. */
+export type CinemaVisualizerQuality = "high" | "medium" | "low";
 
 export interface CinemaSettings {
   /** Segundos sin actividad antes de ocultar controles. 0 = nunca ocultar. */
@@ -61,6 +65,7 @@ export interface CinemaSettings {
   autoSwitchRandom: boolean;
   /** Ver el comentario grande en `CinemaVisualizerEngine` más arriba. */
   visualizerEngine: CinemaVisualizerEngine;
+  visualizerQuality: CinemaVisualizerQuality;
 }
 
 export const CINEMA_EXTRA_LABELS: Record<CinemaTransportExtraId, string> = {
@@ -84,6 +89,7 @@ export const DEFAULT_CINEMA_SETTINGS: CinemaSettings = {
   vinylCoverEnabled: false,
   autoSwitchRandom: false,
   visualizerEngine: "full",
+  visualizerQuality: "high",
 };
 
 const KEY = "sonora:cinemaSettings";
@@ -99,7 +105,7 @@ export function getCinemaSettings(): CinemaSettings {
     // Windows/Mac (GPU de verdad) el completo sigue siendo el default de
     // siempre. Una vez que el usuario elige algo a mano, eso se respeta
     // siempre — esto SOLO decide el default de un perfil nuevo.
-    if (!("visualizerEngine" in raw) && document.body.classList.contains("is-linux")) {
+    if (!("visualizerEngine" in raw) && document.body.classList.contains("is-software-render")) {
       merged.visualizerEngine = "light";
     }
     return merged;

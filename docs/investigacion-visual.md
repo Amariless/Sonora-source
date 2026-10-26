@@ -47,7 +47,7 @@ Criterio: licencia permisiva (MIT/Apache/BSD/OFL), sin framework, poco peso.
 
 ### Ojo con las licencias (importa porque querés distribuir la app)
 
-- **GSAP**: hoy es gratis (incluidos todos sus plugins) pero **no es MIT**: es una licencia propia de Webflow, que puede modificar sus términos y prohíbe usos que compitan con sus herramientas. Se puede usar, pero es la opción menos limpia. Motion cubre casi todo lo mismo con MIT.
+- **GSAP**: descartada, no se va a usar. Su licencia es propia de Webflow (no MIT), puede cambiar sus términos y limita ciertos usos. Motion (MIT) cubre lo mismo.
 - **audioMotion-analyzer** (analizador de espectro popular): su licencia es AGPL-3.0 (copyleft fuerte) — **evitarla** en una app que se distribuya cerrada.
 - **p5.js** es LGPL: usable pero con condiciones; no hace falta.
 - Butterchurn (ya incluida) es MIT; sus presets son de la comunidad (ver licencias de cada pack si se redistribuyen).
@@ -62,4 +62,4 @@ Criterio: licencia permisiva (MIT/Apache/BSD/OFL), sin framework, poco peso.
 6. **Pulido tipográfico y de superficies**: fuente variable con carácter, vidrio esmerilado (`backdrop-filter`) en paneles flotantes, sombras en capas, granulado sutil.
 7. **Estados vacíos y de carga ilustrados** (Lottie).
 
-Nada de esto está aplicado todavía: es la propuesta para elegir.
+Regla del proyecto: solo se agregan librerías con licencia permisiva (MIT, Apache, BSD, ISC, OFL). Nada de esto está aplicado todavía.

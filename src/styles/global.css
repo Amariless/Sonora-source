@@ -225,10 +225,20 @@ body.side-panel-hidden .app-shell {
   z-index: 3;
   touch-action: none;
 }
-.sidebar__resize-handle:hover,
-.sidebar__resize-handle.is-dragging {
-  background: var(--color-accent);
-  opacity: 0.35;
+/* Solo se aclara la línea del borde (sin relleno). El estado lo maneja
+   main.ts con `.is-hot` en vez de :hover, que a veces queda pegado cuando
+   la pantalla cambia debajo del puntero. */
+.sidebar__resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 1px;
+}
+.sidebar__resize-handle.is-hot::after,
+.sidebar__resize-handle.is-dragging::after {
+  background: var(--color-text-primary);
 }
 
 .sidebar__brand {

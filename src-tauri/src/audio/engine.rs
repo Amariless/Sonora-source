@@ -637,6 +637,11 @@ fn run_audio_thread(
 
             if is_paused_cb.load(Ordering::Relaxed) {
                 data.fill(0.0);
+                // En pausa el visualizador debe quedar en silencio, no
+                // repitiendo el último trozo.
+                if let Ok(mut buf) = visualizer_samples_cb.try_lock() {
+                    buf.clear();
+                }
                 return;
             }
             let vol = perceptual_volume_gain(f32::from_bits(volume_cb.load(Ordering::Relaxed)));
@@ -656,8 +661,10 @@ fn run_audio_thread(
             // frame y se actualiza en el próximo callback (son ~cada
             // 10-90ms, no se nota).
             if let Ok(mut buf) = visualizer_samples_cb.try_lock() {
-                buf.clear();
-                buf.extend_from_slice(data);
+                // Sin el volumen: el visualizador no debe apagarse ni
+                // ensuciarse al bajar la perilla.
+                let undo_volume = if vol > 0.01 { 1.0 / vol } else { 0.0 };
+                push_visualizer_mono(&mut buf, data, channels, undo_volume);
             }
         },
         move |err| {
@@ -843,8 +850,7 @@ fn run_audio_thread_exclusive(
                 wasapi_exclusive::write_sample_bytes(&mut dst[i * bytes_per_sample..(i + 1) * bytes_per_sample], *s, bits);
             }
             if let Ok(mut buf) = visualizer_samples.try_lock() {
-                buf.clear();
-                buf.extend_from_slice(&scratch);
+                push_visualizer_mono(&mut buf, &scratch, channels, 1.0);
             }
         });
 
@@ -865,9 +871,46 @@ fn run_audio_thread_exclusive(
 }
 
 
+/// Cuántas muestras mono (las últimas) se le entregan al visualizador por
+/// pedido: el análisis de butterchurn usa justo una ventana de 1024.
+const VISUALIZER_WINDOW: usize = 1024;
+
+/// Agrega al buffer del visualizador el audio de un callback: mezcla los
+/// canales intercalados a mono, deshace el volumen (`gain`) y conserva solo
+/// la ventana más reciente. Antes se entregaba el último trozo tal cual,
+/// con los canales intercalados leídos como si fueran uno solo, y de largo
+/// variable según el dispositivo: eso ensuciaba el análisis de graves y
+/// agudos del visualizador.
+fn push_visualizer_mono(buf: &mut Vec<f32>, data: &[f32], channels: usize, gain: f32) {
+    let channels = channels.max(1);
+    for frame in data.chunks_exact(channels) {
+        let mono = frame.iter().sum::<f32>() / channels as f32;
+        buf.push((mono * gain).clamp(-1.0, 1.0));
+    }
+    if buf.len() > VISUALIZER_WINDOW {
+        let excess = buf.len() - VISUALIZER_WINDOW;
+        buf.drain(..excess);
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::remap_channels;
+    use super::{push_visualizer_mono, remap_channels, VISUALIZER_WINDOW};
+
+    #[test]
+    fn visualizer_buffer_is_mono_window_without_volume() {
+        let mut buf = Vec::new();
+        // estéreo intercalado: L = 0.25, R = 0.15 → mono 0.2; volumen 0.5 → 0.4
+        let data: Vec<f32> = (0..3000).flat_map(|_| [0.25, 0.15]).collect();
+        push_visualizer_mono(&mut buf, &data, 2, 2.0);
+        assert_eq!(buf.len(), VISUALIZER_WINDOW);
+        assert!(buf.iter().all(|v| (v - 0.4).abs() < 1e-6));
+        // un callback chico se agrega al final sin pasarse de la ventana
+        push_visualizer_mono(&mut buf, &[1.0, 1.0], 2, 1.0);
+        assert_eq!(buf.len(), VISUALIZER_WINDOW);
+        assert_eq!(*buf.last().unwrap(), 1.0);
+    }
+
 
     #[test]
     fn mono_se_duplica_a_estereo() {

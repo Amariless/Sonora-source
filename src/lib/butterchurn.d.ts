@@ -7,14 +7,14 @@ declare module "butterchurn" {
   }
 
   interface Visualizer {
-    render(): void;
+    render(options?: { audioLevels?: { timeByteArray: Uint8Array; timeByteArrayL: Uint8Array; timeByteArrayR: Uint8Array }; elapsedTime?: number }): void;
     connectAudio(node: AudioNode): void;
     loadPreset(preset: unknown, blendTime: number): void;
     setRendererSize(width: number, height: number): void;
   }
 
   function createVisualizer(
-    audioContext: AudioContext,
+    audioContext: AudioContext | null,
     canvas: HTMLCanvasElement,
     options: VisualizerOptions
   ): Visualizer;
