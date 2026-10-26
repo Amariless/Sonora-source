@@ -6589,37 +6589,11 @@ body.is-booting .player-bar,
 body.is-booting .side-panel {
   opacity: 0;
 }
-@keyframes boot-down {
-  from { opacity: 0; transform: translateY(-12px); }
-}
-@keyframes boot-right {
-  from { opacity: 0; transform: translateX(-22px); }
-}
-@keyframes boot-left {
-  from { opacity: 0; transform: translateX(22px); }
-}
-@keyframes boot-up {
-  from { opacity: 0; transform: translateY(26px); }
-}
+/* La entrada de la interfaz es una expansión desde el panel de carga (ver
+   revealApp en main.ts); estas animaciones son solo para el modo cine. */
 @keyframes boot-fade {
   from { opacity: 0; }
 }
-body.is-revealing .titlebar {
-  animation: boot-down calc(var(--duration-medium) * 2.2) var(--ease-standard) both;
-}
-body.is-revealing .sidebar {
-  animation: boot-right calc(var(--duration-medium) * 2.6) calc(var(--duration-medium) * 0.3) var(--ease-standard) both;
-}
-body.is-revealing .main-view {
-  animation: boot-fade calc(var(--duration-medium) * 2.2) calc(var(--duration-medium) * 0.5) ease-out both;
-}
-body.is-revealing .side-panel {
-  animation: boot-left calc(var(--duration-medium) * 2.6) calc(var(--duration-medium) * 0.6) var(--ease-standard) both;
-}
-body.is-revealing .player-bar {
-  animation: boot-up calc(var(--duration-medium) * 2.6) calc(var(--duration-medium) * 0.4) var(--ease-standard) both;
-}
-
 /* ---------- Cambio de vista y modo cine ---------- */
 @keyframes cinema-drop {
   from { opacity: 0; transform: translateY(-14px); }
@@ -6639,11 +6613,6 @@ body.is-revealing .player-bar {
 .cinema.is-entering .cinema__transport {
   animation: cinema-rise calc(var(--duration-medium) * 2) calc(var(--duration-medium) * 1.5) var(--ease-standard) backwards;
 }
-/* Sin `to`: cada pieza termina en su estado real (la portada grande, por
-   ejemplo, empieza oculta y no debe forzarse a verse). */
-.cinema.is-entering .cinema__lyrics {
-  animation: boot-fade calc(var(--duration-medium) * 2.4) calc(var(--duration-medium) * 1.2) ease-out backwards;
-}
 .cinema.is-leaving {
   pointer-events: none;
 }
@@ -6655,4 +6624,109 @@ body.cinema-open .app-shell {
    en la opacidad que le toque según difuminado/oculto). */
 #cinema-canvas.is-live {
   animation: boot-fade calc(var(--duration-medium) * 2.5) ease-out backwards;
+}
+
+/* "Ver por" sin nada elegido */
+.grouped-browser__hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 72px 24px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: 13.5px;
+}
+.grouped-browser__hint[hidden] {
+  display: none;
+}
+.grouped-browser__hint-btn {
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+}
+.grouped-browser__hint-btn:hover {
+  border-color: var(--color-accent);
+}
+.grouped-browser__hint-btn[hidden] {
+  display: none;
+}
+
+/* ---------- Modo cine: fondo ambiental, anillo de luz, letra que entra y se deshace ---------- */
+.cinema__ambient {
+  position: absolute;
+  inset: -4%;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #000;
+  background-size: cover;
+  background-position: center;
+  filter: saturate(1.7) brightness(0.8);
+  opacity: 0;
+  transition: opacity calc(var(--duration-medium) * 3) ease-out;
+}
+/* Mientras abre, el fondo no es negro: es la portada ampliada y suave, con
+   un zoom lento; después se desvanece mientras el visualizador entra. */
+.cinema.is-entering .cinema__ambient {
+  opacity: 0.85;
+  animation: cinema-ambient-in calc(var(--duration-medium) * 4) var(--ease-standard) backwards;
+}
+@keyframes cinema-ambient-in {
+  from { opacity: 0; transform: scale(1.28); }
+}
+.cinema__ring {
+  position: fixed;
+  z-index: 1500;
+  width: 400px;
+  height: 400px;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 60px 12px var(--cover-target, rgba(130, 110, 255, 0.8)), inset 0 0 50px 4px var(--cover-target, rgba(130, 110, 255, 0.5));
+  transform: translate(-50%, -50%) scale(0.001);
+}
+@keyframes cinema-pop {
+  from { opacity: 0; transform: scale(0.55); }
+  60% { transform: scale(1.07); }
+}
+.cinema.is-entering .cinema__now-playing-cover {
+  animation: cinema-pop calc(var(--duration-medium) * 2.6) calc(var(--duration-medium) * 1.5) var(--ease-standard) backwards;
+}
+/* Sin transiciones mientras se arma el carril de la letra. */
+.cinema__lyrics.is-setup .cinema__lyrics-track,
+.cinema__lyrics.is-setup .cinema__lyric-line {
+  transition: none !important;
+}
+/* La letra llega línea por línea, desde la activa hacia afuera, subiendo y
+   enfocándose (usa `translate`, así no pisa el `transform` del carril). */
+@keyframes lyric-arrive {
+  from { opacity: 0; translate: 0 46px; filter: blur(12px); }
+}
+.cinema__lyrics.is-intro .cinema__lyric-line {
+  animation: lyric-arrive calc(var(--duration-medium) * 3) calc(var(--k, 0) * var(--duration-medium) * 0.28) var(--ease-standard) backwards;
+}
+/* Al irse, cada línea se desenfoca, se abre y sube hasta desaparecer. */
+@keyframes lyric-dissolve {
+  to { opacity: 0; filter: blur(18px); translate: 0 -36px; letter-spacing: 0.22em; }
+}
+.cinema.is-leaving .cinema__lyric-line {
+  animation: lyric-dissolve calc(var(--duration-medium) * 1.9) cubic-bezier(0.5, 0, 0.9, 0.4) calc(var(--d, 0) * var(--duration-medium) * 0.16) forwards;
+}
+@keyframes cinema-fly-up { to { opacity: 0; translate: 0 -34px; } }
+@keyframes cinema-fly-down { to { opacity: 0; translate: 0 34px; } }
+@keyframes cinema-fly-left { to { opacity: 0; translate: -40px 0; } }
+.cinema.is-leaving .cinema__controls {
+  animation: cinema-fly-up calc(var(--duration-medium) * 1.2) ease-in forwards;
+}
+.cinema.is-leaving .cinema__transport {
+  animation: cinema-fly-down calc(var(--duration-medium) * 1.2) ease-in forwards;
+}
+.cinema.is-leaving .cinema__now-playing {
+  animation: cinema-fly-left calc(var(--duration-medium) * 1.2) ease-in forwards;
+}
+.cinema.is-leaving .cinema__cover-stage {
+  transition: opacity calc(var(--duration-medium) * 1.5) ease-in;
+  opacity: 0;
 }

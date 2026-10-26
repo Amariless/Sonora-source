@@ -7,9 +7,84 @@
     <link rel="stylesheet" href="/src/styles/fonts.css" />
     <link rel="stylesheet" href="/src/styles/theme.css" />
     <link rel="stylesheet" href="/src/styles/global.css" />
+    <style>
+      html.booting, html.booting body { background: #0a0a10; }
+      #boot-overlay { display: none; position: fixed; inset: 0; z-index: 99999; pointer-events: none; }
+      html.booting #boot-overlay { display: block; }
+      .boot-panel {
+        position: absolute; left: 50%; top: 50%; width: 520px; height: 300px; margin: -150px 0 0 -260px;
+        border-radius: 14px; overflow: hidden;
+        background:
+          radial-gradient(ellipse 70% 60% at 50% 55%, rgba(98, 78, 255, 0.20), transparent 70%),
+          radial-gradient(ellipse 100% 80% at 50% 120%, rgba(255, 90, 200, 0.10), transparent 60%),
+          #0a0a10;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+      }
+      #boot-waves { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .boot-mark { position: absolute; left: 50%; top: 47%; width: 62%; transform: translate(-50%, -50%); overflow: visible; }
+      .boot-scan { position: absolute; left: 50%; bottom: 17%; width: 140px; height: 2px; margin-left: -70px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
+    </style>
+    <script>
+      // La ventana principal arranca con la capa de arranque (no la de Configuración).
+      if (!location.search.includes("view=settings")) document.documentElement.classList.add("booting");
+    </script>
   </head>
   <body>
     <div id="app"></div>
+    <!-- Capa de arranque: la pantalla de carga continúa dentro de la ventana
+         real (mismo aspecto y tamaño que la ventanita) y de ahí la interfaz se
+         expande hasta ocupar todo. Solo se ve mientras <html> tiene la clase
+         "booting" (ver main.ts, revealApp). -->
+    <div id="boot-overlay" aria-hidden="true">
+      <div class="boot-panel">
+        <canvas id="boot-waves"></canvas>
+        <svg class="boot-mark" viewBox="4 -744 3624 788">
+          <defs>
+            <linearGradient id="boot-fg" gradientUnits="userSpaceOnUse" x1="4" y1="0" x2="3628" y2="0">
+              <stop offset="0" stop-color="#e9e5ff" /><stop offset="1" stop-color="#cfc6ff" />
+            </linearGradient>
+          </defs>
+          <g fill="url(#boot-fg)"><path d="M309 14Q228 14 166 -15Q104 -44 69 -98Q34 -152 34 -228V-256H164V-228Q164 -165 203 -133.5Q242 -102 309 -102Q377 -102 410.5 -129Q444 -156 444 -198Q444 -227 427.5 -245Q411 -263 379.5 -274.5Q348 -286 303 -296L280 -301Q208 -317 156.5 -341.5Q105 -366 77.5 -406Q50 -446 50 -510Q50 -574 80.5 -619.5Q111 -665 166.5 -689.5Q222 -714 297 -714Q372 -714 430.5 -688.5Q489 -663 522.5 -612.5Q556 -562 556 -486V-456H426V-486Q426 -526 410.5 -550.5Q395 -575 366 -586.5Q337 -598 297 -598Q237 -598 208.5 -575.5Q180 -553 180 -514Q180 -488 193.5 -470Q207 -452 234 -440Q261 -428 303 -419L326 -414Q401 -398 456.5 -373Q512 -348 543 -307Q574 -266 574 -202Q574 -138 541.5 -89.5Q509 -41 449.5 -13.5Q390 14 309 14Z" /><path d="M952 14Q878 14 819 -16Q760 -46 726 -103Q692 -160 692 -240V-256Q692 -336 726 -393Q760 -450 819 -480Q878 -510 952 -510Q1026 -510 1085 -480Q1144 -450 1178 -393Q1212 -336 1212 -256V-240Q1212 -160 1178 -103Q1144 -46 1085 -16Q1026 14 952 14ZM952 -98Q1010 -98 1048 -135.5Q1086 -173 1086 -243V-253Q1086 -323 1048.5 -360.5Q1011 -398 952 -398Q894 -398 856 -360.5Q818 -323 818 -253V-243Q818 -173 856 -135.5Q894 -98 952 -98Z" /><path d="M1368 0V-496H1492V-431H1510Q1522 -457 1555 -480.5Q1588 -504 1655 -504Q1713 -504 1756.5 -477.5Q1800 -451 1824 -404.5Q1848 -358 1848 -296V0H1722V-286Q1722 -342 1694.5 -370Q1667 -398 1616 -398Q1558 -398 1526 -359.5Q1494 -321 1494 -252V0Z" /><path d="M2260 14Q2186 14 2127 -16Q2068 -46 2034 -103Q2000 -160 2000 -240V-256Q2000 -336 2034 -393Q2068 -450 2127 -480Q2186 -510 2260 -510Q2334 -510 2393 -480Q2452 -450 2486 -393Q2520 -336 2520 -256V-240Q2520 -160 2486 -103Q2452 -46 2393 -16Q2334 14 2260 14ZM2260 -98Q2318 -98 2356 -135.5Q2394 -173 2394 -243V-253Q2394 -323 2356.5 -360.5Q2319 -398 2260 -398Q2202 -398 2164 -360.5Q2126 -323 2126 -253V-243Q2126 -173 2164 -135.5Q2202 -98 2260 -98Z" /><path d="M2676 0V-496H2800V-440H2818Q2829 -470 2854.5 -484Q2880 -498 2914 -498H2974V-386H2912Q2864 -386 2833 -360.5Q2802 -335 2802 -282V0Z" /><path d="M3266 14Q3213 14 3171 -4.5Q3129 -23 3104.5 -58.5Q3080 -94 3080 -145Q3080 -196 3104.5 -230.5Q3129 -265 3172.5 -282.5Q3216 -300 3272 -300H3408V-328Q3408 -363 3386 -385.5Q3364 -408 3316 -408Q3269 -408 3246 -386.5Q3223 -365 3216 -331L3100 -370Q3112 -408 3138.5 -439.5Q3165 -471 3209.5 -490.5Q3254 -510 3318 -510Q3416 -510 3473 -461Q3530 -412 3530 -319V-134Q3530 -104 3558 -104H3598V0H3514Q3477 0 3453 -18Q3429 -36 3429 -66V-67H3410Q3406 -55 3392 -35.5Q3378 -16 3348 -1Q3318 14 3266 14ZM3288 -88Q3341 -88 3374.5 -117.5Q3408 -147 3408 -196V-206H3281Q3246 -206 3226 -191Q3206 -176 3206 -149Q3206 -122 3227 -105Q3248 -88 3288 -88Z" /></g>
+        </svg>
+        <div class="boot-scan"></div>
+      </div>
+    </div>
+
+    <script>
+      // Las ondas de la pantalla de carga, ya asentadas, para que el cambio de
+      // ventana no se note.
+      (function () {
+        var c = document.getElementById("boot-waves");
+        if (!c || !document.documentElement.classList.contains("booting")) return;
+        var ctx = c.getContext("2d"), W = 520, H = 300, dpr = Math.min(window.devicePixelRatio || 1, 2);
+        c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var g = ctx.createLinearGradient(0, 0, W, 0);
+        g.addColorStop(0, "rgba(120,96,255,0)"); g.addColorStop(0.18, "rgba(120,96,255,1)");
+        g.addColorStop(0.5, "rgba(90,215,255,1)"); g.addColorStop(0.82, "rgba(255,122,217,1)"); g.addColorStop(1, "rgba(255,122,217,0)");
+        var rb = [];
+        for (var i = 0; i < 9; i++) { var u = i / 8; rb.push({ amp: 22 + 46 * Math.sin(Math.PI * u) + (i % 2) * 6, freq: 1.1 + u * 1.7, speed: 0.9 + (i % 3) * 0.35, phase: i * 1.7, alpha: 0.2 + 0.5 * Math.sin(Math.PI * u), width: 0.9 + (i % 3) * 0.55, lift: (u - 0.5) * 16 }); }
+        var t0 = performance.now(), raf = 0;
+        function draw(now) {
+          var t = 3 + (now - t0) / 1000, A = 0.7;
+          ctx.clearRect(0, 0, W, H); ctx.globalCompositeOperation = "lighter";
+          for (var r = 0; r < rb.length; r++) {
+            var b = rb[r]; ctx.beginPath();
+            for (var x = 0; x <= W; x += 3) {
+              var p = x / W, env = Math.pow(Math.sin(Math.PI * p), 1.15);
+              var w1 = Math.sin(p * Math.PI * 2 * b.freq + t * b.speed * 2.1 + b.phase);
+              var w2 = 0.5 * Math.sin(p * Math.PI * 2 * b.freq * 2.3 - t * b.speed * 1.4 + b.phase * 0.6);
+              var y = H * 0.47 + b.lift * A + b.amp * A * env * (w1 + w2) * 0.62;
+              if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = g; ctx.globalAlpha = b.alpha; ctx.lineWidth = b.width; ctx.stroke();
+          }
+          ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+          raf = requestAnimationFrame(draw);
+        }
+        raf = requestAnimationFrame(draw);
+        window.__stopBootWaves = function () { cancelAnimationFrame(raf); };
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

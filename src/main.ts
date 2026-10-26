@@ -27,6 +27,7 @@ import { setupMouseNavTracker } from "./lib/mouse-nav-tracker";
 import { initCoverColor } from "./lib/cover-color";
 import { snapshotView, playViewEnter, discardSnapshot } from "./lib/view-transition";
 import { markAppShown, firstContentReady } from "./lib/boot";
+import { speedFactor } from "./lib/motion";
 
 type ViewId = string | { playlistId: string } | { by: string; value: string };
 
@@ -161,7 +162,11 @@ async function bootstrap() {
   // animación (ver signalAppReady y body.is-revealing en global.css).
   document.body.classList.add("is-booting");
   // Seguro: si el arranque se trabara, la interfaz no puede quedar invisible.
-  window.setTimeout(() => document.body.classList.remove("is-booting"), 9000);
+  window.setTimeout(() => {
+    document.body.classList.remove("is-booting");
+    document.documentElement.classList.remove("booting");
+    document.getElementById("boot-overlay")?.remove();
+  }, 9000);
   loadAllCustomFontFaces();
   void applyUiScale();
   initCoverColor();
@@ -821,10 +826,55 @@ async function signalAppReady() {
   // interfaz (filas que cargan de arriba hacia abajo, paneles que se
   // deslizan) empieza a la vista, no durante la espera.
   await api.appReady(fastOpen).catch(() => {});
-  document.body.classList.remove("is-booting");
-  document.body.classList.add("is-revealing");
-  window.setTimeout(() => document.body.classList.remove("is-revealing"), 1400);
+  revealApp();
+}
+
+/**
+ * La ventana ya se ve con la capa de arranque (el panel de carga, igual que la
+ * ventanita). De ahí la interfaz se expande hasta ocupar toda la ventana: el
+ * panel se disuelve mientras la app crece desde su mismo rectángulo.
+ */
+function revealApp() {
+  const html = document.documentElement;
+  const overlay = document.getElementById("boot-overlay");
+  const shell = document.querySelector<HTMLElement>(".app-shell");
+  const finish = () => {
+    document.body.classList.remove("is-booting");
+    html.classList.remove("booting");
+    shell?.style.removeProperty("clip-path");
+    overlay?.remove();
+    (window as unknown as { __stopBootWaves?: () => void }).__stopBootWaves?.();
+  };
+  const k = speedFactor();
   markAppShown();
+  if (!shell || !overlay || k === 0) {
+    finish();
+    return;
+  }
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const panel = overlay.querySelector<HTMLElement>(".boot-panel");
+  const px = Math.max(0, (w - 520) / 2);
+  const py = Math.max(0, (h - 300) / 2);
+  const from = `inset(${py}px ${px}px ${py}px ${px}px round 14px)`;
+  const to = "inset(0px 0px 0px 0px round 0px)";
+  const easing = "cubic-bezier(0.2, 0.7, 0.1, 1)";
+  // La interfaz se muestra recortada al tamaño del panel, y crece.
+  shell.style.clipPath = from;
+  document.body.classList.remove("is-booting");
+  const grow = shell.animate([{ clipPath: from }, { clipPath: to }], { duration: 820 * k, easing, fill: "forwards" });
+  shell.animate([{ transform: "scale(0.9)" }, { transform: "scale(1)" }], { duration: 820 * k, easing });
+  panel?.animate(
+    [
+      { opacity: 1, transform: "scale(1)" },
+      { opacity: 0, transform: "scale(1.12)" },
+    ],
+    { duration: 520 * k, delay: 60 * k, easing: "ease-in", fill: "forwards" }
+  );
+  grow.onfinish = finish;
+  grow.oncancel = finish;
+  // Seguro: la capa no puede quedar encima de la app.
+  window.setTimeout(finish, 1800 * k + 400);
 }
 
 bootstrap()

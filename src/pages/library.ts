@@ -41,7 +41,7 @@ function groupThumbHtml(field: string, value: string, coverSrc: string | null): 
     // medida que entran en pantalla (scroll), no todas juntas. `coverSrc`
     // ya es la MINIATURA (esquema sonora-thumb://, ver cover-src.ts), no la
     // portada original de varios cientos de KB.
-    return `<img class="group-list__thumb" src="${coverSrc}" alt="" loading="lazy" decoding="async" />`;
+    return `<img class="group-list__thumb" data-src="${coverSrc}" alt="" decoding="async" />`;
   }
   if (field === "genre") {
     const hue = hashHue(value);
@@ -189,7 +189,8 @@ async function renderSmartPlaylistView(
         viewKey,
         fetchTracks,
         undefined,
-        getViewColumnOrder(viewKey, getColumnOrder())
+        getViewColumnOrder(viewKey, getColumnOrder()),
+        { keepDataOrder: true }
       );
   // El menú "⋮" de columnas/orden no aplica a la cuadrícula (no hay
   // columnas) — solo se cablea cuando `table` es de verdad una tabla.
@@ -380,6 +381,11 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
           <button class="grouped-browser__toggle" id="group-list-toggle" title="Mostrar/ocultar lista"></button>
           ${searchBarHtml()}
         </div>
+        <div class="grouped-browser__hint" id="group-hint" hidden>
+          ${icon("listMusic", 26)}
+          <div>Elegí un elemento de la lista para ver sus canciones.</div>
+          <button class="grouped-browser__hint-btn" id="group-hint-show">Mostrar la lista</button>
+        </div>
         <div id="track-table-container"></div>
       </div>
     </div>
@@ -410,6 +416,9 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
     listVisible = !listVisible;
     localStorage.setItem("sonora:groupListVisible", String(listVisible));
     applyListVisible(listVisible);
+    updateHint();
+    // Al abrirla, las miniaturas que quedan a la vista pasan al frente.
+    if (listVisible) observeThumbs();
   });
 
   let resizing = false;
@@ -503,6 +512,9 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
       (fieldValueAsString(t, field) ?? "(Desconocido)").toLowerCase().includes(s)
     );
   const fetchTracks = async (search: string) => {
+    // Sin grupo elegido ni búsqueda no se lista nada (antes eran TODAS las
+    // canciones de la biblioteca, miles de filas y lo mismo que "Biblioteca").
+    if (activeGroup === null && !search) return [];
     let base = activeGroup === null ? allTracks : allTracks.filter((t) => (fieldValueAsString(t, field) ?? "(Desconocido)") === activeGroup);
     base = base.filter((t) => matchesViewFilters(t, filters));
     if (!search) return base;
@@ -531,15 +543,70 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
         (f) => (filters = f)
       );
 
+  // Sin grupo elegido (y sin búsqueda) se muestra una indicación en vez de
+  // todas las canciones.
+  const hintEl = container.querySelector<HTMLDivElement>("#group-hint")!;
+  const hintShowBtn = container.querySelector<HTMLButtonElement>("#group-hint-show")!;
+  hintShowBtn.addEventListener("click", () => toggleBtn.click());
+  function updateHint() {
+    const show = activeGroup === null && !searchInput.value.trim();
+    hintEl.hidden = !show;
+    tableContainer.style.display = show ? "none" : "";
+    hintShowBtn.hidden = listVisible;
+  }
+  updateHint();
+
   // Cada elemento de la lista se arma UNA vez por búsqueda/orden/reescaneo y
   // se guarda acá — elegir un grupo solo le cambia la clase a dos botones
   // (antes reconstruía las cientos de filas con sus portadas en cada clic).
   const groupItemEls = new Map<string, HTMLButtonElement>();
   let groupListSearch = "";
+
+  // Miniaturas: no se pide ninguna al armar la lista. Las que están a la
+  // vista se cargan al instante (cuando la lista está abierta) y el resto se
+  // va cargando de a poco en segundo plano, para que abrir la lista ya las
+  // encuentre listas sin haber trabado nada antes.
+  const pendingThumbs: HTMLImageElement[] = [];
+  let pendingIndex = 0;
+  let trickleTimer: number | undefined;
+  const loadThumb = (img: HTMLImageElement) => {
+    const src = img.dataset.src;
+    if (!src) return;
+    img.src = src;
+    delete img.dataset.src;
+    thumbObserver.unobserve(img);
+  };
+  const thumbObserver = new IntersectionObserver(
+    (entries) => {
+      if (!listVisible) return; // lista cerrada: nada está "a la vista"
+      for (const e of entries) if (e.isIntersecting) loadThumb(e.target as HTMLImageElement);
+    },
+    { root: groupList, rootMargin: "160px" }
+  );
+  function trickle() {
+    window.clearTimeout(trickleTimer);
+    trickleTimer = window.setTimeout(() => {
+      while (pendingIndex < pendingThumbs.length && !pendingThumbs[pendingIndex].dataset.src) pendingIndex++;
+      if (pendingIndex >= pendingThumbs.length) return;
+      loadThumb(pendingThumbs[pendingIndex++]);
+      trickle();
+    }, 140);
+  }
+  /** La lista se abrió (o se rearmó): las que están a la vista pasan al frente. */
+  function observeThumbs() {
+    thumbObserver.disconnect();
+    for (const img of pendingThumbs) if (img.dataset.src) thumbObserver.observe(img);
+  }
+
+  let listBuildToken = 0;
   function renderGroupList(search = groupListSearch) {
     groupListSearch = search;
     groupItemEls.clear();
     groupList.innerHTML = "";
+    thumbObserver.disconnect();
+    pendingThumbs.length = 0;
+    pendingIndex = 0;
+    const token = ++listBuildToken;
     // Con texto en el buscador, la lista solo deja los grupos que tienen al
     // menos una canción que coincide (y muestra cuántas) — igual que la
     // tabla de la derecha.
@@ -554,10 +621,16 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
         matchCounts.set(val, (matchCounts.get(val) ?? 0) + 1);
       }
     }
-    const fragment = document.createDocumentFragment();
-    for (const [value, totalCount] of sortedGroups) {
+    const visibleGroups = sortedGroups.filter(([value]) => !matchCounts || (matchCounts.get(value) ?? 0) > 0);
+    if (visibleGroups.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "group-list__empty";
+      empty.textContent = "Nada coincide con la búsqueda";
+      groupList.appendChild(empty);
+      return;
+    }
+    const buildItem = ([value, totalCount]: [string, number]) => {
       const count = matchCounts ? matchCounts.get(value) ?? 0 : totalCount;
-      if (matchCounts && count === 0) continue;
       const item = document.createElement("button");
       item.className = "group-list__item" + (activeGroup === value ? " is-active" : "");
       item.innerHTML = `${groupThumbHtml(groupBy, value, covers.get(value) ?? null)}
@@ -570,18 +643,35 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
         activeGroup = activeGroup === value ? null : value;
         if (previous !== null) groupItemEls.get(previous)?.classList.remove("is-active");
         if (activeGroup !== null) groupItemEls.get(activeGroup)?.classList.add("is-active");
+        updateHint();
         table.refresh(searchInput.value);
       });
       groupItemEls.set(value, item);
-      fragment.appendChild(item);
-    }
-    if (!fragment.hasChildNodes()) {
-      const empty = document.createElement("div");
-      empty.className = "group-list__empty";
-      empty.textContent = "Nada coincide con la búsqueda";
-      fragment.appendChild(empty);
-    }
-    groupList.appendChild(fragment);
+      const img = item.querySelector<HTMLImageElement>("img[data-src]");
+      if (img) {
+        pendingThumbs.push(img);
+        thumbObserver.observe(img);
+      }
+      return item;
+    };
+    // Las primeras (y la elegida, si hay) de una; el resto en tandas, para
+    // que armar cientos de filas no congele el clic.
+    const activeIdx = activeGroup ? visibleGroups.findIndex(([v]) => v === activeGroup) : -1;
+    let next = 0;
+    const firstEnd = Math.min(visibleGroups.length, Math.max(40, activeIdx + 12));
+    const first = document.createDocumentFragment();
+    for (; next < firstEnd; next++) first.appendChild(buildItem(visibleGroups[next]));
+    groupList.appendChild(first);
+    const pump = () => {
+      if (token !== listBuildToken) return;
+      const end = Math.min(visibleGroups.length, next + 60);
+      const frag = document.createDocumentFragment();
+      for (; next < end; next++) frag.appendChild(buildItem(visibleGroups[next]));
+      groupList.appendChild(frag);
+      if (next < visibleGroups.length) window.setTimeout(pump, 24);
+    };
+    if (next < visibleGroups.length) window.setTimeout(pump, 24);
+    trickle();
   }
   renderGroupList();
   if (activeGroup) {
@@ -635,6 +725,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   searchInput.addEventListener("input", () => {
     window.clearTimeout(debounce);
     debounce = window.setTimeout(() => {
+      updateHint();
       renderGroupList(searchInput.value);
       table.refresh(searchInput.value);
     }, 200);
@@ -663,6 +754,9 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
 
   return () => {
     closeGroupSortMenu();
+    listBuildToken++;
+    window.clearTimeout(trickleTimer);
+    thumbObserver.disconnect();
     unwireViewOptions();
     container.removeEventListener("scroll", onContainerScroll);
     void unlistenScan.then((fn) => fn());

@@ -228,7 +228,11 @@ export function createTrackTable(
   // guarda en una variable local mutable (no una constante) para que
   // `setOrder()` pueda cambiarlo en caliente, igual que ya hacía
   // `setColumns` con `columns`.
-  initialOrder?: (keyof VisibleColumns)[]
+  initialOrder?: (keyof VisibleColumns)[],
+  // Las playlists inteligentes ("Más escuchadas", "Redescubrimientos"...)
+  // traen su propio orden: "sin filtro" respeta ese orden en vez de
+  // reordenar por fecha como la biblioteca.
+  options: { keepDataOrder?: boolean } = {}
 ) {
   const wrapper = document.createElement("div");
   wrapper.className = "track-table-wrapper";
@@ -250,7 +254,7 @@ export function createTrackTable(
   // filtro" cronológico/de agregado) pasa a guardarse por vista, no en un
   // único par de claves global compartido por toda la app — así cada
   // playlist puede quedar ordenada distinto sin afectar a las demás.
-  const fallbackSort = playlistContext ? defaultPlaylistSort() : defaultLibrarySort();
+  const fallbackSort = playlistContext || options.keepDataOrder ? defaultPlaylistSort() : defaultLibrarySort();
   const initialSort = getViewSort(viewKey, fallbackSort);
   let sortKey: SortKey | null = initialSort.columnKey;
   let sortDir: "asc" | "desc" = initialSort.columnDir;
@@ -476,7 +480,7 @@ export function createTrackTable(
   function sortTracks(tracks: TrackRow[]): TrackRow[] {
     if (sortKey === null) {
       const viewSort = getViewSort(viewKey, fallbackSort);
-      if (playlistContext) {
+      if (playlistContext || options.keepDataOrder) {
         // Punto 13/7/2: en una playlist, "sin filtro" es el orden de
         // adición a ESA playlist — tal cual el orden en que ya vienen (ver
         // renderPlaylistView en library.ts). Solo la dirección es
@@ -596,7 +600,7 @@ export function createTrackTable(
     // (variable local de esta tabla, la misma que lee/actualiza el header).
     const columnOrder = order;
 
-    tracks.forEach((t, index) => {
+    const buildRow = (t: TrackRow, index: number) => {
       const tr = document.createElement("tr");
       tr.className = "track-row";
       tr.classList.toggle("is-selected", t.id === selectedId);
@@ -724,12 +728,29 @@ export function createTrackTable(
       }
 
       tbody.appendChild(tr);
-    });
+    };
+
+    // Las primeras filas se dibujan de una (lo que se ve sin scrollear) y el
+    // resto en tandas chicas, sin trabar la pantalla: con miles de canciones
+    // (por ejemplo "Ver por") armar todas juntas congelaba el clic.
+    const FIRST_BATCH = 50;
+    const BATCH = 80;
+    let next = 0;
+    for (; next < Math.min(FIRST_BATCH, tracks.length); next++) buildRow(tracks[next], next);
 
     table.querySelector("tbody")?.remove();
     table.appendChild(tbody);
     lastHighlightedPath = currentPath;
     revealFirstRender(tbody);
+
+    const pump = () => {
+      // Si mientras tanto llegó otro dibujado, esta tanda ya no sirve.
+      if (myGeneration !== renderGeneration || tbody.parentNode !== table) return;
+      const end = Math.min(tracks.length, next + BATCH);
+      for (; next < end; next++) buildRow(tracks[next], next);
+      if (next < tracks.length) window.setTimeout(pump, 24);
+    };
+    if (next < tracks.length) window.setTimeout(pump, 24);
   }
 
   // El store avisa ~2 veces por segundo mientras suena algo (posición) —

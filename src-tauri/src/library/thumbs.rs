@@ -109,49 +109,83 @@ fn build(covers_dir: &Path, request: &Request<Vec<u8>>) -> Option<(Vec<u8>, &'st
 
     let original_fallback = || std::fs::read(&source).ok().map(|b| (b, mime_for(&source)));
 
-    // La clave incluye la fecha de modificación de la portada: si el archivo
-    // se reemplaza (editar la canción), la miniatura vieja deja de usarse.
-    let mtime_nanos = std::fs::metadata(&source)
+    let (thumbs_dir, thumb_path) = thumb_location(covers_dir, &source, size)?;
+
+    if let Ok(bytes) = std::fs::read(&thumb_path) {
+        return Some((bytes, "image/jpeg"));
+    }
+
+    let generated = generate(&source, size);
+
+    match generated {
+        Some(bytes) => {
+            store(&thumbs_dir, &thumb_path, &bytes);
+            Some((bytes, "image/jpeg"))
+        }
+        None => original_fallback(),
+    }
+}
+
+/// Dónde vive (o viviría) la miniatura de `source` en un tamaño dado. La
+/// clave incluye la fecha de modificación de la portada: si el archivo se
+/// reemplaza (editar la canción), la miniatura vieja deja de usarse.
+fn thumb_location(covers_dir: &Path, source: &Path, size: u32) -> Option<(PathBuf, PathBuf)> {
+    let mtime_nanos = std::fs::metadata(source)
         .and_then(|m| m.modified())
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let thumbs_dir = covers_dir.parent()?.join("cover_thumbs");
-    let thumb_path = {
-        use sha2::{Digest, Sha256};
-        let mut hasher = Sha256::new();
-        hasher.update(source.to_string_lossy().as_bytes());
-        hasher.update(mtime_nanos.to_le_bytes());
-        let hash = format!("{:x}", hasher.finalize());
-        thumbs_dir.join(format!("{}_{size}.jpg", &hash[..32]))
-    };
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(source.to_string_lossy().as_bytes());
+    hasher.update(mtime_nanos.to_le_bytes());
+    let hash = format!("{:x}", hasher.finalize());
+    let thumb_path = thumbs_dir.join(format!("{}_{size}.jpg", &hash[..32]));
+    Some((thumbs_dir, thumb_path))
+}
 
-    if let Ok(bytes) = std::fs::read(&thumb_path) {
-        return Some((bytes, "image/jpeg"));
+/// Achica la imagen a `size` y la devuelve como JPEG.
+fn generate(source: &Path, size: u32) -> Option<Vec<u8>> {
+    let img = image::ImageReader::open(source).ok()?.with_guessed_format().ok()?.decode().ok()?;
+    let small = img.thumbnail(size, size).to_rgb8();
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 82).encode_image(&small).ok()?;
+    Some(out)
+}
+
+/// Guarda la miniatura. Se escribe a un temporal y se renombra: un pedido
+/// paralelo nunca llega a leer una miniatura a medio escribir.
+fn store(thumbs_dir: &Path, thumb_path: &Path, bytes: &[u8]) {
+    let _ = std::fs::create_dir_all(thumbs_dir);
+    let tmp = thumb_path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4().simple()));
+    if std::fs::write(&tmp, bytes).is_ok() {
+        let _ = std::fs::rename(&tmp, thumb_path);
     }
+}
 
-    let generated = (|| -> Option<Vec<u8>> {
-        let img = image::ImageReader::open(&source).ok()?.with_guessed_format().ok()?.decode().ok()?;
-        let small = img.thumbnail(size, size).to_rgb8();
-        let mut out = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 82)
-            .encode_image(&small)
-            .ok()?;
-        Some(out)
-    })();
-
-    match generated {
-        Some(bytes) => {
-            let _ = std::fs::create_dir_all(&thumbs_dir);
-            // Se escribe a un temporal y se renombra: un pedido paralelo
-            // nunca llega a leer una miniatura a medio escribir.
-            let tmp = thumb_path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4().simple()));
-            if std::fs::write(&tmp, &bytes).is_ok() {
-                let _ = std::fs::rename(&tmp, &thumb_path);
+/// Genera en segundo plano, con calma, las miniaturas que todavía no existen
+/// (de a una, con pausas): así abrir "Ver por" o la cuadrícula por primera
+/// vez no obliga a achicar cientos de portadas enormes de golpe.
+pub fn prewarm(covers_dir: PathBuf, sizes: &'static [u32]) {
+    let _ = std::thread::Builder::new().name("sonora-thumbs-prewarm".into()).spawn(move || {
+        // La app primero arranca tranquila; esto es trabajo de fondo.
+        std::thread::sleep(std::time::Duration::from_secs(15));
+        let Ok(root) = covers_dir.canonicalize() else { return };
+        let Ok(entries) = std::fs::read_dir(&root) else { return };
+        for entry in entries.flatten() {
+            let Ok(source) = entry.path().canonicalize() else { continue };
+            for &size in sizes {
+                let Some((thumbs_dir, thumb_path)) = thumb_location(&covers_dir, &source, size) else { continue };
+                if thumb_path.exists() {
+                    continue;
+                }
+                if let Some(bytes) = generate(&source, size) {
+                    store(&thumbs_dir, &thumb_path, &bytes);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(40));
             }
-            Some((bytes, "image/jpeg"))
         }
-        None => original_fallback(),
-    }
+    });
 }

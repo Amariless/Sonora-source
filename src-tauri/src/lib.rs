@@ -335,6 +335,10 @@ pub fn run() {
                     commands::show_main_and_close_splash(&app_handle_for_ready);
                 });
             }
+            // Miniaturas de portadas: se van generando en segundo plano.
+            if let Ok(data_dir) = app.path().app_data_dir() {
+                library::thumbs::prewarm(data_dir.join("cover_cache"), &[96, 64]);
+            }
             // Ícono personalizado elegido por el usuario (ver app_icon.rs).
             if let Ok(data_dir) = app.path().app_data_dir() {
                 app_icon::apply_saved(app.handle(), &data_dir);

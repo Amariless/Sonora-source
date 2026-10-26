@@ -13,7 +13,7 @@ import {
 import { loadLyricsForTrack, buildLyricsDisplayLines, findActiveLyricIndex, type LyricsDisplayLine } from "../lib/lyrics-loader";
 import { showTrackContextMenu } from "./track-context-menu";
 import { toggleAppFullscreen, exitAppFullscreen, isAppFullscreen } from "../lib/fullscreen";
-import { coverImageSrc } from "../lib/cover-src";
+import { coverImageSrc, coverThumbSrc } from "../lib/cover-src";
 import { openCoverLightbox } from "./cover-lightbox";
 import { speedFactor, cssDurationMs } from "../lib/motion";
 import { driveMelodyDots, type MelodyDotsHandle } from "../lib/melody-dots-viz";
@@ -532,6 +532,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     el.className = "cinema";
     el.innerHTML = `
       <div class="cinema__drag-region" data-tauri-drag-region></div>
+      <div class="cinema__ambient" id="cinema-ambient"></div>
       <div class="cinema__visualizer">
         <canvas id="cinema-canvas"></canvas>
         <div class="cinema__cover-stage" id="cinema-cover-stage">
@@ -579,6 +580,10 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       <div class="cinema__preset-list" id="preset-list"></div>
     `;
     document.body.appendChild(el);
+    const ambientTrack = store.get().currentTrack;
+    if (ambientTrack?.cover_cache_path) {
+      el.querySelector<HTMLElement>("#cinema-ambient")!.style.backgroundImage = `url("${coverThumbSrc(ambientTrack, 96)}")`;
+    }
     // Hallazgo 4 (auditoría): sin esto, abrir el modo cine no movía el foco
     // a ningún lado — quedaba en el botón que lo abrió (tapado por el
     // overlay) en vez de entrar al overlay mismo. Se hace acá, no en open(),
@@ -2035,6 +2040,10 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     container.innerHTML = "";
     container.appendChild(track);
     lastActiveLyricIdx = -1;
+    // Armado sin transiciones: si no, el carril "caía" desde su posición
+    // inicial hasta la línea activa (y la activa crecía de golpe) mientras
+    // se abría. La entrada de la letra es una animación aparte (is-intro).
+    container.classList.add("is-setup");
 
     // Punto 20: centrar de una acá mismo — si no, quedaba "subida" hasta
     // que el primer cambio real de línea disparara el centrado dentro de
@@ -2044,6 +2053,13 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const initialIdx = lyricsDisplayLines.reduce((acc, dl, i) => (dl.startMs <= positionMs ? i : acc), 0);
     lastActiveLyricIdx = initialIdx;
     applyActiveLyricLine(track, container, initialIdx);
+    void track.offsetHeight; // se asienta sin transición
+    Array.from(track.children).forEach((row, i) => {
+      (row as HTMLElement).style.setProperty("--k", String(Math.min(6, Math.abs(i - initialIdx))));
+    });
+    container.classList.add("is-intro");
+    window.setTimeout(() => container.classList.remove("is-setup"), 60);
+    window.setTimeout(() => container.classList.remove("is-intro"), 1500);
     fadeInLyricsContent();
   }
 
@@ -2272,29 +2288,57 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   function revealRadius(o: { x: number; y: number }) {
     return Math.hypot(Math.max(o.x, window.innerWidth - o.x), Math.max(o.y, window.innerHeight - o.y)) + 8;
   }
-  // Al abrir, el modo cine se abre como un círculo desde el botón y sus
-  // controles bajan/suben a su lugar. Con render por software (sin GPU) el
-  // recorte animado sería pesado: ahí solo se desvanece.
+  // Anillo de luz que viaja por el borde del círculo de apertura/cierre.
+  const RING_SIZE = 400;
+  function makeRing(o: { x: number; y: number }): HTMLDivElement {
+    const ring = document.createElement("div");
+    ring.className = "cinema__ring";
+    ring.style.left = `${o.x}px`;
+    ring.style.top = `${o.y}px`;
+    document.body.appendChild(ring);
+    return ring;
+  }
+
+  // Al abrir: un círculo se expande desde el botón con un anillo de luz en el
+  // borde; detrás aparece un fondo ambiental hecho con la portada (en vez de
+  // negro), y los controles, la portada y la letra llegan por turnos. Lo
+  // pesado (WebGL) espera a que esto termine. Con render por software (sin
+  // GPU) el recorte animado sería pesado: ahí solo se desvanece.
   function playEnter(node: HTMLElement) {
     const k = speedFactor();
     if (k === 0) return;
     node.classList.add("is-entering");
-    window.setTimeout(() => node.classList.remove("is-entering"), 900 * k);
+    window.setTimeout(() => node.classList.remove("is-entering"), 1300 * k);
     if (document.body.classList.contains("is-software-render")) {
       node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 * k, easing: "ease-out" });
       return;
     }
     const o = transitionOrigin();
+    const easing = "cubic-bezier(0.2, 0.7, 0.1, 1)";
     node.animate(
       [
-        { clipPath: `circle(0px at ${o.x}px ${o.y}px)`, opacity: 0.4 },
-        { clipPath: `circle(${revealRadius(o)}px at ${o.x}px ${o.y}px)`, opacity: 1 },
+        { clipPath: `circle(0px at ${o.x}px ${o.y}px)` },
+        { clipPath: `circle(${revealRadius(o)}px at ${o.x}px ${o.y}px)` },
       ],
-      { duration: 560 * k, easing: "cubic-bezier(0.2, 0.7, 0.1, 1)" }
+      { duration: 620 * k, easing }
     );
+    const ring = makeRing(o);
+    const full = (2 * revealRadius(o)) / RING_SIZE;
+    const grow = ring.animate(
+      [
+        { transform: "translate(-50%, -50%) scale(0.001)", opacity: 1, offset: 0 },
+        { opacity: 0.9, offset: 0.7 },
+        { transform: `translate(-50%, -50%) scale(${full})`, opacity: 0, offset: 1 },
+      ],
+      { duration: 620 * k, easing }
+    );
+    grow.onfinish = () => ring.remove();
+    grow.oncancel = () => ring.remove();
   }
-  // Al cerrar, el círculo se recoge hacia el botón y recién entonces se
-  // sale de pantalla completa (si estaba), así el fondo no se mueve a mitad.
+
+  // Al cerrar: la letra se deshace (se desenfoca, se abre y sube, de a poco
+  // desde las líneas lejanas a la activa), los controles se van hacia sus
+  // bordes y después el círculo se recoge hacia el botón con el anillo.
   function playLeave(node: HTMLElement) {
     const k = speedFactor();
     node.classList.add("is-leaving");
@@ -2306,18 +2350,40 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       done();
       return;
     }
+    const rows = node.querySelectorAll<HTMLElement>("#cinema-lyrics-track > .cinema__lyric-line");
+    const active = Math.max(0, lastActiveLyricIdx);
+    rows.forEach((row, i) => {
+      const dist = Math.abs(i - active);
+      // Las más lejanas se van primero y la activa al final.
+      row.style.setProperty("--d", String(Math.max(0, 5 - dist)));
+      if (dist > 7) row.style.display = "none";
+    });
+    const wait = 150 * k;
     let anim: Animation;
     if (document.body.classList.contains("is-software-render")) {
-      anim = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240 * k, easing: "ease-in", fill: "forwards" });
+      anim = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 * k, delay: wait, easing: "ease-in", fill: "forwards" });
     } else {
       const o = transitionOrigin();
+      const easing = "cubic-bezier(0.5, 0, 0.8, 0.3)";
       anim = node.animate(
         [
-          { clipPath: `circle(${revealRadius(o)}px at ${o.x}px ${o.y}px)`, opacity: 1 },
-          { clipPath: `circle(0px at ${o.x}px ${o.y}px)`, opacity: 0.5 },
+          { clipPath: `circle(${revealRadius(o)}px at ${o.x}px ${o.y}px)` },
+          { clipPath: `circle(0px at ${o.x}px ${o.y}px)` },
         ],
-        { duration: 440 * k, easing: "cubic-bezier(0.5, 0, 0.8, 0.3)", fill: "forwards" }
+        { duration: 460 * k, delay: wait, easing, fill: "forwards" }
       );
+      const ring = makeRing(o);
+      const full = (2 * revealRadius(o)) / RING_SIZE;
+      const shrink = ring.animate(
+        [
+          { transform: `translate(-50%, -50%) scale(${full})`, opacity: 0, offset: 0 },
+          { opacity: 0.9, offset: 0.3 },
+          { transform: "translate(-50%, -50%) scale(0.001)", opacity: 1, offset: 1 },
+        ],
+        { duration: 460 * k, delay: wait, easing, fill: "both" }
+      );
+      shrink.onfinish = () => ring.remove();
+      shrink.oncancel = () => ring.remove();
     }
     anim.onfinish = done;
     anim.oncancel = done;

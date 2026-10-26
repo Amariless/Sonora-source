@@ -102,6 +102,13 @@ const listeners = new Set<Listener>();
 export const store = {
   get: (): Readonly<PlayerState> => state,
   set: (patch: Partial<PlayerState>) => {
+    // Al reanudar tras una pausa, el último valor de posición conocido es de
+    // cuando se pausó: sin reiniciar su marca de tiempo, la interpolación
+    // sumaba TODO el tiempo en pausa y la letra saltaba muy adelante hasta
+    // que llegaba la posición real.
+    if (patch.isPlaying === true && !state.isPlaying && !("positionUpdatedAtMs" in patch)) {
+      patch = { ...patch, positionUpdatedAtMs: performance.now() };
+    }
     Object.assign(state, patch);
     // Bug real: sin el try/catch, un listener suscripto que tira una
     // excepción cortaba el forEach entero — los listeners suscriptos
@@ -179,7 +186,9 @@ export function setLyricsSyncOffsetMs(ms: number) {
 /// crudo, que solo se actualiza cada ~500ms.
 export function getInterpolatedPositionSecs(): number {
   if (!state.isPlaying || !state.currentTrack) return state.positionSecs;
-  const elapsed = (performance.now() - state.positionUpdatedAtMs) / 1000;
+  // La posición real llega cada ~500 ms: más de unos segundos sin noticias
+  // es un dato viejo, no tiempo que haya que sumar.
+  const elapsed = Math.min(3, (performance.now() - state.positionUpdatedAtMs) / 1000);
   const offsetSecs = getLyricsSyncOffsetMs() / 1000;
   const corrected = state.positionSecs + elapsed - offsetSecs;
   return Math.min(Math.max(0, corrected), state.currentTrack.duration_secs);
