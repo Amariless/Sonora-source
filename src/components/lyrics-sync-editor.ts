@@ -488,10 +488,10 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     waveDisplayModeBtn.classList.toggle("is-active", waveDisplayMode !== "default");
     waveDisplayModeBtn.title =
       waveDisplayMode === "rms"
-        ? "Mostrando energía (RMS) — clic para pasar a 'realzar detalle'. En canciones muy masterizadas el pico queda pegado al tope sin detalle real que estirar; la energía sigue variando con lo lleno que suena cada pasaje."
+        ? "Energía (RMS). Clic para pasar a 'realzar detalle'. Útil en canciones muy masterizadas, donde el pico queda pegado al tope."
         : waveDisplayMode === "contrast"
-          ? "Realzar detalle — clic para volver al pico (por defecto). Reescala solo lo que se ve en pantalla, para diferenciar tramos donde la canción suena toda 'pegada' al tope."
-          : "Pico (por defecto) — clic para probar energía (RMS), y de nuevo para 'realzar detalle'.";
+          ? "Realzar detalle. Clic para volver al pico. Reescala lo que se ve para diferenciar tramos pegados al tope."
+          : "Pico (por defecto). Clic para ver la energía (RMS), y otra vez para 'realzar detalle'.";
   }
   renderWaveDisplayModeBtn();
   waveDisplayModeBtn.addEventListener("click", () => {

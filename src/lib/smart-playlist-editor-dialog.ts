@@ -138,8 +138,7 @@ export function openSmartPlaylistEditorDialog(existing: SmartPlaylistDef | null,
       <input id="sp-description" placeholder="Descripción (opcional)..." value="${escapeAttr(existing?.description ?? "")}" maxlength="140"
         style="width:100%; padding:8px; margin-bottom:14px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
       <div style="font-size:12px; color:var(--color-text-secondary); margin-bottom:6px;">
-        Grupos de condiciones — dentro de un grupo se combinan con Y. El "peso" decide el orden: menor peso
-        aparece primero; grupos con el mismo peso se mezclan entre sí.
+        Grupos de condiciones: dentro de un grupo se combinan con Y. El "peso" decide el orden (menor primero); con el mismo peso se mezclan.
       </div>
       <div id="sp-groups" style="display:flex; flex-direction:column; gap:12px; margin-bottom:10px;"></div>
       <button id="sp-add-group" class="btn-secondary" style="margin-bottom:16px;">${icon("plus", 13)} Agregar grupo</button>

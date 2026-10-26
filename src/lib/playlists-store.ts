@@ -223,7 +223,7 @@ export function mergeDuplicatePlaylists(): MergeDuplicatesResult {
         .map((p) => p.path)
         .filter((path) => path !== base.path && path !== otherWithSibling?.path);
       console.warn(
-        `mergeDuplicatePlaylists: "${base.name}" tenía ${group.length} duplicados — se pierden ${lostPaths.length} ruta(s) al fusionar:`,
+        `mergeDuplicatePlaylists: "${base.name}" tenía ${group.length} duplicados: se pierden ${lostPaths.length} ruta(s) al fusionar:`,
         lostPaths
       );
     }

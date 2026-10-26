@@ -229,6 +229,10 @@ body.side-panel-hidden .app-shell {
 /* Solo se aclara la línea del borde (sin relleno). El estado lo maneja
    main.ts con `.is-hot` en vez de :hover, que a veces queda pegado cuando
    la pantalla cambia debajo del puntero. */
+/* Opciones que solo existen en Windows. */
+body.is-linux [data-windows-only] {
+  display: none !important;
+}
 .sidebar__resize-handle::after {
   content: "";
   position: absolute;

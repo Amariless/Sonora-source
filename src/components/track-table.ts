@@ -639,10 +639,10 @@ export function createTrackTable(
             )}</span><span>${escapeHtml(t.title ?? "(sin título)")}</span>`,
             "track-row__title"
           ),
-        artist: () => cell(escapeHtml(t.artist ?? "—"), "track-row__secondary"),
-        album: () => cell(escapeHtml(t.album ?? "—"), "track-row__secondary"),
-        year: () => cell(t.year ? String(t.year) : "—", "track-row__secondary mono"),
-        genre: () => cell(escapeHtml(t.genre ?? "—"), "track-row__secondary"),
+        artist: () => cell(escapeHtml(t.artist ?? "-"), "track-row__secondary"),
+        album: () => cell(escapeHtml(t.album ?? "-"), "track-row__secondary"),
+        year: () => cell(t.year ? String(t.year) : "-", "track-row__secondary mono"),
+        genre: () => cell(escapeHtml(t.genre ?? "-"), "track-row__secondary"),
         duration: () => cell(formatDuration(t.duration_secs), "track-row__secondary mono"),
         quality: () => cell(formatQuality(t), "track-row__secondary mono"),
         rating: () => {

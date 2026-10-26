@@ -71,7 +71,7 @@ export function createCoverGrid(
         }" data-index="${index}">
         <span class="cover-grid__art-wrap">${coverTileHtml(t)}</span>
         <span class="cover-grid__title">${escapeHtml(t.title ?? t.path.split(/[\\/]/).pop() ?? "(sin título)")}</span>
-        <span class="cover-grid__artist">${escapeHtml(t.artist ?? "—")}</span>
+        <span class="cover-grid__artist">${escapeHtml(t.artist ?? "-")}</span>
         <span class="cover-grid__duration mono">${formatDuration(t.duration_secs)}</span>
       </button>`
       )

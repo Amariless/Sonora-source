@@ -67,8 +67,8 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
     </div>
 
     <div class="cut-editor__body">
-      ${durationUnknown ? `<div class="cut-editor__duration-warning">${icon("triangle", 15)} Duración desconocida — no se puede cortar esta pista con precisión. "Guardar corte" está deshabilitado.</div>` : ""}
-      <div class="cut-editor__range-readout mono" id="ce-range-readout">0:00 — 0:00 · 0:00</div>
+      ${durationUnknown ? `<div class="cut-editor__duration-warning">${icon("triangle", 15)} Duración desconocida: no se puede cortar con precisión. "Guardar corte" está deshabilitado.</div>` : ""}
+      <div class="cut-editor__range-readout mono" id="ce-range-readout">0:00 - 0:00 · 0:00</div>
       <div class="cut-editor__pins-hint" id="ce-pins-hint"></div>
     </div>
 
@@ -110,10 +110,10 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
         <button type="button" class="cut-editor__btn" id="ce-mark-end" title="Poner el fin del corte en la posición actual">${icon("pin", 14)} Marcar fin acá</button>
       </div>
       <div class="cut-editor__buttons">
-        <button type="button" class="cut-editor__btn" id="ce-add-pin" title="Quitar un tramo de adentro de la canción: el primer pin marca dónde empieza lo que se quita, el segundo dónde termina (atajo: P)">${icon("scissors", 14)} Poner pin para quitar un tramo</button>
+        <button type="button" class="cut-editor__btn" id="ce-add-pin" title="Quitar un tramo de adentro: el primer pin marca el inicio y el segundo el final (atajo: P)">${icon("scissors", 14)} Poner pin para quitar un tramo</button>
         <button type="button" class="cut-editor__btn" id="ce-remove-pin" disabled title="Borrar el pin seleccionado (atajo: Supr)">${icon("trash2", 14)} Quitar pin</button>
       </div>
-      <label class="cut-editor__save-mode" id="ce-save-mode-label" title="Por defecto el corte reemplaza al archivo original (mismos metadatos, mismo nombre). Marcá esto para dejar el original intacto y guardar el corte aparte.">
+      <label class="cut-editor__save-mode" id="ce-save-mode-label" title="El corte reemplaza al original. Marcá esto para conservar el original y guardar el corte aparte.">
         <input type="checkbox" id="ce-save-as-copy" />
         Guardar como copia (no reemplazar el original)
       </label>
@@ -153,7 +153,7 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
 
   if (durationUnknown) {
     saveBtn.disabled = true;
-    saveBtn.title = "Duración desconocida — no se puede guardar el corte";
+    saveBtn.title = "Duración desconocida: no se puede guardar el corte";
   }
 
   const duration = track.duration_secs > 0 ? track.duration_secs : 1;
@@ -418,7 +418,7 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
     const removed = removedRanges();
     const result = resultDuration();
     rangeReadout.textContent =
-      `${formatClock(startSecs)} — ${formatClock(endSecs)} · ${formatClockShort(endSecs - startSecs)}` +
+      `${formatClock(startSecs)} - ${formatClock(endSecs)} · ${formatClockShort(endSecs - startSecs)}` +
       (removed.length > 0
         ? `  (quitando ${removed.length} tramo${removed.length === 1 ? "" : "s"} → queda ${formatClockShort(result)})`
         : "");
@@ -590,7 +590,7 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
       el.className = `cut-editor__pin${connected ? "" : " is-pending"}${pin.id === selectedPinId ? " is-selected" : ""}`;
       el.style.left = `${edgeClampX(xForSecs(pin.secs), 8)}px`;
       el.title = connected
-        ? `Pin del tramo ${numberOf.get(pin.id)} — arrastrá para moverlo, Supr para borrarlo`
+        ? `Pin del tramo ${numberOf.get(pin.id)}: arrastrá para moverlo, Supr para borrarlo`
         : "Pin suelto: el próximo pin que pongas se conecta con este";
       el.innerHTML = `<span class="cut-editor__pin-label">${connected ? numberOf.get(pin.id) : "·"}</span>`;
       el.addEventListener("pointerdown", (e) => {

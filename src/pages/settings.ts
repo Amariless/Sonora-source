@@ -212,7 +212,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div id="roots-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom:14px;"></div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
           <button id="btn-add-folder" class="btn-secondary">${icon("folderPlus", 15)} Agregar carpeta</button>
-          <button id="btn-rescan" class="btn-secondary" title="Relee la metadata de todo lo que cambió, incluso si algún editor de tags no actualizó la fecha de modificación del archivo.">${icon("refreshCw", 15)} Reescanear</button>
+          <button id="btn-rescan" class="btn-secondary" title="Relee las etiquetas de todos los archivos.">${icon("refreshCw", 15)} Reescanear</button>
         </div>
         <div id="scan-status" class="mono" style="color:var(--color-text-secondary); font-size:12px; margin-top:10px; min-height:16px;"></div>
         <div style="display:flex; align-items:center; gap:10px; margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border);">
@@ -225,7 +225,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px;">
         <h2>"Ver por" (barra lateral)</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Qué categorías aparecen en la barra lateral para navegar la biblioteca, y en qué orden.
+          Categorías de la barra lateral y su orden.
         </div>
         <div id="browse-categories-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;"></div>
         <div style="display:flex; align-items:center; gap:10px;">
@@ -242,7 +242,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-top:1px solid var(--color-border);">
           <div>
             <span style="font-size:12.5px;">Vista de biblioteca</span>
-            <div class="settings-desc" style="margin-top:2px;">Lista de siempre, o cuadrícula con portada por canción — vale para cualquier tema.</div>
+            <div class="settings-desc" style="margin-top:2px;">Lista o cuadrícula con portadas.</div>
           </div>
           <div id="library-view-mode-slot"></div>
         </div>
@@ -264,7 +264,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px;">
         <h2>Revisar cambios en la carpeta de música</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Además de "Reescanear" manual, la app puede fijarse sola si agregaste o quitaste archivos.
+          Detecta sola los archivos agregados o quitados.
         </div>
         <div style="display:flex; align-items:center; gap:10px;">
           <div id="rescan-mode-slot"></div>
@@ -281,7 +281,6 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px;">
         <h2>Auto-playlists (barra lateral)</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Cuáles de las playlists calculadas automáticamente aparecen en la barra lateral, y en qué orden.
           Tildá las que querés ver y arrastrá para ordenarlas.
         </div>
         <div id="smart-nav-list" style="display:flex; flex-direction:column; gap:6px;"></div>
@@ -289,9 +288,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px;">
         <h2>Carpetas de playlists</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Sonora guarda cada playlist en dos formatos a la vez, una .mbp local y una .m3u8 externa,
-          y sincroniza cualquier cambio en ambas. Si ya había playlists con el mismo nombre en las dos
-          carpetas, se emparejan solas.
+          Cada playlist se guarda en .mbp y en .m3u8, siempre sincronizadas. Las del mismo nombre se emparejan solas.
         </div>
         <div style="display:flex; flex-direction:column; gap:10px;">
           <div>
@@ -325,8 +322,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel">
         <h2>Playlists inteligentes</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Playlists de verdad (con su propio archivo) armadas con reglas en vez de a mano. Se recalculan solas
-          al reescanear la biblioteca. Para crear una, usá "Crear playlist" arriba.
+          Se arman con reglas y se actualizan al reescanear. Para crear una, usá "Crear playlist".
         </div>
         <div id="smart-playlists-list" style="display:flex; flex-direction:column; gap:8px;"></div>
       </div>
@@ -341,8 +337,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div>
           <div style="font-weight:600;">Scroll automático de la letra</div>
           <div class="settings-desc" style="margin-top:4px;">
-            Si la canción tiene letra sincronizada, se resalta línea por línea. Si no hay sincronía
-            disponible, cae a un scroll estimado por porcentaje de la canción.
+            Sigue la letra sincronizada línea por línea. Sin sincronía, avanza según el porcentaje de la canción.
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="lyrics-autoscroll" checked /><span></span></label>
@@ -351,8 +346,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div>
           <div style="font-weight:600;">Sincronía de la letra</div>
           <div class="settings-desc" style="margin-top:4px;">
-            Si la letra se ve sistemáticamente adelantada o atrasada respecto al audio, corregilo acá
-            (el desfase depende del dispositivo de salida, no hay forma de calcularlo solo).
+            Corrige la letra si se ve adelantada o atrasada. Depende del dispositivo de salida.
           </div>
         </div>
         <div id="lyrics-sync-offset-slot"></div>
@@ -363,9 +357,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px;">
         <h2>Visualizador</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          "Completo" son los presets de siempre (Butterchurn, por WebGL) — el look más vistoso, pero
-          puede tironear si la tarjeta gráfica no acelera bien WebGL en esta máquina. "Liviano" son
-          barras reactivas simples que nunca usan WebGL — mucho más suave, sin presets.
+          Completo: presets de Butterchurn (WebGL). Liviano: barras simples, sin WebGL.
         </div>
         <div id="cinema-visualizer-engine-slot" style="width:100%; max-width:280px;"></div>
         <div style="font-size:12.5px; margin:14px 0 6px;">Calidad (solo modo completo)</div>
@@ -374,7 +366,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px;">
         <h2>Ocultar controles</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Los controles del modo cine se ocultan solos tras un tiempo sin actividad. 0 = nunca ocultar.
+          Los controles se ocultan tras un rato sin actividad. 0 = nunca.
         </div>
         <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
           <input type="number" id="cinema-autohide-secs" min="0" max="60" step="1" style="width:70px; padding:6px 8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
@@ -389,8 +381,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div>
           <h2 style="margin-bottom:4px;">Evitar protector de pantalla</h2>
           <div class="settings-desc">
-            Mientras el modo cine está abierto, evita que Windows apague la pantalla o dispare el
-            protector de pantalla — igual que un reproductor de video en pantalla completa.
+            Evita que se apague la pantalla con el modo cine abierto.
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="cinema-prevent-screensaver" /><span></span></label>
@@ -399,8 +390,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div>
           <h2 style="margin-bottom:4px;">Portada como vinilo</h2>
           <div class="settings-desc">
-            En "Ahora suena" (modo cine sin visualizador), la portada grande se muestra redonda y
-            gira despacio mientras la canción suena — se detiene al pausar.
+            La portada grande se ve redonda y gira mientras suena (sin visualizador).
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="cinema-vinyl-cover" /><span></span></label>
@@ -408,16 +398,14 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" id="cinema-opacity-panel" style="margin-bottom:16px; display:none;">
         <h2>Comportamiento frente al auto-ocultado</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Además de esconderse del todo, los controles pueden quedar siempre semi-transparentes o
-          siempre opacos, ignorando el auto-ocultado.
+          Los controles pueden quedar siempre semitransparentes u opacos.
         </div>
         <div id="cinema-opacity-mode-slot" style="width:100%; max-width:280px;"></div>
       </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Desvanecido de la letra</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          A cuántas líneas de distancia de la que se está cantando, el resto de la letra desaparece
-          del todo. 0 = nunca desaparece (todas quedan tenues pero visibles).
+          Líneas de distancia a las que la letra desaparece. 0 = nunca.
         </div>
         <div style="display:flex; align-items:center; gap:10px;">
           <input type="number" id="cinema-lyrics-fade-lines" min="0" max="10" step="1" style="width:70px; padding:6px 8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
@@ -425,7 +413,7 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px; margin-top:14px;">
           <input type="checkbox" id="cinema-lyrics-blur-enabled" />
-          <span>Difuminar cuanto más lejos de la línea activa (no solo apagar el color)</span>
+          <span>Difuminar las líneas lejanas</span>
         </label>
         <div id="cinema-lyrics-blur-wrap" style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-top:10px;">
           <span style="font-size:12.5px; color:var(--color-text-secondary);">Desenfoque máximo</span>
@@ -435,7 +423,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel">
         <h2>Botones extra en el transporte</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Aparte de anterior/pausa/siguiente, qué más mostrar y de qué lado agruparlo.
+          Botones opcionales y de qué lado van.
         </div>
         <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
           <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;">
@@ -454,42 +442,35 @@ export function renderSettingsPage(container: HTMLElement) {
 
     <div id="tab-audio" class="tab-panel" data-tab-group="sound" role="tabpanel" style="display:none;">
       <div class="settings-group-label">Audio</div>
-      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+      <div data-windows-only class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
         <h2 style="margin-bottom:0; display:flex; align-items:center;">Salida bit-perfecta (experimental)${infoTooltip(
-          `Le pide el dispositivo de salida en EXCLUSIVA, con el formato exacto del archivo — sin
-          pasar por el mezclador de Windows. Mientras suena así: el ecualizador y la normalización
-          de volumen quedan sin efecto (no son "bit-perfectos"), el volumen lo maneja el
-          dispositivo/hardware, no Sonora, y ninguna otra app puede sonar a la vez. Solo aplica a
-          FLAC/WAV/ALAC/AIFF de 16 o 24 bit — para MP3/AAC y demás no cambia nada. Si el dispositivo
-          no soporta el formato exacto de una canción puntual, esa canción suena igual, solo que sin
-          bit-perfecto (no se corta la reproducción). El crossfade tampoco es bit-perfecto por
-          naturaleza (mezcla dos canciones a la vez).`
+          `Salida exclusiva con el formato exacto del archivo, sin el mezclador de Windows. Mientras está activa: sin ecualizador ni normalización, el volumen lo maneja el dispositivo y ninguna otra app suena. Solo FLAC, WAV, ALAC y AIFF de 16 o 24 bit. Si el dispositivo no soporta el formato, suena en modo normal. El crossfade tampoco es bit-perfecto.`
         )}</h2>
         <label class="switch"><input type="checkbox" id="bit-perfect-toggle" /><span></span></label>
       </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Dispositivo de salida</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Por defecto, Sonora sigue el dispositivo predeterminado del sistema. También se puede fijar uno a mano.
+          Por defecto sigue el dispositivo del sistema. También podés fijar uno.
         </div>
         <div id="output-device-select-slot" style="width:100%; max-width:340px; margin-bottom:14px;"></div>
-        <div style="font-size:12.5px; margin-bottom:6px;">Al conectar un dispositivo nuevo (auriculares, Bluetooth, etc.)</div>
+        <div style="font-size:12.5px; margin-bottom:6px;">Al conectar un dispositivo</div>
         <div id="on-device-connect-slot" style="width:100%; max-width:340px; margin-bottom:14px;"></div>
-        <div style="font-size:12.5px; margin-bottom:6px;">Al desconectarse el dispositivo que estaba sonando</div>
+        <div style="font-size:12.5px; margin-bottom:6px;">Al desconectarse el dispositivo que suena</div>
         <div id="on-device-disconnect-slot" style="width:100%; max-width:340px;"></div>
         <div id="on-device-change-hint" style="font-size:11.5px; color:var(--color-text-secondary); margin-top:6px; display:none;">
-          No aplica mientras haya un dispositivo de salida fijado a mano arriba.
+          No aplica con un dispositivo fijado.
         </div>
       </div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Normalización de volumen</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Evita el salto de volumen entre canciones muy comprimidas y muy dinámicas.
+          Iguala el volumen entre canciones.
         </div>
         <label class="switch"><input type="checkbox" id="volume-normalization" /><span></span></label>
         <div id="volume-normalization-gain-wrap" style="display:none; margin-top:14px;">
           <div class="settings-desc" style="margin-bottom:8px;">
-            Ganancia extra (además de la normalización automática) — subir o bajar todo en general.
+            Ganancia extra sobre la normalización.
           </div>
           <div id="volume-normalization-gain-slot"></div>
         </div>
@@ -527,7 +508,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel">
         <h2>Ajustes finos</h2>
         <div class="settings-desc" style="margin-bottom:12px;">
-          Anulan lo que define el tema activo. Arrastrá para cambiar el valor, o hacé clic para escribirlo.
+          Anulan al tema activo. Arrastrá o hacé clic para escribir el valor.
         </div>
         <div id="fine-tune-rows" style="display:flex; flex-direction:column; gap:2px;"></div>
       </div>
@@ -536,7 +517,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
           <div>
             <span style="font-size:12.5px;">Escala de la interfaz</span>
-            <div class="settings-desc" style="margin-top:2px;">Para pantallas grandes o de alta resolución — agranda todo (texto, botones, íconos) y ajusta el tamaño de la ventana junto con la escala.</div>
+            <div class="settings-desc" style="margin-top:2px;">Agranda toda la interfaz y la ventana. Útil en pantallas grandes.</div>
           </div>
           <div id="ui-scale-slot"></div>
         </div>
@@ -611,8 +592,7 @@ export function renderSettingsPage(container: HTMLElement) {
           <h2 style="margin-bottom:4px;">Modo de repetir (botón)</h2>
           <div id="repeat-button-mode-desc" class="settings-desc"></div>
           <div style="color:var(--color-text-secondary); font-size:11px; margin-top:4px;">
-            Aplica acá y en la vista previa de la barra de tareas. El atajo de teclado configurable
-            sigue alternando los tres modos como siempre, sin importar esto.
+            Aplica al botón y a la barra de tareas. El atajo siempre alterna los tres modos.
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="repeat-button-mode" /><span></span></label>
@@ -621,10 +601,10 @@ export function renderSettingsPage(container: HTMLElement) {
         <h2>Orden de los botones de transporte</h2>
         <div id="button-order-list" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
-      <div class="panel" style="margin-bottom:16px;">
+      <div data-windows-only class="panel" style="margin-bottom:16px;">
         <h2>Vista previa en la barra de tareas (Windows)</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Anterior/pausa/siguiente siempre aparecen ahí. Además, se pueden mostrar estos dos.
+          Anterior, pausa y siguiente siempre están. Estos son opcionales.
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; padding:6px 0;">
           <span style="font-size:12.5px;">Aleatorio</span>
@@ -639,7 +619,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div>
           <div style="font-weight:600;">Círculo para mover la canción</div>
           <div class="settings-desc" style="margin-top:4px;">
-            Dial circular junto a la barra de progreso para arrastrar y cambiar la posición.
+            Dial junto a la barra de progreso para cambiar la posición.
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="show-seek-dial" /><span></span></label>
@@ -696,23 +676,21 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel">
         <h2>Info extra junto a la portada</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Además de título y artista, qué más mostrar debajo (año, álbum, género, calidad).
+          Qué mostrar bajo título y artista: año, álbum, género o calidad.
         </div>
         <div id="extra-info-list" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
       <div class="panel" style="margin-top:16px;">
         <h2>Info en el panel lateral</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Qué mostrar arriba del panel lateral nuevo (además de título y artista), y en qué orden —
-          tildá y arrastrá para ordenar.
+          Qué mostrar arriba del panel lateral. Tildá y arrastrá para ordenar.
         </div>
         <div id="side-panel-info-list" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
       <div class="panel" style="margin-top:16px;">
         <h2>Mini-reproductor</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Qué mostrar al minimizar a mini-reproductor (punto 10). La ventana se agranda un poco sola
-          si elegís mostrar algo, para que no se corte.
+          Qué mostrar en el mini-reproductor. La ventana se agranda si hace falta.
         </div>
         <div id="mini-player-info-list" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
@@ -722,17 +700,14 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="settings-group-label">Atajos de teclado</div>
       <div class="panel">
         <div class="settings-desc" style="margin-bottom:12px;">
-          Una misma acción puede tener varias teclas asignadas a la vez. No se disparan mientras
-          estás escribiendo en un campo de texto.
+          Cada acción puede tener varias teclas. No funcionan al escribir en un campo de texto.
         </div>
         <div id="shortcuts-list"></div>
       </div>
       <div class="settings-group-label" style="margin-top:20px;">Reasignar gestos de audífonos</div>
       <div class="panel">
         <div class="settings-desc" style="margin-bottom:12px;">
-          Windows no le pasa a Sonora el gesto en sí (toque, doble toque, mantener presionado, ni de
-          qué lado) — cada auricular ya lo traduce a uno de estos 6 comandos antes de que llegue.
-          Acá se elige qué hace cada comando en Sonora.
+          Cada auricular traduce sus gestos a uno de estos 6 comandos. Elegí qué hace cada uno.
         </div>
         <div id="bluetooth-gestures-list" style="display:flex; flex-direction:column; gap:10px;"></div>
       </div>
@@ -744,8 +719,7 @@ export function renderSettingsPage(container: HTMLElement) {
           <div>
             <div style="font-weight:600;">Ícono de la app</div>
             <div class="settings-desc" style="margin-top:4px; max-width:420px;">
-              Se aplica al momento en esta ventana. El ícono del .exe (el que se ve en el explorador o
-              anclado a la barra de tareas) recién cambia después de compilar de nuevo — un clic alcanza.
+              Se aplica en esta ventana. El ícono del .exe cambia al compilar de nuevo.
             </div>
             <div id="change-icon-status" style="color:var(--color-accent); font-size:12px; margin-top:6px;"></div>
           </div>
@@ -759,7 +733,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div>
           <div style="font-weight:600;">Al minimizar, convertir en mini-reproductor</div>
           <div class="settings-desc" style="margin-top:4px;">
-            Ventana compacta flotante con transporte básico en vez de minimizar a la barra de tareas.
+            Ventana compacta flotante en vez de minimizar a la barra de tareas.
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="minimize-to-mini" /><span></span></label>
@@ -768,8 +742,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div>
           <div style="font-weight:600;">Confirmar antes de eliminar</div>
           <div class="settings-desc" style="margin-top:4px; max-width:420px;">
-            Pedir confirmación al eliminar una playlist inteligente, un tema importado o una plantilla
-            de colores guardada. No afecta a "eliminar archivo del disco", que siempre confirma.
+            Pregunta antes de eliminar playlists inteligentes, temas o plantillas. Eliminar un archivo del disco siempre pregunta.
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="confirm-destructive-actions" /><span></span></label>
@@ -778,9 +751,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div>
           <div style="font-weight:600;">Seguir en la bandeja al cerrar</div>
           <div class="settings-desc" style="margin-top:4px; max-width:420px;">
-            Al cerrar la ventana, Sonora queda sonando en segundo plano con un ícono junto al reloj
-            (reproducir, anterior/siguiente, modo cine, configuración). Para cerrarla del todo, usá
-            "Salir de Sonora" en el menú de ese ícono.
+            Al cerrar la ventana, Sonora sigue sonando con un ícono en la bandeja. Para salir del todo, usá "Salir de Sonora" en su menú.
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="close-to-tray" /><span></span></label>
@@ -788,8 +759,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px;">
         <h2>Actualizaciones</h2>
         <div class="settings-desc" style="margin-bottom:6px;">
-          Sonora busca la última versión publicada en el repositorio de instaladores y la compara
-          con la que tenés instalada. La descarga está firmada: si el archivo no es el original, no se instala.
+          Compara tu versión con la última publicada. Las descargas están firmadas: si el archivo no es original, no se instala.
         </div>
         <div id="app-update-version" style="font-size:12.5px; margin-bottom:10px;"></div>
         <div id="app-update-status" class="settings-desc" style="margin-bottom:12px;">
@@ -809,8 +779,7 @@ export function renderSettingsPage(container: HTMLElement) {
           <div>
             <div style="font-weight:600;">Prevención de burn-in</div>
             <div class="settings-desc" style="margin-top:4px; max-width:420px;">
-              Después de 5 minutos sin actividad, la interfaz se desplaza unos píxeles muy despacio para no
-              dejar la pantalla quemada.
+              Tras 5 minutos sin actividad, la interfaz se mueve unos píxeles para no marcar la pantalla.
             </div>
           </div>
           <label class="switch"><input type="checkbox" id="burn-in-prevention" /><span></span></label>
@@ -819,7 +788,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel">
         <h2>Sonora Unwrapped</h2>
         <div class="settings-desc" style="margin-top:4px; margin-bottom:12px; max-width:420px;">
-          Un resumen de tus hábitos de escucha: canciones y artistas más reproducidos, tiempo total y más.
+          Resumen de lo que más escuchás.
         </div>
         <button class="btn-secondary" id="btn-open-unwrapped">${icon("sparkles", 15)} Ver mi Unwrapped</button>
         <div id="unwrapped-embed" style="margin-top:24px; padding-top:20px; border-top:1px solid var(--color-border); display:none;"></div>
@@ -828,7 +797,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <h2>Créditos</h2>
         <div class="settings-desc" style="margin-top:4px;">
           <div style="margin-bottom:6px;">
-            Ícono de la app: <strong>Teekatas Suwannakrua</strong> (raindropmemory),
+            Ícono de la app: <a href="#" data-credit-url="https://www.deviantart.com/raindropmemory"><strong>Teekatas Suwannakrua</strong></a> (raindropmemory),
             <a href="#" data-credit-url="https://www.iconarchive.com/show/artificial-girl-icons-by-raindropmemory.html">colección Artificial Girl en IconArchive</a>.
           </div>
           <div>Visualizadores: Butterchurn y presets de MilkDrop (MIT). Íconos de la interfaz: Lucide (ISC). Perfiles de auriculares: AutoEq (MIT). Decodificación de audio: Symphonia (MPL-2.0). Hecha con Tauri.</div>
@@ -1000,8 +969,8 @@ export function renderSettingsPage(container: HTMLElement) {
   wireStateDescription(
     rememberSessionToggle,
     container.querySelector<HTMLDivElement>("#remember-session-desc")!,
-    "Recuerda dónde quedaste (canción, cola y el segundo exacto) y retoma desde ahí la próxima vez que abras Sonora.",
-    "La app siempre arranca limpia, en la vista de arriba, sin retomar nada de la sesión anterior."
+    "Retoma desde donde quedaste: canción, cola y segundo exacto.",
+    "Arranca limpia, sin retomar la sesión anterior."
   );
 
   const autoResumeToggle = container.querySelector<HTMLInputElement>("#auto-resume-toggle")!;
@@ -1010,8 +979,8 @@ export function renderSettingsPage(container: HTMLElement) {
   wireStateDescription(
     autoResumeToggle,
     container.querySelector<HTMLDivElement>("#auto-resume-desc")!,
-    "Sigue reproduciendo sola apenas se abre, justo donde se había quedado.",
-    "Arranca en pausa donde se dejó, para no reproducir de golpe apenas se abre."
+    "Empieza a sonar apenas se abre.",
+    "Arranca en pausa donde quedó."
   );
   registerReset("library", () => {
     setRememberSession(true);
@@ -1609,8 +1578,8 @@ export function renderSettingsPage(container: HTMLElement) {
   wireStateDescription(
     shuffleNoReorderToggle,
     container.querySelector<HTMLDivElement>("#shuffle-no-reorder-desc")!,
-    "Arma el orden aleatorio una sola vez y lo recorre — anterior/siguiente se mueven de verdad por lo que ya sonó y lo que falta.",
-    'Tira un número al azar en cada canción, sin memoria ("100% aleatorio") — puede repetir.'
+    "Arma el orden una vez y lo recorre: anterior y siguiente siguen ese orden.",
+    'Elige al azar en cada canción, sin memoria. Puede repetir.'
   );
   registerReset("playback", () => {
     shuffleNoReorderToggle.checked = true;
@@ -2195,8 +2164,8 @@ export function renderSettingsPage(container: HTMLElement) {
   wireStateDescription(
     crossfadeOnManualSkip,
     container.querySelector<HTMLDivElement>("#crossfade-manual-desc")!,
-    "Siguiente/Anterior también cruzan el audio con crossfade, igual que la transición automática entre canciones.",
-    "Siguiente/Anterior cortan seco, y el crossfade queda solo para la transición automática entre canciones."
+    "Siguiente y Anterior también hacen crossfade.",
+    "Siguiente y Anterior cortan seco. El crossfade es solo automático."
   );
   registerReset("sound", () => {
     resetCrossfadeSecs();

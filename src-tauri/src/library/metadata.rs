@@ -52,7 +52,7 @@ fn catch_lofty_panic<T>(path: &Path, f: impl FnOnce() -> T + std::panic::UnwindS
             // `log::warn!` sin logger inicializado no imprime nada — `eprintln!`
             // sí llega siempre a stderr.
             eprintln!(
-                "[sonora] El crate lofty entró en pánico procesando las etiquetas de '{}' (datos de metadata corruptos) — se lo salta.",
+                "[sonora] El crate lofty entró en pánico procesando las etiquetas de '{}' (datos de metadata corruptos); se lo salta.",
                 path.display()
             );
             None

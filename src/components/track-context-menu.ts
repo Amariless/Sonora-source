@@ -413,7 +413,7 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
       </div>
       <div class="edit-track-dialog__lyrics-label">
         Letra
-        <span class="edit-track-dialog__lyrics-hint">Cada renglón empieza con su marca de tiempo (minuto:segundo) — no hace falta tocarla si no estás corrigiendo esa línea puntual.</span>
+        <span class="edit-track-dialog__lyrics-hint">Cada renglón empieza con su marca de tiempo (minuto:segundo). Solo tocala si corregís esa línea.</span>
         <div class="edit-track-dialog__sync-row">
           <button type="button" class="btn-secondary" id="edit-sync-start">${icon("activity", 14)} Sincronizar con la canción</button>
           <!-- Punto (pedido del usuario): 2 modos para la caja de letra —

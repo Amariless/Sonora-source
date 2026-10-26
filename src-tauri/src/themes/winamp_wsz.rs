@@ -48,7 +48,7 @@ pub fn import(wsz_path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
 
     if archive.len() > MAX_ENTRIES {
         anyhow::bail!(
-            "El skin trae demasiados archivos ({} > {MAX_ENTRIES}) — se rechaza por seguridad.",
+            "El skin trae demasiados archivos ({} > {MAX_ENTRIES}); se rechaza por seguridad.",
             archive.len()
         );
     }
@@ -74,7 +74,7 @@ pub fn import(wsz_path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
         // además se limita la lectura real de abajo con `.take(...)`.
         if entry.size() > MAX_ENTRY_SIZE {
             anyhow::bail!(
-                "Un archivo del skin ('{}') es demasiado grande ({} bytes > {MAX_ENTRY_SIZE}) — se rechaza por seguridad.",
+                "Un archivo del skin ('{}') es demasiado grande ({} bytes > {MAX_ENTRY_SIZE}); se rechaza por seguridad.",
                 entry.name(),
                 entry.size()
             );
@@ -83,14 +83,14 @@ pub fn import(wsz_path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
         (&mut entry).take(MAX_ENTRY_SIZE + 1).read_to_end(&mut buf)?;
         if buf.len() as u64 > MAX_ENTRY_SIZE {
             anyhow::bail!(
-                "Un archivo del skin ('{}') supera el límite de tamaño descomprimido — se rechaza por seguridad.",
+                "Un archivo del skin ('{}') supera el límite de tamaño descomprimido; se rechaza por seguridad.",
                 entry.name()
             );
         }
         total_bytes = total_bytes.saturating_add(buf.len() as u64);
         if total_bytes > MAX_TOTAL_SIZE {
             anyhow::bail!(
-                "El skin descomprimido supera el límite de tamaño total ({MAX_TOTAL_SIZE} bytes) — se rechaza por seguridad."
+                "El skin descomprimido supera el límite de tamaño total ({MAX_TOTAL_SIZE} bytes); se rechaza por seguridad."
             );
         }
         let out_path = extract_dir.join(&file_name);

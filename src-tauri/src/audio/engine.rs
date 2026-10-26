@@ -343,7 +343,7 @@ fn run_audio_thread(
                 }
                 Err(e) => {
                     log::warn!(
-                        "No se pudo abrir modo exclusivo bit-perfecto para '{}' ({e}) — se usa modo compartido normal",
+                        "No se pudo abrir modo exclusivo bit-perfecto para '{}' ({e}); se usa modo compartido normal",
                         path.display()
                     );
                 }

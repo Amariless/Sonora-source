@@ -94,7 +94,7 @@ fn catch_id3_panic<T>(audio_path: &Path, f: impl FnOnce() -> T + std::panic::Unw
             // que es de donde el usuario puede leerlo si hace falta
             // identificar el archivo puntual.
             eprintln!(
-                "[sonora] El crate id3 entró en pánico procesando las etiquetas de '{}' (datos ID3 corruptos) — se lo salta.",
+                "[sonora] El crate id3 entró en pánico procesando las etiquetas de '{}' (datos ID3 corruptos); se lo salta.",
                 audio_path.display()
             );
             None
@@ -222,7 +222,7 @@ pub fn load_local_lyrics(audio_path: &Path) -> Option<lrc::SyncedLyrics> {
         Ok(result) => result,
         Err(_) => {
             eprintln!(
-                "[sonora] Pánico leyendo la letra de '{}' (etiquetas dañadas) — se salta.",
+                "[sonora] Pánico leyendo la letra de '{}' (etiquetas dañadas); se salta.",
                 audio_path.display()
             );
             None

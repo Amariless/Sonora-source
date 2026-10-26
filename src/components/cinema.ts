@@ -1036,10 +1036,10 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const titleByMode = {
       off: "Ciclar entre todos (clic para ver solo favoritos)",
       favOnly: "Ciclando solo favoritos (clic para ver solo sin marcar)",
-      neutralOnly: "Ciclando solo sin marcar — ni favoritos ni ocultos (clic para quitar el filtro)",
+      neutralOnly: "Ciclando solo sin marcar, ni favoritos ni ocultos (clic para quitar el filtro)",
     } as const;
     btn.innerHTML = icon(iconByMode[presetFilterMode], 15);
-    btn.title = titleByMode[presetFilterMode] + " — triple clic: ver lista negra";
+    btn.title = titleByMode[presetFilterMode] + " (triple clic: ver lista negra)";
   }
 
   // Difuminar o quitar por completo el fondo del visualizador, para cuando
@@ -1371,7 +1371,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     results.innerHTML = `
       <div class="cinema__preset-settings">
         <div class="cinema__preset-settings-title">Colecciones</div>
-        <div class="cinema__preset-settings-hint">Qué tandas de visualizadores están disponibles para ciclar.</div>
+        <div class="cinema__preset-settings-hint">Colecciones disponibles para ciclar.</div>
         ${ALL_VISUALIZER_PACKS.map((pack) => {
           const count = pack === "custom" ? Object.keys(customPresetsCache).length : Object.keys(PACK_SOURCES[pack]).length;
           return `
@@ -1398,7 +1398,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
           <input type="checkbox" id="preset-settings-autoswitch-random" ${cinemaS.autoSwitchRandom ? "checked" : ""} />
           <span>Reproducción aleatoria</span>
         </label>
-        <div class="cinema__preset-settings-hint">Aplica también a las flechas de siguiente/anterior visualizador — apagado, van en el orden fijo de la lista; prendido, saltan a uno al azar cada vez.</div>
+        <div class="cinema__preset-settings-hint">Vale también para las flechas. Apagado, siguen el orden de la lista; prendido, saltan al azar.</div>
 
         <div class="cinema__preset-settings-title">Resumen</div>
         <div class="cinema__preset-settings-stats">
@@ -1407,7 +1407,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
           <span>${blacklisted.size} en lista negra</span>
         </div>
 
-        <div class="cinema__preset-settings-hint">Para sumar más: bajá los .json ya convertidos de la colección de abajo (miles, gratis) y ponelos en la carpeta de personalizados (botón de arriba).</div>
+        <div class="cinema__preset-settings-hint">Para sumar más, bajá .json de la colección de abajo y ponelos en la carpeta de personalizados.</div>
         <a class="cinema__preset-settings-link" href="https://github.com/ansorre/tens-of-thousands-milkdrop-presets-for-butterchurn" target="_blank" rel="noopener noreferrer">
           ${icon("externalLink", 13)} Miles de presets ya convertidos (.json)
         </a>
