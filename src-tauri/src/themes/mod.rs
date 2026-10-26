@@ -11,10 +11,7 @@ use std::path::Path;
 /// (recomendado: una subcarpeta con el nombre del tema dentro del
 /// directorio de datos de la app, ver `commands.rs`).
 ///
-/// El soporte de skins .wmz de Windows Media Player se descartó por
-/// completo (decisión del usuario) — no queda ningún rastro del intento
-/// de imitarlas (el motor propio de layout aproximado) ni del handoff al
-/// WMP legacy real que lo reemplazó después. Solo Winamp (.wsz) queda.
+/// Solo se importan skins de Winamp (.wsz).
 pub fn import_skin(path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
     match path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()) {
         Some(ext) if ext == "wsz" => winamp_wsz::import(path, extract_dir),

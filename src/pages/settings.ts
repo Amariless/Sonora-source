@@ -718,16 +718,16 @@ export function renderSettingsPage(container: HTMLElement) {
         <div style="display:flex; align-items:center; justify-content:space-between;">
           <div>
             <div style="font-weight:600;">Ícono de la app</div>
-            <div class="settings-desc" style="margin-top:4px; max-width:420px;">
-              Se aplica en esta ventana. El ícono del .exe cambia al compilar de nuevo.
+            <div class="settings-desc" style="margin-top:4px;">
+              Cambia la ventana, la bandeja y los accesos directos al instante.
             </div>
             <div id="change-icon-status" style="color:var(--color-accent); font-size:12px; margin-top:6px;"></div>
           </div>
-          <button id="btn-change-icon" class="btn-secondary">${icon("image", 15)} Elegir imagen</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-change-icon" class="btn-secondary">${icon("image", 15)} Elegir imagen</button>
+            <button id="btn-reset-icon" class="btn-secondary">${icon("rotateCcw", 15)} Original</button>
+          </div>
         </div>
-        <button id="btn-apply-icon-now" class="btn-secondary" style="margin-top:12px; display:none;">
-          ${icon("upload", 15)} Aplicar al programa instalado ahora
-        </button>
       </div>
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
@@ -741,7 +741,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
           <div style="font-weight:600;">Confirmar antes de eliminar</div>
-          <div class="settings-desc" style="margin-top:4px; max-width:420px;">
+          <div class="settings-desc" style="margin-top:4px;">
             Pregunta antes de eliminar playlists inteligentes, temas o plantillas. Eliminar un archivo del disco siempre pregunta.
           </div>
         </div>
@@ -750,7 +750,7 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
           <div style="font-weight:600;">Seguir en la bandeja al cerrar</div>
-          <div class="settings-desc" style="margin-top:4px; max-width:420px;">
+          <div class="settings-desc" style="margin-top:4px;">
             Al cerrar la ventana, Sonora sigue sonando con un ícono en la bandeja. Para salir del todo, usá "Salir de Sonora" en su menú.
           </div>
         </div>
@@ -778,7 +778,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div style="display:flex; align-items:center; justify-content:space-between;">
           <div>
             <div style="font-weight:600;">Prevención de burn-in</div>
-            <div class="settings-desc" style="margin-top:4px; max-width:420px;">
+            <div class="settings-desc" style="margin-top:4px;">
               Tras 5 minutos sin actividad, la interfaz se mueve unos píxeles para no marcar la pantalla.
             </div>
           </div>
@@ -787,7 +787,7 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel">
         <h2>Sonora Unwrapped</h2>
-        <div class="settings-desc" style="margin-top:4px; margin-bottom:12px; max-width:420px;">
+        <div class="settings-desc" style="margin-top:4px; margin-bottom:12px;">
           Resumen de lo que más escuchás.
         </div>
         <button class="btn-secondary" id="btn-open-unwrapped">${icon("sparkles", 15)} Ver mi Unwrapped</button>
@@ -795,12 +795,16 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-top:16px;">
         <h2>Créditos</h2>
-        <div class="settings-desc" style="margin-top:4px;">
-          <div style="margin-bottom:6px;">
+        <div class="settings-desc" style="margin-top:4px; display:flex; flex-direction:column; gap:4px;">
+          <div>
             Ícono de la app: <a href="#" data-credit-url="https://www.deviantart.com/raindropmemory"><strong>Teekatas Suwannakrua</strong></a> (raindropmemory),
-            <a href="#" data-credit-url="https://www.iconarchive.com/show/artificial-girl-icons-by-raindropmemory.html">colección Artificial Girl en IconArchive</a>.
+            <a href="#" data-credit-url="https://www.iconarchive.com/show/artificial-girl-icons-by-raindropmemory.html">colección Artificial Girl en IconArchive</a>
           </div>
-          <div>Visualizadores: Butterchurn y presets de MilkDrop (MIT). Íconos de la interfaz: Lucide (ISC). Perfiles de auriculares: AutoEq (MIT). Decodificación de audio: Symphonia (MPL-2.0). Hecha con Tauri.</div>
+          <div>Visualizadores: Butterchurn y presets de MilkDrop (MIT)</div>
+          <div>Íconos de la interfaz: Lucide (ISC)</div>
+          <div>Perfiles de auriculares: AutoEq (MIT)</div>
+          <div>Decodificación de audio: Symphonia (MPL-2.0)</div>
+          <div>Hecha con Tauri</div>
         </div>
       </div>
     </div>
@@ -2218,55 +2222,23 @@ export function renderSettingsPage(container: HTMLElement) {
   });
 
   const changeIconStatus = container.querySelector<HTMLDivElement>("#change-icon-status")!;
-  const applyIconNowBtn = container.querySelector<HTMLButtonElement>("#btn-apply-icon-now")!;
   container.querySelector("#btn-change-icon")!.addEventListener("click", async () => {
     const selected = await open({
       multiple: false,
-      filters: [{ name: "Imágenes", extensions: ["png", "ico"] }],
+      filters: [{ name: "Imágenes", extensions: ["png", "ico", "jpg", "jpeg", "bmp"] }],
     });
     if (!selected) return;
     try {
-      await getCurrentWindow().setIcon(selected as string);
-      // Punto 23: guardar la ruta para reaplicarla al arrancar (antes no
-      // sobrevivía a un reinicio, ni siquiera en dev).
-      localStorage.setItem("sonora:customIconPath", selected as string);
-      // Además, si estamos en dev, esto deja el ícono elegido guardado en
-      // icons/ para que el PRÓXIMO build también lo tenga (no cambia el
-      // .exe ya compilado sin volver a buildear).
-      let savedPermanently = false;
-      try {
-        await api.savePermanentAppIcon(selected as string);
-        savedPermanently = true;
-      } catch {
-        // Es normal que falle en una build de producción (el comando está
-        // deshabilitado ahí a propósito) — no es un error real para avisar.
-      }
-      // Punto 5 (ronda H, continuación): el ícono del .exe está incrustado
-      // en el propio ejecutable — ninguna app puede cambiarlo sin volver a
-      // compilar, es una limitación real de Windows, no una decisión de
-      // acá. Lo que sí se simplifica es no tener que ir a buscar el botón
-      // de "Actualizar desde el build de desarrollo" por separado: ahora
-      // aparece acá mismo, listo para disparar ese mismo ciclo con un clic.
-      if (savedPermanently) {
-        changeIconStatus.textContent = "Listo acá. Para que quede en el programa instalado, aplicá abajo.";
-        applyIconNowBtn.style.display = "";
-      } else {
-        changeIconStatus.textContent = "Listo por ahora, pero se pierde si se cierra sin compilar de nuevo.";
-        applyIconNowBtn.style.display = "none";
-      }
+      changeIconStatus.textContent = await api.setCustomIcon(selected as string);
     } catch (err) {
-      alert(`No se pudo cambiar el ícono: ${err}`);
+      changeIconStatus.textContent = `No se pudo cambiar el ícono: ${err}`;
     }
   });
-  applyIconNowBtn.addEventListener("click", async () => {
-    applyIconNowBtn.disabled = true;
-    applyIconNowBtn.textContent = "Compilando y reiniciando...";
+  container.querySelector("#btn-reset-icon")!.addEventListener("click", async () => {
     try {
-      await api.devUpdateRun();
+      changeIconStatus.textContent = await api.setCustomIcon(null);
     } catch (err) {
-      alert(`No se pudo aplicar: ${err}`);
-      applyIconNowBtn.disabled = false;
-      applyIconNowBtn.innerHTML = `${icon("upload", 15)} Aplicar al programa instalado ahora`;
+      changeIconStatus.textContent = `No se pudo restaurar: ${err}`;
     }
   });
 

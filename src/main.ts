@@ -156,13 +156,14 @@ async function bootstrap() {
   }
   loadAllCustomFontFaces();
   void applyUiScale();
-  const savedIconPath = localStorage.getItem("sonora:customIconPath");
-  if (savedIconPath) {
-    getCurrentWindow()
-      .setIcon(savedIconPath)
-      .catch(() => {
-        /* si el archivo se movió o se borró, seguimos con el ícono default */
-      });
+  // Versiones anteriores guardaban la ruta del ícono acá; ahora lo guarda el
+  // backend (ver app_icon.rs). Se pasa una sola vez y se borra la clave.
+  const legacyIconPath = localStorage.getItem("sonora:customIconPath");
+  if (legacyIconPath) {
+    localStorage.removeItem("sonora:customIconPath");
+    void api.setCustomIcon(legacyIconPath).catch(() => {
+      /* el archivo se movió o se borró: queda el ícono original */
+    });
   }
 
   const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -774,4 +775,20 @@ async function bootstrap() {
   });
 }
 
-bootstrap();
+// La ventana principal nace oculta (ver tauri.conf.json): se muestra recién
+// con la primera pantalla ya dibujada y las fuentes cargadas, para evitar el
+// parpadeo de la carga inicial.
+async function signalAppReady() {
+  if (new URLSearchParams(window.location.search).get("view") === "settings") return;
+  try {
+    await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
+  } catch {
+    /* sin fuentes no se espera más */
+  }
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  void api.appReady().catch(() => {});
+}
+
+bootstrap()
+  .catch((err) => console.error("Error al iniciar:", err))
+  .finally(() => void signalAppReady());

@@ -1,7 +1,7 @@
 pub mod audio;
 pub mod commands;
 pub mod db;
-pub mod dev_updater;
+pub mod app_icon;
 pub mod fsutil;
 pub mod library;
 pub mod open_files;
@@ -319,6 +319,19 @@ pub fn run() {
             if let Err(e) = tray::init(app.handle()) {
                 eprintln!("[sonora] No se pudo crear el ícono de la bandeja: {e}");
             }
+            // Si la interfaz no llega a avisar que está lista (error al
+            // cargar), la ventana se muestra igual pasado un rato.
+            {
+                let app_handle_for_ready = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(12));
+                    commands::show_main_and_close_splash(&app_handle_for_ready);
+                });
+            }
+            // Ícono personalizado elegido por el usuario (ver app_icon.rs).
+            if let Ok(data_dir) = app.path().app_data_dir() {
+                app_icon::apply_saved(app.handle(), &data_dir);
+            }
 
             // Punto 4: la ventana de Configuración solo se OCULTA al cerrarla
             // (ver arriba), nunca se destruye — así que si se cierra la
@@ -432,7 +445,8 @@ pub fn run() {
             commands::get_builtin_themes,
             commands::fetch_lyrics,
             commands::get_local_lyrics,
-            commands::save_permanent_app_icon,
+            commands::set_custom_icon,
+            commands::app_ready,
             commands::smtc_update_metadata,
             commands::smtc_set_playing,
             commands::smtc_update_timeline,
@@ -447,8 +461,6 @@ pub fn run() {
             commands::native_fullscreen_toggle,
             commands::native_fullscreen_exit,
             commands::native_fullscreen_is_active,
-            commands::dev_update_check,
-            commands::dev_update_run,
             commands::open_visualizer_presets_folder,
             commands::list_visualizer_preset_files,
         ])

@@ -109,12 +109,6 @@ de dejarlo prendido siempre.
 Formato bien documentado (spec clásico de Winamp 2.x), `themes/winamp_wsz.rs`
 extrae botones/sliders de coordenadas fijas y conocidas.
 
-El soporte de skins `.wmz` de Windows Media Player (dos intentos sucesivos:
-primero un motor propio con un iframe aislado ejecutando el script del
-skin, después un handoff al WMP legacy real instalado en la máquina del
-usuario) se **descartó por completo, decisión del usuario** — no queda
-código de ninguno de los dos en el repo.
-
 ### Otras piezas nativas de Windows (todas en `src-tauri/src/`, `#[cfg(windows)]`)
 
 - `native_fullscreen.rs`: pantalla completa manual vía `SetWindowPlacement`

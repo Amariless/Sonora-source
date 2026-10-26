@@ -3,10 +3,6 @@
 //! temas importados (.wsz de Winamp) pasan por un adaptador que los
 //! traduce a esta misma estructura — el motor de renderizado del frontend
 //! no necesita saber de dónde vino un tema.
-//!
-//! El soporte de skins .wmz de Windows Media Player (y el layout real por
-//! posición absoluta que existía solo para esas) se descartó por completo
-//! — decisión del usuario, no queda nada de eso acá.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

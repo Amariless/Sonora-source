@@ -54,7 +54,7 @@ export function getCurrentTheme(): Theme | null {
   return currentTheme;
 }
 
-/// Busca entre los temas de fábrica y los importados (Winamp/WMP, o un
+/// Busca entre los temas de fábrica y los importados (Winamp, o un
 /// nativo personalizado guardado por el usuario) el que tenga este id.
 async function resolveTheme(themeId: string | null): Promise<Theme | null> {
   const builtin = await api.getBuiltinThemes();

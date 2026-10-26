@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Sonora</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1013; }
+      body {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+        font-family: "Space Grotesk", system-ui, sans-serif; color: #f2f2f5;
+        background:
+          radial-gradient(circle at 50% 120%, rgba(110, 90, 255, 0.35), transparent 60%),
+          #0f1013;
+        user-select: none; cursor: default;
+      }
+      .name { display: flex; font-size: 46px; font-weight: 700; letter-spacing: 0.04em; }
+      .name span { display: inline-block; opacity: 0; transform: translateY(14px); animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+      .name span:nth-child(1) { animation-delay: 0.05s; }
+      .name span:nth-child(2) { animation-delay: 0.12s; }
+      .name span:nth-child(3) { animation-delay: 0.19s; }
+      .name span:nth-child(4) { animation-delay: 0.26s; }
+      .name span:nth-child(5) { animation-delay: 0.33s; }
+      .name span:nth-child(6) { animation-delay: 0.40s; }
+      .bars { display: flex; align-items: flex-end; gap: 5px; height: 34px; }
+      .bars i { width: 5px; border-radius: 3px; background: linear-gradient(#a99bff, #6e5aff); height: 6px; animation: bounce 1s ease-in-out infinite; }
+      .bars i:nth-child(1) { animation-delay: 0s; }
+      .bars i:nth-child(2) { animation-delay: 0.15s; }
+      .bars i:nth-child(3) { animation-delay: 0.3s; }
+      .bars i:nth-child(4) { animation-delay: 0.45s; }
+      .bars i:nth-child(5) { animation-delay: 0.6s; }
+      .bars i:nth-child(6) { animation-delay: 0.75s; }
+      .bars i:nth-child(7) { animation-delay: 0.9s; }
+      @keyframes rise { to { opacity: 1; transform: none; } }
+      @keyframes bounce { 0%, 100% { height: 6px; } 50% { height: 32px; } }
+      @media (prefers-reduced-motion: reduce) { .name span, .bars i { animation: none; opacity: 1; transform: none; } .bars i { height: 18px; } }
+    </style>
+  </head>
+  <body>
+    <div class="name"><span>S</span><span>o</span><span>n</span><span>o</span><span>r</span><span>a</span></div>
+    <div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </body>
+</html>

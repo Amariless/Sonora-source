@@ -90,9 +90,7 @@ export interface Theme {
   id: string;
   name: string;
   author: string | null;
-  // El soporte de skins .wmz de Windows Media Player (y el layout real por
-  // posición absoluta que existía solo para esas) se descartó por completo
-  // — decisión del usuario. Solo quedan temas nativos y Winamp (.wsz).
+  // Temas nativos y skins de Winamp (.wsz).
   source: "Native" | "WinampWsz";
   colors: ThemeColorTokens;
   font_display: string | null;
@@ -186,11 +184,6 @@ export const api = {
   nativeFullscreenExit: () => invoke<void>("native_fullscreen_exit"),
   nativeFullscreenIsActive: () => invoke<boolean>("native_fullscreen_is_active"),
 
-  // Actualizador desde el build de desarrollo (solo tiene efecto real en
-  // Windows, en la máquina de desarrollo — ver src-tauri/src/dev_updater.rs).
-  devUpdateCheck: () =>
-    invoke<{ dev_dir_found: boolean; install_dir_found: boolean; has_changes: boolean }>("dev_update_check"),
-  devUpdateRun: () => invoke<void>("dev_update_run"),
   // Actualizaciones desde el repo público de instaladores (firmadas) — ver
   // src-tauri/src/updater.rs.
   updateCheck: () =>
@@ -243,9 +236,7 @@ export const api = {
   getRenderMode: () => invoke<"gpu" | "software">("get_render_mode"),
   deletePlaylistFile: (path: string) => invoke<void>("delete_playlist_file", { path }),
 
-  // El soporte de skins .wmz de Windows Media Player (handoff al WMP legacy
-  // real, incluido) se descartó por completo — decisión del usuario. Solo
-  // queda la importación de skins .wsz de Winamp.
+  // Importación de skins .wsz de Winamp.
   importThemeSkin: (path: string) => invoke<Theme>("import_theme_skin", { path }),
   getBuiltinThemes: () => invoke<Theme[]>("get_builtin_themes"),
 
@@ -254,6 +245,9 @@ export const api = {
   getLocalLyrics: (audioPath: string) => invoke<SyncedLyrics | null>("get_local_lyrics", { audioPath }),
   saveLocalLyrics: (audioPath: string, lrcText: string) => invoke<void>("save_local_lyrics", { audioPath, lrcText }),
 
-  // Punto 23: persiste el ícono elegido en icons/ (dev) para el próximo build.
-  savePermanentAppIcon: (sourcePath: string) => invoke<void>("save_permanent_app_icon", { sourcePath }),
+  // Ícono personalizado de la app (ventana, bandeja, accesos directos). Sin
+  // ruta, vuelve al original. Devuelve un texto con lo que se actualizó.
+  // La interfaz ya dibujó la primera pantalla: muestra la ventana y cierra la carga.
+  appReady: () => invoke<void>("app_ready"),
+  setCustomIcon: (sourcePath: string | null) => invoke<string>("set_custom_icon", { sourcePath }),
 };

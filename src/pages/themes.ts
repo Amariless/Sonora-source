@@ -392,7 +392,7 @@ function renderThemeGrid(
           `Se borra <strong>${escapeHtml(stripParenthetical(activeVariant.name))}</strong> de la lista de temas importados.`
         );
         if (!ok) return;
-        // Tema #3: eliminar un tema importado (Winamp/WMP, o uno "guardado
+        // Tema #3: eliminar un tema importado (Winamp, o uno "guardado
         // como nuevo tema" desde el personalizador de colores) — todos
         // viven en el mismo array de localStorage, se identifican por id.
         const importedRaw = localStorage.getItem("sonora:importedThemes");
@@ -534,7 +534,7 @@ export function renderThemesPage(container: HTMLElement) {
       localStorage.setItem("sonora:importedThemes", JSON.stringify(imported));
 
       // Punto 9: antes esto se aplicaba de una como tema de la ventana
-      // PRINCIPAL — un skin de Winamp/WMP pensado para el mini-reproductor
+      // PRINCIPAL — un skin de Winamp pensado para el mini-reproductor
       // terminaba pintando toda la app sin que nadie lo pidiera así. Ahora
       // un skin recién importado se ofrece para el mini-reproductor por
       // defecto (queda igual de disponible para la ventana principal si se

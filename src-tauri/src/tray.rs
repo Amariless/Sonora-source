@@ -118,6 +118,13 @@ pub fn tray_update(app: AppHandle, playing: bool, tooltip: String) {
     let _ = state.tray.set_tooltip(Some(if tooltip.is_empty() { "Sonora".to_string() } else { tooltip }));
 }
 
+/// Cambia el ícono de la bandeja (ver `app_icon.rs`).
+pub fn set_icon(app: &AppHandle, icon: tauri::image::Image<'static>) {
+    if let Some(state) = app.try_state::<TrayState>() {
+        let _ = state.tray.set_icon(Some(icon));
+    }
+}
+
 #[tauri::command]
 pub fn set_close_to_tray(enabled: bool) {
     CLOSE_TO_TRAY.store(enabled, Ordering::SeqCst);

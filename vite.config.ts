@@ -18,6 +18,8 @@ export default defineConfig({
     minify: "esbuild",
     sourcemap: true,
     rollupOptions: {
+      // La pantalla de carga (splash.html) es una página aparte, sin código.
+      input: { main: "index.html", splash: "splash.html" },
       output: {
         manualChunks: {
           butterchurn: ["butterchurn", "butterchurn-presets"],

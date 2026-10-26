@@ -74,7 +74,7 @@ const BUTTON_HTML: Record<TransportButtonId, string> = {
   cinema: `<button class="transport__secondary" id="btn-cinema" title="Modo cine / visualizador" aria-label="Modo cine / visualizador">${icon("maximize", 17)}</button>`,
 };
 
-// Punto J (skins): si el tema activo es un skin importado (Winamp/WMP) y
+// Punto J (skins): si el tema activo es un skin importado (Winamp) y
 // trae un gráfico para este control puntual, arma el HTML para mostrarlo
 // en vez del ícono de siempre. `null` significa "este skin no tiene nada
 // para este control" — el llamador cae al ícono normal.
@@ -90,7 +90,7 @@ function skinAssetHtml(control: string): string | null {
     const [x, y, w, h] = asset.rect;
     return `<span class="skin-btn-sprite" style="width:${w}px;height:${h}px;background-image:url('${src}');background-position:-${x}px -${y}px;"></span>`;
   }
-  // WMP (o Winamp sin recorte conocido): el archivo entero ES el control.
+  // Winamp sin recorte conocido: el archivo entero ES el control.
   return `<img class="skin-btn-sprite skin-btn-sprite--full" src="${src}" alt="" />`;
 }
 

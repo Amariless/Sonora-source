@@ -1273,47 +1273,35 @@ pub fn save_local_lyrics(audio_path: String, lrc_text: String) -> Result<(), Str
     Ok(())
 }
 
-// Punto 23: `Window::set_icon` de Tauri solo cambia el ícono EN VIVO de esta
-// sesión — no toca los archivos que usa `tauri build`, así que la próxima
-// vez que se compilara (o la próxima vez que se abriera esta MISMA sesión
-// dev) el ícono volvía al de siempre. Este comando persiste la imagen
-// elegida en `icons/` (en varias resoluciones), para que:
-//  1) el frontend pueda volver a aplicarla con `setIcon` al arrancar
-//     (session persistence — ver main.ts), y
-//  2) el próximo `cargo tauri build` la incluya de verdad en el .exe.
-// Solo tiene sentido en modo dev: `env!("CARGO_MANIFEST_DIR")` queda
-// "quemado" en el binario en tiempo de compilación con la ruta de la
-// máquina que lo compiló, así que en un build ya distribuido esa carpeta
-// no necesariamente existe ahí. No cambia el ícono de un .exe YA
-// compilado sin volver a buildear.
-#[cfg(debug_assertions)]
-#[tauri::command]
-pub fn save_permanent_app_icon(source_path: String) -> Result<(), String> {
-    let icons_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("icons");
-    let img = image::open(&source_path).map_err(|e| format!("No se pudo leer la imagen: {e}"))?;
+static APP_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-    let sizes: [(u32, &str); 3] = [(32, "32x32.png"), (128, "128x128.png"), (256, "128x128@2x.png")];
-    for (size, filename) in sizes {
-        img.resize_exact(size, size, image::imageops::FilterType::Lanczos3)
-            .save(icons_dir.join(filename))
-            .map_err(|e| format!("No se pudo guardar {filename}: {e}"))?;
+/// Muestra la ventana principal y cierra la pantalla de carga. La ventana
+/// principal nace oculta para que no se vea el parpadeo de la carga inicial.
+pub fn show_main_and_close_splash(app: &tauri::AppHandle) {
+    use std::sync::atomic::Ordering;
+    if APP_READY.swap(true, Ordering::SeqCst) {
+        return;
     }
-    // icon.png: una copia grande (512) para el empaquetado de Linux/macOS.
-    img.resize_exact(512, 512, image::imageops::FilterType::Lanczos3)
-        .save(icons_dir.join("icon.png"))
-        .map_err(|e| format!("No se pudo guardar icon.png: {e}"))?;
-    // icon.ico: el que realmente usa Windows para el .exe.
-    img.resize_exact(256, 256, image::imageops::FilterType::Lanczos3)
-        .save(icons_dir.join("icon.ico"))
-        .map_err(|e| format!("No se pudo guardar icon.ico: {e}"))?;
-
-    Ok(())
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    if let Some(splash) = app.get_webview_window("splash") {
+        let _ = splash.destroy();
+    }
 }
 
-#[cfg(not(debug_assertions))]
+/// La interfaz ya dibujó la primera pantalla: se puede mostrar la app.
 #[tauri::command]
-pub fn save_permanent_app_icon(_source_path: String) -> Result<(), String> {
-    Err("Solo disponible en la versión de desarrollo (dev)".to_string())
+pub fn app_ready(app: tauri::AppHandle) {
+    show_main_and_close_splash(&app);
+}
+
+/// Cambia el ícono de la app (ventana, bandeja y accesos directos) sin
+/// recompilar. `None` restaura el original. Ver `app_icon.rs`.
+#[tauri::command]
+pub fn set_custom_icon(app: tauri::AppHandle, state: State<'_, AppState>, source_path: Option<String>) -> Result<String, String> {
+    crate::app_icon::apply(&app, &state.data_dir, source_path.as_deref().map(std::path::Path::new))
 }
 
 // --- SMTC (extras 1 y 2: controles en la vista previa de la barra de
@@ -1338,15 +1326,6 @@ pub fn smtc_update_timeline(position_secs: f64, duration_secs: f64) -> Result<()
     crate::smtc::update_timeline(position_secs, duration_secs).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-pub fn dev_update_check() -> Result<crate::dev_updater::DevUpdateStatus, String> {
-    crate::dev_updater::check().map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub fn dev_update_run() -> Result<(), String> {
-    crate::dev_updater::run_update().map_err(|e| e.to_string())
-}
 
 // Extra 1: ícono de play/pausa del thumbnail toolbar de la barra de
 // tareas. A diferencia de los comandos de SMTC de arriba, ITaskbarList3 no
