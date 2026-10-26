@@ -130,7 +130,8 @@ input[type="number"]::-webkit-inner-spin-button {
 /* El modo compacto/mini-reproductor deja la ventana con tamaño FIJO
    (`setResizable(false)`, ver enterCompactMode en title-bar.ts) — mostrar
    un cursor de resize ahí sería prometer algo que no pasa. */
-body.compact-mode .window-resize-edge {
+body.compact-mode .window-resize-edge,
+body.is-window-filled .window-resize-edge {
   display: none;
 }
 

@@ -824,6 +824,16 @@ export function renderSettingsPage(container: HTMLElement) {
         <button class="btn-secondary" id="btn-open-unwrapped">${icon("sparkles", 15)} Ver mi Unwrapped</button>
         <div id="unwrapped-embed" style="margin-top:24px; padding-top:20px; border-top:1px solid var(--color-border); display:none;"></div>
       </div>
+      <div class="panel" style="margin-top:16px;">
+        <h2>Créditos</h2>
+        <div class="settings-desc" style="margin-top:4px;">
+          <div style="margin-bottom:6px;">
+            Ícono de la app: <strong>Teekatas Suwannakrua</strong> (raindropmemory),
+            <a href="#" data-credit-url="https://www.iconarchive.com/show/artificial-girl-icons-by-raindropmemory.html">colección Artificial Girl en IconArchive</a>.
+          </div>
+          <div>Visualizadores: Butterchurn y presets de MilkDrop (MIT). Íconos de la interfaz: Lucide (ISC). Perfiles de auriculares: AutoEq (MIT). Decodificación de audio: Symphonia (MPL-2.0). Hecha con Tauri.</div>
+        </div>
+      </div>
     </div>
 
     ${TAB_GROUPS.map(
@@ -2793,6 +2803,13 @@ export function renderSettingsPage(container: HTMLElement) {
   closeToTrayToggle.addEventListener("change", () => {
     localStorage.setItem("sonora:closeToTray", String(closeToTrayToggle.checked));
     void api.setCloseToTray(closeToTrayToggle.checked).catch(() => {});
+  });
+
+  container.querySelectorAll<HTMLAnchorElement>("[data-credit-url]").forEach((a) => {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      void openExternal(a.dataset.creditUrl!);
+    });
   });
 
   // --- Actualizaciones desde el repo público de instaladores ---

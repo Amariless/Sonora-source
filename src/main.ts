@@ -203,6 +203,16 @@ async function bootstrap() {
 
   app.querySelector(".app-shell")!.prepend(createTitleBar());
 
+  // Con la ventana cubriendo toda el área de trabajo (pantalla completa o
+  // maximizada) los bordes no se pueden arrastrar: no se les muestra cursor
+  // de redimensionar.
+  const syncWindowFilled = () => {
+    const filled = window.innerWidth >= screen.availWidth - 2 && window.innerHeight >= screen.availHeight - 2;
+    document.body.classList.toggle("is-window-filled", filled);
+  };
+  window.addEventListener("resize", syncWindowFilled);
+  syncWindowFilled();
+
   const sidebarResizeHandle = app.querySelector<HTMLDivElement>("#sidebar-resize")!;
   const sidebarEl = app.querySelector<HTMLElement>(".sidebar")!;
   let draggingSidebar = false;
