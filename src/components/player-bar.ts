@@ -185,6 +185,50 @@ export function createPlayerBar(): HTMLElement {
   const seekReactive = el.querySelector<HTMLCanvasElement>("#seek-reactive")!;
   const reactiveCtx = seekReactive.getContext("2d")!;
 
+  // Lecturas que se hacían en CADA cuadro de los visualizadores (localStorage +
+  // JSON.parse, tamaños que obligan a recalcular el layout, estilos calculados):
+  // se guardan unos instantes y se vuelven a leer si algo las invalida.
+  function memo<T>(read: () => T, ttlMs = 500) {
+    let at = -Infinity;
+    let value!: T;
+    return {
+      get() {
+        const now = performance.now();
+        if (now - at > ttlMs) {
+          value = read();
+          at = now;
+        }
+        return value;
+      },
+      reset() {
+        at = -Infinity;
+      },
+    };
+  }
+  const seekStyleMemo = memo(getSeekBarStyle);
+  const reactiveSettingsMemo = memo(getReactiveVizSettings);
+  const waveformSettingsMemo = memo(getWaveformVizSettings);
+  const vizColorsMemo = memo(() => {
+    const styles = getComputedStyle(document.documentElement);
+    return {
+      accent: styles.getPropertyValue("--color-accent-secondary").trim() || "#5ec8e0",
+      track: styles.getPropertyValue("--color-border").trim() || "#33343a",
+    };
+  }, 1000);
+  const waveformSizeMemo = memo(() => ({ w: seekWaveform.clientWidth, h: seekWaveform.clientHeight || 24 }));
+  const reactiveSizeMemo = memo(() => ({ w: seekReactive.clientWidth, h: seekReactive.clientHeight || 24 }));
+  const resetVizMemos = () => [seekStyleMemo, reactiveSettingsMemo, waveformSettingsMemo, vizColorsMemo, waveformSizeMemo, reactiveSizeMemo].forEach((m) => m.reset());
+  for (const ev of [
+    "sonora:seek-bar-style-changed",
+    "sonora:reactive-viz-changed",
+    "sonora:waveform-viz-changed",
+    "sonora:theme-applied",
+    "sonora:appearance-var-changed",
+  ]) {
+    window.addEventListener(ev, resetVizMemos, true);
+  }
+  window.addEventListener("resize", resetVizMemos, true);
+
   function activeSeekElement(): HTMLElement {
     const style = getSeekBarStyle();
     if (style === "waveform") return seekWaveform;
@@ -290,10 +334,9 @@ export function createPlayerBar(): HTMLElement {
     // clientWidth/clientHeight fuerza un reflow del layout en cada
     // llamada. Si la onda ni siquiera está visible, cortar acá evita ese
     // costo 60 veces por segundo para nada.
-    if (getSeekBarStyle() !== "waveform") return;
+    if (seekStyleMemo.get() !== "waveform") return;
     lastWaveformPct = pct;
-    const w = seekWaveform.clientWidth;
-    const h = seekWaveform.clientHeight || 24;
+    const { w, h } = waveformSizeMemo.get();
     waveformCtx.clearRect(0, 0, w, h);
     const peaks = waveformPeaksDisplay;
     const barCount = peaks.length;
@@ -302,18 +345,21 @@ export function createPlayerBar(): HTMLElement {
     // gap fijo de 1px y el alto siempre iba directo a `h - 4` sin forma de
     // ajustarlo — ahora ambos salen de la configuración (Configuración →
     // Extras), mismo criterio que ya tiene el mini-visualizador reactivo.
-    const { amplitude, gapRatio } = getWaveformVizSettings();
+    const { amplitude, gapRatio } = waveformSettingsMemo.get();
     const slot = w / barCount;
     const barWidth = Math.max(1, slot * (1 - gapRatio));
-    const styles = getComputedStyle(document.documentElement);
-    const accentColor = styles.getPropertyValue("--color-accent-secondary").trim() || "#5ec8e0";
-    const trackColor = styles.getPropertyValue("--color-border").trim() || "#33343a";
-    for (let i = 0; i < barCount; i++) {
-      const x = i * slot;
-      const barH = Math.max(2, Math.min(h - 2, peaks[i] * amplitude * (h - 4)));
-      const y = (h - barH) / 2;
-      waveformCtx.fillStyle = i / barCount <= pct ? accentColor : trackColor;
-      waveformCtx.fillRect(x, y, barWidth, barH);
+    const { accent: accentColor, track: trackColor } = vizColorsMemo.get();
+    // Dos pasadas (reproducido / pendiente) con un solo color y un solo relleno
+    // cada una, en vez de cambiar de color y rellenar barra por barra.
+    for (const played of [true, false]) {
+      waveformCtx.fillStyle = played ? accentColor : trackColor;
+      waveformCtx.beginPath();
+      for (let i = 0; i < barCount; i++) {
+        if (i / barCount <= pct !== played) continue;
+        const barH = Math.max(2, Math.min(h - 2, peaks[i] * amplitude * (h - 4)));
+        waveformCtx.rect(i * slot, (h - barH) / 2, barWidth, barH);
+      }
+      waveformCtx.fill();
     }
   }
 
@@ -345,7 +391,7 @@ export function createPlayerBar(): HTMLElement {
   let lastReactivePct = 0;
 
   function reactiveVizShouldRun(): boolean {
-    return getSeekBarStyle() === "reactive" && store.get().isPlaying;
+    return seekStyleMemo.get() === "reactive" && store.get().isPlaying;
   }
 
   function resizeReactiveCanvas() {
@@ -364,24 +410,24 @@ export function createPlayerBar(): HTMLElement {
   }
 
   function drawReactive(pct: number = lastReactivePct) {
-    if (getSeekBarStyle() !== "reactive") return;
+    if (seekStyleMemo.get() !== "reactive") return;
     lastReactivePct = pct;
-    const w = seekReactive.clientWidth;
-    const h = seekReactive.clientHeight || 24;
+    const { w, h } = reactiveSizeMemo.get();
     reactiveCtx.clearRect(0, 0, w, h);
     const barCount = reactiveBars.length;
     if (barCount === 0 || w === 0) return;
     const gap = 1.5;
     const barWidth = Math.max(1, w / barCount - gap);
-    const styles = getComputedStyle(document.documentElement);
-    const accentColor = styles.getPropertyValue("--color-accent-secondary").trim() || "#5ec8e0";
-    const trackColor = styles.getPropertyValue("--color-border").trim() || "#33343a";
-    for (let i = 0; i < barCount; i++) {
-      const x = i * (w / barCount);
-      const barH = Math.max(2, reactiveBars[i] * (h - 4));
-      const y = (h - barH) / 2;
-      reactiveCtx.fillStyle = i / barCount <= pct ? accentColor : trackColor;
-      reactiveCtx.fillRect(x, y, barWidth, barH);
+    const { accent: accentColor, track: trackColor } = vizColorsMemo.get();
+    for (const played of [true, false]) {
+      reactiveCtx.fillStyle = played ? accentColor : trackColor;
+      reactiveCtx.beginPath();
+      for (let i = 0; i < barCount; i++) {
+        if (i / barCount <= pct !== played) continue;
+        const barH = Math.max(2, reactiveBars[i] * (h - 4));
+        reactiveCtx.rect(i * (w / barCount), (h - barH) / 2, barWidth, barH);
+      }
+      reactiveCtx.fill();
     }
   }
 
@@ -390,12 +436,12 @@ export function createPlayerBar(): HTMLElement {
       reactiveRafHandle = undefined;
       return;
     }
-    const { barWidthPx, sensitivity, decaySpeed } = getReactiveVizSettings();
+    const { barWidthPx, sensitivity, decaySpeed } = reactiveSettingsMemo.get();
     // Recalculado cada cuadro (barato — drawReactive ya lee clientWidth
     // igual, ver más abajo) para que un cambio de tamaño o de la
     // configuración se refleje al toque, sin esperar a que se dispare
     // resizeReactiveCanvas() por separado.
-    const barCount = computeBarCount(seekReactive.clientWidth, barWidthPx);
+    const barCount = computeBarCount(reactiveSizeMemo.get().w, barWidthPx);
     if (reactiveBars.length !== barCount) reactiveBars = new Array(barCount).fill(0);
     // El audio real se pide más despacio (~30/s) que el dibujado (hasta
     // 60/s) — entre pedidos, las barras siguen animando su decaimiento
@@ -1740,14 +1786,50 @@ export function createPlayerBar(): HTMLElement {
     await tryReopen();
   });
 
+  // El bucle de cuadros solo corre mientras suena algo: en pausa no hay nada
+  // que pintar y un bucle a 60 Hz mantenía despierto al navegador sin motivo.
+  let smoothTickRunning = false;
   function smoothTick() {
     const s = store.get();
-    if (s.isPlaying && s.currentTrack && !anySeekDragging() && !isSwitchingTrack) {
-      paintSeekUI(getInterpolatedPositionSecs(), s.currentTrack.duration_secs);
+    if (!s.isPlaying || !s.currentTrack) {
+      smoothTickRunning = false;
+      return;
+    }
+    if (!anySeekDragging() && !isSwitchingTrack) {
+      // Se repinta solo cuando algo se nota: la barra avanza menos de un píxel
+      // por cuadro (y el texto cambia una vez por segundo), así que pintar a
+      // 60 Hz era gastar CPU y GPU en dibujar lo mismo una y otra vez.
+      const pos = getInterpolatedPositionSecs();
+      const dur = s.currentTrack.duration_secs;
+      const key = `${s.currentTrack.path}|${dur > 0 ? Math.round((pos / dur) * seekSteps()) : 0}|${Math.floor(pos)}`;
+      if (key !== lastSmoothKey) {
+        lastSmoothKey = key;
+        paintSeekUI(pos, dur);
+      }
     }
     requestAnimationFrame(smoothTick);
   }
-  requestAnimationFrame(smoothTick);
+  let lastSmoothKey = "";
+  // Cuántos escalones distintos puede mostrar la barra: uno por píxel físico.
+  let seekStepsCache = 2000;
+  const seekStepsRO = new ResizeObserver(() => {
+    const w = (seekBar.offsetWidth || seekWaveform.offsetWidth || seekReactive.offsetWidth) * (window.devicePixelRatio || 1);
+    seekStepsCache = Math.max(200, Math.round(w));
+    lastSmoothKey = "";
+  });
+  [seekBar, seekWaveform, seekReactive].forEach((n) => seekStepsRO.observe(n));
+  const seekSteps = () => seekStepsCache;
+  // Un cambio de tema o de estilo de la barra se tiene que ver aunque la posición no se haya movido.
+  window.addEventListener("sonora:theme-applied", () => (lastSmoothKey = ""));
+  function wakeSmoothTick() {
+    if (smoothTickRunning) return;
+    const s = store.get();
+    if (!s.isPlaying || !s.currentTrack) return;
+    smoothTickRunning = true;
+    requestAnimationFrame(smoothTick);
+  }
+  store.subscribe(wakeSmoothTick);
+  wakeSmoothTick();
 
   // Extra #11: clic derecho en la barra de reproducción abre el mismo
   // menú contextual que una canción en la biblioteca, para la canción que

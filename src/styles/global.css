@@ -362,7 +362,11 @@ body.is-linux [data-windows-only] {
   grid-row: 2;
   min-width: 0;
   overscroll-behavior: contain;
-  overflow-y: auto;
+  /* `scroll` (no `auto`): la barra de scroll siempre ocupa su lugar. WebKit
+     ignora `scrollbar-gutter` con barras a medida, y al pasar de una lista
+     larga a una corta la barra de búsqueda (centrada) se corría 7 px de golpe.
+     Sin contenido de sobra la pista es invisible. */
+  overflow-y: scroll;
   overflow-x: auto;
   scrollbar-gutter: stable;
   /* Punto 2 (ronda D), bug real: esto nunca tuvo un fondo propio — vivía
@@ -499,7 +503,7 @@ body.thin-scrollbars .grouped-browser__scroll::-webkit-scrollbar-thumb:active {
    panel se cierra viaja con su borde y se queda asomando por el costado. */
 .side-panel__toggle {
   position: absolute;
-  top: 10px;
+  bottom: 10px;
   left: 10px;
   z-index: 4;
   display: flex;
@@ -566,7 +570,7 @@ body.side-panel-hidden .side-panel__toggle:hover {
   transform: translateX(-11px);
 }
 .side-panel__info {
-  padding: 56px 18px 14px;
+  padding: 18px 18px 14px;
   border-bottom: 1px solid var(--color-border);
 }
 .side-panel__cover {
@@ -647,7 +651,8 @@ body.side-panel-hidden .side-panel__toggle:hover {
   flex: 1;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding: 16px 18px;
+  /* Abajo queda libre el sitio del botón de mostrar/ocultar. */
+  padding: 16px 18px 52px;
 }
 .side-panel__empty {
   color: var(--color-text-secondary);

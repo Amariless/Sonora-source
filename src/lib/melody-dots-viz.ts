@@ -28,6 +28,7 @@ export interface MelodyDotsGroup {
   active: boolean;
 }
 
+const IDLE_CHECK_MS = 120; // cada cuánto se mira si empezó un tramo instrumental cuando todo está quieto
 const FETCH_INTERVAL_MS = 33; // mismo ritmo que el mini-visualizador reactivo (~30/s)
 
 // Bug real (reporte del usuario): antes el selector que le pasaba cada
@@ -83,6 +84,7 @@ export function driveMelodyDots(
   let prevActiveDots = new Set<HTMLElement>();
   let stopped = false;
   let raf: number | undefined;
+  let idleTimer: number | undefined;
   let lastFetch = 0;
 
   function levelOf(el: HTMLElement): number {
@@ -137,6 +139,7 @@ export function driveMelodyDots(
         });
     }
 
+    let busy = !!activeGroup;
     for (const group of groups) {
       const dots = group.dots;
       const isActive = group === activeGroup;
@@ -148,6 +151,7 @@ export function driveMelodyDots(
         }
         const prev = levelOf(el);
         if (prev <= 0.002) continue; // ya en reposo, no hay nada que tocar
+        busy = true;
         const next = prev * (1 - powerDownSpeed);
         const clamped = next < 0.002 ? 0 : next;
         levels.set(el, clamped);
@@ -155,7 +159,10 @@ export function driveMelodyDots(
       }
     }
 
-    raf = requestAnimationFrame(frame);
+    // Sin tramo activo y con todo en reposo no hay nada que animar: se revisa
+    // unas pocas veces por segundo en vez de despertar la pantalla a 60 Hz.
+    if (busy) raf = requestAnimationFrame(frame);
+    else idleTimer = window.setTimeout(() => (raf = requestAnimationFrame(frame)), IDLE_CHECK_MS);
   }
 
   raf = requestAnimationFrame(frame);
@@ -163,6 +170,7 @@ export function driveMelodyDots(
     stop() {
       stopped = true;
       if (raf !== undefined) cancelAnimationFrame(raf);
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
     },
   };
 }

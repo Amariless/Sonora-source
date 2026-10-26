@@ -23,6 +23,8 @@ export interface ViewSnapshot {
   hintShown: boolean;
   /** Copias de lo que tenía la vista a los lados de la barra, para despedirlo con un fundido. */
   ghosts: { kind: "toggle" | "hint"; node: HTMLElement; rect: DOMRect }[];
+  /** Dónde estaba la vista: los fantasmas no pueden pintarse fuera de ella (sobre el panel lateral). */
+  bounds: DOMRect;
   /** Se resuelve cuando el contenido viejo ya se desvaneció. */
   faded: Promise<void>;
 }
@@ -59,6 +61,7 @@ export function snapshotView(container: HTMLElement, kind: string): ViewSnapshot
     hasOptionsBtn: !!container.querySelector("#view-options-btn"),
     hasToggle: !!container.querySelector(".grouped-browser__toggle"),
     hintShown,
+    bounds: container.getBoundingClientRect(),
     ghosts: (
       [
         ["toggle", container.querySelector<HTMLElement>(".grouped-browser__toggle")],
@@ -102,6 +105,9 @@ function morphSearchBar(bar: HTMLElement, from: NonNullable<ViewSnapshot["search
   const dy = from.top - target.top;
   const sx0 = from.width / target.width;
   if (Math.abs(dx) < 3 && Math.abs(dy) < 3 && Math.abs(sx0 - 1) < 0.01) return;
+  // Una diferencia de pocos píxeles de ancho es la barra de scroll de la vista
+  // que aparece o desaparece mientras llegan los datos: no es un cambio de lugar.
+  if (Math.abs(dy) < 3 && Math.abs(dx) <= 20 && Math.abs(from.width - target.width) <= 20) return;
   // Venía de otro lado de la pantalla (no estaba a la vista): aparece en su lugar.
   if (from.top < 0 || Math.abs(dy) > 120) return;
 
@@ -142,9 +148,14 @@ function fadeOnly(el: Element | null | undefined, k: number, delay: number) {
 }
 
 /** Lo que había alrededor de la barra y ya no está se va con un fundido corto (no desaparece de golpe). */
-function ghostOut(ghost: HTMLElement, r: DOMRect, k: number) {
+function ghostOut(ghost: HTMLElement, r: DOMRect, bounds: DOMRect, k: number) {
   ghost.removeAttribute("id");
-  ghost.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;z-index:50;transform:none;opacity:1`;
+  // Solo se ve la parte que estaba dentro de la vista: un botón asomando por el
+  // borde (lista cerrada) no puede quedar pintado encima del panel lateral.
+  const cut = (v: number) => Math.max(0, v);
+  const clip = `inset(${cut(bounds.top - r.top)}px ${cut(r.right - bounds.right)}px ${cut(r.bottom - bounds.bottom)}px ${cut(bounds.left - r.left)}px)`;
+  if (cut(bounds.left - r.left) >= r.width) return;
+  ghost.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;z-index:50;transform:none;opacity:1;clip-path:${clip}`;
   document.body.appendChild(ghost);
   const a = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130 * k, easing: "ease-in", fill: "forwards" });
   a.onfinish = () => ghost.remove();
@@ -176,7 +187,7 @@ function earlyEnter(container: HTMLElement, snap: ViewSnapshot | null, kind: str
   // lista, descripción) se despide con un fundido.
   for (const g of snap?.ghosts ?? []) {
     const stays = g.kind === "toggle" ? container.querySelector(".grouped-browser__toggle") : container.querySelector(".view-hint");
-    if (!stays) ghostOut(g.node, g.rect, k);
+    if (!stays && snap) ghostOut(g.node, g.rect, snap.bounds, k);
   }
 
   // Título y descripción: no se mueven de lugar; si cambia el texto, el nuevo
@@ -193,7 +204,7 @@ function earlyEnter(container: HTMLElement, snap: ViewSnapshot | null, kind: str
   // lugar ni de ancho, no se mueve).
   const bar = container.querySelector<HTMLElement>(".search-bar");
   if (bar) {
-    if (snap?.search) morphSearchBar(bar, snap.search, k);
+    if (snap?.search && !same) morphSearchBar(bar, snap.search, k);
     else if (!snap) slideIn(bar, 0, -8, 0.35, 0.05);
   }
 
