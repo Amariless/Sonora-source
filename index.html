@@ -80,6 +80,10 @@
     </script>
   </head>
   <body>
+    <script>
+      // La interfaz queda oculta desde el primer instante (la ventana ya se ve).
+      if (document.documentElement.classList.contains("booting")) document.body.classList.add("is-booting");
+    </script>
     <div id="app"></div>
     <!-- Capa de arranque: la pantalla de carga continúa dentro de la ventana
          real (mismo aspecto y tamaño que la ventanita) y de ahí la interfaz se

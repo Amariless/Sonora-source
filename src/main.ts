@@ -302,10 +302,74 @@ async function bootstrap() {
       });
   }
 
-  function setActiveNav(matchId: string) {
+  // Pestaña seleccionada: las clases las pone `setActiveNav` y la raya de la
+  // izquierda es UNA sola pieza (`.nav-indicator`) que se estira de la pestaña
+  // vieja a la nueva. Si el menú se vuelve a armar (playlists, cuentas), la
+  // selección y la raya se restauran solas.
+  let activeNavId = "library";
+  let navIndicator: HTMLDivElement | null = null;
+  function applyActiveClasses() {
     document.querySelectorAll(".nav-item").forEach((el) => {
-      el.classList.toggle("is-active", el.getAttribute("data-nav-id") === matchId);
+      el.classList.toggle("is-active", el.getAttribute("data-nav-id") === activeNavId);
     });
+  }
+  function syncNavIndicator(animate: boolean) {
+    const sidebar = document.querySelector<HTMLElement>(".sidebar");
+    if (!sidebar) return;
+    if (!navIndicator) {
+      navIndicator = document.createElement("div");
+      navIndicator.className = "nav-indicator";
+      sidebar.appendChild(navIndicator);
+    }
+    const item = sidebar.querySelector<HTMLElement>(".nav-item.is-active");
+    if (!item) {
+      navIndicator.style.opacity = "0";
+      return;
+    }
+    const sr = sidebar.getBoundingClientRect();
+    const ir = item.getBoundingClientRect();
+    const height = Math.round(ir.height * 0.58);
+    const top = Math.round(ir.top - sr.top + (ir.height - height) / 2);
+    navIndicator.style.left = `${Math.round(ir.left - sr.left + 3)}px`;
+    const k = speedFactor();
+    const shown = navIndicator.style.opacity === "1";
+    if (animate && shown && k > 0) {
+      const cur = navIndicator.getBoundingClientRect();
+      const fromTop = cur.top - sr.top;
+      if (Math.abs(fromTop - top) > 1) {
+        const topMin = Math.min(fromTop, top);
+        const span = Math.max(fromTop + cur.height, top + height) - topMin;
+        navIndicator.getAnimations().forEach((a) => a.cancel());
+        navIndicator.animate(
+          [
+            { top: `${fromTop}px`, height: `${cur.height}px` },
+            { top: `${topMin}px`, height: `${span}px`, offset: 0.42 },
+            { top: `${top}px`, height: `${height}px` },
+          ],
+          { duration: 460 * k, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" }
+        );
+      }
+    }
+    navIndicator.style.top = `${top}px`;
+    navIndicator.style.height = `${height}px`;
+    navIndicator.style.opacity = "1";
+  }
+  function setActiveNav(matchId: string) {
+    activeNavId = matchId;
+    applyActiveClasses();
+    syncNavIndicator(true);
+  }
+  {
+    let pending = 0;
+    const resync = () => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(() => {
+        applyActiveClasses();
+        syncNavIndicator(false);
+      });
+    };
+    new MutationObserver(resync).observe(document.querySelector(".sidebar")!, { childList: true, subtree: true });
+    window.addEventListener("resize", resync);
   }
 
   // Punto 2 (ronda H): cada vista de biblioteca deja un listener de
@@ -332,6 +396,22 @@ async function bootstrap() {
   // vez de instalarlo.
   let renderGeneration = 0;
 
+  const navIdOf = (v: ViewId) => (typeof v === "string" ? v : "by" in v ? `by:${v.by}` : `playlist:${v.playlistId}`);
+  // Vistas con la misma interfaz (varias de "Ver por", varias inteligentes):
+  // al pasar entre ellas solo cambia lo que de verdad es distinto.
+  const viewKind = (v: ViewId) =>
+    typeof v === "string"
+      ? v === "library"
+        ? "flat"
+        : v.startsWith("by:")
+          ? "grouped"
+          : v.startsWith("smart:")
+            ? "smart"
+            : "flat"
+      : "by" in v
+        ? "grouped"
+        : "playlist";
+
   async function renderView(view: ViewId) {
     currentView = view;
     const myGeneration = ++renderGeneration;
@@ -339,13 +419,15 @@ async function bootstrap() {
     currentViewCleanup = null;
     // La vista vieja se desvanece rápido (sin copiarla: eso pesaba) y recién
     // entonces se arma la nueva.
-    const snapshot = snapshotView(mainView);
+    // La pestaña se marca al instante, no cuando termina de cargar la vista.
+    setActiveNav(navIdOf(view));
+    const kind = viewKind(view);
+    const snapshot = snapshotView(mainView, kind);
     if (snapshot) await Promise.race([snapshot.faded, new Promise((r) => setTimeout(r, 300))]);
     if (myGeneration !== renderGeneration) return;
     let cleanup: (() => void) | undefined;
     try {
     if (typeof view === "string") {
-      setActiveNav(view);
       if (view === "library") cleanup = await renderLibraryPage(mainView, { groupBy: null });
       else if (view.startsWith("by:")) cleanup = await renderLibraryPage(mainView, { groupBy: view.slice(3) });
       else if (view.startsWith("smart:"))
@@ -354,10 +436,8 @@ async function bootstrap() {
         });
       else cleanup = await renderLibraryPage(mainView, { groupBy: null });
     } else if ("by" in view) {
-      setActiveNav(`by:${view.by}`);
       cleanup = await renderLibraryPage(mainView, { groupBy: view.by, selectGroupValue: view.value });
     } else {
-      setActiveNav(`playlist:${view.playlistId}`);
       cleanup = await renderLibraryPage(mainView, { playlistId: view.playlistId });
     }
     } catch (err) {
@@ -375,7 +455,7 @@ async function bootstrap() {
       return;
     }
     currentViewCleanup = cleanup ?? null;
-    playViewEnter(mainView, snapshot);
+    playViewEnter(mainView, snapshot, kind);
   }
 
   // Clic en el ítem de navegación de la vista en la que YA se está: no hace
@@ -759,13 +839,37 @@ async function bootstrap() {
   function burnInPreventionEnabled(): boolean {
     return localStorage.getItem("sonora:burnInPrevention") !== "false";
   }
-  function armIdleTimer() {
+  // El desplazamiento es en pasos de píxeles ENTEROS y sin `transform`: una
+  // animación de transformación fraccionaria dejaba el texto borroso y sin
+  // brillo (se rasteriza en otra capa) y reiniciaba los desplazamientos.
+  const BURN_IN_STEPS: [number, number][] = [[1, 0], [2, 1], [1, 2], [0, 1], [-1, 0], [-2, -1], [-1, -2], [0, -1]];
+  let burnInStepTimer: number | undefined;
+  let burnInShifted = false;
+  function stopBurnInShift() {
+    window.clearInterval(burnInStepTimer);
+    if (!burnInShifted) return;
+    burnInShifted = false;
     document.body.classList.remove("burn-in-shift");
+    document.body.style.removeProperty("--burn-x");
+    document.body.style.removeProperty("--burn-y");
+  }
+  function startBurnInShift() {
+    burnInShifted = true;
+    document.body.classList.add("burn-in-shift");
+    let i = 0;
+    const step = () => {
+      const [x, y] = BURN_IN_STEPS[i++ % BURN_IN_STEPS.length];
+      document.body.style.setProperty("--burn-x", `${x}px`);
+      document.body.style.setProperty("--burn-y", `${y}px`);
+    };
+    step();
+    burnInStepTimer = window.setInterval(step, 20000);
+  }
+  function armIdleTimer() {
+    stopBurnInShift();
     window.clearTimeout(idleTimer);
     if (!burnInPreventionEnabled()) return;
-    idleTimer = window.setTimeout(() => {
-      document.body.classList.add("burn-in-shift");
-    }, IDLE_MS_BEFORE_SHIFT);
+    idleTimer = window.setTimeout(startBurnInShift, IDLE_MS_BEFORE_SHIFT);
   }
   ["mousemove", "mousedown", "keydown", "wheel"].forEach((evt) =>
     window.addEventListener(evt, armIdleTimer, { passive: true })

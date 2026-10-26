@@ -1,44 +1,63 @@
 import { animate } from "motion";
 import { clearAfter, popIn, slideIn, speedFactor, staggerIn } from "./motion";
 
-// Cambio de vista (Biblioteca, "Ver por", inteligentes, playlists) sin salto:
-// la vista vieja se desvanece rápido, y la nueva entra por piezas: la barra de búsqueda se estira o se encoge
-// hasta su lugar nuevo, el título entra desde la izquierda y los botones que
-// aparecen (columnas y filtros, ordenar, mostrar lista) "salen" de un costado.
+// Cambio de vista (Biblioteca, "Ver por", inteligentes, playlists) sin salto.
+// Solo se mueve lo que de verdad cambia de una interfaz a la otra:
+//  - lo que es igual en las dos (título, barra de búsqueda, botón de la lista)
+//    se queda quieto, y si cambia de lugar viaja hasta el nuevo (sin parpadear);
+//  - el contenido (tabla, lista) se desvanece rápido y la nueva entra;
+//  - entre vistas con la MISMA interfaz (dos de "Ver por", dos inteligentes)
+//    solo cambia el contenido y el texto del título.
+// El contenedor nunca se desvanece entero (dejaba ver el fondo negro un instante).
 // Las filas de canciones las anima la propia tabla (ver track-table.ts).
 
 export interface ViewSnapshot {
+  /** Familia de interfaz de la vista que se va ("flat", "grouped", "smart", "playlist"). */
+  kind: string;
+  title: string | null;
   search: { left: number; top: number; width: number } | null;
   hasOptionsBtn: boolean;
-  /** Se resuelve cuando la vista vieja ya se desvaneció. */
+  hasToggle: boolean;
+  /** Se resuelve cuando el contenido viejo ya se desvaneció. */
   faded: Promise<void>;
 }
 
-/** Cuánto tarda en desvanecerse la vista vieja (s, antes de aplicar la velocidad). */
+/** Lo que cambia de una vista a otra (todo lo demás es "marco" y no se desvanece). */
+const CONTENT = "#track-table-container, .grouped-browser__list-wrap, .grouped-browser__hint";
+
+/** Cuánto tarda en desvanecerse el contenido viejo (s, antes de aplicar la velocidad). */
 const FADE_OUT = 0.1;
 
+function contentOf(container: HTMLElement): HTMLElement[] {
+  return [...container.querySelectorAll<HTMLElement>(CONTENT)];
+}
+
 /**
- * Foto de la vista actual y salida rápida: llamar ANTES de reemplazar su
- * contenido y esperar `faded`. No se copia nada del DOM (una copia de cientos
- * de filas y portadas era lo que hacía lento cada clic).
+ * Foto de la vista actual y salida rápida de su contenido: llamar ANTES de
+ * reemplazar el contenedor y esperar `faded`. No se copia nada del DOM (una
+ * copia de cientos de filas y portadas era lo que hacía lento cada clic).
  */
-export function snapshotView(container: HTMLElement): ViewSnapshot | null {
+export function snapshotView(container: HTMLElement, kind: string): ViewSnapshot | null {
   const k = speedFactor();
   if (k === 0 || !container.firstElementChild) return null;
   const sr = container.querySelector<HTMLElement>(".search-bar")?.getBoundingClientRect();
-  const fade = animate(container, { opacity: [1, 0] }, { duration: FADE_OUT * k, ease: "easeIn" });
+  const targets = contentOf(container);
+  const fades = targets.map((t) => animate(t, { opacity: [1, 0] }, { duration: FADE_OUT * k, ease: "easeIn" }).finished);
   return {
+    kind,
+    title: container.querySelector("h1")?.textContent ?? null,
     search: sr ? { left: sr.left, top: sr.top, width: sr.width } : null,
     hasOptionsBtn: !!container.querySelector("#view-options-btn"),
-    faded: fade.finished.then(() => {
-      container.style.opacity = "0";
+    hasToggle: !!container.querySelector(".grouped-browser__toggle"),
+    faded: Promise.all(fades).then(() => {
+      targets.forEach((t) => (t.style.opacity = "0"));
     }),
   };
 }
 
 /** La vista nueva no llegó (error): se deshace el desvanecido. */
 export function discardSnapshot(container: HTMLElement) {
-  container.style.removeProperty("opacity");
+  contentOf(container).forEach((t) => t.style.removeProperty("opacity"));
 }
 
 function clearInline(el: HTMLElement, ...props: string[]) {
@@ -74,37 +93,52 @@ function morphSearchBar(bar: HTMLElement, from: NonNullable<ViewSnapshot["search
 }
 
 /** Entrada de la vista nueva: llamar cuando ya está armada. */
-export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null) {
+export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null, kind: string) {
   const k = speedFactor();
+  const content = contentOf(container);
   if (k === 0) {
-    container.style.removeProperty("opacity");
+    content.forEach((t) => t.style.removeProperty("opacity"));
     return;
   }
-  // El contenedor vuelve a aparecer mientras cada pieza entra a su manera.
-  const fade = animate(container, { opacity: [0, 1] }, { duration: 0.16 * k, ease: "easeOut" });
-  clearAfter(fade, [container], ["opacity"]);
-  // Seguro: pase lo que pase, la vista no puede quedar invisible.
-  window.setTimeout(() => container.style.removeProperty("opacity"), 1500);
+  const same = !!snap && snap.kind === kind;
+  // Seguro: pase lo que pase, el contenido no puede quedar invisible.
+  window.setTimeout(() => content.forEach((t) => t.style.removeProperty("opacity")), 1500);
 
-  slideIn(container.querySelector("h1"), -14, 0, 0.4, 0.04);
+  // El contenido nuevo aparece (la lista de "Ver por" lo hace por su cuenta
+  // cuando la interfaz cambió).
+  const listWrap = container.querySelector(".grouped-browser.is-list-hidden")
+    ? null
+    : container.querySelector<HTMLElement>(".grouped-browser__list-wrap");
+  for (const t of content) {
+    if (t === listWrap && !same) continue;
+    const fade = animate(t, { opacity: [0, 1] }, { duration: 0.2 * k, ease: "easeOut" });
+    clearAfter(fade, [t], ["opacity"]);
+  }
+
+  // Título: igual de lugar; si cambia el texto, un leve "respiro".
+  const h1 = container.querySelector<HTMLElement>("h1");
+  if (h1) {
+    if (!snap) slideIn(h1, -14, 0, 0.4, 0.04);
+    else if (snap.title !== h1.textContent) {
+      const dip = animate(h1, { opacity: [0.25, 1] }, { duration: 0.26 * k, ease: "easeOut" });
+      clearAfter(dip, [h1], ["opacity"]);
+    }
+  }
+
+  if (same) return;
 
   const bar = container.querySelector<HTMLElement>(".search-bar");
   if (bar) {
     if (snap?.search) morphSearchBar(bar, snap.search, k);
     else slideIn(bar, 0, -8, 0.35, 0.05);
   }
-  // El botón de columnas y filtros sale del extremo derecho de la barra
-  // cuando la vista anterior no lo tenía.
+  // Los botones que la vista anterior no tenía salen de su costado.
   if (!snap?.hasOptionsBtn) popIn(container.querySelector("#view-options-btn"), 26, 0.22);
+  if (!snap?.hasToggle) popIn(container.querySelector(".grouped-browser__toggle"), -16, 0.2);
 
-  // Con la lista cerrada no hay nada que animar (y animarla la mostraba a medias).
-  const listWrap = container.querySelector(".grouped-browser.is-list-hidden")
-    ? null
-    : container.querySelector<HTMLElement>(".grouped-browser__list-wrap");
   if (listWrap) {
     slideIn(listWrap, -22, 0, 0.42, 0.06);
     staggerIn([...listWrap.querySelectorAll(".group-list__item")], 16, { y: 6, step: 0.016, delay: 0.16 });
+    popIn(container.querySelector(".grouped-browser__list-sort-btn"), -10, 0.26);
   }
-  popIn(container.querySelector(".grouped-browser__toggle"), -16, 0.2);
-  if (listWrap) popIn(container.querySelector(".grouped-browser__list-sort-btn"), -10, 0.26);
 }

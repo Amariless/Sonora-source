@@ -329,10 +329,26 @@ body.is-linux [data-windows-only] {
   background: color-mix(in srgb, var(--color-accent) 13%, var(--color-surface-elevated));
   color: var(--color-text-primary);
 }
-.nav-item.is-active::before {
-  height: 58%;
-  opacity: 1;
+/* La raya de la pestaña activa es `.nav-indicator` (una sola pieza que viaja
+   entre pestañas); la marca propia de cada pestaña solo es la del mouse. */
+.nav-item.is-active::before,
+.nav-item.is-active:hover::before {
+  height: 0;
+  opacity: 0;
+  transition: none;
+}
+.nav-indicator {
+  position: absolute;
+  top: 0;
+  left: 15px;
+  width: 3px;
+  height: 0;
+  border-radius: 3px;
   background: var(--color-accent);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity var(--duration-fast) var(--ease-standard), background var(--duration-fast);
 }
 
 .main-view {
@@ -3032,8 +3048,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .library-header {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin-bottom: 22px;
+  /* Sin separación extra: la barra de búsqueda queda a la misma altura que
+     en "Ver por" y las playlists (si no, saltaba al cambiar de vista). */
+  gap: 0;
 }
 .search-bar {
   display: flex;
@@ -4127,15 +4144,11 @@ body.bold-font-enabled * {
 
 /* ---------- Prevención de burn-in (punto 47) ---------- */
 
-@keyframes burn-in-drift {
-  0% { transform: translate(0, 0); }
-  25% { transform: translate(2px, 1px); }
-  50% { transform: translate(0, 2px); }
-  75% { transform: translate(-2px, 1px); }
-  100% { transform: translate(0, 0); }
-}
+/* Desplazamiento en píxeles enteros (ver main.ts): nada de transform. */
 body.burn-in-shift .app-shell {
-  animation: burn-in-drift 40s ease-in-out infinite;
+  position: relative;
+  left: var(--burn-x, 0px);
+  top: var(--burn-y, 0px);
 }
 
 /* ---------- Color wheel (personalización de temas, punto 43) ---------- */
@@ -6014,7 +6027,7 @@ body.compact-mode .now-playing-mini__album {
    pulso de radar constante en la marca de la pestaña activa — el único
    elemento del riel que se mueve solo, igual criterio que la traza de la
    carátula (todo lo demás queda quieto hasta que se lo toca). */
-[data-theme="traza"] .nav-item.is-active::before {
+[data-theme="traza"] .nav-indicator {
   border-radius: 0;
   animation: traza-scan-pulse 2.4s ease-in-out infinite;
 }
@@ -6558,7 +6571,12 @@ body.cover-color-app.has-cover-color {
 }
 /* Panel lateral: un tinte suave arriba, detrás de la portada. */
 body.cover-color-on.has-cover-color .side-panel__info {
-  background: linear-gradient(180deg, var(--cover-color-soft), transparent 85%);
+  background: radial-gradient(110% 62% at 50% 34%, color-mix(in srgb, var(--cover-color) 20%, transparent), transparent 72%);
+}
+/* Resplandor del color de la portada justo debajo de ella, en vez de una
+   franja de color de borde a borde. */
+body.cover-color-on.has-cover-color .side-panel__cover {
+  box-shadow: var(--shadow-cover), 0 18px 44px -14px color-mix(in srgb, var(--cover-color) 70%, transparent);
 }
 /* Modo cine: halo detrás del visualizador (se ve cuando el fondo está
    oculto o difuminado) y brillo en la línea de letra que suena. */
@@ -6631,6 +6649,12 @@ body.is-booting .side-panel {
 @keyframes boot-fade {
   from { opacity: 0; }
 }
+/* Cierre de la ventana (ver lib/close-animation.ts): en Linux la ventana es
+   transparente y la interfaz se recoge sobre el vacío. */
+html.closing.boot-transparent,
+html.closing.boot-transparent body {
+  background: transparent !important;
+}
 /* ---------- Cambio de vista y modo cine ---------- */
 @keyframes cinema-drop {
   from { opacity: 0; transform: translateY(-14px); }
@@ -6660,7 +6684,7 @@ body.cinema-open .app-shell {
 /* El visualizador aparece suave cuando por fin está listo (sin `to`: termina
    en la opacidad que le toque según difuminado/oculto). */
 #cinema-canvas.is-live {
-  animation: boot-fade calc(var(--duration-medium) * 2.5) ease-out backwards;
+  animation: boot-fade calc(var(--duration-medium) * 5.5) ease-in-out backwards;
 }
 
 /* "Ver por" sin nada elegido */
@@ -6699,22 +6723,26 @@ body.cinema-open .app-shell {
   pointer-events: none;
   /* Luces de color sacadas de la portada (no la portada misma). */
   background:
-    radial-gradient(38% 42% at 24% 30%, color-mix(in srgb, var(--cover-target, #8f7dff) 80%, transparent), transparent 70%),
-    radial-gradient(34% 38% at 76% 68%, color-mix(in srgb, var(--cover-target, #8f7dff) 45%, #4d7cff), transparent 70%),
-    radial-gradient(30% 34% at 62% 18%, color-mix(in srgb, var(--cover-target, #8f7dff) 55%, #ff5acb), transparent 70%),
-    radial-gradient(46% 36% at 50% 96%, color-mix(in srgb, var(--cover-target, #8f7dff) 75%, #fff), transparent 72%),
+    radial-gradient(36% 40% at 30% 36%, color-mix(in srgb, var(--cover-target, #8f7dff) 85%, transparent), transparent 72%),
+    radial-gradient(34% 38% at 70% 62%, color-mix(in srgb, var(--cover-target, #8f7dff) 50%, #4d7cff), transparent 72%),
+    radial-gradient(30% 34% at 58% 26%, color-mix(in srgb, var(--cover-target, #8f7dff) 55%, #ff5acb), transparent 72%),
+    radial-gradient(50% 34% at 50% 78%, color-mix(in srgb, var(--cover-target, #8f7dff) 80%, #fff), transparent 74%),
     #05060a;
   opacity: 0;
 }
-/* Mientras abre, el fondo no es negro: son esas luces a la deriva; después se
-   desvanecen solas (la animación termina en 0) mientras el visualizador entra. */
-.cinema.is-entering .cinema__ambient {
-  animation: cinema-ambient-drift calc(var(--duration-medium) * 6.1) ease-in-out both;
+/* Mientras abre, el fondo no es negro: son esas luces a la deriva. Se quedan
+   hasta que el visualizador entra y se funden con él (misma duración). */
+.cinema.is-ambient .cinema__ambient {
+  opacity: 0.95;
+  transition: opacity calc(var(--duration-medium) * 5.5) ease-in-out;
+  animation: cinema-ambient-drift 14s ease-in-out both;
+}
+.cinema.is-ambient.is-live .cinema__ambient {
+  opacity: 0;
 }
 @keyframes cinema-ambient-drift {
-  0% { opacity: 0.55; transform: rotate(-9deg) scale(1.25); }
-  25% { opacity: 0.95; }
-  100% { opacity: 0; transform: rotate(7deg) scale(1.05); }
+  0% { transform: rotate(-9deg) scale(1.25); }
+  100% { transform: rotate(9deg) scale(1.05); }
 }
 @keyframes cinema-pop {
   from { opacity: 0; transform: scale(0.55); }

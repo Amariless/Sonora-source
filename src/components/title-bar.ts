@@ -1,3 +1,4 @@
+import { playCloseAnimation } from "../lib/close-animation";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { icon } from "../lib/icons";
@@ -186,7 +187,13 @@ export function createTitleBar(): HTMLElement {
     // título normal de Sonora (visible en el modo compacto sin skin) debe
     // volver al reproductor grande, no salir de la aplicación.
     if (inCompactMode) void exitCompactMode();
-    else void appWindow.close();
+    else
+      void (async () => {
+        const restore = await playCloseAnimation();
+        await appWindow.close();
+        // Si la ventana solo se escondió en la bandeja, la interfaz vuelve a su lugar.
+        window.setTimeout(restore, 400);
+      })();
   });
 
   return el;

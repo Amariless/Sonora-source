@@ -530,7 +530,9 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const { transportSide } = getCinemaSettings();
 
     el = document.createElement("div");
-    el.className = "cinema";
+    // `is-ambient` nace puesta: añadirla después (tras leer el layout) hacía que las
+    // luces de fondo entraran con una transición lenta y la mancha se viera negra.
+    el.className = "cinema is-ambient";
     el.innerHTML = `
       <div class="cinema__drag-region" data-tauri-drag-region></div>
       <div class="cinema__ambient" id="cinema-ambient"></div>
@@ -798,6 +800,13 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       if (!isBackgroundHidden()) {
         ensureVisualizerEngineLoaded(canvas);
         canvas.classList.add("is-live");
+      }
+      // Las luces de fondo se funden con el visualizador que entra (mismo
+      // tiempo) y después se quitan: una capa invisible no puede seguir pintando.
+      if (el.classList.contains("is-ambient")) {
+        const node = el;
+        node.classList.add("is-live");
+        window.setTimeout(() => node.querySelector(".cinema__ambient")?.remove(), 1900 * speedFactor());
       }
       loadLyricsForCurrentTrack();
       // Punto 126 (reporte del usuario): los personalizados de la carpeta se
@@ -2337,15 +2346,11 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   // desde las líneas lejanas a la activa), los controles se van hacia sus
   // bordes y después la mancha se recoge girando hacia el botón.
   const LEAVE_MS = 760;
-  function playLeave(node: HTMLElement) {
+  function playLeave(node: HTMLElement, done: () => void) {
     const k = speedFactor();
     node.classList.add("is-leaving");
     cancelBlob?.();
     cancelBlob = null;
-    const done = () => {
-      node.remove();
-      void exitAppFullscreen();
-    };
     if (k === 0) {
       done();
       return;
@@ -2372,7 +2377,14 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   }
   let cancelBlob: (() => void) | null = null;
 
+  let closing = false;
+  let reopenAfterClose = false;
   function open() {
+    // Si todavía se está yendo, se vuelve a abrir apenas termine.
+    if (closing) {
+      reopenAfterClose = true;
+      return;
+    }
     if (el) return;
     buildDom();
     if (el) playEnter(el);
@@ -2384,23 +2396,15 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     if (!isBackgroundHidden()) startMelodyDots();
   }
 
+  // Cerrar tiene dos tiempos: lo que ya no corresponde se corta en el acto
+  // (atajos, pantalla encendida, app de abajo visible) y el visualizador
+  // sigue vivo, moviéndose, hasta que la animación de salida lo tapa del todo.
   function close() {
+    if (!el || closing) return;
+    closing = true;
     window.clearTimeout(enterTimer);
     enterTimer = undefined;
     document.body.classList.remove("cinema-open");
-    cancelAnimationFrame(rafId);
-    // Punto (auditoría): el sondeo pasó de `setInterval` a una recursión de
-    // `setTimeout` (ver pollVisualizerSampleOnce) — `clearTimeout` es lo
-    // que corresponde ahora para cortar la cadena (clearInterval seguía
-    // "funcionando" en la práctica por compartir el mismo espacio de ids,
-    // pero no es lo semánticamente correcto).
-    window.clearTimeout(visualizerPollHandle);
-    // Bug real que esto habría introducido: `startVisualizerSamplePolling`
-    // chequea `visualizerPollHandle !== undefined` para no duplicar el
-    // intervalo — sin resetearlo acá, el número viejo (ya cancelado)
-    // seguía ahí, y la PRÓXIMA apertura del modo cine pensaba que el
-    // sondeo "ya estaba corriendo" y nunca arrancaba uno de verdad.
-    visualizerPollHandle = undefined;
     window.clearInterval(autoSwitchTimer);
     window.clearTimeout(autoHideTimer);
     window.removeEventListener("keydown", onKeydown);
@@ -2411,13 +2415,31 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     document.removeEventListener("click", onDocClickClosePresetList, { capture: true });
     closePresetContextMenu();
     closeAutoSwitchModeMenu();
+    stopMelodyDots();
+    setBackgroundInert(false);
+    void api.setPreventScreensaver(false);
+    const leaving = el;
+    playLeave(leaving, () => finishClose(leaving));
+  }
+
+  function finishClose(leaving: HTMLElement) {
+    cancelAnimationFrame(rafId);
+    // Punto (auditoría): el sondeo pasó de `setInterval` a una recursión de
+    // `setTimeout` (ver pollVisualizerSampleOnce) — `clearTimeout` es lo
+    // que corresponde ahora para cortar la cadena.
+    window.clearTimeout(visualizerPollHandle);
+    // Bug real que esto habría introducido: `startVisualizerSamplePolling`
+    // chequea `visualizerPollHandle !== undefined` para no duplicar el
+    // intervalo — sin resetearlo acá, el número viejo (ya cancelado)
+    // seguía ahí, y la PRÓXIMA apertura del modo cine pensaba que el
+    // sondeo "ya estaba corriendo" y nunca arrancaba uno de verdad.
+    visualizerPollHandle = undefined;
     cinemaUnsubscribe?.();
     cinemaUnsubscribe = null;
     visualizer = null;
     lightVizCtx = null;
     lightVizBars = [];
     visualizerEngineLoaded = false;
-    stopMelodyDots();
     // Los elementos de portada se recrean de cero en la próxima apertura
     // (buildDom) — sin resetear esto, si la MISMA canción sigue sonando al
     // reabrir, updateCoverStage vería "la portada no cambió" y dejaría los
@@ -2425,12 +2447,14 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     lastCoverStageSrc = null;
     if (coverStageFadeHandle !== undefined) window.clearTimeout(coverStageFadeHandle);
     coverStageFadeHandle = undefined;
-    setBackgroundInert(false);
-    const leaving = el;
+    leaving.remove();
     el = null;
-    void api.setPreventScreensaver(false);
-    if (leaving) playLeave(leaving);
-    else void exitAppFullscreen();
+    closing = false;
+    void exitAppFullscreen();
+    if (reopenAfterClose) {
+      reopenAfterClose = false;
+      open();
+    }
   }
 
   return { open, close };
