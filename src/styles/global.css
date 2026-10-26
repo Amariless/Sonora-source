@@ -361,6 +361,7 @@ body.is-linux [data-windows-only] {
   grid-column: 2;
   grid-row: 2;
   min-width: 0;
+  overscroll-behavior: contain;
   overflow-y: auto;
   overflow-x: auto;
   scrollbar-gutter: stable;
@@ -436,10 +437,21 @@ body.is-settings-window {
 /* Barra de scroll principal: más ancha por fuera (los últimos 3 px quedan bajo
    la franja de agrandar la ventana) y fina por dentro, así se puede agarrar. */
 body .main-view::-webkit-scrollbar,
-body.thin-scrollbars .main-view::-webkit-scrollbar {
+body.thin-scrollbars .main-view::-webkit-scrollbar,
+body .grouped-browser__scroll::-webkit-scrollbar,
+body.thin-scrollbars .grouped-browser__scroll::-webkit-scrollbar {
   width: 12px;
 }
-body .main-view::-webkit-scrollbar-thumb {
+body .main-view::-webkit-scrollbar-thumb:hover,
+body .grouped-browser__scroll::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
+}
+body .main-view::-webkit-scrollbar-thumb:active,
+body .grouped-browser__scroll::-webkit-scrollbar-thumb:active {
+  background-color: var(--color-accent);
+}
+body .main-view::-webkit-scrollbar-thumb,
+body .grouped-browser__scroll::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-right-width: 3px;
   background-clip: padding-box;
@@ -1576,13 +1588,12 @@ h2 {
 .track-table th.is-sortable {
   cursor: pointer;
 }
-/* Las estrellas van centradas en su celda: el título también, para que
-   ambos se muevan igual al cambiar el ancho. */
-.track-table th[data-column-key="rating"] .track-table__th-inner {
-  justify-content: center;
-}
 .track-table__th-measure {
-  position: absolute;
+  /* `fixed` (no `absolute`): un absoluto dentro de una vista con scroll NO se
+     recorta con ella y estiraba el scroll de toda la página. */
+  position: fixed;
+  left: -9999px;
+  top: 0;
   visibility: hidden;
   pointer-events: none;
   white-space: nowrap;
@@ -3621,9 +3632,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
      distinto: eso es para cuando hay muchos artistas, no para que la
      columna en sí quede fija). `sticky` la clava en la parte de arriba del
      contenedor con scroll, independiente de cuánto scrollee la derecha. */
-  position: sticky;
-  top: 0;
-  align-self: start;
+  position: relative;
+  align-self: stretch;
   min-width: 0;
   opacity: 1;
 }
@@ -3635,6 +3645,55 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 /* La lista conserva su ancho mientras la columna se abre/cierra: solo se
    recorta, no se vuelve a maquetar cada elemento en cada cuadro. */
+/* "Ver por": la altura se reparte entre dos columnas que scrollean por separado
+   (lista a la izquierda, canciones a la derecha): el scroll de una no mueve la otra. */
+.main-view.is-grouped {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+  padding-right: 0;
+}
+.main-view.is-grouped > h1 {
+  flex-shrink: 0;
+}
+.main-view.is-grouped .grouped-browser {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+.main-view.is-grouped .grouped-browser__list-wrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 12px;
+}
+.main-view.is-grouped .grouped-browser__list {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+/* Columna de canciones: arriba quedan fijos el botón de la lista y la barra de
+   búsqueda; lo de abajo (tabla) es lo único que scrollea. */
+.grouped-browser__content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.grouped-browser__content-header {
+  flex-shrink: 0;
+  padding-right: 32px;
+}
+.grouped-browser__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: 32px;
+  padding-bottom: 40px;
+}
 .grouped-browser__list-wrap > .grouped-browser__list,
 .grouped-browser__list-wrap > .grouped-browser__list-header {
   width: var(--group-list-width, 280px);
@@ -3667,7 +3726,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .grouped-browser__content-header {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
   margin-bottom: 14px;
 }
 .grouped-browser__content-header .search-bar {
@@ -3701,7 +3760,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
 /* Lista cerrada: el botón sale hacia la izquierda y se queda asomando por el
    borde de la vista (medio recortado). Viaja con la columna al cerrarse. */
 .grouped-browser.is-list-hidden .grouped-browser__toggle {
-  margin: 0 5px 0 -53px;
+  /* -53 = fuera del borde de la vista; el margen derecho compensa el espacio
+     para que la barra de búsqueda no se mueva. */
+  margin: 0 0 0 -54px;
   position: relative;
   transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background var(--duration-fast), color var(--duration-fast);
 }
@@ -3709,7 +3770,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   transition: margin 340ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background var(--duration-fast), color var(--duration-fast);
 }
 .grouped-browser.is-list-hidden .grouped-browser__toggle:hover {
-  transform: translateX(16px);
+  transform: translateX(8px);
 }
 /* Zona de agarre más grande que el botón. */
 .grouped-browser.is-list-hidden .grouped-browser__toggle::after {
@@ -3778,6 +3839,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
      espacio real; si no entra, sigue scrolleando con overflow-y como
      siempre. */
   height: calc(100vh - 266px);
+  overscroll-behavior: contain;
   overflow-y: auto;
   /* Punto 8: durante la transición de colapso, el ancho de la columna baja
      antes que el contenido — sin esto el texto se desborda hacia la
@@ -4233,10 +4295,8 @@ td.track-row__rating {
 .track-row__rating-stars {
   display: flex;
   align-items: center;
-  /* Reparte cualquier espacio sobrante en partes iguales a los dos lados
-     de las estrellas (reporte del usuario) en vez de dejarlo todo junto a
-     la derecha, que se leía como un hueco vacío/roto. */
-  justify-content: center;
+  /* Igual que el resto de columnas: de izquierda a derecha, alineado con su título. */
+  justify-content: flex-start;
   gap: 1px;
 }
 .star-btn {

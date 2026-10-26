@@ -19,6 +19,8 @@ export interface ViewSnapshot {
   search: { left: number; top: number; width: number } | null;
   hasOptionsBtn: boolean;
   hasToggle: boolean;
+  /** El cartel "Elegí un elemento…" se veía (si el nuevo también lo muestra, no se reinicia). */
+  hintShown: boolean;
   /** Se resuelve cuando el contenido viejo ya se desvaneció. */
   faded: Promise<void>;
 }
@@ -42,7 +44,10 @@ export function snapshotView(container: HTMLElement, kind: string): ViewSnapshot
   const k = speedFactor();
   if (k === 0 || !container.firstElementChild) return null;
   const sr = container.querySelector<HTMLElement>(".search-bar")?.getBoundingClientRect();
-  const targets = contentOf(container);
+  // El cartel de "Ver por" sin elemento elegido no se desvanece: si la vista
+  // nueva también lo muestra, se queda quieto.
+  const hintShown = !!container.querySelector(".grouped-browser__hint:not([hidden])");
+  const targets = contentOf(container).filter((t) => !(hintShown && t.classList.contains("grouped-browser__hint")));
   const fades = targets.map((t) => animate(t, { opacity: [1, 0] }, { duration: FADE_OUT * k, ease: "easeIn" }).finished);
   return {
     kind,
@@ -51,6 +56,7 @@ export function snapshotView(container: HTMLElement, kind: string): ViewSnapshot
     search: sr ? { left: sr.left, top: sr.top, width: sr.width } : null,
     hasOptionsBtn: !!container.querySelector("#view-options-btn"),
     hasToggle: !!container.querySelector(".grouped-browser__toggle"),
+    hintShown,
     faded: Promise.all(fades).then(() => {
       targets.forEach((t) => (t.style.opacity = "0"));
     }),
@@ -78,12 +84,14 @@ function morphSearchBar(bar: HTMLElement, from: NonNullable<ViewSnapshot["search
     return;
   }
   // Se parte con el ancho de antes y se mide dónde quedaría así: desde ahí a
-  // su lugar final todo es lineal (ancho y desplazamiento), sin saltos.
+  // su lugar final todo es lineal (ancho y desplazamiento), sin saltos. En
+  // "Ver por" la barra es `flex: 1` (su ancho no cuenta): se suelta mientras viaja.
+  bar.style.flex = "0 0 auto";
   bar.style.width = `${from.width}px`;
   const start = bar.getBoundingClientRect();
   const dx = from.left - start.left;
   if (widthDiff < 3 && Math.abs(dx) < 3 && Math.abs(dy) < 3) {
-    clearInline(bar, "width");
+    clearInline(bar, "width", "flex");
     return;
   }
   const controls = animate(
@@ -91,7 +99,7 @@ function morphSearchBar(bar: HTMLElement, from: NonNullable<ViewSnapshot["search
     { width: [`${from.width}px`, `${target.width}px`], x: [dx, 0], y: [dy, 0] },
     { duration: 0.46 * k, ease: [0.2, 0.8, 0.2, 1] }
   );
-  clearAfter(controls, [bar], ["width", "transform"]);
+  clearAfter(controls, [bar], ["width", "transform", "flex"]);
 }
 
 /** El texto nuevo aparece subiendo unos píxeles (nada de saltos secos). */
@@ -120,6 +128,7 @@ export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null,
     : container.querySelector<HTMLElement>(".grouped-browser__list-wrap");
   for (const t of content) {
     if (t === listWrap && !same) continue;
+    if (same && snap?.hintShown && t.classList.contains("grouped-browser__hint") && !t.hidden) continue;
     const fade = animate(t, { opacity: [0, 1] }, { duration: 0.2 * k, ease: "easeOut" });
     clearAfter(fade, [t], ["opacity"]);
   }
@@ -134,17 +143,21 @@ export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null,
   const hint = container.querySelector<HTMLElement>(".view-hint");
   if (hint && snap && snap.hint !== hint.textContent) swapText(hint, k, 0.06);
 
+  // La barra de búsqueda viaja de donde estaba a donde queda (si no cambia de
+  // lugar ni de ancho, no se mueve): también entre vistas de la misma familia,
+  // porque la lista de "Ver por" abierta o cerrada la desplaza.
+  const bar = container.querySelector<HTMLElement>(".search-bar");
+  if (bar) {
+    if (snap?.search) morphSearchBar(bar, snap.search, k);
+    else if (!same) slideIn(bar, 0, -8, 0.35, 0.05);
+  }
+
   if (same) {
     // Misma interfaz: solo entran los elementos de la lista, de a uno.
     if (listWrap) staggerIn([...listWrap.querySelectorAll(".group-list__item")], 14, { y: 6, step: 0.014, delay: 0.04 });
     return;
   }
 
-  const bar = container.querySelector<HTMLElement>(".search-bar");
-  if (bar) {
-    if (snap?.search) morphSearchBar(bar, snap.search, k);
-    else slideIn(bar, 0, -8, 0.35, 0.05);
-  }
   // Los botones que la vista anterior no tenía salen de su costado.
   if (!snap?.hasOptionsBtn) popIn(container.querySelector("#view-options-btn"), 26, 0.22);
   if (!snap?.hasToggle) popIn(container.querySelector(".grouped-browser__toggle"), -16, 0.2);

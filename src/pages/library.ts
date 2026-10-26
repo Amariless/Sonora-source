@@ -384,12 +384,14 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
           <button class="grouped-browser__toggle" id="group-list-toggle" title="Mostrar/ocultar lista"></button>
           ${searchBarHtml()}
         </div>
-        <div class="grouped-browser__hint" id="group-hint" hidden>
-          ${icon("listMusic", 26)}
-          <div>Elegí un elemento de la lista para ver sus canciones.</div>
-          <button class="grouped-browser__hint-btn" id="group-hint-show">Mostrar la lista</button>
+        <div class="grouped-browser__scroll">
+          <div class="grouped-browser__hint" id="group-hint" hidden>
+            ${icon("listMusic", 26)}
+            <div>Elegí un elemento de la lista para ver sus canciones.</div>
+            <button class="grouped-browser__hint-btn" id="group-hint-show">Mostrar la lista</button>
+          </div>
+          <div id="track-table-container"></div>
         </div>
-        <div id="track-table-container"></div>
       </div>
     </div>
   `;
@@ -503,7 +505,27 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   // Punto 1: si nos pidieron abrir directo en un valor puntual (ej. clic
   // en el nombre del artista desde la barra de reproducción), arrancar
   // con ese ya seleccionado en vez de con la vista general.
-  let activeGroup: string | null = selectGroupValue && counts.has(selectGroupValue) ? selectGroupValue : null;
+  // Sin pedido puntual, vuelve a elegirse el último elemento que se había
+  // elegido en este "Ver por" (se recuerda aunque se cambie de pestaña).
+  const lastGroupKey = `sonora:lastGroup:${groupBy}`;
+  const rememberGroup = (value: string | null) => {
+    try {
+      if (value === null) localStorage.removeItem(lastGroupKey);
+      else localStorage.setItem(lastGroupKey, value);
+    } catch {
+      /* sin almacenamiento: solo no se recuerda */
+    }
+  };
+  const remembered = (() => {
+    try {
+      return localStorage.getItem(lastGroupKey);
+    } catch {
+      return null;
+    }
+  })();
+  let activeGroup: string | null =
+    selectGroupValue && counts.has(selectGroupValue) ? selectGroupValue : remembered && counts.has(remembered) ? remembered : null;
+  rememberGroup(activeGroup);
 
   const viewKey = `by:${groupBy}`;
   let filters = getViewFilters(viewKey);
@@ -648,6 +670,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
       item.addEventListener("click", () => {
         const previous = activeGroup;
         activeGroup = activeGroup === value ? null : value;
+        rememberGroup(activeGroup);
         if (previous !== null) groupItemEls.get(previous)?.classList.remove("is-active");
         if (activeGroup !== null) groupItemEls.get(activeGroup)?.classList.add("is-active");
         updateHint();
@@ -706,7 +729,9 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   }
   renderGroupList();
   if (activeGroup) {
-    groupList.querySelector(".group-list__item.is-active")?.scrollIntoView({ block: "center" });
+    // A mano (no scrollIntoView, que también movería la vista entera): solo la lista.
+    const activeEl = groupList.querySelector<HTMLElement>(".group-list__item.is-active");
+    if (activeEl) groupList.scrollTop = activeEl.offsetTop - groupList.clientHeight / 2 + activeEl.offsetHeight / 2;
   }
 
   const groupSortBtn = container.querySelector<HTMLButtonElement>("#group-list-sort-btn")!;
@@ -779,9 +804,13 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   // real que scrollea (.main-view, este `container`) se reconstruye entero
   // con innerHTML en cada render — se guarda por vista (`by:artist`,
   // `by:album`, etc.) y se restaura al volver a montar esa misma vista.
-  container.scrollTop = getScrollPosition(viewKey);
-  const onContainerScroll = () => saveScrollPosition(viewKey, container.scrollTop);
-  container.addEventListener("scroll", onContainerScroll);
+  // Acá el scroll es el de la columna de canciones (la lista de la izquierda y el
+  // título no se mueven con él).
+  const songsScroller = container.querySelector<HTMLElement>(".grouped-browser__scroll") ?? container;
+  container.scrollTop = 0;
+  songsScroller.scrollTop = getScrollPosition(viewKey);
+  const onContainerScroll = () => saveScrollPosition(viewKey, songsScroller.scrollTop);
+  songsScroller.addEventListener("scroll", onContainerScroll);
 
   return () => {
     closeGroupSortMenu();
@@ -789,7 +818,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
     window.clearTimeout(trickleTimer);
     thumbObserver.disconnect();
     unwireViewOptions();
-    container.removeEventListener("scroll", onContainerScroll);
+    songsScroller.removeEventListener("scroll", onContainerScroll);
     void unlistenScan.then((fn) => fn());
   };
 }

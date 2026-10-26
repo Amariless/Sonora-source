@@ -444,6 +444,8 @@ async function bootstrap() {
     if (snapshot) await Promise.race([snapshot.faded, new Promise((r) => setTimeout(r, 300))]);
     if (myGeneration !== renderGeneration) return;
     let cleanup: (() => void) | undefined;
+    // "Ver por" reparte la altura en dos columnas que scrollean por separado.
+    mainView.classList.toggle("is-grouped", kind === "grouped");
     try {
     if (typeof view === "string") {
       if (view === "library") cleanup = await renderLibraryPage(mainView, { groupBy: null });
@@ -986,23 +988,25 @@ function revealApp() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   const panel = overlay.querySelector<HTMLElement>(".boot-panel");
+  const stage = overlay.querySelector<HTMLElement>(".boot-stage");
+  const shadow = overlay.querySelector<HTMLElement>(".boot-shadow");
   const px = Math.max(0, (w - 520) / 2);
   const py = Math.max(0, (h - 300) / 2);
   const from = `inset(${py}px ${px}px ${py}px ${px}px round 14px)`;
   const to = "inset(0px 0px 0px 0px round 0px)";
   const easing = "cubic-bezier(0.2, 0.7, 0.1, 1)";
-  // La interfaz se muestra recortada al tamaño del panel, y crece.
+  const duration = 820 * k;
+  // Un solo objeto que crece: la interfaz y el panel de carga se recortan al
+  // mismo rectángulo, que va de la ventanita a la ventana entera. El panel se
+  // disuelve por dentro (primero la palabra, después el fondo), sin escalarse
+  // ni cambiar de forma aparte.
   shell.style.clipPath = from;
   document.body.classList.remove("is-booting");
-  const grow = shell.animate([{ clipPath: from }, { clipPath: to }], { duration: 820 * k, easing, fill: "forwards" });
-  shell.animate([{ transform: "scale(0.9)" }, { transform: "scale(1)" }], { duration: 820 * k, easing });
-  panel?.animate(
-    [
-      { opacity: 1, transform: "scale(1)" },
-      { opacity: 0, transform: "scale(1.12)" },
-    ],
-    { duration: 520 * k, delay: 60 * k, easing: "ease-in", fill: "forwards" }
-  );
+  const grow = shell.animate([{ clipPath: from }, { clipPath: to }], { duration, easing, fill: "forwards" });
+  panel?.animate([{ clipPath: from }, { clipPath: to }], { duration, easing, fill: "forwards" });
+  panel?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 560 * k, delay: 140 * k, easing: "ease-in", fill: "forwards" });
+  stage?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240 * k, easing: "ease-out", fill: "forwards" });
+  shadow?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 * k, easing: "ease-out", fill: "forwards" });
   grow.onfinish = finish;
   grow.oncancel = finish;
   // Seguro: la capa no puede quedar encima de la app.

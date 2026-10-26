@@ -108,7 +108,7 @@ export function hasActiveFilters(filters: ViewFilters): boolean {
 // TODA la app. Mismo criterio que columnas/filtros arriba: pasa a ser por
 // vista (`viewKey`), así cada playlist puede quedar ordenada como el
 // usuario quiera sin afectar a las demás.
-export type SortKey = "title" | "artist" | "album" | "year" | "genre" | "duration_secs";
+export type SortKey = "title" | "artist" | "album" | "year" | "genre" | "duration_secs" | "rating" | "quality";
 export type SortDir = "asc" | "desc";
 export type LibrarySortField = "mtime" | "added";
 

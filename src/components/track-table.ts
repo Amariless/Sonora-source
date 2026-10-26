@@ -61,7 +61,19 @@ const COLUMN_TO_SORT_KEY: Partial<Record<keyof VisibleColumns, SortKey>> = {
   year: "year",
   genre: "genre",
   duration: "duration_secs",
+  quality: "quality",
+  rating: "rating",
 };
+
+/** Valor por el que se ordena una canción según la columna elegida. */
+function sortValue(t: TrackRow, key: SortKey): string | number | null {
+  if (key === "rating") return getRating(t);
+  if (key === "quality") {
+    const score = (t.sample_rate ?? 0) * 100 + (t.bit_depth ?? 0) + (t.bitrate_kbps ?? 0) / 10000;
+    return score > 0 ? score : null;
+  }
+  return (t[key as keyof TrackRow] as string | number | null | undefined) ?? null;
+}
 
 export function loadVisibleColumns(): VisibleColumns {
   const raw = localStorage.getItem("sonora:visibleColumns");
@@ -537,8 +549,8 @@ export function createTrackTable(
     }
     const key = sortKey;
     const sorted = [...tracks].sort((a, b) => {
-      const av = a[key as keyof TrackRow];
-      const bv = b[key as keyof TrackRow];
+      const av = sortValue(a, key);
+      const bv = sortValue(b, key);
       if (av == null && bv == null) return 0;
       if (av == null) return 1;
       if (bv == null) return -1;
