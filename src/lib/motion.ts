@@ -6,32 +6,59 @@ import { animate, stagger } from "motion";
 // Nada de esto se usa en las filas de canciones: seleccionar una no puede
 // animar ni parpadear.
 
-function speedFactor(): number {
+/** Duración CSS ("240ms", ".24s", "0s") en milisegundos; NaN si no se entiende. */
+export function cssDurationMs(raw: string): number {
+  const v = raw.trim();
+  const n = parseFloat(v);
+  if (!Number.isFinite(n)) return NaN;
+  return v.endsWith("ms") ? n : v.endsWith("s") ? n * 1000 : n;
+}
+
+export function speedFactor(): number {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return 0;
-  const raw = getComputedStyle(document.documentElement).getPropertyValue("--duration-medium").trim();
-  const ms = parseFloat(raw);
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--duration-medium");
+  const ms = cssDurationMs(raw);
   if (!Number.isFinite(ms)) return 1;
   return Math.min(1.6, Math.max(0, ms / 240));
 }
 
-/** Aparición escalonada (sube y se hace visible) de las primeras tarjetas. */
-export function staggerIn(elements: Element[], max = 24) {
+/** Quita los estilos en línea que deja una animación, ya con ella terminada. */
+export function clearAfter(controls: { finished: Promise<unknown> }, targets: Element[], props = ["opacity", "transform"]) {
+  // Motion escribe los valores finales justo al terminar: se limpia un
+  // instante después, si no la limpieza llega antes y no sirve de nada.
+  void controls.finished.then(() =>
+    window.setTimeout(() => {
+      targets.forEach((el) => props.forEach((p) => (el as HTMLElement).style.removeProperty(p)));
+    }, 0)
+  );
+}
+
+export interface CascadeOptions {
+  /** Cuánto suben al aparecer, en px. */
+  y?: number;
+  /** Retraso entre un elemento y el siguiente, en segundos. */
+  step?: number;
+  /** Espera antes del primero, en segundos. */
+  delay?: number;
+}
+
+/** Aparición escalonada (sube y se hace visible) de los primeros elementos. */
+export function staggerIn(elements: Element[], max = 24, options: CascadeOptions = {}) {
   const k = speedFactor();
   if (k === 0 || elements.length === 0) return;
   const targets = elements.slice(0, max);
   const controls = animate(
     targets,
-    { opacity: [0, 1], y: [10, 0] },
-    { duration: 0.32 * k, delay: stagger(0.022 * k), ease: [0.2, 0.8, 0.2, 1] }
+    { opacity: [0, 1], y: [options.y ?? 10, 0] },
+    {
+      duration: 0.32 * k,
+      delay: stagger((options.step ?? 0.022) * k, { startDelay: (options.delay ?? 0) * k }),
+      ease: [0.2, 0.8, 0.2, 1],
+    }
   );
   // Al terminar se limpian los estilos en línea: la tarjeta vuelve a
   // depender solo del CSS (hover, selección).
-  void controls.finished.then(() => {
-    targets.forEach((el) => {
-      (el as HTMLElement).style.removeProperty("opacity");
-      (el as HTMLElement).style.removeProperty("transform");
-    });
-  });
+  clearAfter(controls, targets);
 }
 
 /** Rebote corto de un ícono al cambiar de estado (play/pausa, por ejemplo). */
@@ -46,8 +73,29 @@ export function fadeIn(el: Element | null | undefined) {
   const k = speedFactor();
   if (!el || k === 0) return;
   const controls = animate(el, { opacity: [0, 1], scale: [0.97, 1] }, { duration: 0.35 * k, ease: "easeOut" });
-  void controls.finished.then(() => {
-    (el as HTMLElement).style.removeProperty("opacity");
-    (el as HTMLElement).style.removeProperty("transform");
-  });
+  clearAfter(controls, [el]);
+}
+
+/** Un botón que "sale" desde un costado con un rebote corto. */
+export function popIn(el: Element | null | undefined, fromX = 0, delay = 0) {
+  const k = speedFactor();
+  if (!el || k === 0) return;
+  const controls = animate(
+    el,
+    { opacity: [0, 1], scale: [0.45, 1], x: [fromX, 0] },
+    { type: "spring", stiffness: 420, damping: 24, delay: delay * k }
+  );
+  clearAfter(controls, [el]);
+}
+
+/** Un bloque que se desliza hacia su lugar mientras aparece. */
+export function slideIn(el: Element | null | undefined, x: number, y: number, duration = 0.4, delay = 0) {
+  const k = speedFactor();
+  if (!el || k === 0) return;
+  const controls = animate(
+    el,
+    { opacity: [0, 1], x: [x, 0], y: [y, 0] },
+    { duration: duration * k, delay: delay * k, ease: [0.2, 0.8, 0.2, 1] }
+  );
+  clearAfter(controls, [el]);
 }

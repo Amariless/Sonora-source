@@ -545,7 +545,7 @@ export function createPlayerBar(): HTMLElement {
   const npCover = el.querySelector<HTMLImageElement>("#np-cover")!;
   npCover.classList.add("now-playing-mini__cover--clickable");
   npCover.addEventListener("click", () => {
-    if (npCover.src) openCoverLightbox(npCover.src);
+    if (npCover.src) openCoverLightbox(npCover.src, npCover);
   });
   const npTitle = el.querySelector<HTMLDivElement>("#np-title")!;
   npTitle.classList.add("now-playing-mini__title--clickable");

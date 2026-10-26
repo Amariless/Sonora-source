@@ -265,21 +265,49 @@ body.is-linux [data-windows-only] {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
+  margin-block: 1px;
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
   font-weight: 500;
   transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast);
   text-align: left;
   width: 100%;
+  position: relative;
+}
+/* La marca de la izquierda es una pastilla propia, no el borde del bloque:
+   así la pestaña activa y la que tiene el mouse encima no se funden en una
+   sola forma con la raya a medias. La activa lleva el acento y un fondo
+   teñido; la del mouse, una marca corta y tenue y un fondo más suave. */
+.nav-item::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 3px;
+  height: 0;
+  border-radius: 3px;
+  background: var(--color-text-secondary);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: height var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard);
+  pointer-events: none;
 }
 .nav-item:hover {
-  background: var(--color-surface-elevated);
+  background: color-mix(in srgb, var(--color-surface-elevated) 65%, transparent);
   color: var(--color-text-primary);
 }
+.nav-item:hover::before {
+  height: 38%;
+  opacity: 0.45;
+}
 .nav-item.is-active {
-  background: var(--color-surface-elevated);
+  background: color-mix(in srgb, var(--color-accent) 13%, var(--color-surface-elevated));
   color: var(--color-text-primary);
-  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+.nav-item.is-active::before {
+  height: 58%;
+  opacity: 1;
+  background: var(--color-accent);
 }
 
 .main-view {
@@ -804,8 +832,8 @@ h2 {
   display: contents;
 }
 .transport__play {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   color: var(--color-text-secondary);
   display: flex;
@@ -820,7 +848,7 @@ h2 {
 .transport__play::before {
   content: "";
   position: absolute;
-  inset: -8px;
+  inset: -4px;
   border-radius: 50%;
   border: 1.5px solid var(--color-text-secondary);
   opacity: 0;
@@ -1052,14 +1080,18 @@ h2 {
 .cover-lightbox {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.82);
-  backdrop-filter: blur(6px);
   z-index: 2000;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: zoom-out;
-  animation: cover-lightbox-fade var(--duration-fast) var(--ease-standard);
+}
+/* El fondo es un elemento aparte: así se desvanece sin arrastrar la portada. */
+.cover-lightbox__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(6px);
 }
 @keyframes cover-lightbox-fade {
   from {
@@ -1070,6 +1102,7 @@ h2 {
   }
 }
 .cover-lightbox__img {
+  position: relative;
   max-width: min(80vw, 640px);
   max-height: 80vh;
   border-radius: var(--radius);
@@ -5756,8 +5789,8 @@ body.compact-mode .now-playing-mini__album {
      matemáticamente centrado. 38px es un salto más chico y, sobre todo,
      los secundarios ahora tienen su propia "cápsula" (ver más abajo) que
      les da una caja real con la que compararse. */
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   color: #2b2016;
   background: radial-gradient(circle at 34% 28%, #e6b968, var(--color-accent) 62%, var(--color-accent-secondary) 100%);
   box-shadow: 0 8px 16px -6px rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(255, 255, 255, 0.18);
@@ -5766,7 +5799,7 @@ body.compact-mode .now-playing-mini__album {
 [data-theme="surco"] .transport__play:hover {
   color: #2b2016;
   transform: translateY(-2px);
-  box-shadow: 0 12px 20px -6px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(255, 255, 255, 0.28), 0 0 0 5px rgba(201, 138, 63, 0.18);
+  box-shadow: 0 12px 20px -6px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(255, 255, 255, 0.28), 0 0 0 3px rgba(201, 138, 63, 0.18);
 }
 [data-theme="surco"] .transport__play:active {
   transform: translateY(2px);
@@ -5811,7 +5844,6 @@ body.compact-mode .now-playing-mini__album {
 }
 [data-theme="surco"] .nav-item.is-active {
   background: rgba(201, 138, 63, 0.22);
-  box-shadow: inset 2px 0 0 var(--color-accent);
 }
 [data-theme="surco"] .nav-item {
   transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
@@ -5868,8 +5900,8 @@ body.compact-mode .now-playing-mini__album {
   -webkit-backdrop-filter: none;
 }
 [data-theme="traza"] .transport__play {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 0;
   border: 1px solid var(--color-accent);
   color: var(--color-accent);
@@ -5935,15 +5967,18 @@ body.compact-mode .now-playing-mini__album {
   box-shadow: inset 3px 0 0 var(--color-accent);
 }
 @keyframes traza-scan-pulse {
-  0%, 100% { box-shadow: inset 3px 0 0 var(--color-accent); }
-  50% { box-shadow: inset 5px 0 0 var(--color-accent), 0 0 10px rgba(31, 215, 215, 0.3); }
+  0%, 100% { width: 3px; box-shadow: none; }
+  50% { width: 5px; box-shadow: 0 0 10px rgba(31, 215, 215, 0.45); }
 }
 [data-theme="traza"] .nav-item.is-active {
   background: rgba(31, 215, 215, 0.12);
-  /* Punto (reporte del usuario: "animaciones tipo láser o escáner"): un
-     pulso de radar constante en vez de un tick fijo — el único elemento
-     del riel que se mueve solo, igual criterio que la traza de la
-     carátula (todo lo demás queda quieto hasta que se lo toca). */
+}
+/* Punto (reporte del usuario: "animaciones tipo láser o escáner"): un
+   pulso de radar constante en la marca de la pestaña activa — el único
+   elemento del riel que se mueve solo, igual criterio que la traza de la
+   carátula (todo lo demás queda quieto hasta que se lo toca). */
+[data-theme="traza"] .nav-item.is-active::before {
+  border-radius: 0;
   animation: traza-scan-pulse 2.4s ease-in-out infinite;
 }
 /* Mismo criterio en la fila que está sonando: un mini-escáner reemplaza
@@ -5976,7 +6011,10 @@ body.compact-mode .now-playing-mini__album {
 }
 [data-theme="traza"] .nav-item:hover {
   background: rgba(31, 215, 215, 0.08);
-  box-shadow: inset 1px 0 0 var(--color-accent);
+}
+[data-theme="traza"] .nav-item::before {
+  border-radius: 0;
+  transition: height 50ms linear, opacity 50ms linear;
 }
 
 /* ---------- Nativo: papel/grafito y coral — el punto de partida ----------
@@ -6008,8 +6046,8 @@ body.compact-mode .now-playing-mini__album {
 }
 [data-theme="nativo-dark"] .transport__play,
 [data-theme="nativo-light"] .transport__play {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   color: #fff;
   background: var(--color-accent);
   box-shadow: 0 6px 14px -4px rgba(239, 111, 91, 0.45);
@@ -6046,7 +6084,6 @@ body.compact-mode .now-playing-mini__album {
 [data-theme="nativo-dark"] .nav-item.is-active,
 [data-theme="nativo-light"] .nav-item.is-active {
   background: rgba(239, 111, 91, 0.18);
-  box-shadow: inset 2px 0 0 var(--color-accent);
 }
 [data-theme="nativo-dark"] .nav-item,
 [data-theme="nativo-light"] .nav-item {
@@ -6089,8 +6126,8 @@ body.compact-mode .now-playing-mini__album {
   50% { box-shadow: 0 0 18px 4px rgba(255, 62, 201, 0.65), 0 0 28px 10px rgba(62, 232, 255, 0.38); }
 }
 [data-theme="neon"] .transport__play {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   color: #0a0612;
   background: linear-gradient(135deg, var(--color-accent), var(--color-accent-secondary));
   animation: neon-pulse 2.2s ease-in-out infinite;
@@ -6120,7 +6157,7 @@ body.compact-mode .now-playing-mini__album {
 }
 [data-theme="neon"] .nav-item.is-active {
   background: rgba(255, 62, 201, 0.12);
-  box-shadow: inset 2px 0 0 var(--color-accent), 0 0 10px rgba(255, 62, 201, 0.3);
+  box-shadow: 0 0 10px rgba(255, 62, 201, 0.3);
 }
 [data-theme="neon"] .nav-item:hover {
   background: rgba(62, 232, 255, 0.1);
@@ -6149,8 +6186,8 @@ body.compact-mode .now-playing-mini__album {
   50% { transform: scale(1.015); }
 }
 [data-theme="musgo"] .transport__play {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   color: #1b2419;
   background: var(--color-accent);
   box-shadow: 0 6px 16px -6px rgba(10, 16, 11, 0.6);
@@ -6180,7 +6217,6 @@ body.compact-mode .now-playing-mini__album {
 }
 [data-theme="musgo"] .nav-item.is-active {
   background: rgba(217, 142, 74, 0.16);
-  box-shadow: inset 2px 0 0 var(--color-accent);
 }
 [data-theme="musgo"] .nav-item:hover {
   background: rgba(107, 144, 112, 0.14);
@@ -6533,4 +6569,85 @@ body.cover-color-on.has-cover-color .cinema__transport-seek-fill {
   .cover-grid__item:hover .cover-grid__art-wrap {
     transform: none;
   }
+}
+
+/* ---------- Arranque de la app ----------
+   La ventana nace oculta y la interfaz queda invisible hasta que está lista
+   (body.is-booting); al mostrarse, cada zona entra desde su lado
+   (body.is-revealing). Las duraciones salen de --duration-medium, así que
+   respetan la velocidad elegida y "reducir movimiento". */
+body.is-booting .titlebar,
+body.is-booting .sidebar,
+body.is-booting .main-view,
+body.is-booting .player-bar,
+body.is-booting .side-panel {
+  opacity: 0;
+}
+@keyframes boot-down {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes boot-right {
+  from { opacity: 0; transform: translateX(-22px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes boot-left {
+  from { opacity: 0; transform: translateX(22px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes boot-up {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes boot-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+body.is-revealing .titlebar {
+  animation: boot-down calc(var(--duration-medium) * 2.2) var(--ease-standard) both;
+}
+body.is-revealing .sidebar {
+  animation: boot-right calc(var(--duration-medium) * 2.6) calc(var(--duration-medium) * 0.3) var(--ease-standard) both;
+}
+body.is-revealing .main-view {
+  animation: boot-fade calc(var(--duration-medium) * 2.2) calc(var(--duration-medium) * 0.5) ease-out both;
+}
+body.is-revealing .side-panel {
+  animation: boot-left calc(var(--duration-medium) * 2.6) calc(var(--duration-medium) * 0.6) var(--ease-standard) both;
+}
+body.is-revealing .player-bar {
+  animation: boot-up calc(var(--duration-medium) * 2.6) calc(var(--duration-medium) * 0.4) var(--ease-standard) both;
+}
+
+/* ---------- Cambio de vista y modo cine ---------- */
+.view-ghost {
+  background: var(--color-bg);
+}
+@keyframes cinema-drop {
+  from { opacity: 0; transform: translateY(-14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cinema-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cinema-settle {
+  from { opacity: 0; transform: translateX(-16px); }
+  to { opacity: 1; transform: none; }
+}
+.cinema.is-entering .cinema__controls {
+  animation: cinema-drop calc(var(--duration-medium) * 2) calc(var(--duration-medium) * 1.4) var(--ease-standard) backwards;
+}
+.cinema.is-entering .cinema__now-playing {
+  animation: cinema-settle calc(var(--duration-medium) * 2) calc(var(--duration-medium) * 1.5) var(--ease-standard) backwards;
+}
+.cinema.is-entering .cinema__transport {
+  animation: cinema-rise calc(var(--duration-medium) * 2) calc(var(--duration-medium) * 1.5) var(--ease-standard) backwards;
+}
+.cinema.is-entering .cinema__lyrics,
+.cinema.is-entering .cinema__cover-stage {
+  animation: boot-fade calc(var(--duration-medium) * 2.4) calc(var(--duration-medium) * 1.2) ease-out backwards;
+}
+.cinema.is-leaving {
+  pointer-events: none;
 }

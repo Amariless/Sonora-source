@@ -5,6 +5,7 @@ import { coverThumbSrc } from "../lib/cover-src";
 import { showTrackContextMenu } from "./track-context-menu";
 import { swapActiveLibraryView } from "../lib/active-library-view";
 import { staggerIn } from "../lib/motion";
+import { appShown, markFirstContent } from "../lib/boot";
 
 // Sin portada real, el mismo criterio que ya usa "Ver por" (library.ts,
 // groupThumbHtml): un mosaico de color estable a partir de un texto de la
@@ -61,6 +62,7 @@ export function createCoverGrid(
     } catch (err) {
       console.error("No se pudo buscar/cargar canciones:", err);
       wrapper.innerHTML = `<div class="cover-grid__empty">No se pudo buscar. Probá de nuevo en un momento.</div>`;
+      markFirstContent();
       return;
     }
     lastTracks = tracks;
@@ -83,8 +85,10 @@ export function createCoverGrid(
     lastHighlightedPath = currentPath;
     if (!entered && tracks.length > 0) {
       entered = true;
-      staggerIn([...wrapper.querySelectorAll(".cover-grid__item")]);
+      const items = [...wrapper.querySelectorAll(".cover-grid__item")];
+      void appShown.then(() => staggerIn(items));
     }
+    markFirstContent();
 
     wrapper.querySelectorAll<HTMLButtonElement>(".cover-grid__item").forEach((el) => {
       const index = Number(el.dataset.index);

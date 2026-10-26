@@ -1,3 +1,5 @@
+import { appShown, markFirstContent } from "../lib/boot";
+import { speedFactor, staggerIn, slideIn } from "../lib/motion";
 import { api, type TrackRow } from "../lib/invoke";
 import { escapeHtml } from "../lib/escape-html";
 import { store, playFromQueue } from "../lib/store";
@@ -505,6 +507,24 @@ export function createTrackTable(
     return sortDir === "asc" ? sorted : sorted.reverse();
   }
 
+  // La primera vez que la tabla se dibuja, el encabezado y las filas entran
+  // juntos, de arriba hacia abajo (y esperan a que la ventana se muestre si
+  // es el arranque). Las búsquedas y refrescos siguientes no animan.
+  let firstReveal = true;
+  function revealFirstRender(tbody: HTMLElement) {
+    markFirstContent();
+    if (!firstReveal) return;
+    firstReveal = false;
+    const head = table.querySelector<HTMLElement>("thead");
+    const rows = [...tbody.querySelectorAll(".track-row")];
+    void appShown.then(() => {
+      if (!head) return;
+      if (speedFactor() === 0) head.style.removeProperty("opacity");
+      else slideIn(head, 0, -6, 0.3);
+      staggerIn(rows, 22, { y: 8, step: 0.016, delay: 0.06 });
+    });
+  }
+
   let lastSearch = "";
   // Firma de lo que se dibujó la última vez. Los reescaneos periódicos
   // ("escanear cada N segundos") llaman a refresh() aunque no haya cambiado
@@ -543,6 +563,7 @@ export function createTrackTable(
       tbody.appendChild(tr);
       table.querySelector("tbody")?.remove();
       table.appendChild(tbody);
+      revealFirstRender(tbody);
       return;
     }
     const signature =
@@ -708,6 +729,7 @@ export function createTrackTable(
     table.querySelector("tbody")?.remove();
     table.appendChild(tbody);
     lastHighlightedPath = currentPath;
+    revealFirstRender(tbody);
   }
 
   // El store avisa ~2 veces por segundo mientras suena algo (posición) —
@@ -771,7 +793,10 @@ export function createTrackTable(
   });
 
   autoHidden = computeAutoHidden();
-  table.appendChild(renderHeader());
+  const initialHead = renderHeader();
+  // Oculto hasta que lleguen las filas, para que entren juntos.
+  if (speedFactor() > 0) initialHead.style.opacity = "0";
+  table.appendChild(initialHead);
   renderRows();
 
   return {

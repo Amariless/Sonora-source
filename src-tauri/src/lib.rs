@@ -34,6 +34,7 @@ use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    commands::mark_process_start();
     // Linux: elegir cómo dibuja WebKitGTK (el motor web de la ventana). Se
     // decide ANTES de que Tauri arranque el webview, y queda anotado en
     // `RENDER_MODE` para que la interfaz sepa si hay aceleración de GPU de
@@ -96,6 +97,11 @@ pub fn run() {
     env_logger::init();
 
     tauri::Builder::default()
+        .on_page_load(|webview, payload| {
+            if webview.label() == "splash" && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                commands::note_splash_loaded();
+            }
+        })
         // Punto 3: tiene que ser el primer plugin registrado (recomendación
         // oficial del plugin) para que alcance a interceptar una segunda
         // instancia antes de que cualquier otra cosa arranque de verdad. Si
@@ -319,12 +325,13 @@ pub fn run() {
             if let Err(e) = tray::init(app.handle()) {
                 eprintln!("[sonora] No se pudo crear el ícono de la bandeja: {e}");
             }
+            commands::log_startup("setup de Tauri terminado");
             // Si la interfaz no llega a avisar que está lista (error al
             // cargar), la ventana se muestra igual pasado un rato.
             {
                 let app_handle_for_ready = app.handle().clone();
                 std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_secs(12));
+                    std::thread::sleep(std::time::Duration::from_secs(8));
                     commands::show_main_and_close_splash(&app_handle_for_ready);
                 });
             }
@@ -447,6 +454,7 @@ pub fn run() {
             commands::get_local_lyrics,
             commands::set_custom_icon,
             commands::app_ready,
+            commands::startup_log,
             commands::smtc_update_metadata,
             commands::smtc_set_playing,
             commands::smtc_update_timeline,

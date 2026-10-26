@@ -15,6 +15,7 @@ import { showTrackContextMenu } from "./track-context-menu";
 import { toggleAppFullscreen, exitAppFullscreen, isAppFullscreen } from "../lib/fullscreen";
 import { coverImageSrc } from "../lib/cover-src";
 import { openCoverLightbox } from "./cover-lightbox";
+import { speedFactor, cssDurationMs } from "../lib/motion";
 import { driveMelodyDots, type MelodyDotsHandle } from "../lib/melody-dots-viz";
 
 // butterchurn: puerto en WebGL de MilkDrop, con miles de presets libres de
@@ -232,8 +233,8 @@ function isLinuxEnv(): boolean {
 // el valor real en vez de asumir el default de 240ms, para que el fade de
 // portada/letra respete esa misma configuración.
 function getFadeDurationMs(): number {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue("--duration-medium").trim();
-  const n = parseFloat(raw);
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--duration-medium");
+  const n = cssDurationMs(raw);
   return Number.isFinite(n) && n > 0 ? n : 240;
 }
 
@@ -656,7 +657,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     el.querySelector<HTMLImageElement>("#cinema-np-cover")!.addEventListener("click", (e) => {
       e.stopPropagation();
       const coverEl = e.currentTarget as HTMLImageElement;
-      if (coverEl.src) openCoverLightbox(coverEl.src);
+      if (coverEl.src) openCoverLightbox(coverEl.src, coverEl);
     });
     el.querySelector("#preset-next")!.addEventListener("click", () => cyclePreset(1));
     el.querySelector("#preset-prev")!.addEventListener("click", () => cyclePreset(-1));
@@ -2238,9 +2239,72 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     });
   }
 
+  // Origen de la apertura/cierre: el botón de modo cine de la barra de
+  // reproducción (si se ve) o el centro de la pantalla.
+  function transitionOrigin() {
+    const btn = document.querySelector<HTMLElement>("#btn-cinema");
+    const r = btn?.getBoundingClientRect();
+    if (r && r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  }
+  function revealRadius(o: { x: number; y: number }) {
+    return Math.hypot(Math.max(o.x, window.innerWidth - o.x), Math.max(o.y, window.innerHeight - o.y)) + 8;
+  }
+  // Al abrir, el modo cine se abre como un círculo desde el botón y sus
+  // controles bajan/suben a su lugar. Con render por software (sin GPU) el
+  // recorte animado sería pesado: ahí solo se desvanece.
+  function playEnter(node: HTMLElement) {
+    const k = speedFactor();
+    if (k === 0) return;
+    node.classList.add("is-entering");
+    window.setTimeout(() => node.classList.remove("is-entering"), 900 * k);
+    if (document.body.classList.contains("is-software-render")) {
+      node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 * k, easing: "ease-out" });
+      return;
+    }
+    const o = transitionOrigin();
+    node.animate(
+      [
+        { clipPath: `circle(0px at ${o.x}px ${o.y}px)`, opacity: 0.4 },
+        { clipPath: `circle(${revealRadius(o)}px at ${o.x}px ${o.y}px)`, opacity: 1 },
+      ],
+      { duration: 560 * k, easing: "cubic-bezier(0.2, 0.7, 0.1, 1)" }
+    );
+  }
+  // Al cerrar, el círculo se recoge hacia el botón y recién entonces se
+  // sale de pantalla completa (si estaba), así el fondo no se mueve a mitad.
+  function playLeave(node: HTMLElement) {
+    const k = speedFactor();
+    node.classList.add("is-leaving");
+    const done = () => {
+      node.remove();
+      void exitAppFullscreen();
+    };
+    if (k === 0) {
+      done();
+      return;
+    }
+    let anim: Animation;
+    if (document.body.classList.contains("is-software-render")) {
+      anim = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240 * k, easing: "ease-in", fill: "forwards" });
+    } else {
+      const o = transitionOrigin();
+      anim = node.animate(
+        [
+          { clipPath: `circle(${revealRadius(o)}px at ${o.x}px ${o.y}px)`, opacity: 1 },
+          { clipPath: `circle(0px at ${o.x}px ${o.y}px)`, opacity: 0.5 },
+        ],
+        { duration: 440 * k, easing: "cubic-bezier(0.5, 0, 0.8, 0.3)", fill: "forwards" }
+      );
+    }
+    anim.onfinish = done;
+    anim.oncancel = done;
+  }
+
   function open() {
     if (el) return;
     buildDom();
+    if (el) playEnter(el);
     setBackgroundInert(true);
     // Punto 121: mientras el visualizador está abierto, que Windows no
     // apague la pantalla ni dispare el protector de pantalla solo — igual
@@ -2288,10 +2352,11 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     if (coverStageFadeHandle !== undefined) window.clearTimeout(coverStageFadeHandle);
     coverStageFadeHandle = undefined;
     setBackgroundInert(false);
-    el?.remove();
+    const leaving = el;
     el = null;
     void api.setPreventScreensaver(false);
-    void exitAppFullscreen();
+    if (leaving) playLeave(leaving);
+    else void exitAppFullscreen();
   }
 
   return { open, close };

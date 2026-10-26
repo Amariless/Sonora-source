@@ -70,5 +70,11 @@ Hecho: tipografías incluidas en la app (Fontsource, OFL; sin Google Fonts), col
 portada (propio, sin node-vibrant: ~100 líneas), Motion (MIT) para entrada escalonada de
 tarjetas, rebote de play/pausa y aparición de la portada del panel lateral, menús que
 aparecen con un leve zoom, y elevación de portadas al pasar el mouse.
+Segunda ronda: color de portada reescrito (medido contra 949 portadas reales: de 37 % sin color
+a 0 %; las blanco y negro quedan en gris neutro), cambio de vista con fantasma + barra de
+búsqueda que se estira/encoge + botones que "salen", filas que cargan de arriba hacia abajo,
+zoom de portada desde la miniatura, apertura/cierre del modo cine en círculo desde su botón,
+entrada de la interfaz al abrir la app y pantalla de carga nueva (trazo de la palabra sobre
+ondas, sin librerías).
 Pendiente: virtualizar la tabla, fondo propio con OGL, estados vacíos ilustrados, uPlot para
 Unwrapped (se decide con esa fase).

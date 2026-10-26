@@ -86,7 +86,7 @@ export function createSidePanel(): HTMLElement {
   const cover = el.querySelector<HTMLImageElement>("#sp-cover")!;
   cover.classList.add("side-panel__cover--clickable");
   cover.addEventListener("click", () => {
-    if (cover.src) openCoverLightbox(cover.src);
+    if (cover.src) openCoverLightbox(cover.src, cover);
   });
   const title = el.querySelector<HTMLDivElement>("#sp-title")!;
   title.classList.add("side-panel__title--clickable");

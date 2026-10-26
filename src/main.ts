@@ -25,6 +25,8 @@ import { getSmartNavItems, getSmartNavDef } from "./lib/smart-nav-config";
 import { refreshAllSmartPlaylists } from "./lib/smart-playlist-store";
 import { setupMouseNavTracker } from "./lib/mouse-nav-tracker";
 import { initCoverColor } from "./lib/cover-color";
+import { snapshotView, playViewEnter, discardSnapshot } from "./lib/view-transition";
+import { markAppShown, firstContentReady } from "./lib/boot";
 
 type ViewId = string | { playlistId: string } | { by: string; value: string };
 
@@ -155,6 +157,11 @@ async function bootstrap() {
   if (new URLSearchParams(window.location.search).get("view") === "settings") {
     return bootstrapSettingsWindow();
   }
+  // Oculta la interfaz hasta que la ventana se muestre: ahí entra con una
+  // animación (ver signalAppReady y body.is-revealing en global.css).
+  document.body.classList.add("is-booting");
+  // Seguro: si el arranque se trabara, la interfaz no puede quedar invisible.
+  window.setTimeout(() => document.body.classList.remove("is-booting"), 6000);
   loadAllCustomFontFaces();
   void applyUiScale();
   initCoverColor();
@@ -296,12 +303,6 @@ async function bootstrap() {
     });
   }
 
-  function playViewEnterAnimation() {
-    mainView.classList.remove("view-enter");
-    void mainView.offsetWidth; // fuerza reflow para poder re-disparar la misma animación seguidas veces
-    mainView.classList.add("view-enter");
-  }
-
   // Punto 2 (ronda H): cada vista de biblioteca deja un listener de
   // "scan-progress" vivo (evento del backend, no depende del DOM) — sin
   // desengancharlo antes de montar la próxima vista, se iban acumulando
@@ -331,7 +332,8 @@ async function bootstrap() {
     const myGeneration = ++renderGeneration;
     currentViewCleanup?.();
     currentViewCleanup = null;
-    playViewEnterAnimation();
+    // La vista vieja queda de "fantasma" encima hasta que la nueva esté lista.
+    const snapshot = snapshotView(mainView);
     let cleanup: (() => void) | undefined;
     try {
     if (typeof view === "string") {
@@ -354,6 +356,7 @@ async function bootstrap() {
       // Si falla la carga (la biblioteca no respondió, un dato roto), la vista
       // no puede quedar a medias y en silencio: se avisa y se puede reintentar.
       console.error("No se pudo mostrar la vista:", err);
+      discardSnapshot(snapshot);
       if (myGeneration === renderGeneration) {
         mainView.innerHTML = `<div class="panel" style="margin:24px;">No se pudo cargar esta vista. Probá de nuevo en un momento.</div>`;
       }
@@ -361,9 +364,11 @@ async function bootstrap() {
     }
     if (myGeneration !== renderGeneration) {
       cleanup?.();
+      discardSnapshot(snapshot);
       return;
     }
     currentViewCleanup = cleanup ?? null;
+    playViewEnter(mainView, snapshot);
   }
 
   // Clic en el ítem de navegación de la vista en la que YA se está: no hace
@@ -621,7 +626,7 @@ async function bootstrap() {
   void api.setCloseToTray(localStorage.getItem("sonora:closeToTray") !== "false").catch(() => {});
   // Menú de la bandeja → modo cine (solo abre; si ya estaba abierto no lo cierra).
   void listen("tray-open-cinema", () => {
-    if (!document.querySelector(".cinema")) window.dispatchEvent(new CustomEvent("sonora:open-cinema"));
+    if (!document.querySelector(".cinema:not(.is-leaving)")) window.dispatchEvent(new CustomEvent("sonora:open-cinema"));
   });
   // El menú y el tooltip reflejan qué suena y si está en pausa.
   let lastTrayKey = "";
@@ -640,7 +645,7 @@ async function bootstrap() {
     // ahora también lo cierra si ya está abierto, en vez de ser solo
     // Escape — mismo criterio "toggle" que otros atajos de la app (ej.
     // mini-reproductor).
-    if (document.querySelector(".cinema")) {
+    if (document.querySelector(".cinema:not(.is-leaving)")) {
       cinema?.close();
       return;
     }
@@ -782,12 +787,28 @@ async function bootstrap() {
 // parpadeo de la carga inicial.
 async function signalAppReady() {
   if (new URLSearchParams(window.location.search).get("view") === "settings") return;
+  void api.startupLog("bootstrap terminado").catch(() => {});
   try {
-    await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
+    await Promise.race([
+      Promise.all([document.fonts.ready, firstContentReady]),
+      new Promise((r) => setTimeout(r, 2500)),
+    ]);
   } catch {
     /* sin fuentes no se espera más */
   }
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  void api.startupLog("fuentes y primera vista listas").catch(() => {});
+  // Una ventana oculta no dibuja cuadros de animación: esperar uno sin tope
+  // dejaba la app sin mostrarse hasta que saltaba el plan B de Rust (12 s).
+  await Promise.race([
+    new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+    new Promise((r) => setTimeout(r, 120)),
+  ]);
+  // La interfaz arranca su entrada (filas que cargan de arriba hacia abajo,
+  // paneles que se deslizan) y recién después se muestra la ventana.
+  document.body.classList.remove("is-booting");
+  document.body.classList.add("is-revealing");
+  window.setTimeout(() => document.body.classList.remove("is-revealing"), 1400);
+  markAppShown();
   void api.appReady().catch(() => {});
 }
 

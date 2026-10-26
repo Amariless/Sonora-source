@@ -1274,6 +1274,34 @@ pub fn save_local_lyrics(audio_path: String, lrc_text: String) -> Result<(), Str
 }
 
 static APP_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static PROCESS_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+static SPLASH_LOADED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// Tiempo mínimo que la pantalla de carga se queda a la vista desde que
+/// aparece, para que su animación alcance a verse completa. Es el único
+/// "relleno" del arranque: si la app tarda más en cargar, no suma nada.
+const MIN_SPLASH_MS: u64 = 1200;
+
+/// La pantalla de carga terminó de cargar (empieza a verse).
+pub fn note_splash_loaded() {
+    let _ = SPLASH_LOADED.set(std::time::Instant::now());
+    log_startup("la pantalla de carga ya se ve");
+}
+
+/// Anota el momento en que arrancó el proceso (para medir el tiempo de carga).
+pub fn mark_process_start() {
+    let _ = PROCESS_START.set(std::time::Instant::now());
+}
+
+/// Con `SONORA_DEBUG_STARTUP=1` imprime cuánto pasó desde que arrancó el proceso.
+pub fn log_startup(stage: &str) {
+    if std::env::var_os("SONORA_DEBUG_STARTUP").is_some() {
+        if let Some(t) = PROCESS_START.get() {
+            eprintln!("[sonora] +{:>5} ms  {stage}", t.elapsed().as_millis());
+        }
+    }
+}
 
 /// Muestra la ventana principal y cierra la pantalla de carga. La ventana
 /// principal nace oculta para que no se vea el parpadeo de la carga inicial.
@@ -1282,6 +1310,7 @@ pub fn show_main_and_close_splash(app: &tauri::AppHandle) {
     if APP_READY.swap(true, Ordering::SeqCst) {
         return;
     }
+    log_startup("la interfaz está lista: se muestra la ventana");
     if let Some(main) = app.get_webview_window("main") {
         let _ = main.show();
         let _ = main.set_focus();
@@ -1291,10 +1320,29 @@ pub fn show_main_and_close_splash(app: &tauri::AppHandle) {
     }
 }
 
+/// Anota una etapa del arranque de la interfaz (solo con `SONORA_DEBUG_STARTUP=1`).
+#[tauri::command]
+pub fn startup_log(stage: String) {
+    log_startup(&format!("interfaz: {stage}"));
+}
+
 /// La interfaz ya dibujó la primera pantalla: se puede mostrar la app.
 #[tauri::command]
 pub fn app_ready(app: tauri::AppHandle) {
-    show_main_and_close_splash(&app);
+    // Si la pantalla de carga lleva poco a la vista, se espera lo que falta
+    // (en otro hilo: este comando corre en el hilo de la interfaz).
+    let wait = SPLASH_LOADED
+        .get()
+        .map(|t| std::time::Duration::from_millis(MIN_SPLASH_MS).saturating_sub(t.elapsed()))
+        .unwrap_or_default();
+    if wait.is_zero() {
+        show_main_and_close_splash(&app);
+    } else {
+        std::thread::spawn(move || {
+            std::thread::sleep(wait);
+            show_main_and_close_splash(&app);
+        });
+    }
 }
 
 /// Cambia el ícono de la app (ventana, bandeja y accesos directos) sin
