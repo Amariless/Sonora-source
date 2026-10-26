@@ -217,6 +217,17 @@ function formatQuality(t: TrackRow): string {
 }
 
 
+const HEADER_LABELS: Record<keyof VisibleColumns, string> = {
+  title: "Título",
+  artist: "Artista",
+  album: "Álbum",
+  year: "Año",
+  genre: "Género",
+  duration: "Duración",
+  quality: "Calidad",
+  rating: "Rating",
+};
+
 export function createTrackTable(
   container: HTMLElement,
   columns: VisibleColumns,
@@ -286,23 +297,62 @@ export function createTrackTable(
   // calc()) y volver a calcularlo con un ResizeObserver cuando cambia el
   // ancho disponible, en vez de depender de que el navegador resuelva un
   // porcentaje/calc por su cuenta.
+  // Ancho mínimo para que el NOMBRE de la columna se lea entero (texto + espacio
+  // de la celda + flechita de orden). Se mide con el mismo estilo que el
+  // encabezado y se recuerda; se vuelve a medir cuando cargan las fuentes.
+  const labelMinCache = new Map<string, number>();
+  let measureEl: HTMLElement | null = null;
+  function columnMinPx(key: keyof VisibleColumns, isFirst: boolean): number {
+    const cacheKey = `${key}|${isFirst}`;
+    const cached = labelMinCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+    if (!measureEl) {
+      measureEl = document.createElement("span");
+      measureEl.className = "track-table__th-measure";
+      wrapper.appendChild(measureEl);
+    }
+    measureEl.textContent = HEADER_LABELS[key];
+    const text = measureEl.getBoundingClientRect().width;
+    const sortable = COLUMN_TO_SORT_KEY[key] ? 15 : 0;
+    const px = Math.ceil(text + 24 + sortable + (isFirst ? 16 : 0) + 6);
+    const min = key === "rating" ? Math.max(px, RATING_COLUMN_MIN_PX) : px;
+    if (text > 0) labelMinCache.set(cacheKey, min);
+    return min;
+  }
+  void document.fonts?.ready.then(() => {
+    labelMinCache.clear();
+    reflowColumnWidths();
+  });
+
+  // Reparte el ancho de la tabla entre las columnas visibles según sus pesos,
+  // pero ninguna baja de lo que necesita su nombre: las que no entran se
+  // quedan en su mínimo y el resto se reparte lo que sobra.
   function computeColumnWidthsPx(headers: [keyof VisibleColumns, string][]): Partial<Record<keyof VisibleColumns, number>> {
     const weights = getColumnWeights();
-    const hasRating = headers.some(([key]) => key === "rating");
-    const ratingWidthPx = getRatingColumnWidthPx();
-    const totalWeight = headers.reduce((sum, [key]) => sum + weights[key], 0);
-    const nonRatingWeightTotal = headers.filter(([key]) => key !== "rating").reduce((sum, [key]) => sum + weights[key], 0);
-    const tableWidthPx = wrapper.getBoundingClientRect().width;
-    const remainingPx = hasRating ? Math.max(0, tableWidthPx - ratingWidthPx) : tableWidthPx;
+    const total = wrapper.getBoundingClientRect().width;
     const result: Partial<Record<keyof VisibleColumns, number>> = {};
-    for (const [key] of headers) {
-      if (key === "rating") {
-        result[key] = ratingWidthPx;
-      } else if (hasRating) {
-        result[key] = remainingPx * (weights[key] / nonRatingWeightTotal);
-      } else {
-        result[key] = tableWidthPx * (weights[key] / totalWeight);
+    const mins = new Map(headers.map(([key], i) => [key, columnMinPx(key, i === 0)] as const));
+    let free = headers.map(([key]) => key).filter((key) => key !== "rating");
+    let fixedTotal = 0;
+    if (headers.some(([key]) => key === "rating")) {
+      const px = Math.max(getRatingColumnWidthPx(), mins.get("rating") ?? 0);
+      result.rating = px;
+      fixedTotal += px;
+    }
+    for (;;) {
+      const avail = total - fixedTotal;
+      const weightSum = free.reduce((sum, key) => sum + weights[key], 0) || 1;
+      const tooSmall = free.filter((key) => (avail * weights[key]) / weightSum < (mins.get(key) ?? 0));
+      if (tooSmall.length === 0) {
+        for (const key of free) result[key] = (avail * weights[key]) / weightSum;
+        break;
       }
+      for (const key of tooSmall) {
+        result[key] = mins.get(key) ?? 0;
+        fixedTotal += result[key] as number;
+      }
+      free = free.filter((key) => !tooSmall.includes(key));
+      if (free.length === 0) break;
     }
     return result;
   }
@@ -345,16 +395,7 @@ export function createTrackTable(
   const sameSet = <T,>(a: Set<T>, b: Set<T>) => a.size === b.size && [...a].every((v) => b.has(v));
 
   function renderHeader() {
-    const labels: Record<keyof VisibleColumns, string> = {
-      title: "Título",
-      artist: "Artista",
-      album: "Álbum",
-      year: "Año",
-      genre: "Género",
-      duration: "Duración",
-      quality: "Calidad",
-      rating: "Rating",
-    };
+    const labels = HEADER_LABELS;
     const headers: [keyof VisibleColumns, string][] = order
       .map((key) => [key, labels[key]] as [keyof VisibleColumns, string])
       .filter(([key]) => columns[key] && !autoHidden.has(key));
@@ -422,7 +463,7 @@ export function createTrackTable(
           const b = i + 1;
           const sum = startPx[a] + startPx[b];
           // Mínimo al arrastrar: lo bastante para que el nombre de la columna se lea.
-          const minOf = (k: keyof VisibleColumns) => (k === "rating" ? RATING_COLUMN_MIN_PX : Math.max(64, Math.round(COLUMN_MIN_PX[k] * 0.65)));
+          const minOf = (k: keyof VisibleColumns) => columnMinPx(k, headers[0][0] === k);
           const maxOf = (k: keyof VisibleColumns) => (k === "rating" ? RATING_COLUMN_MAX_PX : Infinity);
           const lo = Math.max(minOf(key), sum - maxOf(nextKey));
           const hi = Math.min(maxOf(key), sum - minOf(nextKey));
@@ -788,7 +829,19 @@ export function createTrackTable(
   // más arriba) en vez de %/calc() de CSS — hay que volver a calcularlos a
   // mano cuando cambia el ancho disponible (ventana, panel lateral, etc.),
   // algo que antes el navegador daba gratis con porcentajes.
+  // Mientras un panel se abre/cierra con animación el ancho cambia en cada
+  // cuadro: no se recalcula nada hasta que termina (si no, la animación se
+  // siente a tirones).
+  let settleTimer: number | undefined;
   resizeObserver = new ResizeObserver(() => {
+    if (document.querySelector(".app-shell.is-panel-toggling, .grouped-browser.is-toggling")) {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => relayout(), 160);
+      return;
+    }
+    relayout();
+  });
+  function relayout() {
     const next = computeAutoHidden();
     if (!sameSet(next, autoHidden)) {
       autoHidden = next;
@@ -798,7 +851,7 @@ export function createTrackTable(
     } else {
       reflowColumnWidths();
     }
-  });
+  }
   resizeObserver.observe(wrapper);
   // Punto (vista de biblioteca en cuadrícula, rediseño visual): este
   // singleton ahora vive en un módulo compartido con createCoverGrid — solo

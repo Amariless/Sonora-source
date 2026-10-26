@@ -96,14 +96,14 @@ input[type="number"]::-webkit-inner-spin-button {
   top: 0;
   bottom: 0;
   left: 0;
-  width: 5px;
+  width: 3px;
   cursor: ew-resize;
 }
 .window-resize-edge--right {
   top: 0;
   bottom: 0;
   right: 0;
-  width: 5px;
+  width: 3px;
   cursor: ew-resize;
 }
 .window-resize-edge--bottom {
@@ -433,6 +433,17 @@ body.is-settings-window {
 .main-view > *:first-child {
   margin-top: 28px;
 }
+/* Barra de scroll principal: más ancha por fuera (los últimos 3 px quedan bajo
+   la franja de agrandar la ventana) y fina por dentro, así se puede agarrar. */
+body .main-view::-webkit-scrollbar,
+body.thin-scrollbars .main-view::-webkit-scrollbar {
+  width: 12px;
+}
+body .main-view::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-right-width: 3px;
+  background-clip: padding-box;
+}
 
 /* ---------- Panel lateral (punto 16) ---------- */
 
@@ -444,8 +455,19 @@ body.is-settings-window {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow: hidden;
+  /* No recorta: el botón de mostrar/ocultar sale por fuera del panel. El
+     recorte del contenido lo hace `.side-panel__clip`. */
+  overflow: visible;
   position: relative;
+  z-index: 3;
+}
+.side-panel__clip {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 .side-panel__resize-handle {
   position: absolute;
@@ -458,7 +480,8 @@ body.is-settings-window {
   touch-action: none;
 }
 /* El botón flota sobre el panel (no ocupa una fila propia): así el color de la
-   portada de abajo llega hasta el borde de arriba sin cortarse. */
+   portada de abajo llega hasta el borde de arriba sin cortarse. Cuando el
+   panel se cierra viaja con su borde y se queda asomando por el costado. */
 .side-panel__toggle {
   position: absolute;
   top: 10px;
@@ -475,6 +498,10 @@ body.is-settings-window {
 .side-panel__toggle:hover {
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);
+}
+.app-shell.is-panel-toggling .side-panel__toggle {
+  transition: left 340ms cubic-bezier(0.2, 0.8, 0.2, 1), width 340ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 340ms cubic-bezier(0.2, 0.8, 0.2, 1), border-radius 340ms ease, background var(--duration-fast);
 }
 /* El contenido conserva su ancho mientras la columna se cierra (solo se recorta). */
 .side-panel__info,
@@ -497,22 +524,31 @@ body.side-panel-hidden .side-panel__resize-handle {
   display: none;
 }
 body.side-panel-hidden .side-panel__toggle {
-  position: fixed;
-  top: calc(var(--titlebar-height) + 10px);
-  left: auto;
-  right: 0;
+  left: -19px;
   width: 30px;
   height: 32px;
   border-radius: 10px 0 0 10px;
   background: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
   border-right: 0;
-  transform: translateX(11px);
-  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), background var(--duration-fast);
   z-index: 6;
 }
+/* Zona de agarre más grande que el botón: basta acercar el mouse para que
+   salga, sin tener que apuntarle encima. */
+body.side-panel-hidden .side-panel__toggle::after {
+  content: "";
+  position: absolute;
+  inset: -14px -2px -14px -26px;
+}
+body.side-panel-hidden .side-panel__toggle {
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background var(--duration-fast);
+}
+body.side-panel-hidden .app-shell.is-panel-toggling .side-panel__toggle {
+  transition: left 340ms cubic-bezier(0.2, 0.8, 0.2, 1), width 340ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 340ms cubic-bezier(0.2, 0.8, 0.2, 1), border-radius 340ms ease, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
 body.side-panel-hidden .side-panel__toggle:hover {
-  transform: none;
+  transform: translateX(-11px);
 }
 .side-panel__info {
   padding: 56px 18px 14px;
@@ -1539,6 +1575,21 @@ h2 {
 }
 .track-table th.is-sortable {
   cursor: pointer;
+}
+/* Las estrellas van centradas en su celda: el título también, para que
+   ambos se muevan igual al cambiar el ancho. */
+.track-table th[data-column-key="rating"] .track-table__th-inner {
+  justify-content: center;
+}
+.track-table__th-measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 500;
 }
 .track-table th.is-sortable:hover {
   color: var(--color-text-primary);
@@ -3580,6 +3631,13 @@ input[type="range"]::-webkit-slider-thumb:hover {
    competía con la animación de entrada de la vista y la hacía parpadear. */
 .grouped-browser.is-toggling .grouped-browser__list-wrap {
   transition: opacity var(--duration-fast) var(--ease-standard), visibility 0s linear var(--duration-fast);
+  overflow: hidden;
+}
+/* La lista conserva su ancho mientras la columna se abre/cierra: solo se
+   recorta, no se vuelve a maquetar cada elemento en cada cuadro. */
+.grouped-browser__list-wrap > .grouped-browser__list,
+.grouped-browser__list-wrap > .grouped-browser__list-header {
+  width: var(--group-list-width, 280px);
 }
 .grouped-browser.is-toggling:not(.is-list-hidden) .grouped-browser__list-wrap {
   transition: opacity var(--duration-fast) var(--ease-standard);
@@ -3639,6 +3697,25 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .grouped-browser__toggle:hover {
   background: var(--color-surface);
   color: var(--color-text-primary);
+}
+/* Lista cerrada: el botón sale hacia la izquierda y se queda asomando por el
+   borde de la vista (medio recortado). Viaja con la columna al cerrarse. */
+.grouped-browser.is-list-hidden .grouped-browser__toggle {
+  margin: 0 5px 0 -53px;
+  position: relative;
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background var(--duration-fast), color var(--duration-fast);
+}
+.grouped-browser.is-toggling .grouped-browser__toggle {
+  transition: margin 340ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background var(--duration-fast), color var(--duration-fast);
+}
+.grouped-browser.is-list-hidden .grouped-browser__toggle:hover {
+  transform: translateX(16px);
+}
+/* Zona de agarre más grande que el botón. */
+.grouped-browser.is-list-hidden .grouped-browser__toggle::after {
+  content: "";
+  position: absolute;
+  inset: -12px -8px -12px 0;
 }
 /* Punto 8 (reporte del usuario): fila con el botón "⋮" de orden, arriba
    de la lista de artistas/álbumes/géneros. */

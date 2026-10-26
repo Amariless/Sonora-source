@@ -24,17 +24,19 @@ export function createSidePanel(): HTMLElement {
     <button class="side-panel__toggle" id="sp-toggle" title="Mostrar/ocultar panel">
       ${icon("panelRight", 14)}
     </button>
-    <div class="side-panel__info">
-      <img class="side-panel__cover" id="sp-cover" alt="" />
-      <div class="side-panel__title" id="sp-title">Nada reproduciéndose</div>
-      <div class="side-panel__artist" id="sp-artist"></div>
-      <div class="side-panel__extra" id="sp-extra"></div>
+    <div class="side-panel__clip">
+      <div class="side-panel__info">
+        <img class="side-panel__cover" id="sp-cover" alt="" />
+        <div class="side-panel__title" id="sp-title">Nada reproduciéndose</div>
+        <div class="side-panel__artist" id="sp-artist"></div>
+        <div class="side-panel__extra" id="sp-extra"></div>
+      </div>
+      <div class="side-panel__tabs">
+        <button class="side-panel__tab is-active" id="sp-tab-lyrics">${icon("music", 13)} Letra</button>
+        <button class="side-panel__tab" id="sp-tab-queue">${icon("listVideo", 13)} A continuación</button>
+      </div>
+      <div class="side-panel__body" id="sp-body"></div>
     </div>
-    <div class="side-panel__tabs">
-      <button class="side-panel__tab is-active" id="sp-tab-lyrics">${icon("music", 13)} Letra</button>
-      <button class="side-panel__tab" id="sp-tab-queue">${icon("listVideo", 13)} A continuación</button>
-    </div>
-    <div class="side-panel__body" id="sp-body"></div>
   `;
 
   // Punto 10: ancho arrastrable, como una ventana o un panel de Photoshop.
