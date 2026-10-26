@@ -1256,8 +1256,6 @@ export function renderSettingsPage(container: HTMLElement) {
                   <button data-reset-playlist="${p.id}" title="Restaurar color e ícono por defecto">${icon("refreshCw", 14)}</button>
                   <button data-delete-playlist="${p.id}" title="Eliminar playlist (borra el archivo del disco)" style="color:var(--color-danger);">${icon("trash2", 14)}</button>
                 </div>
-                <input type="text" data-playlist-description="${p.id}" value="${p.description ?? ""}" placeholder="Descripción (opcional)..." maxlength="140"
-                  style="width:100%; padding:6px 8px; background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-secondary); font-size:11.5px;" />
               </div>`
             )
             .join("");
@@ -1286,11 +1284,6 @@ export function renderSettingsPage(container: HTMLElement) {
         } catch (err) {
           alert(`No se pudo eliminar la playlist: ${err}`);
         }
-      });
-    });
-    playlistsManageList.querySelectorAll<HTMLInputElement>("[data-playlist-description]").forEach((input) => {
-      input.addEventListener("change", () => {
-        setPlaylistDescription(input.dataset.playlistDescription!, input.value.trim());
       });
     });
     playlistsManageList.querySelectorAll<HTMLInputElement>("[data-playlist-name]").forEach((input) => {
@@ -1390,11 +1383,6 @@ export function renderSettingsPage(container: HTMLElement) {
       row.innerHTML = `
         <span style="overflow:hidden; flex:1; min-width:0;">
           <span style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(def.name)}</span>
-          ${
-            def.description
-              ? `<span style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--color-text-secondary); margin-top:2px;">${def.description}</span>`
-              : ""
-          }
         </span>
         <button data-act="refresh" title="Actualizar ahora">${icon("refreshCw", 14)}</button>
         <button data-act="edit" title="Editar reglas">${icon("pencil", 14)}</button>

@@ -89,7 +89,24 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
             "tray-settings" => {
                 let _ = crate::commands::open_settings_window(app.clone());
             }
-            "tray-quit" => app.exit(0),
+            "tray-quit" => {
+                // Con la ventana a la vista, la interfaz hace su animación de
+                // salida y después pide cerrar (`quit_app`); si no responde, se
+                // cierra igual a los pocos instantes. Escondida, se cierra ya.
+                let visible = app
+                    .get_webview_window("main")
+                    .map(|w| w.is_visible().unwrap_or(false))
+                    .unwrap_or(false);
+                if visible && app.emit("quit-requested", ()).is_ok() {
+                    let handle = app.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(2000));
+                        handle.exit(0);
+                    });
+                } else {
+                    app.exit(0);
+                }
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

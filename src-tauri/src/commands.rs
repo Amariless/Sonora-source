@@ -1356,6 +1356,12 @@ pub async fn app_ready(app: tauri::AppHandle, fast: Option<bool>) -> bool {
     false
 }
 
+/// Cierra la app de verdad (la interfaz ya terminó su animación de salida).
+#[tauri::command]
+pub fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 /// Cambia el ícono de la app (ventana, bandeja y accesos directos) sin
 /// recompilar. `None` restaura el original. Ver `app_icon.rs`.
 #[tauri::command]

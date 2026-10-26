@@ -323,7 +323,7 @@ body.is-linux [data-windows-only] {
   transition: height var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard);
   pointer-events: none;
 }
-.nav-item.is-hover {
+.nav-item.is-hover:not(.is-active) {
   background: color-mix(in srgb, var(--color-surface-elevated) 65%, transparent);
   color: var(--color-text-primary);
 }
@@ -442,19 +442,15 @@ body .grouped-browser__scroll::-webkit-scrollbar,
 body.thin-scrollbars .grouped-browser__scroll::-webkit-scrollbar {
   width: 12px;
 }
-body .main-view::-webkit-scrollbar-thumb:hover,
-body .grouped-browser__scroll::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
-}
-body .main-view::-webkit-scrollbar-thumb:active,
-body .grouped-browser__scroll::-webkit-scrollbar-thumb:active {
-  background-color: var(--color-accent);
-}
 body .main-view::-webkit-scrollbar-thumb,
 body .grouped-browser__scroll::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  border-right-width: 3px;
-  background-clip: padding-box;
+  border-width: 4px;
+}
+body .main-view::-webkit-scrollbar-thumb:hover,
+body .grouped-browser__scroll::-webkit-scrollbar-thumb:hover,
+body .main-view::-webkit-scrollbar-thumb:active,
+body .grouped-browser__scroll::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
 }
 
 /* ---------- Panel lateral (punto 16) ---------- */
@@ -4345,9 +4341,22 @@ td.track-row__rating {
      lo que pasara con "Scrollbars finas". */
   height: 10px;
 }
+/* Barras finas: el pulgar mide 4 px por dentro de una barra de 10 px (el resto es
+   un borde transparente) y al acercarle el mouse crece a 8 px y toma el color
+   de acento. (El navegador no permite animar la transición; el cambio es directo.) */
 ::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 6px;
+  background-color: var(--color-border);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  border-width: 1px;
+  background-color: color-mix(in srgb, var(--color-accent) 50%, var(--color-border));
+}
+::-webkit-scrollbar-thumb:active {
+  border-width: 1px;
+  background-color: var(--color-accent);
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -4356,6 +4365,13 @@ td.track-row__rating {
 body.thin-scrollbars ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
+}
+body.thin-scrollbars ::-webkit-scrollbar-thumb {
+  border-width: 1px;
+}
+body.thin-scrollbars ::-webkit-scrollbar-thumb:hover,
+body.thin-scrollbars ::-webkit-scrollbar-thumb:active {
+  border-width: 0;
 }
 body.bold-font-enabled * {
   font-weight: 600 !important;
@@ -6117,7 +6133,7 @@ body.compact-mode .now-playing-mini__album {
 [data-theme="surco"] .nav-item {
   transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
 }
-[data-theme="surco"] .nav-item.is-hover {
+[data-theme="surco"] .nav-item.is-hover:not(.is-active) {
   background: rgba(201, 138, 63, 0.12);
   transform: translateX(3px);
 }
@@ -6278,7 +6294,7 @@ body.compact-mode .now-playing-mini__album {
      aparece de golpe al pasar el mouse, no se desliza. */
   transition: background var(--duration-fast) linear;
 }
-[data-theme="traza"] .nav-item.is-hover {
+[data-theme="traza"] .nav-item.is-hover:not(.is-active) {
   background: rgba(31, 215, 215, 0.08);
 }
 [data-theme="traza"] .nav-item::before {
@@ -6358,8 +6374,8 @@ body.compact-mode .now-playing-mini__album {
 [data-theme="nativo-light"] .nav-item {
   transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
 }
-[data-theme="nativo-dark"] .nav-item.is-hover,
-[data-theme="nativo-light"] .nav-item.is-hover {
+[data-theme="nativo-dark"] .nav-item.is-hover:not(.is-active),
+[data-theme="nativo-light"] .nav-item.is-hover:not(.is-active) {
   background: rgba(239, 111, 91, 0.1);
   transform: translateX(2px);
 }
@@ -6428,7 +6444,7 @@ body.compact-mode .now-playing-mini__album {
   background: rgba(255, 62, 201, 0.12);
   box-shadow: 0 0 10px rgba(255, 62, 201, 0.3);
 }
-[data-theme="neon"] .nav-item.is-hover {
+[data-theme="neon"] .nav-item.is-hover:not(.is-active) {
   background: rgba(62, 232, 255, 0.1);
   color: var(--color-accent-secondary);
 }
@@ -6487,7 +6503,7 @@ body.compact-mode .now-playing-mini__album {
 [data-theme="musgo"] .nav-item.is-active {
   background: rgba(217, 142, 74, 0.16);
 }
-[data-theme="musgo"] .nav-item.is-hover {
+[data-theme="musgo"] .nav-item.is-hover:not(.is-active) {
   background: rgba(107, 144, 112, 0.14);
 }
 [data-theme="musgo"] .track-row:hover {

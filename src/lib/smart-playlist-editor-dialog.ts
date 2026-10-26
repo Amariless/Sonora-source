@@ -135,8 +135,6 @@ export function openSmartPlaylistEditorDialog(existing: SmartPlaylistDef | null,
       <div class="confirm-dialog__title">${existing ? "Editar" : "Nueva"} playlist inteligente</div>
       <input id="sp-name" placeholder="Nombre de la playlist..." value="${escapeAttr(existing?.name ?? prefillName ?? "")}"
         style="width:100%; padding:8px; margin-bottom:10px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
-      <input id="sp-description" placeholder="Descripción (opcional)..." value="${escapeAttr(existing?.description ?? "")}" maxlength="140"
-        style="width:100%; padding:8px; margin-bottom:14px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text-primary);" />
       <div style="font-size:12px; color:var(--color-text-secondary); margin-bottom:6px;">
         Grupos de condiciones: dentro de un grupo se combinan con Y. El "peso" decide el orden (menor primero); con el mismo peso se mezclan.
       </div>
@@ -265,7 +263,7 @@ export function openSmartPlaylistEditorDialog(existing: SmartPlaylistDef | null,
   overlay.querySelector("#sp-save")!.addEventListener("click", async () => {
     const name = overlay.querySelector<HTMLInputElement>("#sp-name")!.value.trim();
     if (!name) return;
-    const description = overlay.querySelector<HTMLInputElement>("#sp-description")!.value.trim();
+    const description = "";
     const groups: SmartRuleGroup[] = Array.from(groupsContainer.querySelectorAll<HTMLDivElement>(".sp-group")).map((groupEl, i) => ({
       id: `g${i}`,
       weight: Number(groupEl.querySelector<HTMLInputElement>(".sp-group-weight")!.value) || 0,

@@ -104,7 +104,6 @@ export function openPlaylistEditDialog(pl: PlaylistRef) {
           </div>
         </div>
       </div>
-      <input type="text" id="ped-description" value="${escapeAttr(pl.description ?? "")}" maxlength="140" placeholder="Descripción (opcional)..." class="playlist-edit-dialog__description" autocomplete="off" />
       ${exportToggleHtml(pl)}
       <div class="confirm-dialog__actions" style="justify-content:space-between;">
         <button class="btn-secondary" id="ped-reset" title="Restaurar color e ícono por defecto">${icon("refreshCw", 13)} Restaurar</button>
@@ -116,7 +115,6 @@ export function openPlaylistEditDialog(pl: PlaylistRef) {
 
   const nameInput = overlay.querySelector<HTMLInputElement>("#ped-name")!;
   const colorInput = overlay.querySelector<HTMLInputElement>("#ped-color")!;
-  const descInput = overlay.querySelector<HTMLInputElement>("#ped-description")!;
   const iconPicker = overlay.querySelector<HTMLDivElement>("#ped-icon-picker")!;
   const iconTrigger = overlay.querySelector<HTMLButtonElement>("#ped-icon-trigger")!;
   const iconPopover = overlay.querySelector<HTMLDivElement>("#ped-icon-popover")!;
@@ -160,7 +158,6 @@ export function openPlaylistEditDialog(pl: PlaylistRef) {
     if (e.key === "Enter") nameInput.blur();
   });
 
-  descInput.addEventListener("change", () => setPlaylistDescription(pl.id, descInput.value.trim()));
 
   colorInput.addEventListener("change", () => {
     setPlaylistColor(pl.id, colorInput.value);

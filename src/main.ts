@@ -28,6 +28,7 @@ import { initCoverColor } from "./lib/cover-color";
 import { snapshotView, playViewEnter, discardSnapshot } from "./lib/view-transition";
 import { markAppShown, firstContentReady } from "./lib/boot";
 import { speedFactor } from "./lib/motion";
+import { playQuitAnimation } from "./lib/close-animation";
 
 type ViewId = string | { playlistId: string } | { by: string; value: string };
 
@@ -378,13 +379,11 @@ async function bootstrap() {
     syncNavIndicator(true);
   }
   {
-    let pending = 0;
+    // Síncrono (el observador corre antes de pintar): con un cuadro de espera la
+    // pestaña activa se veía sin marcar por un instante al rearmarse el menú.
     const resync = () => {
-      cancelAnimationFrame(pending);
-      pending = requestAnimationFrame(() => {
-        applyActiveClasses();
-        syncNavIndicator(false);
-      });
+      applyActiveClasses();
+      syncNavIndicator(false);
     };
     new MutationObserver(resync).observe(document.querySelector(".sidebar")!, { childList: true, subtree: true });
     window.addEventListener("resize", resync);
@@ -545,9 +544,15 @@ async function bootstrap() {
   }
   renderMetadataNav();
 
+  // El escaneo periódico avisa "playlists cambiaron" aunque no haya cambiado
+  // nada: rearmar el menú entonces hacía parpadear la pestaña seleccionada.
+  let playlistNavSignature = "";
   function renderPlaylistNav() {
-    playlistNavContainer.innerHTML = "";
     const playlists = getVisiblePlaylists();
+    const signature = JSON.stringify(playlists);
+    if (signature === playlistNavSignature && playlistNavContainer.children.length > 0) return;
+    playlistNavSignature = signature;
+    playlistNavContainer.innerHTML = "";
     if (playlists.length === 0) {
       const empty = document.createElement("div");
       empty.className = "sidebar__empty-hint";
@@ -732,6 +737,10 @@ async function bootstrap() {
   // Preferencia "seguir en la bandeja al cerrar la ventana" (por defecto sí).
   void api.setCloseToTray(localStorage.getItem("sonora:closeToTray") !== "false").catch(() => {});
   // Menú de la bandeja → modo cine (solo abre; si ya estaba abierto no lo cierra).
+  // "Salir de Sonora" desde la bandeja: animación de salida propia y después cierra.
+  void listen("quit-requested", () => {
+    void playQuitAnimation().then(() => api.quitApp());
+  });
   void listen("tray-open-cinema", () => {
     if (!document.querySelector(".cinema:not(.is-leaving)")) window.dispatchEvent(new CustomEvent("sonora:open-cinema"));
   });

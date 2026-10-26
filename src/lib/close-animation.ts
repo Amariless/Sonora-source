@@ -39,3 +39,24 @@ export async function playCloseAnimation(): Promise<() => void> {
     html.classList.remove("closing");
   };
 }
+
+/**
+ * Salida del programa desde la bandeja ("Salir de Sonora"): distinta a la de la
+ * X. La interfaz se aplasta hasta quedar una línea de luz (como una pantalla
+ * que se apaga), la línea se recoge hacia el centro y se apaga.
+ */
+export async function playQuitAnimation(): Promise<void> {
+  const shell = document.querySelector<HTMLElement>(".app-shell");
+  const k = speedFactor();
+  if (!shell || k === 0) return;
+  document.documentElement.classList.add("closing");
+  const anim = shell.animate(
+    [
+      { clipPath: "inset(0% 0% 0% 0% round 0px)", filter: "brightness(1)", opacity: 1, offset: 0 },
+      { clipPath: "inset(49.4% 0% 49.4% 0% round 2px)", filter: "brightness(2.4)", opacity: 1, offset: 0.62 },
+      { clipPath: "inset(49.4% 49.5% 49.4% 49.5% round 2px)", filter: "brightness(3)", opacity: 0, offset: 1 },
+    ],
+    { duration: 380 * k, easing: "cubic-bezier(0.55, 0, 0.7, 0.4)", fill: "forwards" }
+  );
+  await anim.finished.catch(() => {});
+}

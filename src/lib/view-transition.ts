@@ -21,6 +21,8 @@ export interface ViewSnapshot {
   hasToggle: boolean;
   /** El cartel "Elegí un elemento…" se veía (si el nuevo también lo muestra, no se reinicia). */
   hintShown: boolean;
+  /** Copias de lo que tenía la vista a los lados de la barra, para despedirlo con un fundido. */
+  ghosts: { kind: "toggle" | "hint"; node: HTMLElement; rect: DOMRect }[];
   /** Se resuelve cuando el contenido viejo ya se desvaneció. */
   faded: Promise<void>;
 }
@@ -57,6 +59,15 @@ export function snapshotView(container: HTMLElement, kind: string): ViewSnapshot
     hasOptionsBtn: !!container.querySelector("#view-options-btn"),
     hasToggle: !!container.querySelector(".grouped-browser__toggle"),
     hintShown,
+    ghosts: (
+      [
+        ["toggle", container.querySelector<HTMLElement>(".grouped-browser__toggle")],
+        ["hint", container.querySelector<HTMLElement>(".view-hint")],
+      ] as const
+    ).flatMap(([kind, el]) => {
+      const rect = el?.getBoundingClientRect();
+      return el && rect && rect.width > 0 ? [{ kind, node: el.cloneNode(true) as HTMLElement, rect }] : [];
+    }),
     faded: Promise.all(fades).then(() => {
       targets.forEach((t) => (t.style.opacity = "0"));
     }),
@@ -72,34 +83,70 @@ function clearInline(el: HTMLElement, ...props: string[]) {
   props.forEach((p) => el.style.removeProperty(p));
 }
 
-/** La barra de búsqueda viaja desde donde estaba hasta donde queda. */
+const MORPH_STEPS = 12;
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
+/**
+ * La barra de búsqueda viaja desde donde estaba hasta donde queda. Solo usa
+ * `transform` (corre en el compositor, no se traba aunque el hilo principal
+ * esté armando filas): se traslada y se estira, y sus partes (lupa, texto,
+ * botón) se contra-estiran para no deformarse. Si no cambia de lugar ni de
+ * ancho, o venía de fuera de la vista (scroll), no se mueve.
+ */
 function morphSearchBar(bar: HTMLElement, from: NonNullable<ViewSnapshot["search"]>, k: number) {
   const target = bar.getBoundingClientRect();
   if (target.width === 0) return;
-  const widthDiff = Math.abs(from.width - target.width);
+  const dx = from.left - target.left;
   const dy = from.top - target.top;
-  // Si venía de otro lado de la pantalla (no estaba a la vista), solo aparece.
-  if (Math.abs(dy) > 120) {
-    slideIn(bar, 0, -8, 0.35, 0.05);
-    return;
-  }
-  // Se parte con el ancho de antes y se mide dónde quedaría así: desde ahí a
-  // su lugar final todo es lineal (ancho y desplazamiento), sin saltos. En
-  // "Ver por" la barra es `flex: 1` (su ancho no cuenta): se suelta mientras viaja.
-  bar.style.flex = "0 0 auto";
-  bar.style.width = `${from.width}px`;
-  const start = bar.getBoundingClientRect();
-  const dx = from.left - start.left;
-  if (widthDiff < 3 && Math.abs(dx) < 3 && Math.abs(dy) < 3) {
-    clearInline(bar, "width", "flex");
-    return;
-  }
-  const controls = animate(
-    bar,
-    { width: [`${from.width}px`, `${target.width}px`], x: [dx, 0], y: [dy, 0] },
-    { duration: 0.46 * k, ease: [0.2, 0.8, 0.2, 1] }
-  );
-  clearAfter(controls, [bar], ["width", "transform", "flex"]);
+  const sx0 = from.width / target.width;
+  if (Math.abs(dx) < 3 && Math.abs(dy) < 3 && Math.abs(sx0 - 1) < 0.01) return;
+  // Venía de otro lado de la pantalla (no estaba a la vista): aparece en su lugar.
+  if (from.top < 0 || Math.abs(dy) > 120) return;
+
+  const frames = (counter: boolean) => {
+    const out: Keyframe[] = [];
+    for (let i = 0; i <= MORPH_STEPS; i++) {
+      const e = easeOutCubic(i / MORPH_STEPS);
+      const sx = sx0 + (1 - sx0) * e;
+      out.push({
+        transform: counter ? `scaleX(${1 / sx})` : `translate(${dx * (1 - e)}px, ${dy * (1 - e)}px) scaleX(${sx})`,
+        offset: i / MORPH_STEPS,
+      });
+    }
+    return out;
+  };
+  const options: KeyframeAnimationOptions = { duration: 230 * k, easing: "linear" };
+  bar.style.transformOrigin = "0 0";
+  bar.style.willChange = "transform";
+  bar.animate(frames(false), options);
+  [...bar.children].forEach((child, i, all) => {
+    const el = child as HTMLElement;
+    el.style.transformOrigin = i === all.length - 1 && el.tagName === "BUTTON" ? "100% 50%" : "0 50%";
+    el.animate(frames(true), options);
+  });
+  window.setTimeout(() => {
+    bar.style.removeProperty("transform-origin");
+    bar.style.removeProperty("will-change");
+    [...bar.children].forEach((c) => (c as HTMLElement).style.removeProperty("transform-origin"));
+  }, 230 * k + 60);
+}
+
+/** Aparece sin moverse (para lo que está pegado a la barra de búsqueda). */
+function fadeOnly(el: Element | null | undefined, k: number, delay: number) {
+  if (!el) return;
+  (el as HTMLElement).style.opacity = "0";
+  const a = animate(el, { opacity: [0, 1] }, { duration: 0.16 * k, delay: delay * k, ease: "easeOut" });
+  clearAfter(a, [el]);
+}
+
+/** Lo que había alrededor de la barra y ya no está se va con un fundido corto (no desaparece de golpe). */
+function ghostOut(ghost: HTMLElement, r: DOMRect, k: number) {
+  ghost.removeAttribute("id");
+  ghost.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;z-index:50;transform:none;opacity:1`;
+  document.body.appendChild(ghost);
+  const a = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130 * k, easing: "ease-in", fill: "forwards" });
+  a.onfinish = () => ghost.remove();
+  a.oncancel = () => ghost.remove();
 }
 
 /** El texto nuevo aparece subiendo unos píxeles (nada de saltos secos). */
@@ -133,6 +180,13 @@ export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null,
     clearAfter(fade, [t], ["opacity"]);
   }
 
+  // Lo que la vista anterior tenía a los lados de la barra y esta no (botón de la
+  // lista, descripción) se despide con un fundido.
+  for (const g of snap?.ghosts ?? []) {
+    const stays = g.kind === "toggle" ? container.querySelector(".grouped-browser__toggle") : container.querySelector(".view-hint");
+    if (!stays) ghostOut(g.node, g.rect, k);
+  }
+
   // Título y descripción: no se mueven de lugar; si cambia el texto, el nuevo
   // sube suave desde un poco más abajo.
   const h1 = container.querySelector<HTMLElement>("h1");
@@ -141,7 +195,7 @@ export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null,
     else if (snap.title !== h1.textContent) swapText(h1, k, 0);
   }
   const hint = container.querySelector<HTMLElement>(".view-hint");
-  if (hint && snap && snap.hint !== hint.textContent) swapText(hint, k, 0.06);
+  if (hint && snap && snap.hint !== hint.textContent) swapText(hint, k, 0.1);
 
   // La barra de búsqueda viaja de donde estaba a donde queda (si no cambia de
   // lugar ni de ancho, no se mueve): también entre vistas de la misma familia,
@@ -149,7 +203,7 @@ export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null,
   const bar = container.querySelector<HTMLElement>(".search-bar");
   if (bar) {
     if (snap?.search) morphSearchBar(bar, snap.search, k);
-    else if (!same) slideIn(bar, 0, -8, 0.35, 0.05);
+    else if (!same && !snap) slideIn(bar, 0, -8, 0.35, 0.05);
   }
 
   if (same) {
@@ -159,8 +213,9 @@ export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null,
   }
 
   // Los botones que la vista anterior no tenía salen de su costado.
-  if (!snap?.hasOptionsBtn) popIn(container.querySelector("#view-options-btn"), 26, 0.22);
-  if (!snap?.hasToggle) popIn(container.querySelector(".grouped-browser__toggle"), -16, 0.2);
+  // (sin moverse: se mueven la barra y la lista, y estos botones solo aparecen)
+  if (!snap?.hasOptionsBtn) fadeOnly(container.querySelector("#view-options-btn"), k, 0.2);
+  if (!snap?.hasToggle) fadeOnly(container.querySelector(".grouped-browser__toggle"), k, 0.2);
 
   if (listWrap) {
     slideIn(listWrap, -22, 0, 0.42, 0.06);

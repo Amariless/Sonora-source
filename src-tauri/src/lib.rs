@@ -449,6 +449,7 @@ pub fn run() {
             open_files::get_track_for_file,
             tray::tray_update,
             tray::set_close_to_tray,
+            commands::quit_app,
             updater::update_check,
             updater::update_install,
             commands::save_local_lyrics,

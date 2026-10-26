@@ -825,17 +825,10 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
 
 async function renderPlaylistView(container: HTMLElement, playlistId: string): Promise<() => void> {
   const playlist = getVisiblePlaylists().find((p) => p.id === playlistId);
-  // Punto 4 (ronda H, continuación): si esta playlist es una inteligente
-  // con descripción propia (ver settings.ts → openSmartPlaylistEditor),
-  // mostrarla igual que el "hint" de las 3 auto-playlists fijas.
-  const smartDescription = getSmartPlaylistDef(playlistId)?.description;
+  // Las playlists del usuario no llevan descripción (solo las automáticas de
+  // Sonora muestran un texto explicativo).
   container.innerHTML = `
     <h1>${escapeHtml(playlist?.name ?? "Playlist")}</h1>
-    ${
-      smartDescription
-        ? `<div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:16px; max-width:640px;">${smartDescription}</div>`
-        : ""
-    }
     ${searchBarHtml()}
     <div id="track-table-container"></div>
   `;
