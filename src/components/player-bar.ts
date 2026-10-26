@@ -40,6 +40,7 @@ import { showTrackContextMenu } from "./track-context-menu";
 import { getRating, setRating } from "../lib/ratings";
 import { getCurrentTheme, findAssetImage } from "../lib/theme-engine";
 import { getOutputDevice } from "../lib/output-device-config";
+import { popIcon } from "../lib/motion";
 import { reapplyPersistedEq, savePersistedEqProfile, getPersistedEqActive, savePersistedEqActive } from "../lib/eq-store";
 
 function formatTime(secs: number): string {
@@ -752,10 +753,13 @@ export function createPlayerBar(): HTMLElement {
   // de esta info ("sonora:rating-changed", "sonora:extra-info-changed") ya
   // las llaman por su cuenta sin pasar por acá.
   let lastRenderedTrackPath: string | null = null;
+  let lastPlayingForIcon: boolean | null = null;
   function renderTransport(state: ReturnType<typeof store.get>) {
     syncReactiveViz();
     const playSkin = skinAssetHtml(state.isPlaying ? "pause_button" : "play_button");
     playBtn.innerHTML = playSkin ?? (state.isPlaying ? icon("pause", 18) : icon("play", 18));
+    if (lastPlayingForIcon !== null && lastPlayingForIcon !== state.isPlaying) popIcon(playBtn.firstElementChild);
+    lastPlayingForIcon = state.isPlaying;
     playBtn.classList.toggle("has-skin-sprite", !!playSkin);
     // Punto 17: el triángulo de "play" no es simétrico como las barras de
     // "pause" — su masa visual queda concentrada a la izquierda de su propio

@@ -6457,3 +6457,80 @@ body.compact-mode .now-playing-mini__album {
 .cut-editor__pins-hint.is-warn {
   color: #f5c518;
 }
+
+
+/* ---------- Color según la portada (ver lib/cover-color.ts) ---------- */
+
+/* Registrada como <color> para que el cambio entre canciones se anime solo. */
+@property --cover-color {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+:root {
+  --cover-color-soft: color-mix(in srgb, var(--cover-color) 30%, transparent);
+  --cover-color-glow: color-mix(in srgb, var(--cover-color) 45%, transparent);
+  transition: --cover-color 700ms ease;
+}
+/* "Toda la app": el acento sigue a la portada. */
+body.cover-color-app.has-cover-color {
+  --color-accent: var(--cover-color);
+  --color-accent-glow: var(--cover-color-glow);
+}
+/* Panel lateral: un tinte suave arriba, detrás de la portada. */
+body.cover-color-on.has-cover-color .side-panel__info {
+  background: linear-gradient(180deg, var(--cover-color-soft), transparent 85%);
+}
+/* Modo cine: halo detrás del visualizador (se ve cuando el fondo está
+   oculto o difuminado) y brillo en la línea de letra que suena. */
+body.cover-color-on.has-cover-color .cinema::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(70% 70% at 50% 40%, var(--cover-color-soft), transparent 75%);
+}
+body.cover-color-on.has-cover-color .cinema__lyric-line.is-active {
+  text-shadow: 0 0 28px var(--cover-color-glow);
+}
+body.cover-color-on.has-cover-color .cinema__transport-seek-fill {
+  background: var(--cover-color);
+}
+
+/* ---------- Micro-animaciones ---------- */
+
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ctx-menu,
+.cinema__preset-context-menu,
+.grouped-browser__sort-menu {
+  transform-origin: top left;
+  animation: menu-pop 140ms var(--ease-standard, ease-out);
+}
+/* Las portadas de la cuadrícula se elevan un poco al pasar el mouse. */
+.cover-grid__art-wrap {
+  transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+}
+.cover-grid__item:hover .cover-grid__art-wrap {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-cover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ctx-menu,
+  .cinema__preset-context-menu,
+  .grouped-browser__sort-menu {
+    animation: none;
+  }
+  .cover-grid__item:hover .cover-grid__art-wrap {
+    transform: none;
+  }
+}

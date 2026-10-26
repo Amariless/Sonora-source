@@ -4,6 +4,7 @@ import { store, playFromQueue } from "../lib/store";
 import { coverThumbSrc } from "../lib/cover-src";
 import { showTrackContextMenu } from "./track-context-menu";
 import { swapActiveLibraryView } from "../lib/active-library-view";
+import { staggerIn } from "../lib/motion";
 
 // Sin portada real, el mismo criterio que ya usa "Ver por" (library.ts,
 // groupThumbHtml): un mosaico de color estable a partir de un texto de la
@@ -48,6 +49,9 @@ export function createCoverGrid(
 
   let lastTracks: TrackRow[] = [];
   let lastSearch = "";
+  // La entrada animada de las tarjetas ocurre una sola vez por vista: los
+  // refrescos (buscar, editar una canción) no deben volver a animar nada.
+  let entered = false;
 
   async function renderTiles(search = "") {
     lastSearch = search;
@@ -77,6 +81,10 @@ export function createCoverGrid(
       )
       .join("");
     lastHighlightedPath = currentPath;
+    if (!entered && tracks.length > 0) {
+      entered = true;
+      staggerIn([...wrapper.querySelectorAll(".cover-grid__item")]);
+    }
 
     wrapper.querySelectorAll<HTMLButtonElement>(".cover-grid__item").forEach((el) => {
       const index = Number(el.dataset.index);

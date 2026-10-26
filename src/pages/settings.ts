@@ -151,6 +151,7 @@ import {
   getThinScrollbarsEnabled,
   setThinScrollbarsEnabled,
 } from "../lib/appearance-store";
+import { getCoverColorMode, setCoverColorMode, DEFAULT_COVER_COLOR_MODE, type CoverColorMode } from "../lib/cover-color";
 import { createStyledSelect, type StyledSelectOption } from "../lib/styled-select";
 
 
@@ -490,6 +491,15 @@ export function renderSettingsPage(container: HTMLElement) {
     </div>
 
     <div id="tab-visual" class="tab-panel" data-tab-group="appearance" role="tabpanel" style="display:none;">
+      <div class="settings-group-label">Color</div>
+      <div class="panel" style="margin-bottom:16px;">
+        <h2>Color según la portada</h2>
+        <div class="settings-desc" style="margin-bottom:10px;">
+          Tiñe el panel lateral y el modo cine con el color de la portada que suena.
+        </div>
+        <div id="cover-color-slot" style="width:100%; max-width:280px;"></div>
+      </div>
+
       <div class="settings-group-label">Fuente y ajustes finos</div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Fuente</h2>
@@ -2243,6 +2253,21 @@ export function renderSettingsPage(container: HTMLElement) {
   });
 
   // --- Visual (fuente + ajustes finos, puntos 27/30/31) ---
+  const coverColorSelect = createStyledSelect({
+    options: [
+      { value: "off", label: "Desactivado" },
+      { value: "panel", label: "Panel lateral y modo cine" },
+      { value: "app", label: "Toda la app (cambia el acento)" },
+    ],
+    value: getCoverColorMode(),
+    onChange: (value) => setCoverColorMode(value as CoverColorMode),
+  });
+  container.querySelector<HTMLDivElement>("#cover-color-slot")!.appendChild(coverColorSelect.el);
+  registerReset("appearance", () => {
+    setCoverColorMode(DEFAULT_COVER_COLOR_MODE);
+    coverColorSelect.setValue(DEFAULT_COVER_COLOR_MODE);
+  });
+
   const fontSelect = createStyledSelect({
     options: [],
     value: getFontBody() ?? "Inter",

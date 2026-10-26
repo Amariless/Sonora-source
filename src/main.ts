@@ -24,6 +24,7 @@ import { getBrowseCategories, getBrowseFieldDef } from "./lib/browse-categories-
 import { getSmartNavItems, getSmartNavDef } from "./lib/smart-nav-config";
 import { refreshAllSmartPlaylists } from "./lib/smart-playlist-store";
 import { setupMouseNavTracker } from "./lib/mouse-nav-tracker";
+import { initCoverColor } from "./lib/cover-color";
 
 type ViewId = string | { playlistId: string } | { by: string; value: string };
 
@@ -156,6 +157,7 @@ async function bootstrap() {
   }
   loadAllCustomFontFaces();
   void applyUiScale();
+  initCoverColor();
   // Versiones anteriores guardaban la ruta del ícono acá; ahora lo guarda el
   // backend (ver app_icon.rs). Se pasa una sola vez y se borra la clave.
   const legacyIconPath = localStorage.getItem("sonora:customIconPath");

@@ -62,4 +62,13 @@ Criterio: licencia permisiva (MIT/Apache/BSD/OFL), sin framework, poco peso.
 6. **Pulido tipográfico y de superficies**: fuente variable con carácter, vidrio esmerilado (`backdrop-filter`) en paneles flotantes, sombras en capas, granulado sutil.
 7. **Estados vacíos y de carga ilustrados** (Lottie).
 
-Regla del proyecto: solo se agregan librerías con licencia permisiva (MIT, Apache, BSD, ISC, OFL). Nada de esto está aplicado todavía.
+Regla del proyecto: solo se agregan librerías con licencia permisiva (MIT, Apache, BSD, ISC, OFL).
+
+## Estado
+
+Hecho: tipografías incluidas en la app (Fontsource, OFL; sin Google Fonts), color según la
+portada (propio, sin node-vibrant: ~100 líneas), Motion (MIT) para entrada escalonada de
+tarjetas, rebote de play/pausa y aparición de la portada del panel lateral, menús que
+aparecen con un leve zoom, y elevación de portadas al pasar el mouse.
+Pendiente: virtualizar la tabla, fondo propio con OGL, estados vacíos ilustrados, uPlot para
+Unwrapped (se decide con esa fase).

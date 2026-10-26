@@ -13,6 +13,7 @@ import {
   saveSidePanelWidth,
 } from "../lib/side-panel-config";
 import { openCoverLightbox } from "./cover-lightbox";
+import { fadeIn } from "../lib/motion";
 import { driveMelodyDots } from "../lib/melody-dots-viz";
 
 export function createSidePanel(): HTMLElement {
@@ -147,7 +148,11 @@ export function createSidePanel(): HTMLElement {
     }
     title.textContent = track.title ?? track.path.split(/[\\/]/).pop() ?? "";
     artist.textContent = track.artist ?? "";
-    cover.src = coverImageSrc(track);
+    const nextCoverSrc = coverImageSrc(track);
+    if (cover.getAttribute("src") !== nextCoverSrc) {
+      cover.src = nextCoverSrc;
+      if (nextCoverSrc) fadeIn(cover);
+    }
     cover.style.visibility = track.cover_cache_path ? "visible" : "hidden";
 
     const fieldOrder = getSidePanelFieldOrder();
