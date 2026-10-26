@@ -21,12 +21,15 @@ export interface ReactiveVizSettings {
   sensitivity: number;
   /** Qué tan rápido baja cada barra después de un pico — más alto, más "nervioso". */
   decaySpeed: number;
+  /** Cuadros por segundo del visualizador: 60 es más fluido, 30 gasta la mitad de CPU/GPU. */
+  fps: 30 | 60;
 }
 
 export const DEFAULT_REACTIVE_VIZ_SETTINGS: ReactiveVizSettings = {
   barWidthPx: 8,
   sensitivity: 2.2,
   decaySpeed: 0.15,
+  fps: 60,
 };
 
 const KEY = "sonora:reactiveVizSettings";

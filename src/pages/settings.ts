@@ -649,9 +649,13 @@ export function renderSettingsPage(container: HTMLElement) {
             <span style="font-size:12.5px; color:var(--color-text-secondary);">Sensibilidad</span>
             <div id="reactive-viz-sensitivity-slot"></div>
           </div>
-          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
             <span style="font-size:12.5px; color:var(--color-text-secondary);">Velocidad de caída</span>
             <div id="reactive-viz-decay-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);" title="Con 30 el visualizador se ve casi igual y gasta la mitad de procesador y de tarjeta gráfica.">Cuadros por segundo</span>
+            <div id="reactive-viz-fps-slot" style="width:100%; max-width:230px;"></div>
           </div>
         </div>
         <div id="waveform-viz-config-wrap" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border); display:none;">
@@ -1993,10 +1997,21 @@ export function renderSettingsPage(container: HTMLElement) {
       onReady: ({ reset }) => (resetReactiveDecay = reset),
     })
   );
+  const reactiveFpsSelect = createStyledSelect({
+    options: [
+      { value: "60", label: "60 (más fluido)" },
+      { value: "30", label: "30 (gasta la mitad)" },
+    ],
+    value: String(reactiveViz.fps),
+    onChange: (value) => saveReactiveVizSettings({ fps: value === "30" ? 30 : 60 }),
+  });
+  container.querySelector<HTMLDivElement>("#reactive-viz-fps-slot")!.appendChild(reactiveFpsSelect.el);
   registerReset("playback", () => {
     resetReactiveBars();
     resetReactiveSensitivity();
     resetReactiveDecay();
+    reactiveFpsSelect.setValue(String(DEFAULT_REACTIVE_VIZ_SETTINGS.fps));
+    saveReactiveVizSettings({ fps: DEFAULT_REACTIVE_VIZ_SETTINGS.fps });
   });
 
   // Punto 7 (reporte del usuario): mismos 3 sliders que el visualizador

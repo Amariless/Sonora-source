@@ -73,7 +73,7 @@ anyhow = "1"
 thiserror = "1"
 log = "0.4"
 env_logger = "0.11"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "time"] }
 # "blocking": usado por auto_sync/download.rs para bajar el binario de
 # whisper.cpp + el modelo (~1.5GB) con progreso real leyendo el body de a
 # pedazos — se corre siempre desde un hilo aparte (spawn_blocking), nunca

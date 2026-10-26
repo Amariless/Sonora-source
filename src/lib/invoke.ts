@@ -135,6 +135,9 @@ export const api = {
   cutTrack: (path: string, startSecs: number, endSecs: number, overwrite: boolean, removed: [number, number][] = []) =>
     invoke<string>("cut_track", { path, startSecs, endSecs, overwrite, removed }),
   openSettingsWindow: () => invoke<void>("open_settings_window"),
+  /** Crea Configuración (oculta) por adelantado, para que abrirla después sea instantáneo. */
+  prepareSettingsWindow: () => invoke<void>("prepare_settings_window"),
+  settingsWindowReady: () => invoke<void>("settings_window_ready"),
 
   listTracks: (search: string, limit = 200, offset = 0, defaultSort = "mtime_desc") =>
     invoke<TrackRow[]>("list_tracks", { search, limit, offset, defaultSort }),

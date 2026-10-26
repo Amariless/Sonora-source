@@ -35,19 +35,6 @@
         "decorations": false,
         "transparent": false,
         "visible": false
-      },
-      {
-        "label": "settings",
-        "title": "Configuración de Sonora",
-        "url": "index.html?view=settings",
-        "width": 860,
-        "height": 820,
-        "minWidth": 560,
-        "minHeight": 480,
-        "visible": false,
-        "decorations": false,
-        "alwaysOnTop": true,
-        "skipTaskbar": true
       }
     ],
     "security": {

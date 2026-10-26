@@ -388,6 +388,7 @@ export function createPlayerBar(): HTMLElement {
   let reactiveBars: number[] = [];
   let reactiveRafHandle: number | undefined;
   let lastReactiveFetchMs = 0;
+  let lastReactiveFrameMs = 0;
   let lastReactivePct = 0;
 
   function reactiveVizShouldRun(): boolean {
@@ -436,7 +437,20 @@ export function createPlayerBar(): HTMLElement {
       reactiveRafHandle = undefined;
       return;
     }
-    const { barWidthPx, sensitivity, decaySpeed } = reactiveSettingsMemo.get();
+    const { barWidthPx, sensitivity, decaySpeed, fps } = reactiveSettingsMemo.get();
+    // Con 30 se saltea un cuadro de cada dos (el navegador sigue a su ritmo, pero
+    // no se pide audio ni se dibuja). El margen de 2 ms absorbe el desfase del reloj.
+    const interval = 1000 / (fps === 30 ? 30 : 60);
+    if (now - lastReactiveFrameMs < interval - 2) {
+      reactiveRafHandle = requestAnimationFrame(reactiveFrame);
+      return;
+    }
+    lastReactiveFrameMs = now;
+    // La caída y el ataque se pensaron para una muestra cada 33 ms: a otro ritmo se
+    // reescalan para que las barras se muevan igual de rápido, solo con más o menos pasos.
+    const stepScale = interval / (1000 / 30);
+    const attack = 1 - Math.pow(1 - 0.6, stepScale);
+    const decay = 1 - Math.pow(1 - decaySpeed, stepScale);
     // Recalculado cada cuadro (barato — drawReactive ya lee clientWidth
     // igual, ver más abajo) para que un cambio de tamaño o de la
     // configuración se refleje al toque, sin esperar a que se dispare
@@ -446,7 +460,7 @@ export function createPlayerBar(): HTMLElement {
     // El audio real se pide más despacio (~30/s) que el dibujado (hasta
     // 60/s) — entre pedidos, las barras siguen animando su decaimiento
     // hacia el último valor conocido en vez de quedarse congeladas.
-    if (now - lastReactiveFetchMs >= 33) {
+    if (now - lastReactiveFetchMs >= interval - 2) {
       lastReactiveFetchMs = now;
       api
         .getVisualizerSamples()
@@ -462,7 +476,7 @@ export function createPlayerBar(): HTMLElement {
             const target = Math.min(1, peak * sensitivity);
             // Ataque fijo y rápido, decaimiento configurable — look de
             // VU-metro en vez de un temblor nervioso.
-            reactiveBars[i] += (target - reactiveBars[i]) * (target > reactiveBars[i] ? 0.6 : decaySpeed);
+            reactiveBars[i] += (target - reactiveBars[i]) * (target > reactiveBars[i] ? attack : decay);
           }
         })
         .catch(() => {

@@ -305,21 +305,6 @@ pub fn run() {
                 }
             }
 
-            // Punto 12: la ventana de Configuración se declara oculta en
-            // tauri.conf.json (no se crea al vuelo) y solo se muestra/oculta
-            // — cerrarla con la X de verdad la destruiría, así que se
-            // intercepta el cierre para ocultarla nomás y poder reabrirla
-            // después con `open_settings_window` sin tener que reconstruirla.
-            if let Some(settings_window) = app.get_webview_window("settings") {
-                let settings_window_for_close = settings_window.clone();
-                settings_window.on_window_event(move |event| {
-                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                        api.prevent_close();
-                        let _ = settings_window_for_close.hide();
-                    }
-                });
-            }
-
             // Ícono de bandeja (ver tray.rs). Si el escritorio no lo soporta la
             // app sigue andando igual; cerrar la ventana la cierra como antes.
             if let Err(e) = tray::init(app.handle()) {
@@ -468,6 +453,8 @@ pub fn run() {
             commands::get_waveform_peaks,
             commands::cut_track,
             commands::open_settings_window,
+            commands::prepare_settings_window,
+            commands::settings_window_ready,
             commands::taskbar_media_set_playing,
             commands::taskbar_media_set_extra_buttons,
             commands::taskbar_media_set_action_states,

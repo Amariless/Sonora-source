@@ -87,7 +87,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
                 let _ = app.emit("tray-open-cinema", ());
             }
             "tray-settings" => {
-                let _ = crate::commands::open_settings_window(app.clone());
+                crate::commands::open_settings_window_detached(app.clone());
             }
             "tray-quit" => {
                 // Con la ventana a la vista, la interfaz hace su animación de

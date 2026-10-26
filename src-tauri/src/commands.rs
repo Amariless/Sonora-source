@@ -683,23 +683,90 @@ pub fn get_waveform_peaks(path: String, num_peaks: Option<usize>) -> Result<wave
     waveform::extract_peaks(&PathBuf::from(path), num_peaks.unwrap_or(200)).map_err(|e| e.to_string())
 }
 
-/// Punto 12: Configuración vive en su propia ventana (declarada oculta en
-/// tauri.conf.json, no creada al vuelo — crear una ventana desde un
-/// comando puede quedar esperando al hilo principal mientras el hilo
-/// principal está esperando la respuesta de este mismo comando, colgando
-/// toda la app). Acá solo se la muestra y se le da foco.
+/// Configuración vive en su propia ventana, y NO se crea al abrir la app: un
+/// segundo WebView entero cuesta ~90 MB de memoria y nadie lo usa en la mayoría
+/// de las sesiones. Se crea la primera vez que hace falta (`open_settings_window`)
+/// o antes, a pedido de la interfaz (`prepare_settings_window`, para cuando se
+/// sabe que el usuario la va a abrir pronto, como en el diálogo de bienvenida).
+///
+/// Dos cuidados:
+///  - Crearla desde un comando SÍNCRONO puede colgar la app entera (el hilo
+///    principal espera la respuesta del comando mientras el comando espera al hilo
+///    principal), por eso los comandos son `async`.
+///  - Que existan la ventana y su página son dos cosas distintas: mostrarla antes
+///    de que la página termine de cargar dejaría un recuadro en blanco. La página
+///    avisa con `settings_window_ready` y `open_settings_window` espera ese aviso
+///    (con tope). Si se pide abrirla mientras todavía se está creando, la espera;
+///    nunca se crean dos, porque la creación va detrás de un candado.
+static SETTINGS_CREATE_LOCK: std::sync::OnceLock<tauri::async_runtime::Mutex<()>> = std::sync::OnceLock::new();
+static SETTINGS_PAGE_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+async fn ensure_settings_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, String> {
+    let lock = SETTINGS_CREATE_LOCK.get_or_init(|| tauri::async_runtime::Mutex::new(()));
+    let _guard = lock.lock().await;
+    if let Some(window) = app.get_webview_window("settings") {
+        return Ok(window);
+    }
+    SETTINGS_PAGE_READY.store(false, Ordering::SeqCst);
+    let window = tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App("index.html?view=settings".into()))
+        .title("Configuración de Sonora")
+        .inner_size(860.0, 820.0)
+        .min_inner_size(560.0, 480.0)
+        .visible(false)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .build()
+        .map_err(|e| e.to_string())?;
+    // Cerrarla con la X la oculta nomás (se reabre al instante, sin reconstruirla).
+    let window_for_close = window.clone();
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = window_for_close.hide();
+        }
+    });
+    Ok(window)
+}
+
+/// Crea la ventana de Configuración oculta, sin mostrarla ni esperar a que cargue.
 #[tauri::command]
-pub fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
-    let Some(window) = app.get_webview_window("settings") else {
-        return Err("No se encontró la ventana de configuración".to_string());
-    };
-    // Punto 5: si ya estaba abierta pero perdida detrás de la ventana
-    // principal (o minimizada), un clic de nuevo en "Configuración" debe
-    // traerla al frente — antes solo se pedía el foco, que en Windows no
-    // alcanza si la ventana está minimizada.
+pub async fn prepare_settings_window(app: tauri::AppHandle) -> Result<(), String> {
+    ensure_settings_window(&app).await.map(|_| ())
+}
+
+/// La página de Configuración ya cargó (la llama ella misma al terminar de armarse).
+#[tauri::command]
+pub fn settings_window_ready() {
+    SETTINGS_PAGE_READY.store(true, Ordering::SeqCst);
+}
+
+/// Muestra Configuración (creándola si hace falta) y le da foco.
+#[tauri::command]
+pub async fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
+    let window = ensure_settings_window(&app).await?;
+    // Espera a que la página esté lista (máx. 8 s; si no avisa, se muestra igual).
+    for _ in 0..400 {
+        if SETTINGS_PAGE_READY.load(Ordering::SeqCst) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    // Si ya estaba abierta pero perdida detrás de la ventana principal (o
+    // minimizada), un clic de nuevo en "Configuración" debe traerla al frente —
+    // antes solo se pedía el foco, que en Windows no alcanza si está minimizada.
     let _ = window.unminimize();
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())
+}
+
+/// Para quien no puede esperar (el menú de la bandeja corre en el hilo principal).
+pub fn open_settings_window_detached(app: tauri::AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = open_settings_window(app).await {
+            eprintln!("[sonora] No se pudo abrir Configuración: {e}");
+        }
+    });
 }
 
 /// "Cortar canción" (editar canción → cortar): guarda el tramo elegido.
