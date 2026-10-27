@@ -1,3 +1,5 @@
+import { openUnwrapped } from "./components/unwrapped";
+import { maybeShowUnwrappedInvite } from "./lib/unwrapped-invite";
 import { api, type TrackRow } from "./lib/invoke";
 import { escapeHtml } from "./lib/escape-html";
 import { listen } from "@tauri-apps/api/event";
@@ -747,6 +749,10 @@ async function bootstrap() {
   void listen("quit-requested", () => {
     void playQuitAnimation().then(() => api.quitApp());
   });
+  // Configuración (otra ventana) pide abrir el Unwrapped en esta.
+  void listen<number | null>("open-unwrapped", (ev) => {
+    void openUnwrapped(ev.payload === null || ev.payload === undefined ? {} : { year: ev.payload });
+  });
   void listen("tray-open-cinema", () => {
     if (!document.querySelector(".cinema:not(.is-leaving)")) window.dispatchEvent(new CustomEvent("sonora:open-cinema"));
   });
@@ -976,6 +982,8 @@ async function signalAppReady() {
     if (left > 0) await new Promise((r) => setTimeout(r, left));
   }
   revealApp();
+  // Aviso de fin de año ("tu Unwrapped está listo"): un rato después de abrir, sin pisar la entrada.
+  window.setTimeout(() => void maybeShowUnwrappedInvite(), 3500);
 }
 
 /**

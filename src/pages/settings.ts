@@ -100,7 +100,6 @@ import {
   refreshSmartPlaylistFile,
 } from "../lib/smart-playlist-store";
 import { openSmartPlaylistEditorDialog } from "../lib/smart-playlist-editor-dialog";
-import { renderUnwrappedPage } from "./unwrapped";
 import { getOutputDevice, setOutputDevice } from "../lib/output-device-config";
 import {
   getSidePanelFieldOrder,
@@ -811,10 +810,9 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel">
         <h2>Sonora Unwrapped</h2>
         <div class="settings-desc" style="margin-top:4px; margin-bottom:12px;">
-          Resumen de lo que más escuchás.
+          Tu año en música, a pantalla completa: lo que más escuchaste, cuándo y cómo. En los últimos días del año Sonora te avisa cuando está listo.
         </div>
         <button class="btn-secondary" id="btn-open-unwrapped">${icon("sparkles", 15)} Ver mi Unwrapped</button>
-        <div id="unwrapped-embed" style="margin-top:24px; padding-top:20px; border-top:1px solid var(--color-border); display:none;"></div>
       </div>
       <div class="panel" style="margin-top:16px;">
         <h2>Créditos</h2>
@@ -2229,18 +2227,10 @@ export function renderSettingsPage(container: HTMLElement) {
     burnInPrevention.dispatchEvent(new Event("change"));
   });
 
-  // Punto (ronda E): "Sonora Unwrapped" vivía como ítem de la barra
-  // lateral principal — el usuario lo prefiere acá, dentro de Extras, en
-  // vez de ocupar un lugar permanente en el menú de todos los días.
-  // Punto 1 (ronda G): además, ya no se arma solo al entrar a esta pestaña
-  // — requiere un clic explícito (evita calcular estadísticas que no
-  // siempre hacen falta con solo entrar a Config/Extras).
-  const unwrappedEmbed = container.querySelector<HTMLDivElement>("#unwrapped-embed")!;
-  const openUnwrappedBtn = container.querySelector<HTMLButtonElement>("#btn-open-unwrapped")!;
-  openUnwrappedBtn.addEventListener("click", () => {
-    openUnwrappedBtn.style.display = "none";
-    unwrappedEmbed.style.display = "";
-    void renderUnwrappedPage(unwrappedEmbed);
+  // Unwrapped es una experiencia a pantalla completa de la ventana principal: desde
+  // acá solo se le pide que lo abra (y Configuración se esconde).
+  container.querySelector<HTMLButtonElement>("#btn-open-unwrapped")!.addEventListener("click", () => {
+    void api.openUnwrapped().catch((e) => console.error("Sonora: no se pudo abrir el Unwrapped:", e));
   });
 
   const changeIconStatus = container.querySelector<HTMLDivElement>("#change-icon-status")!;

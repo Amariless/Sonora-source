@@ -7,6 +7,7 @@ use crate::db;
 use crate::library::{cut, waveform};
 use crate::playlist;
 use crate::themes;
+use crate::unwrapped;
 use chrono::Datelike;
 use rusqlite::OptionalExtension;
 use serde::Serialize;
@@ -319,52 +320,175 @@ pub fn get_forgotten_favorites(state: State<'_, AppState>, limit: i64) -> Result
 }
 
 #[derive(Serialize)]
-pub struct UnwrappedStats {
-    pub total_tracks: i64,
-    pub total_plays: i64,
-    pub total_listening_secs: f64,
-    pub top_tracks: Vec<TrackRow>,
-    pub top_artists: Vec<(String, i64)>,
-    pub top_genre: Option<String>,
-    pub member_since: Option<i64>,
-    /// `None` cuando `year` pedido es `None` (resumen de toda la vida) —
-    /// si no, el año calendario que se está mostrando.
-    pub period_year: Option<i32>,
+pub struct UnwrappedYear {
+    pub year: i32,
+    pub plays: i64,
 }
 
-/// Años con datos reales en play_history, más el año calendario actual
-/// (aunque todavía no tenga ninguna reproducción) — para el selector de
-/// período de "Sonora Unwrapped". Orden descendente (más reciente primero).
+/// Años con reproducciones registradas en `play_history`, más el año en curso
+/// (aunque todavía no tenga ninguna), del más reciente al más viejo. Los años se
+/// cuentan en la hora local del usuario.
 #[tauri::command]
-pub fn get_unwrapped_years(state: State<'_, AppState>) -> Result<Vec<i32>, String> {
+pub fn get_unwrapped_years(state: State<'_, AppState>) -> Result<Vec<UnwrappedYear>, String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     let mut stmt = conn
-        .prepare("SELECT DISTINCT CAST(strftime('%Y', played_at, 'unixepoch') AS INTEGER) FROM play_history ORDER BY 1 DESC")
+        .prepare(
+            "SELECT CAST(strftime('%Y', played_at, 'unixepoch', 'localtime') AS INTEGER) AS y, COUNT(*)
+             FROM play_history GROUP BY y ORDER BY y DESC",
+        )
         .map_err(|e| e.to_string())?;
-    let mut years: Vec<i32> = stmt
-        .query_map([], |r| r.get(0))
+    let mut years: Vec<UnwrappedYear> = stmt
+        .query_map([], |r| Ok(UnwrappedYear { year: r.get(0)?, plays: r.get(1)? }))
         .map_err(|e| e.to_string())?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())?;
-    let current_year = chrono::Utc::now().year();
-    if !years.contains(&current_year) {
-        years.insert(0, current_year);
-        years.sort_unstable_by(|a, b| b.cmp(a));
+    let current_year = chrono::Local::now().year();
+    if !years.iter().any(|y| y.year == current_year) {
+        years.insert(0, UnwrappedYear { year: current_year, plays: 0 });
+        years.sort_by(|a, b| b.year.cmp(&a.year));
     }
     Ok(years)
 }
 
-/// "Sonora Unwrapped" (punto 8, ronda D; reinicio anual, ronda H): con
-/// `year` en `None`, resumen de toda la vida de la biblioteca (como antes:
-/// usa los contadores acumulados de `tracks`, no hace falta un historial
-/// para eso). Con `year` puesto, el resumen se recorta a ESE año calendario
-/// usando `play_history` (que recién empieza a llenarse desde que existe
-/// esta versión — un año anterior a esta actualización va a verse vacío,
-/// no hay forma de reconstruir reproducciones que nunca se registraron con
-/// fecha).
+#[derive(Serialize)]
+pub struct UnwrappedMoment {
+    pub track: TrackRow,
+    pub played_at: i64,
+}
+
+#[derive(Serialize)]
+pub struct UnwrappedBinge {
+    pub track: TrackRow,
+    pub date: String,
+    pub plays: i64,
+}
+
+#[derive(Serialize)]
+pub struct UnwrappedReport {
+    /// `None` = todo lo registrado con fecha.
+    pub year: Option<i32>,
+    pub total_plays: i64,
+    pub total_listening_secs: f64,
+    pub distinct_tracks: i64,
+    pub distinct_artists: i64,
+    pub total_tracks: i64,
+    /// En `play_count` va cuántas veces sonó DENTRO del período.
+    pub top_tracks: Vec<TrackRow>,
+    pub top_artists: Vec<unwrapped::ArtistStat>,
+    pub top_albums: Vec<unwrapped::AlbumStat>,
+    pub top_genres: Vec<(String, i64)>,
+    pub plays_by_hour: Vec<i64>,
+    pub plays_by_weekday: Vec<i64>,
+    pub plays_by_month: Vec<i64>,
+    pub active_days: i64,
+    pub busiest_day: Option<unwrapped::DayCount>,
+    pub longest_streak_days: i64,
+    pub streak_start: Option<String>,
+    pub streak_end: Option<String>,
+    pub binge: Option<UnwrappedBinge>,
+    pub first_play: Option<UnwrappedMoment>,
+    pub last_play: Option<UnwrappedMoment>,
+    /// Artistas que sonaron por primera vez en el período (`None` si no hay
+    /// historial anterior con el que comparar, p. ej. el primer año de uso).
+    pub new_artists: Option<i64>,
+    pub member_since: Option<i64>,
+}
+
+const TRACK_ROW_SELECT: &str = "SELECT id, path, title, artist, album, year, genre, duration_secs,
+        sample_rate, bit_depth, bitrate_kbps, cover_cache_path, play_count, file_mtime, date_added_at,
+        album_artist, last_played_at, embedded_rating
+ FROM tracks WHERE id = ?1";
+
+/// Medianoche local del 1 de enero de `year`, como instante unix.
+fn local_new_year(year: i32) -> Option<i64> {
+    use chrono::TimeZone;
+    chrono::Local.with_ymd_and_hms(year, 1, 1, 0, 0, 0).earliest().map(|d| d.timestamp())
+}
+
+/// Resumen de escucha para "Sonora Unwrapped" (pantalla completa). Todo sale de
+/// `play_history` (una fila por reproducción, con fecha): con `year` puesto se
+/// recorta a ese año calendario local; con `None`, todo lo registrado. Un
+/// período sin reproducciones devuelve ceros (la interfaz lo muestra vacío).
 #[tauri::command]
-pub fn get_unwrapped_stats(state: State<'_, AppState>, year: Option<i32>) -> Result<UnwrappedStats, String> {
+pub fn get_unwrapped_report(state: State<'_, AppState>, year: Option<i32>) -> Result<UnwrappedReport, String> {
+    use chrono::TimeZone;
     let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let (start, end) = match year {
+        Some(y) => (
+            local_new_year(y).ok_or("año fuera de rango")?,
+            local_new_year(y + 1).ok_or("año fuera de rango")?,
+        ),
+        None => (0, i64::MAX),
+    };
+
+    let mut stmt = conn
+        .prepare(
+            "SELECT ph.played_at, t.id, t.artist, t.album, t.album_artist, t.genre, t.duration_secs, t.cover_cache_path
+             FROM play_history ph JOIN tracks t ON t.path = ph.track_path
+             WHERE ph.played_at >= ?1 AND ph.played_at < ?2",
+        )
+        .map_err(|e| e.to_string())?;
+    let plays = stmt
+        .query_map(rusqlite::params![start, end], |r| {
+            Ok(unwrapped::PlayRow {
+                played_at: r.get(0)?,
+                track_id: r.get(1)?,
+                artist: r.get(2)?,
+                album: r.get(3)?,
+                album_artist: r.get(4)?,
+                genre: r.get(5)?,
+                duration_secs: r.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
+                cover: r.get(7)?,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    let local = |ts: i64| {
+        chrono::Local
+            .timestamp_opt(ts, 0)
+            .single()
+            .map(|d| d.naive_local())
+            .unwrap_or_default()
+    };
+    let agg = unwrapped::aggregate(&plays, &local);
+
+    let fetch_track = |id: i64, plays: Option<i64>| -> Option<TrackRow> {
+        let mut row = conn.query_row(TRACK_ROW_SELECT, [id], track_row_from_full_row).ok()?;
+        if let Some(p) = plays {
+            row.play_count = p;
+        }
+        Some(row)
+    };
+    let top_tracks = agg.top_tracks.iter().filter_map(|(id, n)| fetch_track(*id, Some(*n))).collect();
+    let moment = |m: Option<(i64, i64)>| {
+        m.and_then(|(id, at)| fetch_track(id, None).map(|track| UnwrappedMoment { track, played_at: at }))
+    };
+    let binge = agg.binge.as_ref().and_then(|b| {
+        fetch_track(b.track_id, Some(b.plays)).map(|track| UnwrappedBinge { track, date: b.date.clone(), plays: b.plays })
+    });
+
+    // Artistas nuevos: solo tiene sentido si ya había historial antes del período.
+    let new_artists = if year.is_some() {
+        let mut prior_stmt = conn
+            .prepare(
+                "SELECT DISTINCT TRIM(t.artist) FROM play_history ph JOIN tracks t ON t.path = ph.track_path
+                 WHERE ph.played_at < ?1 AND t.artist IS NOT NULL AND TRIM(t.artist) != ''",
+            )
+            .map_err(|e| e.to_string())?;
+        let prior: std::collections::HashSet<String> = prior_stmt
+            .query_map([start], |r| r.get::<_, String>(0))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.to_string())?;
+        if prior.is_empty() {
+            None
+        } else {
+            Some(agg.artist_names.iter().filter(|a| !prior.contains(*a)).count() as i64)
+        }
+    } else {
+        None
+    };
 
     let total_tracks: i64 = conn
         .query_row("SELECT COUNT(*) FROM tracks", [], |r| r.get(0))
@@ -373,149 +497,30 @@ pub fn get_unwrapped_stats(state: State<'_, AppState>, year: Option<i32>) -> Res
         .query_row("SELECT MIN(date_added_at) FROM tracks", [], |r| r.get(0))
         .ok();
 
-    let Some(year) = year else {
-        // Resumen de toda la vida — el camino de siempre, sin tocar.
-        let total_plays: i64 = conn
-            .query_row("SELECT COALESCE(SUM(play_count), 0) FROM tracks", [], |r| r.get(0))
-            .map_err(|e| e.to_string())?;
-        let total_listening_secs: f64 = conn
-            .query_row("SELECT COALESCE(SUM(duration_secs * play_count), 0) FROM tracks", [], |r| r.get(0))
-            .map_err(|e| e.to_string())?;
-        let top_genre: Option<String> = conn
-            .query_row(
-                "SELECT genre FROM tracks WHERE genre IS NOT NULL AND genre != '' GROUP BY genre ORDER BY COUNT(*) DESC LIMIT 1",
-                [],
-                |r| r.get(0),
-            )
-            .ok();
-        let mut top_tracks_stmt = conn
-            .prepare(
-                "SELECT id, path, title, artist, album, year, genre, duration_secs,
-                        sample_rate, bit_depth, bitrate_kbps, cover_cache_path, play_count, file_mtime, date_added_at,
-                        album_artist, last_played_at, embedded_rating
-                 FROM tracks
-                 WHERE play_count > 0
-                 ORDER BY play_count DESC
-                 LIMIT 10",
-            )
-            .map_err(|e| e.to_string())?;
-        let top_tracks = top_tracks_stmt
-            .query_map([], track_row_from_full_row)
-            .map_err(|e| e.to_string())?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| e.to_string())?;
-        let mut top_artists_stmt = conn
-            .prepare(
-                "SELECT artist, SUM(play_count) as total FROM tracks
-                 WHERE artist IS NOT NULL AND artist != '' AND play_count > 0
-                 GROUP BY artist ORDER BY total DESC LIMIT 8",
-            )
-            .map_err(|e| e.to_string())?;
-        let top_artists = top_artists_stmt
-            .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)))
-            .map_err(|e| e.to_string())?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| e.to_string())?;
-
-        return Ok(UnwrappedStats {
-            total_tracks,
-            total_plays,
-            total_listening_secs,
-            top_tracks,
-            top_artists,
-            top_genre,
-            member_since,
-            period_year: None,
-        });
-    };
-
-    // Resumen de UN año calendario puntual, a partir de play_history.
-    let year_start = format!("{year}-01-01T00:00:00Z");
-    let year_end = format!("{}-01-01T00:00:00Z", year + 1);
-    let start_epoch: i64 = conn
-        .query_row("SELECT strftime('%s', ?1)", [&year_start], |r| r.get::<_, String>(0))
-        .map_err(|e| e.to_string())?
-        .parse()
-        .map_err(|_| "no se pudo calcular el inicio del año".to_string())?;
-    let end_epoch: i64 = conn
-        .query_row("SELECT strftime('%s', ?1)", [&year_end], |r| r.get::<_, String>(0))
-        .map_err(|e| e.to_string())?
-        .parse()
-        .map_err(|_| "no se pudo calcular el fin del año".to_string())?;
-
-    let total_plays: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM play_history WHERE played_at >= ?1 AND played_at < ?2",
-            rusqlite::params![start_epoch, end_epoch],
-            |r| r.get(0),
-        )
-        .map_err(|e| e.to_string())?;
-    let total_listening_secs: f64 = conn
-        .query_row(
-            "SELECT COALESCE(SUM(t.duration_secs), 0)
-             FROM play_history ph JOIN tracks t ON t.path = ph.track_path
-             WHERE ph.played_at >= ?1 AND ph.played_at < ?2",
-            rusqlite::params![start_epoch, end_epoch],
-            |r| r.get(0),
-        )
-        .map_err(|e| e.to_string())?;
-    let top_genre: Option<String> = conn
-        .query_row(
-            "SELECT t.genre FROM play_history ph JOIN tracks t ON t.path = ph.track_path
-             WHERE ph.played_at >= ?1 AND ph.played_at < ?2 AND t.genre IS NOT NULL AND t.genre != ''
-             GROUP BY t.genre ORDER BY COUNT(*) DESC LIMIT 1",
-            rusqlite::params![start_epoch, end_epoch],
-            |r| r.get(0),
-        )
-        .ok();
-
-    // Punto: para "top tracks" DEL PERÍODO, el play_count que importa es
-    // cuántas veces sonó DENTRO de ese año, no el contador de toda la vida
-    // de `tracks` — por eso se pisa ese campo con el conteo del período al
-    // armar el TrackRow (mismo tipo que usa el resto de la app, pero acá
-    // "play_count" pasa a significar "reproducciones en este período").
-    let mut top_tracks_stmt = conn
-        .prepare(
-            "SELECT t.id, t.path, t.title, t.artist, t.album, t.year, t.genre, t.duration_secs,
-                    t.sample_rate, t.bit_depth, t.bitrate_kbps, t.cover_cache_path, COUNT(*) as period_plays,
-                    t.file_mtime, t.date_added_at, t.album_artist, t.last_played_at, t.embedded_rating
-             FROM play_history ph JOIN tracks t ON t.path = ph.track_path
-             WHERE ph.played_at >= ?1 AND ph.played_at < ?2
-             GROUP BY t.id
-             ORDER BY period_plays DESC
-             LIMIT 10",
-        )
-        .map_err(|e| e.to_string())?;
-    let top_tracks = top_tracks_stmt
-        .query_map(rusqlite::params![start_epoch, end_epoch], track_row_from_full_row)
-        .map_err(|e| e.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| e.to_string())?;
-
-    let mut top_artists_stmt = conn
-        .prepare(
-            "SELECT t.artist, COUNT(*) as total FROM play_history ph JOIN tracks t ON t.path = ph.track_path
-             WHERE ph.played_at >= ?1 AND ph.played_at < ?2 AND t.artist IS NOT NULL AND t.artist != ''
-             GROUP BY t.artist ORDER BY total DESC LIMIT 8",
-        )
-        .map_err(|e| e.to_string())?;
-    let top_artists = top_artists_stmt
-        .query_map(rusqlite::params![start_epoch, end_epoch], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-        })
-        .map_err(|e| e.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| e.to_string())?;
-
-    Ok(UnwrappedStats {
+    Ok(UnwrappedReport {
+        year,
+        total_plays: agg.total_plays,
+        total_listening_secs: agg.total_listening_secs,
+        distinct_tracks: agg.distinct_tracks,
+        distinct_artists: agg.distinct_artists,
         total_tracks,
-        total_plays,
-        total_listening_secs,
         top_tracks,
-        top_artists,
-        top_genre,
+        top_artists: agg.top_artists,
+        top_albums: agg.top_albums,
+        top_genres: agg.top_genres,
+        plays_by_hour: agg.plays_by_hour.to_vec(),
+        plays_by_weekday: agg.plays_by_weekday.to_vec(),
+        plays_by_month: agg.plays_by_month.to_vec(),
+        active_days: agg.active_days,
+        busiest_day: agg.busiest_day,
+        longest_streak_days: agg.longest_streak_days,
+        streak_start: agg.streak_start,
+        streak_end: agg.streak_end,
+        binge,
+        first_play: moment(agg.first_play),
+        last_play: moment(agg.last_play),
+        new_artists,
         member_since,
-        period_year: Some(year),
     })
 }
 
@@ -758,6 +763,19 @@ pub async fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
     let _ = window.unminimize();
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())
+}
+
+/// Desde Configuración: trae la ventana principal al frente y le pide abrir el
+/// Unwrapped a pantalla completa (la experiencia vive en la ventana principal,
+/// no en la de Configuración); después esconde Configuración.
+#[tauri::command]
+pub fn open_unwrapped(app: tauri::AppHandle, year: Option<i32>) -> Result<(), String> {
+    crate::tray::show_main_window(&app);
+    app.emit_to("main", "open-unwrapped", year).map_err(|e| e.to_string())?;
+    if let Some(settings) = app.get_webview_window("settings") {
+        let _ = settings.hide();
+    }
+    Ok(())
 }
 
 /// Para quien no puede esperar (el menú de la bandeja corre en el hilo principal).

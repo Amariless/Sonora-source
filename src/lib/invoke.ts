@@ -25,15 +25,53 @@ export interface TrackRow {
   embedded_rating: number | null;
 }
 
-export interface UnwrappedStats {
-  total_tracks: number;
+export interface UnwrappedYear {
+  year: number;
+  plays: number;
+}
+
+export interface UnwrappedArtist {
+  name: string;
+  plays: number;
+  listening_secs: number;
+  cover_cache_path: string | null;
+}
+
+export interface UnwrappedAlbum {
+  album: string;
+  artist: string | null;
+  plays: number;
+  cover_cache_path: string | null;
+}
+
+export interface UnwrappedReport {
+  /** `null` = todo lo registrado con fecha. */
+  year: number | null;
   total_plays: number;
   total_listening_secs: number;
+  distinct_tracks: number;
+  distinct_artists: number;
+  total_tracks: number;
+  /** En `play_count` va cuántas veces sonó dentro del período. */
   top_tracks: TrackRow[];
-  top_artists: [string, number][];
-  top_genre: string | null;
+  top_artists: UnwrappedArtist[];
+  top_albums: UnwrappedAlbum[];
+  top_genres: [string, number][];
+  plays_by_hour: number[];
+  /** Lunes = 0 … domingo = 6. */
+  plays_by_weekday: number[];
+  /** Enero = 0 … diciembre = 11. */
+  plays_by_month: number[];
+  active_days: number;
+  busiest_day: { date: string; plays: number } | null;
+  longest_streak_days: number;
+  streak_start: string | null;
+  streak_end: string | null;
+  binge: { track: TrackRow; date: string; plays: number } | null;
+  first_play: { track: TrackRow; played_at: number } | null;
+  last_play: { track: TrackRow; played_at: number } | null;
+  new_artists: number | null;
   member_since: number | null;
-  period_year: number | null;
 }
 
 export interface EqBand {
@@ -158,8 +196,10 @@ export const api = {
   setPreventScreensaver: (enabled: boolean) => invoke<void>("set_prevent_screensaver", { enabled }),
   getTopTracks: (limit: number) => invoke<TrackRow[]>("get_top_tracks", { limit }),
   getForgottenFavorites: (limit: number) => invoke<TrackRow[]>("get_forgotten_favorites", { limit }),
-  getUnwrappedStats: (year: number | null = null) => invoke<UnwrappedStats>("get_unwrapped_stats", { year }),
-  getUnwrappedYears: () => invoke<number[]>("get_unwrapped_years"),
+  getUnwrappedReport: (year: number | null = null) => invoke<UnwrappedReport>("get_unwrapped_report", { year }),
+  getUnwrappedYears: () => invoke<UnwrappedYear[]>("get_unwrapped_years"),
+  /** Desde Configuración: muestra la ventana principal y abre ahí el Unwrapped a pantalla completa. */
+  openUnwrapped: (year: number | null = null) => invoke<void>("open_unwrapped", { year }),
   setVolume: (volume: number) => invoke<void>("set_volume", { volume }),
   setPaused: (paused: boolean) => invoke<void>("set_paused", { paused }),
   stopPlayback: () => invoke<void>("stop_playback"),

@@ -22,6 +22,7 @@ pub mod smtc;
 pub mod taskbar_media;
 pub mod themes;
 pub mod tray;
+pub mod unwrapped;
 pub mod updater;
 
 use commands::AppState;
@@ -398,7 +399,8 @@ pub fn run() {
             commands::list_tracks,
             commands::get_top_tracks,
             commands::get_forgotten_favorites,
-            commands::get_unwrapped_stats,
+            commands::get_unwrapped_report,
+            commands::open_unwrapped,
             commands::get_unwrapped_years,
             commands::play_track,
             commands::is_bit_perfect_active,
