@@ -350,6 +350,38 @@ pub fn get_unwrapped_years(state: State<'_, AppState>) -> Result<Vec<UnwrappedYe
     Ok(years)
 }
 
+/// La canción más escuchada de algo (un artista, un género…), para poder ponerla a sonar desde el resumen.
+#[derive(Serialize)]
+pub struct UnwrappedArtist {
+    pub name: String,
+    pub plays: i64,
+    pub listening_secs: f64,
+    pub cover_cache_path: Option<String>,
+    pub top_track: Option<TrackRow>,
+}
+
+#[derive(Serialize)]
+pub struct UnwrappedAlbum {
+    pub album: String,
+    pub artist: Option<String>,
+    pub plays: i64,
+    pub cover_cache_path: Option<String>,
+    pub top_track: Option<TrackRow>,
+}
+
+#[derive(Serialize)]
+pub struct UnwrappedGenre {
+    pub name: String,
+    pub plays: i64,
+    pub top_track: Option<TrackRow>,
+}
+
+#[derive(Serialize)]
+pub struct UnwrappedPick {
+    pub track: TrackRow,
+    pub plays: i64,
+}
+
 #[derive(Serialize)]
 pub struct UnwrappedMoment {
     pub track: TrackRow,
@@ -374,9 +406,19 @@ pub struct UnwrappedReport {
     pub total_tracks: i64,
     /// En `play_count` va cuántas veces sonó DENTRO del período.
     pub top_tracks: Vec<TrackRow>,
-    pub top_artists: Vec<unwrapped::ArtistStat>,
-    pub top_albums: Vec<unwrapped::AlbumStat>,
-    pub top_genres: Vec<(String, i64)>,
+    pub top_artists: Vec<UnwrappedArtist>,
+    pub top_albums: Vec<UnwrappedAlbum>,
+    pub top_genres: Vec<UnwrappedGenre>,
+    /// (década, reproducciones), de la más vieja a la más nueva.
+    pub decades: Vec<(i64, i64)>,
+    /// Madrugada, mañana, tarde, noche: su canción más escuchada (con `plays` = veces).
+    pub daypart_tracks: Vec<Option<UnwrappedPick>>,
+    pub daypart_plays: Vec<i64>,
+    /// Enero…diciembre: su canción más escuchada.
+    pub month_tracks: Vec<Option<UnwrappedPick>>,
+    pub session_count: i64,
+    pub longest_session: Option<unwrapped::Session>,
+    pub avg_session_secs: f64,
     pub plays_by_hour: Vec<i64>,
     pub plays_by_weekday: Vec<i64>,
     pub plays_by_month: Vec<i64>,
@@ -423,7 +465,7 @@ pub fn get_unwrapped_report(state: State<'_, AppState>, year: Option<i32>) -> Re
 
     let mut stmt = conn
         .prepare(
-            "SELECT ph.played_at, t.id, t.artist, t.album, t.album_artist, t.genre, t.duration_secs, t.cover_cache_path
+            "SELECT ph.played_at, t.id, t.artist, t.album, t.album_artist, t.genre, t.duration_secs, t.cover_cache_path, t.year
              FROM play_history ph JOIN tracks t ON t.path = ph.track_path
              WHERE ph.played_at >= ?1 AND ph.played_at < ?2",
         )
@@ -439,6 +481,7 @@ pub fn get_unwrapped_report(state: State<'_, AppState>, year: Option<i32>) -> Re
                 genre: r.get(5)?,
                 duration_secs: r.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
                 cover: r.get(7)?,
+                year: r.get(8)?,
             })
         })
         .map_err(|e| e.to_string())?
@@ -468,6 +511,37 @@ pub fn get_unwrapped_report(state: State<'_, AppState>, year: Option<i32>) -> Re
         fetch_track(b.track_id, Some(b.plays)).map(|track| UnwrappedBinge { track, date: b.date.clone(), plays: b.plays })
     });
 
+    let pick = |p: Option<(i64, i64)>| p.and_then(|(id, n)| fetch_track(id, Some(n)).map(|track| UnwrappedPick { track, plays: n }));
+    let top_artists = agg
+        .top_artists
+        .iter()
+        .map(|a| UnwrappedArtist {
+            name: a.name.clone(),
+            plays: a.plays,
+            listening_secs: a.listening_secs,
+            cover_cache_path: a.cover_cache_path.clone(),
+            top_track: a.top_track_id.and_then(|id| fetch_track(id, None)),
+        })
+        .collect();
+    let top_albums = agg
+        .top_albums
+        .iter()
+        .map(|a| UnwrappedAlbum {
+            album: a.album.clone(),
+            artist: a.artist.clone(),
+            plays: a.plays,
+            cover_cache_path: a.cover_cache_path.clone(),
+            top_track: a.top_track_id.and_then(|id| fetch_track(id, None)),
+        })
+        .collect();
+    let top_genres = agg
+        .top_genres
+        .iter()
+        .map(|g| UnwrappedGenre { name: g.name.clone(), plays: g.plays, top_track: g.top_track_id.and_then(|id| fetch_track(id, None)) })
+        .collect();
+    let daypart_tracks = agg.daypart_tracks.iter().map(|p| pick(*p)).collect();
+    let month_tracks = agg.month_tracks.iter().map(|p| pick(*p)).collect();
+
     // Artistas nuevos: solo tiene sentido si ya había historial antes del período.
     let new_artists = if year.is_some() {
         let mut prior_stmt = conn
@@ -479,6 +553,7 @@ pub fn get_unwrapped_report(state: State<'_, AppState>, year: Option<i32>) -> Re
         let prior: std::collections::HashSet<String> = prior_stmt
             .query_map([start], |r| r.get::<_, String>(0))
             .map_err(|e| e.to_string())?
+            .map(|r| r.map(|n| n.to_lowercase()))
             .collect::<Result<_, _>>()
             .map_err(|e| e.to_string())?;
         if prior.is_empty() {
@@ -505,9 +580,16 @@ pub fn get_unwrapped_report(state: State<'_, AppState>, year: Option<i32>) -> Re
         distinct_artists: agg.distinct_artists,
         total_tracks,
         top_tracks,
-        top_artists: agg.top_artists,
-        top_albums: agg.top_albums,
-        top_genres: agg.top_genres,
+        top_artists,
+        top_albums,
+        top_genres,
+        decades: agg.decades,
+        daypart_tracks,
+        daypart_plays: agg.daypart_plays.to_vec(),
+        month_tracks,
+        session_count: agg.session_count,
+        longest_session: agg.longest_session,
+        avg_session_secs: agg.avg_session_secs,
         plays_by_hour: agg.plays_by_hour.to_vec(),
         plays_by_weekday: agg.plays_by_weekday.to_vec(),
         plays_by_month: agg.plays_by_month.to_vec(),

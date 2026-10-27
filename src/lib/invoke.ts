@@ -35,6 +35,8 @@ export interface UnwrappedArtist {
   plays: number;
   listening_secs: number;
   cover_cache_path: string | null;
+  /** Su canción más escuchada del período (para ponerla a sonar). */
+  top_track: TrackRow | null;
 }
 
 export interface UnwrappedAlbum {
@@ -42,6 +44,19 @@ export interface UnwrappedAlbum {
   artist: string | null;
   plays: number;
   cover_cache_path: string | null;
+  top_track: TrackRow | null;
+}
+
+export interface UnwrappedGenre {
+  name: string;
+  plays: number;
+  top_track: TrackRow | null;
+}
+
+/** Una canción con las veces que sonó dentro de un tramo (parte del día, mes…). */
+export interface UnwrappedPick {
+  track: TrackRow;
+  plays: number;
 }
 
 export interface UnwrappedReport {
@@ -56,7 +71,17 @@ export interface UnwrappedReport {
   top_tracks: TrackRow[];
   top_artists: UnwrappedArtist[];
   top_albums: UnwrappedAlbum[];
-  top_genres: [string, number][];
+  top_genres: UnwrappedGenre[];
+  /** [década, reproducciones], de la más vieja a la más nueva. */
+  decades: [number, number][];
+  /** Madrugada, mañana, tarde, noche. */
+  daypart_tracks: (UnwrappedPick | null)[];
+  daypart_plays: number[];
+  /** Enero = 0 … diciembre = 11. */
+  month_tracks: (UnwrappedPick | null)[];
+  session_count: number;
+  longest_session: { start: number; plays: number; secs: number } | null;
+  avg_session_secs: number;
   plays_by_hour: number[];
   /** Lunes = 0 … domingo = 6. */
   plays_by_weekday: number[];
