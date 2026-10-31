@@ -8,6 +8,7 @@ import { accentText, breathe, burst, countUp, draw, float, fx, grow, lettersIn, 
 import { DAYPART_ICONS, EMBLEMS, NOTE } from "./art";
 import { isLand, MASK_H, MASK_W } from "./cities";
 import type { Derived } from "./derived";
+import { PALETTES } from "./palette";
 import type { Mood, NatureKind, UwAudio } from "./sound";
 
 // Las diapositivas del Unwrapped. Cada una arma su propio HTML (`build`) y, cuando
@@ -46,6 +47,7 @@ export interface SlideCtx {
   /** Espera (en ms, ya escalados) y ejecuta; se cancela al salir de la diapositiva. */
   later: (seconds: number, fn: () => void) => void;
   rootEl: () => HTMLElement;
+  palette: { id: () => import("./palette").PaletteId; set: (id: import("./palette").PaletteId) => void };
 }
 
 const trackTitle = (t: TrackRow) => t.title ?? t.path.split(/[\\/]/).pop() ?? "";
@@ -68,7 +70,13 @@ const coverImg = (src: string, cls: string, fallbackSize = 40, round = false) =>
     : `<div class="uw-cover ${cls}${round ? " uw-cover--round" : ""} uw-cover--empty">${icon("music", fallbackSize)}</div>`;
 const kicker = (text: string) => `<div class="uw-kicker" data-k>${escapeHtml(text)}</div>`;
 const hint = (text: string) => `<div class="uw-hint2" data-hint>${icon("headphones", 14)}<span>${escapeHtml(text)}</span></div>`;
-const nowPill = () => `<div class="uw-now" data-now hidden><span class="uw-eq"><i></i><i></i><i></i><i></i></span><span data-now-text></span></div>`;
+const nowPill = () =>
+  `<div class="uw-now" data-now hidden>
+     <span class="uw-eq"><i></i><i></i><i></i><i></i></span>
+     <span class="uw-now__txt"><small>${S.nowPlaying}</small><b data-now-title></b><i data-now-artist></i></span>
+     <button class="uw-now__btn" data-now-pause type="button"></button>
+     <label class="uw-now__vol">${icon("volume2", 14)}<input type="range" min="0" max="100" step="1" data-now-vol aria-label="${S.volume}" /></label>
+   </div>`;
 const sameArtist = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Notitas decorativas que flotan de fondo. */
@@ -118,6 +126,19 @@ export function buildSlides(c: SlideCtx): Slide[] {
       })
     );
 
+  const palettes = () =>
+    `<div class="uw-palettes" data-rise><span>${S.paletteLabel}</span>${PALETTES.map(
+      (p) =>
+        `<button class="uw-pal${c.palette.id() === p.id ? " is-active" : ""}" data-pal="${p.id}"><i class="uw-pal__sw" style="background:linear-gradient(135deg, ${p.swatch.join(", ")})"></i>${p.name}</button>`
+    ).join("")}</div>`;
+  const wirePalettes = (root: HTMLElement) =>
+    root.querySelectorAll<HTMLButtonElement>(".uw-pal").forEach((b) =>
+      b.addEventListener("click", () => {
+        c.palette.set(b.dataset.pal as import("./palette").PaletteId);
+        root.querySelectorAll(".uw-pal").forEach((o) => o.classList.toggle("is-active", o === b));
+      })
+    );
+
   // 1. Portada ---------------------------------------------------------------
   slides.push({
     id: "intro",
@@ -140,10 +161,12 @@ export function buildSlides(c: SlideCtx): Slide[] {
          ${r.year === null ? `<div class="uw-note" data-rise>${S.introSince}</div>` : ""}
          ${c.years.some((y) => y.plays > 0) ? `<div class="uw-note uw-note--faint" data-rise>${S.introPick}</div>` : ""}
          ${chips()}
+         ${palettes()}
          <button class="uw-btn uw-btn--primary uw-cta" data-next>${S.introGo} ${icon("chevronRight", 18)}</button>`,
         "uw-slide--center"
       );
       wireChips(root);
+      wirePalettes(root);
       root.querySelector("[data-next]")!.addEventListener("click", () => c.next());
       return {
         el: root,
@@ -154,6 +177,7 @@ export function buildSlides(c: SlideCtx): Slide[] {
           lettersIn(root.querySelector<HTMLElement>("[data-type]")!, 0.15, 0.08);
           rise(root.querySelectorAll(".uw-lead, .uw-note"), 0.8, 0.12);
           rise(root.querySelector(".uw-chips") ?? [], 1.1);
+          rise(root.querySelector(".uw-palettes")!, 1.25);
           pop(root.querySelector(".uw-cta")!, 1.3);
           animateNotes(root);
           // El latido espera a que termine la entrada (dos animaciones de `transform` a la vez se pisan).
@@ -431,7 +455,7 @@ export function buildSlides(c: SlideCtx): Slide[] {
           `${kicker(S.genreKicker)}
            <h2 class="uw-title uw-title--xl" data-words>${escapeHtml(g0.name)}</h2>
            <div class="uw-sub" data-rise>${accentText(S.genreShare(Math.round((g0.plays / total) * 100)))}</div>
-           <div class="uw-ribbon" data-ribbon>${genres.map((g, i) => `<span style="flex:${g.plays};--i:${i}" data-gi="${i}" title="${escapeHtml(g.name)}"></span>`).join("")}</div>
+           <div class="uw-ribbon" data-ribbon>${genres.map((g, i) => `<span style="flex:${g.plays};--i:${i}" data-gi="${i}" ${g.top_track ? `data-track="${g.top_track.id}"` : ""} title="${escapeHtml(g.name)}"></span>`).join("")}</div>
            <div class="uw-genres">${genres
              .map(
                (g, i) =>
@@ -443,7 +467,7 @@ export function buildSlides(c: SlideCtx): Slide[] {
           "uw-slide--center"
         );
         // Al elegir un género se enciende su tramo de la cinta.
-        root.querySelectorAll<HTMLElement>(".uw-genre").forEach((b) =>
+        root.querySelectorAll<HTMLElement>(".uw-genre, .uw-ribbon span").forEach((b) =>
           b.addEventListener("click", () => {
             root.querySelectorAll(".uw-ribbon span").forEach((s) => s.classList.toggle("is-on", (s as HTMLElement).dataset.gi === b.dataset.gi));
           })

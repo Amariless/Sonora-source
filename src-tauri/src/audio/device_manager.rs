@@ -181,6 +181,86 @@ pub fn list_output_devices() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Dispositivo de salida tal como se le muestra al usuario: `name` es el
+/// nombre real (el que entiende el motor de audio) y `label` el texto legible.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct OutputDevice {
+    pub name: String,
+    pub label: String,
+}
+
+/// Lista para el selector de Configuración. En Windows son los mismos
+/// nombres; en Linux, ALSA enumera decenas de "dispositivos" por cada placa
+/// (pulse, pipewire, default, surround51, sysdefault, hdmi x4, usbstream…) y
+/// aquí se dejan solo las salidas de cada placa, con su nombre. Las salidas HDMI/
+/// DisplayPort no se listan: "Predeterminado del sistema" ya sigue a la que el
+/// usuario elija en el escritorio.
+/// (El monitoreo de cambios usa `list_output_devices`, sin filtrar.)
+pub fn user_output_devices() -> Vec<OutputDevice> {
+    let all = list_output_devices();
+    #[cfg(windows)]
+    {
+        all.into_iter().map(|n| OutputDevice { label: n.clone(), name: n }).collect()
+    }
+    #[cfg(not(windows))]
+    {
+        let filtered = filter_alsa_devices(&all, &read_alsa_cards());
+        if filtered.is_empty() {
+            all.into_iter().map(|n| OutputDevice { label: n.clone(), name: n }).collect()
+        } else {
+            filtered
+        }
+    }
+}
+
+/// `/proc/asound/cards` -> (id corto, nombre largo) de cada placa.
+#[cfg(not(windows))]
+fn read_alsa_cards() -> Vec<(String, String)> {
+    let Ok(text) = std::fs::read_to_string("/proc/asound/cards") else {
+        return Vec::new();
+    };
+    text.lines()
+        .filter_map(|line| {
+            let open = line.find('[')?;
+            let close = line.find(']')?;
+            let id = line[open + 1..close].trim().to_string();
+            let long = line[close..].split_once(" - ")?.1.trim().to_string();
+            Some((id, long))
+        })
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn filter_alsa_devices(
+    names: &[String],
+    cards: &[(String, String)],
+) -> Vec<OutputDevice> {
+    let card_of = |n: &str| -> Option<String> {
+        n.split_once(':')?.1.split(',').find_map(|p| p.strip_prefix("CARD=").map(str::to_string))
+    };
+    let dev_of = |n: &str| -> u32 {
+        n.split(',').find_map(|p| p.strip_prefix("DEV=")).and_then(|d| d.parse().ok()).unwrap_or(0)
+    };
+    let long_of = |card: &str| -> String {
+        cards.iter().find(|(id, _)| id == card).map(|(_, l)| l.clone()).unwrap_or_else(|| card.to_string())
+    };
+    let has_front = |card: &str| names.iter().any(|n| n.starts_with("front:") && card_of(n).as_deref() == Some(card));
+    let mut out = Vec::new();
+    for n in names {
+        let kind = n.split(':').next().unwrap_or("");
+        let Some(card) = card_of(n) else { continue };
+        let long = long_of(&card);
+        let label = match kind {
+            "front" if dev_of(n) == 0 => long,
+            "sysdefault" if !has_front(&card) => long,
+            "iec958" if dev_of(n) == 0 => format!("{long} (digital)"),
+            _ => continue,
+        };
+        out.push(OutputDevice { name: n.clone(), label });
+    }
+    out
+}
+
 /// Lanza el hilo de monitoreo. `on_device_changed` recibe el nuevo nombre
 /// de dispositivo por defecto cada vez que cambia. Vive en su propio hilo
 /// dedicado — nunca comparte ese hilo con nada de cpal (ver comentario del
@@ -245,4 +325,30 @@ pub fn spawn_watcher(
         .expect("no se pudo lanzar el hilo de monitoreo de dispositivo de audio");
 
     DeviceWatcherHandle { running }
+}
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn linux_deja_solo_las_salidas_reales_con_nombre_de_placa() {
+        let names: Vec<String> = [
+            "null", "pipewire", "pulse", "default", "jack", "hdmi:CARD=NVidia,DEV=0", "hdmi:CARD=NVidia,DEV=1",
+            "usbstream:CARD=NVidia", "sysdefault:CARD=Generic", "front:CARD=Generic,DEV=0",
+            "surround51:CARD=Generic,DEV=0", "sysdefault:CARD=interface", "iec958:CARD=interface,DEV=0",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let cards = vec![
+            ("NVidia".to_string(), "HDA NVidia".to_string()),
+            ("Generic".to_string(), "HD-Audio Generic".to_string()),
+            ("interface".to_string(), "Pro-Audio USB Audio interface".to_string()),
+        ];
+        let lista = filter_alsa_devices(&names, &cards);
+        let nombres: Vec<&str> = lista.iter().map(|d| d.name.as_str()).collect();
+        assert_eq!(nombres, ["front:CARD=Generic,DEV=0", "sysdefault:CARD=interface", "iec958:CARD=interface,DEV=0"]);
+        assert_eq!(lista[0].label, "HD-Audio Generic");
+    }
 }

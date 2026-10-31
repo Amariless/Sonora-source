@@ -148,6 +148,8 @@ import {
   getBoldFontEnabled,
   setBoldFontEnabled,
   getThinScrollbarsEnabled,
+  getSmoothScrollEnabled,
+  setSmoothScrollEnabled,
   setThinScrollbarsEnabled,
 } from "../lib/appearance-store";
 import { getCoverColorMode, setCoverColorMode, DEFAULT_COVER_COLOR_MODE, type CoverColorMode } from "../lib/cover-color";
@@ -538,6 +540,13 @@ export function renderSettingsPage(container: HTMLElement) {
           <span style="font-size:12.5px;">Scrollbars finas</span>
           <label class="switch"><input type="checkbox" id="thin-scrollbars-toggle" /><span></span></label>
         </div>
+        <div id="smooth-scroll-row" style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
+          <div>
+            <span style="font-size:12.5px;">Scroll suave</span>
+            <div class="settings-desc" style="margin-top:2px;">Con la rueda del mouse la lista se desliza con inercia. Apagado, avanza por saltos.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="smooth-scroll-toggle" /><span></span></label>
+        </div>
       </div>
       <div class="panel" style="margin-top:16px;">
         <h2>Botones extra en la barra de título</h2>
@@ -856,6 +865,28 @@ export function renderSettingsPage(container: HTMLElement) {
       });
     });
   });
+
+  // Calentar las pestañas: la primera vez que se muestra una, el navegador calcula estilos y
+  // distribución de cientos de controles ocultos (se notaba como un tirón al cambiar de pestaña).
+  // Se hace en ratos libres, de a una, fuera de pantalla, para que el primer clic ya la encuentre lista.
+  {
+    const hidden = [...container.querySelectorAll<HTMLElement>(".tab-panel")].filter((p) => p.style.display === "none");
+    const idle = (fn: () => void) => (typeof requestIdleCallback === "function" ? requestIdleCallback(fn, { timeout: 800 }) : setTimeout(fn, 120));
+    let n = 0;
+    const warmNext = () => {
+      const p = hidden[n++];
+      if (!p) return;
+      if (p.isConnected && p.style.display === "none") {
+        const saved = p.getAttribute("style");
+        p.style.cssText = "display:block;visibility:hidden;position:absolute;left:0;right:0;pointer-events:none;";
+        void p.offsetHeight;
+        if (saved === null) p.removeAttribute("style");
+        else p.setAttribute("style", saved);
+      }
+      idle(warmNext);
+    };
+    window.setTimeout(() => idle(warmNext), 700);
+  }
 
   // Punto 132 (reporte del usuario): "restablecer esta pestaña" — cada
   // control de esta página, al armarse más abajo, registra acá cómo
@@ -1879,12 +1910,12 @@ export function renderSettingsPage(container: HTMLElement) {
     const current = getOutputDevice();
     const options: StyledSelectOption[] = [
       { value: "", label: "Predeterminado del sistema" },
-      ...devices.map((d) => ({ value: d, label: d })),
+      ...devices.map((d) => ({ value: d.name, label: d.label })),
     ];
     // Si el dispositivo guardado ya no está en la lista (se desconectó), se
     // deja igual seleccionado a mano — así el usuario ve cuál eligió, en
     // vez de que la selección "vuelva" silenciosamente al predeterminado.
-    if (current && !devices.includes(current)) {
+    if (current && !devices.some((d) => d.name === current)) {
       options.push({ value: current, label: `${current} (no disponible ahora)` });
     }
     outputDeviceSelect.setOptions(options, current ?? "");
@@ -2435,6 +2466,16 @@ export function renderSettingsPage(container: HTMLElement) {
   registerReset("appearance", () => {
     thinScrollbarsToggle.checked = false;
     thinScrollbarsToggle.dispatchEvent(new Event("change"));
+  });
+
+  const smoothScrollToggle = container.querySelector<HTMLInputElement>("#smooth-scroll-toggle")!;
+  // En Windows el navegador interno ya desplaza suave y no deja cambiarlo en caliente.
+  if (!/linux/i.test(navigator.userAgent)) container.querySelector<HTMLElement>("#smooth-scroll-row")!.style.display = "none";
+  smoothScrollToggle.checked = getSmoothScrollEnabled();
+  smoothScrollToggle.addEventListener("change", () => setSmoothScrollEnabled(smoothScrollToggle.checked));
+  registerReset("appearance", () => {
+    smoothScrollToggle.checked = true;
+    smoothScrollToggle.dispatchEvent(new Event("change"));
   });
 
   // Punto 103: botones opcionales de la barra de título.

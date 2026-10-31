@@ -40,6 +40,10 @@ export const S = {
   songPlays: (x: number) => (x === 1 ? "vez" : "veces"),
   bingeLine: (x: number, date: string) => `Un ${date} la pusiste {${x} veces} en el mismo día`,
   nowPlaying: "Sonando",
+  pause: "Pausar",
+  resume: "Seguir",
+  volume: "Volumen",
+  paletteLabel: "Paleta",
   playFailed: "No se pudo reproducir esa canción acá",
 
   songsKicker: "Tu top de canciones",

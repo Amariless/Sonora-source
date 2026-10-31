@@ -420,6 +420,8 @@ pub fn run() {
             commands::set_volume_normalization_gain,
             commands::set_prevent_screensaver,
             commands::list_output_devices,
+            commands::set_smooth_scrolling,
+            commands::uw_preview_clip,
             commands::get_headphone_eq_profiles,
             commands::match_eq_profile_for_device,
             commands::load_playlist_file,

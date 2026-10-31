@@ -17,6 +17,21 @@ import {
   type ViewSort,
 } from "../lib/view-options-store";
 
+// Máscaras (una sola vez) de los íconos que se repiten en cada fila: un <svg> por fila pesaba mucho
+// al redistribuir cientos de filas; con máscara CSS es una caja cualquiera.
+const maskUrl = (name: "star" | "disc3") =>
+  `url("data:image/svg+xml,${encodeURIComponent(
+    icon(name, 24)
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/\s(width|height|style)="[^"]*"/g, "")
+      .replace("<svg", '<svg width="24" height="24"')
+      .replace(/currentColor/g, "#000")
+  )}")`;
+document.documentElement.style.setProperty("--disc-mask", maskUrl("disc3"));
+
+// Máscara de las estrellas de la columna de valoración (ver `.star-strip` en global.css).
+document.documentElement.style.setProperty("--star-mask", maskUrl("star"));
+
 export interface VisibleColumns {
   title: boolean;
   artist: boolean;
@@ -591,7 +606,7 @@ export function createTrackTable(
   let lastRenderSignature = "";
 
   let renderGeneration = 0;
-  async function renderRows(search = "") {
+  async function renderRows(search = "", animate = false) {
     lastSearch = search;
     const myGeneration = ++renderGeneration;
     // Bug real (reporte del usuario: "al buscar el programa se congela y
@@ -711,10 +726,7 @@ export function createTrackTable(
       const cellBuilders: Record<keyof VisibleColumns, () => HTMLElement> = {
         title: () =>
           cell(
-            `<span class="track-row__now-playing-dot${isCurrent ? " is-visible" : ""}">${icon(
-              "disc3",
-              13
-            )}</span><span>${escapeHtml(t.title ?? "(sin título)")}</span>`,
+            `<span class="track-row__now-playing-dot${isCurrent ? " is-visible" : ""}"></span><span>${escapeHtml(t.title ?? "(sin título)")}</span>`,
             "track-row__title"
           ),
         artist: () => cell(escapeHtml(t.artist ?? "-"), "track-row__secondary"),
@@ -743,31 +755,30 @@ export function createTrackTable(
           starsWrap.className = "track-row__rating-stars";
           td.appendChild(starsWrap);
           const rating = getRating(t);
-          for (let i = 1; i <= 5; i++) {
-            const starEl = document.createElement("button");
-            starEl.type = "button";
-            starEl.className = "star-btn" + (i <= rating ? " is-filled" : "");
-            starEl.title = `${i} estrella${i === 1 ? "" : "s"}`;
-            // Bug real (reporte del usuario): este "10" nunca se había
-            // aplicado de verdad — el bug de icon() (ver icons.ts) hacía
-            // que TODOS los íconos de la app quedaran en su tamaño nativo
-            // de archivo (24px) sin importar el número pedido acá. El
-            // ancho de la columna "rating" (DEFAULT_COLUMN_WEIGHTS.rating
-            // más abajo) se terminó calibrando a ojo contra esas estrellas
-            // de 24px reales. Ahora que icon() sí respeta el tamaño
-            // pedido, un "10" de golpe se ve DIMINUTO adentro de una
-            // columna pensada para algo mucho más grande. 13px iguala el
-            // font-size de la fila (.track-row td, 13px) — con eso el
-            // ancho de columna existente vuelve a quedar proporcionado sin
-            // tener que tocarlo también.
-            starEl.innerHTML = icon("star", 13);
-            starEl.addEventListener("click", (e) => {
-              e.stopPropagation();
-              setRating(t, i === rating ? 0 : i); // clic en la misma estrella = quitar rating
-              renderRows(lastSearch);
-            });
-            starsWrap.appendChild(starEl);
-          }
+          // Una sola pieza dibujada con máscara (en vez de 5 botones con SVG por fila):
+          // con cientos de filas, las estrellas eran lo más caro de cada distribución.
+          const strip = document.createElement("button");
+          strip.type = "button";
+          strip.className = "star-strip";
+          strip.style.setProperty("--r", String(rating));
+          strip.title = rating ? `${rating} de 5 (clic en la misma estrella para quitar)` : "Valorar";
+          strip.setAttribute("aria-label", `Valoración: ${rating} de 5`);
+          const rate = (value: number) => {
+            setRating(t, value === rating ? 0 : value); // clic en la misma estrella = quitar rating
+            renderRows(lastSearch);
+          };
+          strip.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const rect = strip.getBoundingClientRect();
+            rate(Math.min(5, Math.max(1, Math.ceil(((e.clientX - rect.left) / rect.width) * 5))));
+          });
+          strip.addEventListener("keydown", (e) => {
+            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+            e.preventDefault();
+            e.stopPropagation();
+            rate(Math.min(5, Math.max(1, rating + (e.key === "ArrowRight" ? 1 : -1))));
+          });
+          starsWrap.appendChild(strip);
           return td;
         },
       };
@@ -794,7 +805,10 @@ export function createTrackTable(
     table.querySelector("tbody")?.remove();
     table.appendChild(tbody);
     lastHighlightedPath = currentPath;
+    const wasFirstReveal = firstReveal;
     revealFirstRender(tbody);
+    // Al cambiar de grupo ("Ver por") las canciones nuevas entran en cascada.
+    if (animate && !wasFirstReveal) staggerIn([...tbody.querySelectorAll(".track-row")], 22, { y: 8, step: 0.016 });
 
     const pump = () => {
       // Si mientras tanto llegó otro dibujado, esta tanda ya no sirve.
@@ -847,7 +861,25 @@ export function createTrackTable(
   // cuadro: no se recalcula nada hasta que termina (si no, la animación se
   // siente a tirones).
   let settleTimer: number | undefined;
+  // Arrastrando el borde de un panel no se reparten columnas por cuadro: al soltar se hace una vez.
+  let resizeDirty = false;
+  // La tabla conserva su ancho mientras se arrastra (redistribuir cientos de filas por cuadro es lo
+  // que hacía tosco el arrastre); al soltar se acomoda de una vez.
+  const onPanelResizeStart = () => {
+    table.style.width = `${table.getBoundingClientRect().width}px`;
+  };
+  const onPanelResizeEnd = () => {
+    table.style.width = "";
+    if (resizeDirty) relayout();
+    resizeDirty = false;
+  };
+  window.addEventListener("sonora:panel-resize-start", onPanelResizeStart);
+  window.addEventListener("sonora:panel-resize-end", onPanelResizeEnd);
   resizeObserver = new ResizeObserver(() => {
+    if (document.body.classList.contains("is-panel-resizing")) {
+      resizeDirty = true;
+      return;
+    }
     // Con un cambio de ancho anunciado (ver `onLayoutWillChange`) las columnas ya
     // están resueltas para el ancho final: no se toca nada mientras dura.
     if (widthOverride !== null) return;
@@ -877,13 +909,17 @@ export function createTrackTable(
     }
     const ths = [...table.querySelectorAll<HTMLElement>("thead th")];
     const widths = computeColumnWidthsPx(ths.map((th) => [th.dataset.columnKey as keyof VisibleColumns, ""]));
+    // La tabla se distribuye UNA vez, ya con el ancho final, y conserva ese ancho mientras el panel
+    // se mueve (se desliza/recorta en vez de re-acomodar cientos de filas en cada cuadro).
     ths.forEach((th) => {
       const px = widths[th.dataset.columnKey as keyof VisibleColumns];
-      if (px != null) th.style.width = `${(px / finalWidth) * 100}%`;
+      if (px != null) th.style.width = `${px}px`;
     });
+    table.style.width = `${finalWidth}px`;
     window.clearTimeout(overrideTimer);
     overrideTimer = window.setTimeout(() => {
       widthOverride = null;
+      table.style.width = "";
       relayout();
     }, 520);
   };
@@ -909,6 +945,8 @@ export function createTrackTable(
     document.removeEventListener("click", onDocumentClick);
     unsubscribeStore();
     window.removeEventListener("sonora:layout-will-change", onLayoutWillChange);
+    window.removeEventListener("sonora:panel-resize-start", onPanelResizeStart);
+    window.removeEventListener("sonora:panel-resize-end", onPanelResizeEnd);
     window.clearTimeout(overrideTimer);
     resizeObserver?.disconnect();
   });

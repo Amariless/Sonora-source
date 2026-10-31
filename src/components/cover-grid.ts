@@ -54,7 +54,7 @@ export function createCoverGrid(
   // refrescos (buscar, editar una canción) no deben volver a animar nada.
   let entered = false;
 
-  async function renderTiles(search = "") {
+  async function renderTiles(search = "", animate = false) {
     lastSearch = search;
     let tracks: TrackRow[];
     try {
@@ -87,6 +87,8 @@ export function createCoverGrid(
       entered = true;
       const items = [...wrapper.querySelectorAll(".cover-grid__item")];
       void appShown.then(() => staggerIn(items));
+    } else if (animate && tracks.length > 0) {
+      staggerIn([...wrapper.querySelectorAll(".cover-grid__item")]);
     }
     markFirstContent();
 

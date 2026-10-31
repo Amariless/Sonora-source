@@ -4,6 +4,7 @@ import { api, type TrackRow } from "./lib/invoke";
 import { escapeHtml } from "./lib/escape-html";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { beginPanelResize, endPanelResize, perFrame } from "./lib/panel-resize";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { applyActiveTheme, applyMiniPlayerTheme } from "./lib/theme-engine";
 import { getUiScale, scaledNormalSize } from "./lib/ui-scale-config";
@@ -226,9 +227,16 @@ async function bootstrap() {
   // Con la ventana cubriendo toda el área de trabajo (pantalla completa o
   // maximizada) los bordes no se pueden arrastrar: no se les muestra cursor
   // de redimensionar.
+  // Se pregunta a la propia ventana (pantalla completa o maximizada) además de
+  // comparar medidas: en monitores ultra anchos / con escala fraccionaria las
+  // medidas de `screen` no coinciden al píxel y los bordes quedaban "vivos".
   const syncWindowFilled = () => {
-    const filled = window.innerWidth >= screen.availWidth - 2 && window.innerHeight >= screen.availHeight - 2;
-    document.body.classList.toggle("is-window-filled", filled);
+    const bySize = window.innerWidth >= screen.availWidth - 6 && window.innerHeight >= screen.availHeight - 6;
+    document.body.classList.toggle("is-window-filled", bySize);
+    const win = getCurrentWindow();
+    void Promise.all([win.isFullscreen(), win.isMaximized()])
+      .then(([fs, max]) => document.body.classList.toggle("is-window-filled", bySize || fs || max))
+      .catch(() => {});
   };
   window.addEventListener("resize", syncWindowFilled);
   syncWindowFilled();
@@ -240,16 +248,22 @@ async function bootstrap() {
     draggingSidebar = true;
     sidebarResizeHandle.classList.add("is-dragging");
     sidebarResizeHandle.setPointerCapture(e.pointerId);
+    beginPanelResize();
+  });
+  const applySidebarWidth = perFrame((clientX: number) => {
+    const width = clientX - sidebarEl.getBoundingClientRect().left;
+    document.documentElement.style.setProperty("--sidebar-width", `${Math.min(320, Math.max(160, width))}px`);
   });
   sidebarResizeHandle.addEventListener("pointermove", (e) => {
     if (!draggingSidebar) return;
-    const width = e.clientX - sidebarEl.getBoundingClientRect().left;
-    document.documentElement.style.setProperty("--sidebar-width", `${Math.min(320, Math.max(160, width))}px`);
+    applySidebarWidth(e.clientX);
   });
   const endSidebarDrag = (e: PointerEvent) => {
     if (!draggingSidebar) return;
     draggingSidebar = false;
     sidebarResizeHandle.classList.remove("is-dragging");
+    document.documentElement.style.setProperty("--sidebar-width", `${Math.min(320, Math.max(160, e.clientX - sidebarEl.getBoundingClientRect().left))}px`);
+    endPanelResize();
     const width = e.clientX - sidebarEl.getBoundingClientRect().left;
     setAppearanceVar("sidebarWidth", Math.min(320, Math.max(160, width)));
   };

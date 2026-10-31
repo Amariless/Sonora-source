@@ -135,6 +135,15 @@ body.is-window-filled .window-resize-edge {
   display: none;
 }
 
+/* Ancho del panel derecho: NO se hereda. Cambiarlo en cada cuadro al arrastrar solo toca a
+   `.app-shell` y a `.side-panel` (quienes lo ponen), en vez de recalcular el estilo de toda la
+   página, como pasaba con una variable común puesta en la raíz. */
+@property --side-panel-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 340px;
+}
+
 .app-shell {
   display: grid;
   /* Punto 25: sin el minmax(0, ...), esta columna se negaba a achicarse
@@ -503,15 +512,20 @@ body.thin-scrollbars .grouped-browser__scroll::-webkit-scrollbar-thumb:active {
    panel se cierra viaja con su borde y se queda asomando por el costado. */
 .side-panel__toggle {
   position: absolute;
-  bottom: 10px;
-  left: 10px;
+  /* Una lengüeta que asoma por fuera del borde izquierdo del panel, un poco
+     por encima del fondo: no tapa la última línea de la letra. */
+  bottom: calc(var(--player-bar-height) + 18px);
+  left: -21px;
   z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-sm);
+  width: 22px;
+  height: 40px;
+  border-radius: 10px 0 0 10px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-right: 0;
   color: var(--color-text-secondary);
 }
 .side-panel__toggle:hover {
@@ -1144,9 +1158,20 @@ h2 {
   white-space: nowrap;
   flex: 1;
 }
+/* El scroll vive en la lista de adentro (no en la caja): así la barra queda
+   dentro del relleno y las esquinas redondeadas, y no asoma arriba ni abajo. */
 .styled-select__menu {
-  max-height: 320px;
+  overflow: hidden;
+}
+.styled-select__list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 308px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -2px 0 0;
+  padding-right: 2px;
 }
 /* Bug real (reporte del usuario: el submenú "añadir a playlist" se salía
    por debajo o los lados de la ventana con muchas playlists, o cerca de
@@ -4328,9 +4353,34 @@ td.track-row__rating {
 .star-btn.is-filled {
   color: var(--color-accent);
 }
+/* Valoración de la tabla: cinco estrellas con una sola máscara (--star-mask la pone track-table.ts). */
+.star-strip {
+  position: relative;
+  display: block;
+  width: 69px;
+  height: 13px;
+  margin: -3px 0;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  background: var(--color-border);
+  -webkit-mask: var(--star-mask) 0 0 / 13px 13px space;
+  mask: var(--star-mask) 0 0 / 13px 13px space;
+}
+.star-strip::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--r, 0) * 14px);
+  background: var(--color-accent);
+}
 .track-row__now-playing-dot {
-  display: inline-flex;
+  display: inline-block;
   width: 16px;
+  height: 13px;
+  background: currentColor;
+  -webkit-mask: var(--disc-mask) 0 0 / 13px 13px no-repeat;
+  mask: var(--disc-mask) 0 0 / 13px 13px no-repeat;
   color: var(--color-accent);
   vertical-align: middle;
   /* Punto 4: antes el ícono se agregaba/quitaba del DOM según qué canción
@@ -6911,4 +6961,16 @@ body.cinema-open .app-shell {
 .cinema.is-leaving .cinema__cover-stage {
   transition: opacity calc(var(--duration-medium) * 1.5) ease-in;
   opacity: 0;
+}
+
+/* Arrastrando el borde de un panel la tabla conserva su ancho (ver panel-resize.ts): lo que sobra se recorta. */
+body.is-panel-resizing .main-view,
+body.is-panel-resizing .grouped-browser__scroll {
+  overflow-x: hidden;
+}
+
+/* Al abrir/cerrar un panel la tabla conserva su ancho final y lo que sobra se recorta. */
+.app-shell.is-panel-toggling .main-view,
+.grouped-browser.is-toggling .grouped-browser__scroll {
+  overflow-x: hidden;
 }

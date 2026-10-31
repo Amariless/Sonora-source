@@ -1,5 +1,4 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
-import type { TrackRow } from "../../lib/invoke";
+import { api, type TrackRow } from "../../lib/invoke";
 
 // Sonido del Unwrapped. Todo lo que no es música del usuario se sintetiza acá
 // (osciladores y ruido con Web Audio): clics y notas de las diapositivas, un
@@ -7,11 +6,39 @@ import type { TrackRow } from "../../lib/invoke";
 // según el resultado (grillos de noche, pájaros de mañana…). No hay archivos de
 // audio ni licencias de por medio.
 //
-// Las canciones del usuario suenan con un <audio> aparte, no con el motor de la
-// app: así no cuentan como reproducciones (no ensucian las estadísticas) ni
-// tocan la cola. Siempre con fundido de entrada y de salida.
+// Las canciones del usuario no pasan por el motor de la app (no cuentan como
+// reproducciones ni tocan la cola): Rust decodifica un tramo (`uw_preview_clip`)
+// y se reproduce aquí mismo con Web Audio, con fundidos de entrada y de salida
+// hechos por el hilo de audio (sin cortes aunque la pantalla esté ocupada).
 
 const MUTE_KEY = "sonora:unwrappedSound";
+const VOLUME_KEY = "sonora:unwrappedVolume";
+/** Volumen de las canciones por defecto: más bajo que el del reproductor. */
+const DEFAULT_SONG_VOLUME = 0.5;
+/** Cuánto dura el tramo que se pide de cada canción. */
+const CLIP_SECONDS = 100;
+
+const fadeCurve = (up: boolean) => {
+  const n = 96;
+  const c = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = i / (n - 1);
+    c[i] = Math.sin(((up ? x : 1 - x) * Math.PI) / 2);
+  }
+  return c;
+};
+const FADE_UP = fadeCurve(true);
+const FADE_DOWN = fadeCurve(false);
+
+function readVolume(): number {
+  try {
+    const v = parseFloat(localStorage.getItem(VOLUME_KEY) ?? "");
+    if (Number.isFinite(v)) return Math.max(0, Math.min(1, v));
+  } catch {
+    /* sin almacenamiento */
+  }
+  return DEFAULT_SONG_VOLUME;
+}
 
 export interface Mood {
   /** Matiz (0-360) del que sale la nota raíz. */
@@ -66,10 +93,16 @@ export class UwAudio {
   private natureNodes: AudioNode[] = [];
   private disposed = false;
 
-  private audio: HTMLAudioElement | null = null;
+  private songBus!: GainNode;
+  private analyser!: AnalyserNode;
   private current: TrackRow | null = null;
-  private fades = new Map<HTMLAudioElement, number>();
+  private song: { src: AudioBufferSourceNode; stop: GainNode; buf: AudioBuffer; startedAt: number; offset: number } | null = null;
+  private clips = new Map<string, AudioBuffer>();
   private previewToken = 0;
+  /** Volumen de las canciones (0-1), lo elige el usuario. */
+  songVolume = readVolume();
+  /** La canción está en pausa (la eligió el usuario). */
+  paused = false;
 
   /** Crea el contexto de audio (hay que llamarlo desde un gesto del usuario: clic o tecla). */
   start() {
@@ -88,9 +121,16 @@ export class UwAudio {
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.9;
     this.master.connect(ctx.destination);
+    // Medidor de nivel (solo para comprobar volúmenes; no cambia el sonido).
+    this.analyser = ctx.createAnalyser();
+    this.analyser.fftSize = 2048;
+    this.master.connect(this.analyser);
     this.sfxBus = ctx.createGain();
-    this.sfxBus.gain.value = 0.9;
+    this.sfxBus.gain.value = 2.4;
     this.sfxBus.connect(this.master);
+    this.songBus = ctx.createGain();
+    this.songBus.gain.value = this.songVolume;
+    this.songBus.connect(this.master);
     this.ambientBus = ctx.createGain();
     this.ambientBus.gain.value = 0;
     this.ambientBus.connect(this.master);
@@ -124,6 +164,16 @@ export class UwAudio {
     return !!this.ctx && this.ctx.state === "running";
   }
 
+  /** Nivel actual de la salida en dBFS (RMS), para comprobar que suena y a qué volumen. */
+  level(): number {
+    if (!this.ctx) return -Infinity;
+    const buf = new Float32Array(this.analyser.fftSize);
+    this.analyser.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (const v of buf) sum += v * v;
+    return 20 * Math.log10(Math.sqrt(sum / buf.length) || 1e-9);
+  }
+
   setMuted(m: boolean) {
     this.muted = m;
     try {
@@ -132,13 +182,6 @@ export class UwAudio {
       /* sin almacenamiento: vale solo para esta vez */
     }
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.15);
-    if (this.audio) {
-      if (m) this.audio.pause();
-      else {
-        const el = this.audio;
-        void el.play().then(() => this.fadeAudio(el, 0.85, 1)).catch(() => {});
-      }
-    }
   }
 
   // --- colchón ambiente ----------------------------------------------------
@@ -163,7 +206,7 @@ export class UwAudio {
     this.padLfo.start();
     for (let v = 0; v < 5; v++) {
       const gain = ctx.createGain();
-      gain.gain.value = v === 0 ? 0.075 : 0.042;
+      gain.gain.value = v === 0 ? 0.13 : 0.075;
       gain.connect(this.padFilter);
       const osc: OscillatorNode[] = [];
       for (const [type, detune] of [
@@ -209,7 +252,7 @@ export class UwAudio {
   }
 
   private previewPlaying() {
-    return !!this.audio && !this.audio.paused;
+    return !!this.song && !this.paused;
   }
 
   private duck(on: boolean) {
@@ -444,124 +487,139 @@ export class UwAudio {
     return this.current;
   }
 
-  private fadeAudio(el: HTMLAudioElement, to: number, seconds: number, then?: () => void) {
-    const old = this.fades.get(el);
-    if (old) window.clearInterval(old);
-    const from = el.volume;
-    const t0 = performance.now();
-    const ms = Math.max(1, seconds * 1000);
-    const id = window.setInterval(() => {
-      const k = Math.min(1, (performance.now() - t0) / ms);
-      // Curva suave para que el fundido no se note a escalones.
-      const e = k * k * (3 - 2 * k);
-      try {
-        el.volume = Math.max(0, Math.min(1, from + (to - from) * e));
-      } catch {
-        /* el elemento ya no existe */
-      }
-      if (k >= 1) {
-        window.clearInterval(id);
-        this.fades.delete(el);
-        then?.();
-      }
-    }, 40);
-    this.fades.set(el, id);
+  setSongVolume(v: number) {
+    this.songVolume = Math.max(0, Math.min(1, v));
+    try {
+      localStorage.setItem(VOLUME_KEY, String(this.songVolume));
+    } catch {
+      /* sin almacenamiento: vale solo para esta vez */
+    }
+    if (this.ctx) this.songBus.gain.setTargetAtTime(this.songVolume, this.ctx.currentTime, 0.05);
+  }
+
+  /** Arranca el tramo `buf` desde `offset` segundos, con entrada suave y un fundido de salida antes del final. */
+  private launch(buf: AudioBuffer, offset: number, fadeIn: number, token: number) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const env = ctx.createGain();
+    const stop = ctx.createGain();
+    const t = ctx.currentTime + 0.03;
+    const remain = buf.duration - offset;
+    const fin = Math.min(fadeIn, Math.max(0.1, remain / 2));
+    env.gain.setValueAtTime(0, t);
+    env.gain.setValueCurveAtTime(FADE_UP, t, fin);
+    // Cerca del final del tramo se apaga solo.
+    const fout = Math.min(2.6, remain / 2);
+    if (remain > fin + fout + 0.2) {
+      env.gain.setValueAtTime(1, t + remain - fout);
+      env.gain.setValueCurveAtTime(FADE_DOWN, t + remain - fout, fout);
+    }
+    src.connect(env);
+    env.connect(stop);
+    stop.connect(this.songBus);
+    src.start(t, offset);
+    src.onended = () => {
+      if (token !== this.previewToken || this.song?.src !== src) return;
+      this.song = null;
+      this.current = null;
+      this.paused = false;
+      this.duck(false);
+      this.onPreviewChange(null);
+    };
+    this.song = { src, stop, buf, startedAt: t, offset };
+  }
+
+  /** Apaga la canción actual con fundido de salida (y la suelta). */
+  private release(seconds: number) {
+    const old = this.song;
+    this.song = null;
+    if (!old || !this.ctx) return;
+    old.src.onended = null;
+    const t = this.ctx.currentTime;
+    old.stop.gain.setValueAtTime(1, t);
+    old.stop.gain.linearRampToValueAtTime(0, t + seconds);
+    try {
+      old.src.stop(t + seconds + 0.05);
+    } catch {
+      /* ya había terminado */
+    }
+    window.setTimeout(() => {
+      old.src.disconnect();
+      old.stop.disconnect();
+    }, seconds * 1000 + 300);
+  }
+
+  /** Tramo decodificado de una canción (guarda los últimos para que volver a tocarla sea inmediato). */
+  private async clipFor(track: TrackRow, start: number, length: number): Promise<AudioBuffer> {
+    const key = `${track.id}:${Math.round(start)}`;
+    const have = this.clips.get(key);
+    if (have) return have;
+    const bytes = await api.uwPreviewClip(track.path, start, length);
+    const buf = await this.ctx!.decodeAudioData(bytes);
+    this.clips.set(key, buf);
+    while (this.clips.size > 3) this.clips.delete(this.clips.keys().next().value as string);
+    return buf;
   }
 
   /** Pone a sonar un tramo de la canción con fundido de entrada; la que sonaba antes se apaga con fundido de salida. */
-  /**
-   * El archivo se lee entero y se reproduce desde memoria: WebKitGTK no puede reproducir un <audio>
-   * apuntado directo al protocolo `asset://` (error de formato), pero sí un blob.
-   */
-  private blobs = new Map<number, string>();
-  private async blobUrl(track: TrackRow): Promise<string> {
-    const have = this.blobs.get(track.id);
-    if (have) return have;
-    const res = await fetch(convertFileSrc(track.path));
-    if (!res.ok) throw new Error(`audio ${res.status}`);
-    const url = URL.createObjectURL(await res.blob());
-    this.blobs.set(track.id, url);
-    // Se guardan pocas: las más viejas se sueltan.
-    while (this.blobs.size > 4) {
-      const [oldId, oldUrl] = this.blobs.entries().next().value as [number, string];
-      this.blobs.delete(oldId);
-      URL.revokeObjectURL(oldUrl);
-    }
-    return url;
-  }
-
   playPreview(track: TrackRow, opts: PreviewOptions = {}) {
-    if (this.disposed) return;
-    if (this.current?.id === track.id && this.audio) return;
+    if (this.disposed || !this.ctx) return;
+    if (this.current?.id === track.id && this.song) return;
     const token = ++this.previewToken;
-    this.retire(this.audio, 1.1);
-    const el = new Audio();
-    el.preload = "auto";
-    el.volume = 0;
-    this.audio = el;
+    this.release(1.1);
     this.current = track;
+    this.paused = false;
     this.onPreviewChange(track);
     this.duck(true);
-    const target = opts.volume ?? 0.85;
-    const fail = () => {
-      if (token !== this.previewToken) return;
-      this.current = null;
-      this.audio = null;
-      this.duck(false);
-      this.onPreviewChange(null, true);
-    };
-    // Empieza en un tramo "bueno" (no en el silencio del principio) y entra con fundido.
-    const seek = () => {
-      const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : track.duration_secs;
-      const frac = opts.startFrac ?? 0.3;
-      try {
-        el.currentTime = Math.max(0, Math.min(dur * frac, dur - 30));
-      } catch {
-        /* sin posición: arranca del principio */
-      }
-    };
-    el.addEventListener("loadedmetadata", seek, { once: true });
-    el.addEventListener("error", fail, { once: true });
-    el.addEventListener("ended", () => {
-      if (token !== this.previewToken) return;
-      this.current = null;
-      this.audio = null;
-      this.duck(false);
-      this.onPreviewChange(null);
-    });
-    // Cerca del final se apaga sola con fundido.
-    el.addEventListener("timeupdate", () => {
-      if (token !== this.previewToken || !Number.isFinite(el.duration)) return;
-      if (el.duration - el.currentTime < 2.2 && !this.fades.has(el) && el.volume > 0.05) this.fadeAudio(el, 0, 2);
-    });
-    this.blobUrl(track)
-      .then((url) => {
-        if (token !== this.previewToken) return;
-        el.src = url;
-        if (this.muted) return;
-        return el.play().then(() => {
-          if (token === this.previewToken) this.fadeAudio(el, target, opts.fadeIn ?? 1.6);
-        });
+    const dur = track.duration_secs > 0 ? track.duration_secs : 200;
+    const length = Math.min(CLIP_SECONDS, dur);
+    // Empieza en un tramo "bueno" (no en el silencio del principio).
+    const start = Math.max(0, Math.min(dur * (opts.startFrac ?? 0.3), dur - length));
+    this.clipFor(track, start, length)
+      .then((buf) => {
+        if (token !== this.previewToken || this.disposed) return;
+        this.launch(buf, 0, opts.fadeIn ?? 1.6, token);
       })
-      .catch(() => fail());
+      .catch((e) => {
+        console.warn("Sonora: no se pudo preparar la canción del Unwrapped:", e);
+        if (token !== this.previewToken) return;
+        this.current = null;
+        this.duck(false);
+        this.onPreviewChange(null, true);
+      });
   }
 
-  private retire(el: HTMLAudioElement | null, seconds: number) {
-    if (!el) return;
-    this.fadeAudio(el, 0, seconds, () => {
-      el.pause();
-      el.removeAttribute("src");
-      el.load();
-    });
+  /** Pausa o reanuda la canción que suena (botón de "Sonando"). */
+  togglePause() {
+    const ctx = this.ctx;
+    if (!ctx || !this.current) return;
+    if (!this.paused && this.song) {
+      const cur = this.song;
+      this.pausedAt = Math.max(0, Math.min(cur.buf.duration, cur.offset + ctx.currentTime - cur.startedAt));
+      this.pausedBuf = cur.buf;
+      this.previewToken++;
+      this.release(0.18);
+      this.paused = true;
+      this.duck(false);
+    } else if (this.paused && this.pausedBuf) {
+      this.paused = false;
+      this.duck(true);
+      this.launch(this.pausedBuf, Math.min(this.pausedAt, this.pausedBuf.duration - 0.5), 0.4, ++this.previewToken);
+    }
+    this.onPreviewChange(this.current);
   }
+  private pausedAt = 0;
+  private pausedBuf: AudioBuffer | null = null;
 
   /** Apaga la canción que suene con fundido de salida y devuelve el colchón ambiente. */
   stopPreview(seconds = 1.1) {
-    if (!this.audio) return;
+    if (!this.current && !this.song) return;
     this.previewToken++;
-    this.retire(this.audio, seconds);
-    this.audio = null;
+    this.release(seconds);
     this.current = null;
+    this.paused = false;
     this.onPreviewChange(null);
     this.duck(false);
   }
@@ -572,13 +630,9 @@ export class UwAudio {
     window.clearTimeout(this.sparkleTimer);
     this.nature(null);
     this.previewToken++;
-    this.retire(this.audio, fadeSeconds);
-    this.audio = null;
+    this.release(fadeSeconds);
     this.current = null;
-    window.setTimeout(() => {
-      this.blobs.forEach((u) => URL.revokeObjectURL(u));
-      this.blobs.clear();
-    }, fadeSeconds * 1000 + 500);
+    this.clips.clear();
     const ctx = this.ctx;
     if (ctx) {
       this.master.gain.setTargetAtTime(0, ctx.currentTime, fadeSeconds / 3);

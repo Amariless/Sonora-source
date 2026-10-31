@@ -1153,9 +1153,90 @@ pub fn set_prevent_screensaver(state: State<'_, AppState>, enabled: bool) {
     state.screensaver_block.set_enabled(enabled);
 }
 
+/// Un tramo de una canción como WAV de 16 bits (para las canciones que suenan
+/// dentro del Unwrapped). Se decodifica aquí, con el mismo decodificador del
+/// reproductor, y la interfaz lo reproduce con Web Audio: arranca exacto en el
+/// punto pedido (sin saltos ni cortes por buscar dentro de un archivo) y los
+/// fundidos los hace el propio hilo de audio. No toca el motor ni la cola, así
+/// que no cuenta como reproducción.
 #[tauri::command]
-pub fn list_output_devices() -> Vec<String> {
-    device_manager::list_output_devices()
+pub async fn uw_preview_clip(path: String, start_secs: f64, seconds: f64) -> Result<tauri::ipc::Response, String> {
+    let wav = tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<Vec<u8>> {
+        let mut src = crate::audio::decoder::DecodedSource::open(std::path::Path::new(&path))?;
+        let rate = src.spec.rate.max(1);
+        let ch = src.spec.channels.count().max(1);
+        let out_ch = ch.min(2);
+        let want = (seconds.clamp(1.0, 180.0) * rate as f64) as usize * out_ch;
+        if start_secs > 0.5 && src.seek(start_secs).is_err() {
+            // Sin posición (archivo sin tabla de búsqueda): se vuelve a abrir y suena desde el principio.
+            src = crate::audio::decoder::DecodedSource::open(std::path::Path::new(&path))?;
+        }
+        let mut pcm: Vec<i16> = Vec::with_capacity(want);
+        'outer: loop {
+            let block = match src.next_block() {
+                Ok(Some(b)) => b,
+                Ok(None) => break,
+                Err(e) if pcm.is_empty() => return Err(e),
+                Err(_) => break,
+            };
+            for frame in block.chunks_exact(ch) {
+                for sample in frame.iter().take(out_ch) {
+                    pcm.push((sample.clamp(-1.0, 1.0) * 32767.0) as i16);
+                }
+                if pcm.len() >= want {
+                    break 'outer;
+                }
+            }
+        }
+        if pcm.is_empty() {
+            anyhow::bail!("sin audio en ese tramo");
+        }
+        let data_len = (pcm.len() * 2) as u32;
+        let mut wav = Vec::with_capacity(44 + data_len as usize);
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + data_len).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&(out_ch as u16).to_le_bytes());
+        wav.extend_from_slice(&rate.to_le_bytes());
+        wav.extend_from_slice(&(rate * out_ch as u32 * 2).to_le_bytes());
+        wav.extend_from_slice(&(out_ch as u16 * 2).to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&data_len.to_le_bytes());
+        for v in pcm {
+            wav.extend_from_slice(&v.to_le_bytes());
+        }
+        Ok(wav)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(wav))
+}
+
+/// Scroll suave (inercia de la rueda) o por saltos. Solo tiene efecto en
+/// Linux: WebKitGTK lo trae apagado y se puede cambiar en vivo. En Windows
+/// WebView2 ya desplaza suave y no ofrece un interruptor en caliente.
+#[tauri::command]
+pub fn set_smooth_scrolling(app: tauri::AppHandle, enabled: bool) {
+    #[cfg(target_os = "linux")]
+    for (_, window) in app.webview_windows() {
+        let _ = window.with_webview(move |webview| {
+            use webkit2gtk::{SettingsExt, WebViewExt};
+            if let Some(settings) = WebViewExt::settings(&webview.inner()) {
+                settings.set_enable_smooth_scrolling(enabled);
+            }
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = (app, enabled);
+}
+
+#[tauri::command]
+pub fn list_output_devices() -> Vec<device_manager::OutputDevice> {
+    device_manager::user_output_devices()
 }
 
 #[tauri::command]

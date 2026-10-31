@@ -5,6 +5,7 @@ import { icon } from "../lib/icons";
 import { buildExport, exportSummary, type ExportKind } from "../lib/unwrapped-export";
 import { escapeHtml } from "../lib/escape-html";
 import { startBackground } from "./unwrapped/background";
+import { applyPalette, getPalette, savedPaletteId, savePaletteId, type PaletteId } from "./unwrapped/palette";
 import { derive, hueOf, type Derived } from "./unwrapped/derived";
 import { buildSlides, type Slide, type SlideCtx } from "./unwrapped/slides";
 import { UwAudio } from "./unwrapped/sound";
@@ -44,6 +45,7 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
   root.setAttribute("aria-label", S.title);
   root.innerHTML = `
     <canvas class="uw__bg" aria-hidden="true"></canvas>
+    <div class="uw__grain" aria-hidden="true"></div>
     <div class="uw__top">
       <div class="uw__progress" role="tablist"></div>
       <div class="uw__tools">
@@ -65,7 +67,9 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
     <div class="uw__loading">${S.loading}</div>`;
   document.body.appendChild(root);
 
-  const bg = startBackground(root.querySelector<HTMLCanvasElement>(".uw__bg")!);
+  let palette = getPalette(savedPaletteId());
+  applyPalette(root, palette);
+  const bg = startBackground(root.querySelector<HTMLCanvasElement>(".uw__bg")!, palette);
   const stage = root.querySelector<HTMLElement>(".uw__stage")!;
   const progress = root.querySelector<HTMLElement>(".uw__progress")!;
   const loading = root.querySelector<HTMLElement>(".uw__loading")!;
@@ -114,6 +118,7 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
 
   let slides: Slide[] = [];
   let hues: number[] = [];
+  let rawHues: number[] = [];
   let index = -1;
   let closed = false;
   let years: UnwrappedYear[] = [];
@@ -124,6 +129,24 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
   let current: HTMLElement | null = null;
   let runTimer = 0;
   let exportOpen: HTMLElement | null = null;
+
+  /** Cambia de paleta al instante: textos, fondo y el matiz de cada diapositiva. */
+  function setPalette(id: PaletteId) {
+    palette = getPalette(id);
+    savePaletteId(palette.id);
+    applyPalette(root, palette);
+    bg.setPalette(palette);
+    hues = rawHues.map((h) => palette.mapHue(h));
+    if (index >= 0) {
+      const hue = hues[index] ?? 262;
+      bg.setHue(hue);
+      root.style.setProperty("--uw-hue", String(hue));
+      current?.style.setProperty("--uw-hue", String(hue));
+      audio.setMood({ hue });
+    }
+    bg.flash();
+    audio.pop();
+  }
 
   // --- sonido: interruptor ------------------------------------------------------------
   const paintSound = () => {
@@ -154,8 +177,22 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
     root.querySelectorAll<HTMLElement>("[data-track]").forEach((e) => e.classList.toggle("is-playing", !!cur && Number(e.dataset.track) === cur.id));
     root.querySelectorAll<HTMLElement>("[data-now]").forEach((pill) => {
       pill.hidden = !cur;
-      const text = pill.querySelector<HTMLElement>("[data-now-text]");
-      if (cur && text) text.textContent = `${S.nowPlaying} · ${cur.title ?? ""}${cur.artist ? " — " + cur.artist : ""}`;
+      if (!cur) return;
+      pill.classList.toggle("is-paused", audio.paused);
+      const set = (sel: string, text: string) => {
+        const el = pill.querySelector<HTMLElement>(sel);
+        if (el && el.textContent !== text) el.textContent = text;
+      };
+      set("[data-now-title]", cur.title ?? cur.path.split(/[\\/]/).pop() ?? "");
+      set("[data-now-artist]", cur.artist ?? "");
+      const pauseBtn = pill.querySelector<HTMLButtonElement>("[data-now-pause]");
+      if (pauseBtn) {
+        pauseBtn.innerHTML = icon(audio.paused ? "play" : "pause", 16);
+        pauseBtn.title = audio.paused ? S.resume : S.pause;
+        pauseBtn.setAttribute("aria-label", pauseBtn.title);
+      }
+      const vol = pill.querySelector<HTMLInputElement>("[data-now-vol]");
+      if (vol && document.activeElement !== vol) vol.value = String(Math.round(audio.songVolume * 100));
     });
   };
   audio.onPreviewChange = (track, failed) => {
@@ -174,6 +211,22 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
       audio.pop();
       audio.playPreview(t, { startFrac: 0.3, fadeIn: 0.9 });
     }
+  });
+
+  // Controles de "Sonando": pausa y volumen de la canción.
+  stage.addEventListener("click", (e) => {
+    const btn = (e.target as HTMLElement).closest("[data-now-pause]");
+    if (!btn) return;
+    e.stopPropagation();
+    audio.start();
+    audio.togglePause();
+  });
+  stage.addEventListener("input", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!el.matches?.("[data-now-vol]")) return;
+    audio.start();
+    audio.setSongVolume(Number(el.value) / 100);
+    stage.querySelectorAll<HTMLInputElement>("[data-now-vol]").forEach((o) => o !== el && (o.value = el.value));
   });
 
   // --- navegación -------------------------------------------------------------------------
@@ -237,7 +290,6 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
       if (ch !== prev) ch.remove();
     });
     if (prev) {
-      prev.getAnimations({ subtree: true }).forEach((a) => a.cancel());
       prev.style.pointerEvents = "none";
       prev.setAttribute("inert", "");
       if (isStatic()) prev.remove();
@@ -358,7 +410,8 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
       if (rep.total_plays === 0) {
         derived = null;
         slides = [emptySlide(year)];
-        hues = [262];
+        rawHues = [262];
+        hues = [palette.mapHue(262)];
       } else {
         derived = await derive(rep);
         if (closed || token !== loadToken) return;
@@ -379,9 +432,11 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
             scope.add(() => window.clearTimeout(id));
           },
           rootEl: () => root,
+          palette: { id: () => palette.id, set: setPalette },
         };
         slides = buildSlides(ctx);
-        hues = await Promise.all(slides.map((s) => hueOf(s.cover, s.hue)));
+        rawHues = await Promise.all(slides.map((s) => hueOf(s.cover, s.hue)));
+        hues = rawHues.map((h) => palette.mapHue(h));
         if (closed || token !== loadToken) return;
       }
       loading.style.display = "none";
@@ -508,6 +563,7 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
 
   // Para pruebas desde el inspector: genera un archivo exportado sin pasar por el diálogo de guardar.
   if (localStorage.getItem("sonora:debugUnwrapped")) {
+    (window as unknown as Record<string, unknown>).__uwAudio = audio;
     (window as unknown as Record<string, unknown>).__uwExport = async (kind: Exclude<ExportKind, "copy">) => {
       if (!report || !derived) return null;
       const c = await buildExport(kind, report, derived);

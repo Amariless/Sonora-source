@@ -4486,6 +4486,7 @@ dependencies = [
  "tokio",
  "uuid",
  "walkdir",
+ "webkit2gtk",
  "windows 0.61.3",
  "zip 2.4.2",
 ]

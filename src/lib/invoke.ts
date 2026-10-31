@@ -275,7 +275,10 @@ export const api = {
   applyEqProfile: (profile: EqProfile) => invoke<void>("apply_eq_profile", { profile }),
   setEqBypass: (bypass: boolean) => invoke<void>("set_eq_bypass", { bypass }),
 
-  listOutputDevices: () => invoke<string[]>("list_output_devices"),
+  uwPreviewClip: (path: string, startSecs: number, seconds: number) =>
+    invoke<ArrayBuffer>("uw_preview_clip", { path, startSecs, seconds }),
+  setSmoothScrolling: (enabled: boolean) => invoke<void>("set_smooth_scrolling", { enabled }),
+  listOutputDevices: () => invoke<{ name: string; label: string }[]>("list_output_devices"),
   getHeadphoneEqProfiles: () => invoke<EqProfile[]>("get_headphone_eq_profiles"),
   matchEqProfileForDevice: (deviceName: string) =>
     invoke<EqProfile | null>("match_eq_profile_for_device", { deviceName }),

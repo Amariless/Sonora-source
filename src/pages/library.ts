@@ -22,6 +22,7 @@ import {
 import { getSmartPlaylistDef } from "../lib/smart-playlist-store";
 import { getScrollPosition, saveScrollPosition } from "../lib/scroll-position-store";
 import { getAllTracksCached, invalidateAllTracksCache } from "../lib/track-cache";
+import { beginPanelResize, endPanelResize, perFrame } from "../lib/panel-resize";
 
 // Género no tiene una "portada" real de ningún lado — en vez de salir a
 // buscar una imagen a internet (dependencia externa, límites de uso,
@@ -408,7 +409,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   const resizeHandle = container.querySelector<HTMLDivElement>("#group-list-resize")!;
   const toggleBtn = container.querySelector<HTMLButtonElement>("#group-list-toggle")!;
   const savedWidth = Number(localStorage.getItem("sonora:groupListWidth") ?? 280);
-  document.documentElement.style.setProperty("--group-list-width", `${savedWidth}px`);
+  browserEl.style.setProperty("--group-list-width", `${savedWidth}px`);
 
   let toggleTimer: number | undefined;
   function applyListVisible(visible: boolean) {
@@ -420,7 +421,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   toggleBtn.addEventListener("click", () => {
     // Las transiciones de la columna solo corren al abrir/cerrar a mano.
     // Se avisa cuánto va a cambiar el ancho de la tabla (ver track-table.ts).
-    const listW = Number(getComputedStyle(document.documentElement).getPropertyValue("--group-list-width").replace("px", "")) || 280;
+    const listW = Number(getComputedStyle(browserEl).getPropertyValue("--group-list-width").replace("px", "")) || 280;
     window.dispatchEvent(new CustomEvent("sonora:layout-will-change", { detail: { delta: (listVisible ? 1 : -1) * (listW + 24) } }));
     browserEl.classList.add("is-toggling");
     window.clearTimeout(toggleTimer);
@@ -445,12 +446,16 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
     // de retraso. Se apaga mientras se está arrastrando.
     browserEl.classList.add("is-resizing");
     resizeHandle.setPointerCapture(e.pointerId);
+    beginPanelResize();
+  });
+  const applyListWidth = perFrame((clientX: number) => {
+    const left = browserEl.getBoundingClientRect().left;
+    const width = Math.min(420, Math.max(160, clientX - left));
+    browserEl.style.setProperty("--group-list-width", `${width}px`);
   });
   resizeHandle.addEventListener("pointermove", (e) => {
     if (!resizing) return;
-    const left = browserEl.getBoundingClientRect().left;
-    const width = Math.min(420, Math.max(160, e.clientX - left));
-    document.documentElement.style.setProperty("--group-list-width", `${width}px`);
+    applyListWidth(e.clientX);
   });
   const endResize = (e: PointerEvent) => {
     if (!resizing) return;
@@ -460,6 +465,8 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
     const left = browserEl.getBoundingClientRect().left;
     const width = Math.min(420, Math.max(160, e.clientX - left));
     localStorage.setItem("sonora:groupListWidth", String(width));
+    browserEl.style.setProperty("--group-list-width", `${width}px`);
+    endPanelResize();
   };
   resizeHandle.addEventListener("pointerup", endResize);
   resizeHandle.addEventListener("pointercancel", endResize);
@@ -677,7 +684,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
         if (previous !== null) groupItemEls.get(previous)?.classList.remove("is-active");
         if (activeGroup !== null) groupItemEls.get(activeGroup)?.classList.add("is-active");
         updateHint();
-        table.refresh(searchInput.value);
+        table.refresh(searchInput.value, true);
       });
       groupItemEls.set(value, item);
       const img = item.querySelector<HTMLImageElement>("img[data-src]");

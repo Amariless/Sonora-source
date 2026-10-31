@@ -107,7 +107,7 @@ export function createStyledSelect(opts: {
 
     const menu = document.createElement("div");
     menu.className = "ctx-menu styled-select__menu";
-    menu.innerHTML = options
+    menu.innerHTML = `<div class="styled-select__list">` + options
       .map((o) => {
         if (o.disabled) {
           return `<div class="ctx-menu__separator" data-separator-label="1">${escapeHtml(o.label)}</div>`;
@@ -119,7 +119,7 @@ export function createStyledSelect(opts: {
           `<span${style}>${escapeHtml(o.label)}</span></button>`
         );
       })
-      .join("");
+      .join("") + `</div>`;
     menu.addEventListener("click", (e) => e.stopPropagation());
     menu.querySelectorAll<HTMLButtonElement>("[data-value]").forEach((item) => {
       item.addEventListener("click", () => {
@@ -158,7 +158,12 @@ export function createStyledSelect(opts: {
     );
     items[selectedIndex]?.focus();
 
-    const onDocClick = () => closeMenu();
+    // Un clic sobre el propio botón lo maneja el botón (alterna abrir/cerrar):
+    // si el cierre global también lo cerrara, el botón lo volvería a abrir.
+    const onDocClick = (e: Event) => {
+      if (button.contains(e.target as Node)) return;
+      closeMenu();
+    };
     const onKeydown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         closeMenu();

@@ -15,6 +15,7 @@ import {
 import { openCoverLightbox } from "./cover-lightbox";
 import { fadeIn } from "../lib/motion";
 import { driveMelodyDots } from "../lib/melody-dots-viz";
+import { beginPanelResize, endPanelResize, perFrame } from "../lib/panel-resize";
 
 export function createSidePanel(): HTMLElement {
   const el = document.createElement("aside");
@@ -40,28 +41,39 @@ export function createSidePanel(): HTMLElement {
   `;
 
   // Punto 10: ancho arrastrable, como una ventana o un panel de Photoshop.
-  document.documentElement.style.setProperty("--side-panel-width", `${getSidePanelWidth()}px`);
+  // La variable no se hereda (ver @property en global.css): se pone en el panel y en la grilla.
+  const setPanelWidth = (px: number) => {
+    const v = `${px}px`;
+    el.style.setProperty("--side-panel-width", v);
+    document.querySelector<HTMLElement>(".app-shell")?.style.setProperty("--side-panel-width", v);
+  };
+  setPanelWidth(getSidePanelWidth());
+  // Si la grilla todavía no existía al crear el panel, se completa al engancharse.
+  queueMicrotask(() => setPanelWidth(getSidePanelWidth()));
+  window.setTimeout(() => setPanelWidth(getSidePanelWidth()), 0);
   const resizeHandle = el.querySelector<HTMLDivElement>("#sp-resize")!;
   let dragging = false;
   resizeHandle.addEventListener("pointerdown", (e) => {
     dragging = true;
     resizeHandle.classList.add("is-dragging");
     resizeHandle.setPointerCapture(e.pointerId);
+    beginPanelResize();
+  });
+  // El panel está pegado al borde derecho de la ventana, así que su
+  // ancho es simplemente la distancia entre el mouse y ese borde.
+  const applyWidth = perFrame((width: number) => {
+    setPanelWidth(Math.min(480, Math.max(240, width)));
   });
   resizeHandle.addEventListener("pointermove", (e) => {
     if (!dragging) return;
-    // El panel está pegado al borde derecho de la ventana, así que su
-    // ancho es simplemente la distancia entre el mouse y ese borde.
-    const width = window.innerWidth - e.clientX;
-    document.documentElement.style.setProperty(
-      "--side-panel-width",
-      `${Math.min(480, Math.max(240, width))}px`
-    );
+    applyWidth(window.innerWidth - e.clientX);
   });
   const endDrag = (e: PointerEvent) => {
     if (!dragging) return;
     dragging = false;
     resizeHandle.classList.remove("is-dragging");
+    setPanelWidth(Math.min(480, Math.max(240, window.innerWidth - e.clientX)));
+    endPanelResize();
     const width = window.innerWidth - e.clientX;
     saveSidePanelWidth(width);
   };

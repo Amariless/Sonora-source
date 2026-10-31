@@ -1,5 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import type { Theme } from "./invoke";
+import { api, type Theme } from "./invoke";
 
 const KEYS = {
   fontBody: "sonora:appearance:fontBody",
@@ -106,6 +106,7 @@ export function applyAppearanceOverrides(theme: Theme) {
   // ventanas (ver theme-engine.ts).
   applyBoldFont();
   applyThinScrollbars();
+  applySmoothScroll();
   resetBrokenUiScale();
 }
 
@@ -231,4 +232,20 @@ export function applyThinScrollbars(enabled: boolean = getThinScrollbarsEnabled(
 export function setThinScrollbarsEnabled(enabled: boolean): void {
   localStorage.setItem(THIN_SCROLLBARS_KEY, String(enabled));
   applyThinScrollbars(enabled);
+}
+
+// Scroll de la rueda: suave (con inercia) o por saltos. Por defecto suave.
+const SMOOTH_SCROLL_KEY = "sonora:appearance:smoothScroll";
+
+export function getSmoothScrollEnabled(): boolean {
+  return localStorage.getItem(SMOOTH_SCROLL_KEY) !== "false";
+}
+
+export function applySmoothScroll(enabled: boolean = getSmoothScrollEnabled()): void {
+  void api.setSmoothScrolling(enabled).catch(() => {});
+}
+
+export function setSmoothScrollEnabled(enabled: boolean): void {
+  localStorage.setItem(SMOOTH_SCROLL_KEY, String(enabled));
+  applySmoothScroll(enabled);
 }
