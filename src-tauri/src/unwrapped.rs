@@ -113,6 +113,8 @@ pub struct Aggregates {
     pub last_play: Option<(i64, i64)>,
     /// (década, reproducciones), de la más vieja a la más nueva.
     pub decades: Vec<(i64, i64)>,
+    /// Por década (misma orden que `decades`): su canción más escuchada.
+    pub decade_tracks: Vec<Option<(i64, i64)>>,
     /// Por parte del día: (id de la canción más escuchada, veces).
     pub daypart_tracks: [Option<(i64, i64)>; DAYPARTS],
     pub daypart_plays: [i64; DAYPARTS],
@@ -177,6 +179,7 @@ pub fn aggregate(plays: &[PlayRow], to_local: &dyn Fn(i64) -> NaiveDateTime) -> 
     let mut per_day: HashMap<NaiveDate, i64> = HashMap::new();
     let mut track_day: HashMap<(i64, NaiveDate), i64> = HashMap::new();
     let mut per_decade: HashMap<i64, i64> = HashMap::new();
+    let mut decade_counts: HashMap<i64, HashMap<i64, i64>> = HashMap::new();
     let mut daypart_counts: Vec<HashMap<i64, i64>> = vec![HashMap::new(); DAYPARTS];
     let mut month_counts: Vec<HashMap<i64, i64>> = vec![HashMap::new(); 12];
 
@@ -196,6 +199,7 @@ pub fn aggregate(plays: &[PlayRow], to_local: &dyn Fn(i64) -> NaiveDateTime) -> 
         *track_day.entry((p.track_id, day)).or_default() += 1;
         if let Some(y) = p.year.filter(|y| (1900..=2100).contains(y)) {
             *per_decade.entry(y / 10 * 10).or_default() += 1;
+            *decade_counts.entry(y / 10 * 10).or_default().entry(p.track_id).or_default() += 1;
         }
 
         let t = per_track.entry(p.track_id).or_insert(TrackAgg { plays: 0 });
@@ -317,6 +321,7 @@ pub fn aggregate(plays: &[PlayRow], to_local: &dyn Fn(i64) -> NaiveDateTime) -> 
 
     let mut decades: Vec<(i64, i64)> = per_decade.into_iter().collect();
     decades.sort();
+    out.decade_tracks = decades.iter().map(|(d, _)| decade_counts.get(d).and_then(best_track)).collect();
     out.decades = decades;
     for (i, c) in daypart_counts.iter().enumerate() {
         out.daypart_tracks[i] = best_track(c);

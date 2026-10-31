@@ -54,6 +54,14 @@ export interface UnwrappedGenre {
 }
 
 /** Una canción con las veces que sonó dentro de un tramo (parte del día, mes…). */
+export interface ArtistOrigin {
+  artist: string;
+  city: string;
+  country: string;
+  lat: number;
+  lon: number;
+}
+
 export interface UnwrappedPick {
   track: TrackRow;
   plays: number;
@@ -74,6 +82,7 @@ export interface UnwrappedReport {
   top_genres: UnwrappedGenre[];
   /** [década, reproducciones], de la más vieja a la más nueva. */
   decades: [number, number][];
+  decade_tracks: (UnwrappedPick | null)[];
   /** Madrugada, mañana, tarde, noche. */
   daypart_tracks: (UnwrappedPick | null)[];
   daypart_plays: number[];
@@ -275,8 +284,21 @@ export const api = {
   applyEqProfile: (profile: EqProfile) => invoke<void>("apply_eq_profile", { profile }),
   setEqBypass: (bypass: boolean) => invoke<void>("set_eq_bypass", { bypass }),
 
-  uwPreviewClip: (path: string, startSecs: number, seconds: number) =>
-    invoke<ArrayBuffer>("uw_preview_clip", { path, startSecs, seconds }),
+  checkOnline: () => invoke<boolean>("check_online"),
+  lookupArtistOrigins: (artists: string[], want: number, allowNetwork: boolean) =>
+    invoke<ArtistOrigin[]>("lookup_artist_origins", { artists, want, allowNetwork }),
+  // Sonido del Unwrapped (mezclador nativo, ver audio/uw_mixer.rs)
+  uwAudioOpen: (device: string | null) => invoke<number>("uw_audio_open", { device }),
+  uwAudioClose: () => invoke<void>("uw_audio_close"),
+  uwAudioLoad: (id: number, samples: Float32Array) => invoke<void>("uw_audio_load", samples.buffer as ArrayBuffer, { headers: { id: String(id) } }),
+  uwAudioSong: (sample: number, path: string, startSecs: number, seconds: number) =>
+    invoke<number>("uw_audio_song", { sample, path, startSecs, seconds }),
+  uwAudioFree: (sample: number) => invoke<void>("uw_audio_free", { sample }),
+  uwAudioPlay: (voice: number, sample: number, gain: number, looping: boolean, tailSecs: number) =>
+    invoke<void>("uw_audio_play", { voice, sample, gain, looping, tailSecs }),
+  uwAudioFade: (voice: number, target: number, secs: number, stop: boolean) => invoke<void>("uw_audio_fade", { voice, target, secs, stop }),
+  uwAudioPause: (voice: number, paused: boolean) => invoke<void>("uw_audio_pause", { voice, paused }),
+  uwAudioMaster: (gain: number) => invoke<void>("uw_audio_master", { gain }),
   setSmoothScrolling: (enabled: boolean) => invoke<void>("set_smooth_scrolling", { enabled }),
   listOutputDevices: () => invoke<{ name: string; label: string }[]>("list_output_devices"),
   getHeadphoneEqProfiles: () => invoke<EqProfile[]>("get_headphone_eq_profiles"),

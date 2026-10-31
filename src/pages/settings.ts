@@ -2,7 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { escapeHtml } from "../lib/escape-html";
 import { open as openExternal } from "@tauri-apps/plugin-shell";
 import { getVersion } from "@tauri-apps/api/app";
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "../lib/invoke";
 import { createDragScrubber } from "../components/drag-scrubber";
@@ -11,6 +11,8 @@ import { getMinFileSizeKb, setMinFileSizeKb } from "../lib/scan-config";
 import { getTaskbarExtraButtons, setTaskbarExtraButtons } from "../lib/taskbar-buttons-config";
 import { getConfirmDestructiveActions, setConfirmDestructiveActions } from "../lib/confirmations-config";
 import { confirmDestructiveAction } from "../components/confirm-dialog";
+import { registerPendingOp } from "../lib/settings-pending";
+import { getLyricsOnline, setLyricsOnline } from "../lib/lyrics-online-config";
 import {
   getRememberSession,
   setRememberSession,
@@ -64,8 +66,12 @@ import {
   resetPlaylistCustomization,
   createNewNormalPlaylist,
   deleteNormalPlaylist,
-  getPlaylistPreferredSource,
-  savePlaylistPreferredSource,
+  getPlaylistsMode,
+  setPlaylistsMode,
+  getAppliedPlaylistsMode,
+  applyPlaylistsMode,
+  countExternalPlaylistFiles,
+  type PlaylistsMode,
   PLAYLIST_ICON_OPTIONS,
   type PlaylistIconName,
   type PlaylistRef,
@@ -290,8 +296,14 @@ export function renderSettingsPage(container: HTMLElement) {
       <div class="panel" style="margin-bottom:16px;">
         <h2>Carpetas de playlists</h2>
         <div class="settings-desc" style="margin-bottom:10px;">
-          Cada playlist se guarda en .mbp y en .m3u8, siempre sincronizadas. Las del mismo nombre se emparejan solas.
+          Sonora siempre lee las playlists de la carpeta de la biblioteca (.mbp). Si querés, además deja una copia
+          en una carpeta externa (.m3u8) para usarlas en otras apps. El cambio se hace al tocar "Aplicar".
         </div>
+        <div class="settings-seg" id="playlists-mode" role="radiogroup" aria-label="Dónde guardar las playlists">
+          <button type="button" role="radio" data-mode="local">Solo en la biblioteca</button>
+          <button type="button" role="radio" data-mode="external">También en una carpeta externa</button>
+        </div>
+        <div class="settings-desc" id="playlists-mode-note" style="margin:8px 0 12px;"></div>
         <div style="display:flex; flex-direction:column; gap:10px;">
           <div>
             <div style="font-size:12.5px; margin-bottom:4px;">Carpeta de la biblioteca (.mbp)</div>
@@ -300,16 +312,12 @@ export function renderSettingsPage(container: HTMLElement) {
               <span id="playlist-folder-local-path" style="font-size:11.5px; color:var(--color-text-secondary);"></span>
             </div>
           </div>
-          <div>
+          <div id="playlist-external-block">
             <div style="font-size:12.5px; margin-bottom:4px;">Carpeta externa (.m3u8)</div>
             <div style="display:flex; align-items:center; gap:8px;">
               <button id="btn-scan-playlist-external" class="btn-secondary">${icon("folderOpen", 15)} Elegir carpeta</button>
               <span id="playlist-folder-external-path" style="font-size:11.5px; color:var(--color-text-secondary);"></span>
             </div>
-          </div>
-          <div>
-            <div style="font-size:12.5px; margin-bottom:4px;">Cuando una playlist tiene par en ambas, leer de</div>
-            <div id="playlist-preferred-source-slot"></div>
           </div>
         </div>
       </div>
@@ -343,6 +351,15 @@ export function renderSettingsPage(container: HTMLElement) {
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="lyrics-autoscroll" checked /><span></span></label>
+      </div>
+      <div class="panel" style="margin-top:16px; display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div style="font-weight:600;">Buscar letras en internet</div>
+          <div class="settings-desc" style="margin-top:4px;">
+            Si una canción no trae letra, la busca en LRCLIB (gratis y público). Apagado, Sonora no usa internet para esto.
+          </div>
+        </div>
+        <label class="switch"><input type="checkbox" id="lyrics-online" /><span></span></label>
       </div>
       <div class="panel" style="margin-top:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
@@ -753,6 +770,13 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
+          <div style="font-weight:600;">Asistente de bienvenida</div>
+          <div class="settings-desc" style="margin-top:4px;">Vuelve a mostrar los pasos de arranque: carpetas, apariencia, playlists y sonido.</div>
+        </div>
+        <button id="btn-open-welcome" class="btn-secondary">Abrir</button>
+      </div>
+      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
+        <div>
           <div style="font-weight:600;">Al minimizar, convertir en mini-reproductor</div>
           <div class="settings-desc" style="margin-top:4px;">
             Ventana compacta flotante en vez de minimizar a la barra de tareas.
@@ -850,6 +874,8 @@ export function renderSettingsPage(container: HTMLElement) {
   const tabs = container.querySelectorAll<HTMLButtonElement>(".tab");
   tabs.forEach((tab) => {
     tab.addEventListener("click", () => {
+      // Volver a tocar la pestaña en la que ya se está no la recarga.
+      if (tab.classList.contains("is-active")) return;
       tabs.forEach((t) => {
         t.classList.remove("is-active");
         t.setAttribute("aria-selected", "false");
@@ -1485,18 +1511,59 @@ export function renderSettingsPage(container: HTMLElement) {
   showFolder(localFolderLabel, LOCAL_FOLDER_KEY);
   showFolder(externalFolderLabel, EXTERNAL_FOLDER_KEY);
 
-  const preferredSourceSelect = createStyledSelect({
-    options: [
-      { value: "local", label: "La de la biblioteca (.mbp)" },
-      { value: "external", label: "La externa (.m3u8)" },
-    ],
-    value: getPlaylistPreferredSource(),
-    onChange: (value) => savePlaylistPreferredSource(value as "local" | "external"),
-  });
-  container.querySelector<HTMLDivElement>("#playlist-preferred-source-slot")!.appendChild(preferredSourceSelect.el);
-  registerReset("playlists", () => {
-    preferredSourceSelect.setValue("local");
-    savePlaylistPreferredSource("local");
+  // Modo de las playlists: solo locales / también externas. Se elige acá y se aplica con "Aplicar".
+  const modeButtons = [...container.querySelectorAll<HTMLButtonElement>("#playlists-mode [data-mode]")];
+  const modeNote = container.querySelector<HTMLDivElement>("#playlists-mode-note")!;
+  const externalBlock = container.querySelector<HTMLDivElement>("#playlist-external-block")!;
+  const paintMode = () => {
+    const mode = getPlaylistsMode();
+    modeButtons.forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.mode === mode);
+      b.setAttribute("aria-checked", String(b.dataset.mode === mode));
+    });
+    externalBlock.style.display = mode === "external" ? "" : "none";
+    const applied = getAppliedPlaylistsMode();
+    modeNote.textContent =
+      mode === applied
+        ? mode === "local"
+          ? "Tus playlists viven solo en la carpeta de la biblioteca."
+          : "Cada playlist se copia también en la carpeta externa."
+        : mode === "local"
+          ? "Al aplicar, se borran las playlists de la carpeta externa (las de la biblioteca quedan)."
+          : "Al aplicar, se crea una copia de cada playlist en la carpeta externa.";
+  };
+  modeButtons.forEach((b) =>
+    b.addEventListener("click", () => {
+      setPlaylistsMode(b.dataset.mode as PlaylistsMode);
+      paintMode();
+    })
+  );
+  paintMode();
+  window.addEventListener("storage", paintMode);
+  registerPendingOp({
+    id: "playlists-mode",
+    pending: () => getPlaylistsMode() !== getAppliedPlaylistsMode(),
+    validate: () => {
+      const mode = getPlaylistsMode();
+      if (!localStorage.getItem(LOCAL_FOLDER_KEY)) return "Elegí primero la carpeta de la biblioteca (.mbp) para las playlists.";
+      if (mode === "external" && !localStorage.getItem(EXTERNAL_FOLDER_KEY)) return "Elegí primero la carpeta externa (.m3u8): ahí se van a copiar las playlists.";
+      return null;
+    },
+    confirm: async () => {
+      if (getPlaylistsMode() !== "local") return true;
+      const n = await countExternalPlaylistFiles().catch(() => 0);
+      if (n === 0) return true;
+      return confirmDestructiveAction(
+        "¿Borrar las playlists externas?",
+        `Se van a borrar ${n} ${n === 1 ? "playlist" : "playlists"} de la carpeta externa. Las de la biblioteca no se tocan.`,
+        "Borrar y aplicar"
+      );
+    },
+    run: async () => {
+      await applyPlaylistsMode(getPlaylistsMode());
+      paintMode();
+      await rescanAndPairPlaylists();
+    },
   });
 
   // Punto 14: cuando ya están las dos carpetas elegidas, empareja por
@@ -1505,7 +1572,7 @@ export function renderSettingsPage(container: HTMLElement) {
   // de acá en más cualquier cambio se escribe en ambas rutas.
   async function rescanAndPairPlaylists() {
     const localDir = localStorage.getItem(LOCAL_FOLDER_KEY);
-    const externalDir = localStorage.getItem(EXTERNAL_FOLDER_KEY);
+    const externalDir = getAppliedPlaylistsMode() === "external" ? localStorage.getItem(EXTERNAL_FOLDER_KEY) : null;
     // Punto 1/2: si las dos carpetas se superponen (o directamente son la
     // misma), escanear sin filtrar por extensión generaba una entrada
     // "local" Y una "externa" para el MISMO archivo .mbp/.m3u8 — filtramos
@@ -1542,13 +1609,7 @@ export function renderSettingsPage(container: HTMLElement) {
         }
         continue;
       }
-      if (match && getPlaylistPreferredSource() === "external") {
-        // El usuario prefiere leer de la externa cuando hay par — la
-        // externa pasa a ser la ruta principal, la local queda de sibling.
-        addPlaylist(match.name, match.path, undefined, localFile.path);
-      } else {
-        addPlaylist(localFile.name, localFile.path, undefined, match?.path);
-      }
+      addPlaylist(localFile.name, localFile.path, undefined, match?.path);
     }
     for (const externalFile of externalFiles) {
       if (pairedExternalNames.has(externalFile.name.toLowerCase())) continue;
@@ -1587,6 +1648,14 @@ export function renderSettingsPage(container: HTMLElement) {
   registerReset("playback", () => {
     lyricsToggle.checked = true;
     lyricsToggle.dispatchEvent(new Event("change"));
+  });
+
+  const lyricsOnlineToggle = container.querySelector<HTMLInputElement>("#lyrics-online")!;
+  lyricsOnlineToggle.checked = getLyricsOnline();
+  lyricsOnlineToggle.addEventListener("change", () => setLyricsOnline(lyricsOnlineToggle.checked));
+  registerReset("playback", () => {
+    lyricsOnlineToggle.checked = false;
+    lyricsOnlineToggle.dispatchEvent(new Event("change"));
   });
 
   container.querySelector<HTMLDivElement>("#lyrics-sync-offset-slot")!.appendChild(
@@ -2468,6 +2537,7 @@ export function renderSettingsPage(container: HTMLElement) {
     thinScrollbarsToggle.dispatchEvent(new Event("change"));
   });
 
+  container.querySelector("#btn-open-welcome")?.addEventListener("click", () => void emit("open-welcome"));
   const smoothScrollToggle = container.querySelector<HTMLInputElement>("#smooth-scroll-toggle")!;
   // En Windows el navegador interno ya desplaza suave y no deja cambiarlo en caliente.
   if (!/linux/i.test(navigator.userAgent)) container.querySelector<HTMLElement>("#smooth-scroll-row")!.style.display = "none";

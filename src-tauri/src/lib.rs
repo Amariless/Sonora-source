@@ -24,6 +24,7 @@ pub mod themes;
 pub mod tray;
 pub mod unwrapped;
 pub mod updater;
+pub mod origins;
 
 use commands::AppState;
 use std::sync::{Mutex, OnceLock};
@@ -421,7 +422,17 @@ pub fn run() {
             commands::set_prevent_screensaver,
             commands::list_output_devices,
             commands::set_smooth_scrolling,
-            commands::uw_preview_clip,
+            commands::check_online,
+            commands::lookup_artist_origins,
+            commands::uw_audio_open,
+            commands::uw_audio_close,
+            commands::uw_audio_load,
+            commands::uw_audio_song,
+            commands::uw_audio_free,
+            commands::uw_audio_play,
+            commands::uw_audio_fade,
+            commands::uw_audio_pause,
+            commands::uw_audio_master,
             commands::get_headphone_eq_profiles,
             commands::match_eq_profile_for_device,
             commands::load_playlist_file,

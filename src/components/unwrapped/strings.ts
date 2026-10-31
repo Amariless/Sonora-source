@@ -40,6 +40,7 @@ export const S = {
   songPlays: (x: number) => (x === 1 ? "vez" : "veces"),
   bingeLine: (x: number, date: string) => `Un ${date} la pusiste {${x} veces} en el mismo día`,
   nowPlaying: "Sonando",
+  decadeHint: "Tocá una década para escuchar su canción más escuchada",
   pause: "Pausar",
   resume: "Seguir",
   volume: "Volumen",
@@ -120,7 +121,12 @@ export const S = {
   },
   auraLine: (a: string, b: string, c: string) => `${a} · ${b} · ${c}`,
   citiesKicker: "Tus ciudades musicales",
-  citiesNote: "De dónde nacieron tus artistas y las escenas de tus géneros. No es un ranking de oyentes: Sonora no sabe dónde vive nadie más.",
+  citiesNote: "De dónde son tus artistas (según MusicBrainz) y las escenas de tus géneros. No es un ranking de oyentes: Sonora no sabe dónde vive nadie más.",
+  originsLoading: "Buscando de dónde son tus artistas…",
+  offlineTitle: "Funciona mejor con internet",
+  offlineBody: "Con conexión, Sonora averigua de dónde es cada artista que escuchaste y arma tu mapa de ciudades. Sin internet ese dato se omite y todo lo demás funciona igual.",
+  offlineGo: "Continuar sin internet",
+  offlineCancel: "Cancelar",
   citiesBecause: (artists: string[], genres: string[]) => {
     const parts: string[] = [];
     if (artists.length) parts.push(artists.slice(0, 2).join(" y "));

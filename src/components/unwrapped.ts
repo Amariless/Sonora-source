@@ -1,5 +1,5 @@
 import "../styles/unwrapped.css";
-import { api, type TrackRow, type UnwrappedReport, type UnwrappedYear } from "../lib/invoke";
+import { api, type ArtistOrigin, type TrackRow, type UnwrappedReport, type UnwrappedYear } from "../lib/invoke";
 import { store } from "../lib/store";
 import { icon } from "../lib/icons";
 import { buildExport, exportSummary, type ExportKind } from "../lib/unwrapped-export";
@@ -82,6 +82,20 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
   fitScale();
   window.addEventListener("resize", fitScale);
 
+  // Quieto el mouse (y sin teclas) un rato, los controles se esconden.
+  let idleTimer = 0;
+  const wake = () => {
+    root.classList.remove("is-idle");
+    window.clearTimeout(idleTimer);
+    idleTimer = window.setTimeout(() => {
+      if (!exportOpen) root.classList.add("is-idle");
+      else wake();
+    }, 2600);
+  };
+  root.addEventListener("pointermove", wake);
+  root.addEventListener("pointerdown", wake);
+  wake();
+
   const audio = new UwAudio();
   const registry = new Map<number, TrackRow>();
 
@@ -125,6 +139,8 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
   let report: UnwrappedReport | null = null;
   let derived: Derived | null = null;
   let loadToken = 0;
+  /** Ya se avisó que no hay internet y se eligió seguir igual (no se vuelve a preguntar al cambiar de año). */
+  let offlineAccepted = false;
   let lockUntil = 0;
   let current: HTMLElement | null = null;
   let runTimer = 0;
@@ -312,7 +328,6 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
       // Primera diapositiva (la apertura ya trae su propio recorte circular) o sin movimiento.
       built.run();
     } else {
-      sweep(dir, hue);
       fx(built.el, [{ opacity: 0, transform: `translateX(${5 * dir}%) scale(1.02)` }, { opacity: 1, transform: "none" }], { delay: 0.2, duration: 0.55 });
       runTimer = window.setTimeout(() => {
         if (!closed && current === built.el) built.run();
@@ -413,7 +428,27 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
         rawHues = [262];
         hues = [palette.mapHue(262)];
       } else {
-        derived = await derive(rep);
+        // De dónde son los artistas: primero lo ya guardado; si falta, internet (o aviso si no hay).
+        let origins: ArtistOrigin[] = [];
+        const names = rep.top_artists.map((a) => a.name);
+        if (names.length > 0) {
+          origins = await api.lookupArtistOrigins(names, 5, false).catch(() => []);
+          if (origins.length < 5) {
+            if (await api.checkOnline().catch(() => false)) {
+              loading.textContent = S.originsLoading;
+              loading.style.display = "";
+              origins = await api.lookupArtistOrigins(names, 5, true).catch(() => origins);
+              loading.textContent = S.loading;
+            } else if (!offlineAccepted) {
+              const go = await askOffline();
+              if (closed || token !== loadToken) return;
+              if (!go) return close();
+              offlineAccepted = true;
+            }
+          }
+        }
+        if (closed || token !== loadToken) return;
+        derived = await derive(rep, origins);
         if (closed || token !== loadToken) return;
         const ctx: SlideCtx = {
           r: rep,
@@ -449,6 +484,30 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
     }
   }
 
+  /** "Funciona mejor con internet": seguir sin internet (se omite el origen de los artistas) o cancelar. */
+  function askOffline(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const box = document.createElement("div");
+      box.className = "uw-ask";
+      box.innerHTML = `<div class="uw-ask__card" role="alertdialog" aria-modal="true">
+          <h3>${S.offlineTitle}</h3>
+          <p>${S.offlineBody}</p>
+          <div class="uw-ask__btns">
+            <button class="uw-btn" data-no>${S.offlineCancel}</button>
+            <button class="uw-btn uw-btn--primary" data-go>${S.offlineGo}</button>
+          </div>
+        </div>`;
+      root.appendChild(box);
+      const done = (v: boolean) => {
+        box.remove();
+        resolve(v);
+      };
+      box.querySelector("[data-go]")!.addEventListener("click", () => done(true));
+      box.querySelector("[data-no]")!.addEventListener("click", () => done(false));
+      box.querySelector<HTMLButtonElement>("[data-go]")!.focus();
+    });
+  }
+
   function emptySlide(year: number | null): Slide {
     return {
       id: "empty",
@@ -471,6 +530,7 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
     if (closed) return;
     closed = true;
     document.removeEventListener("keydown", onKey, true);
+    window.clearTimeout(idleTimer);
     scope.clear();
     window.clearTimeout(runTimer);
     stopParallax();
@@ -500,6 +560,7 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
   }
 
   function onKey(e: KeyboardEvent) {
+    wake();
     // F11 y las combinaciones con Ctrl/Alt/Meta siguen funcionando como en el resto de la app.
     if (e.key === "F11" || e.ctrlKey || e.altKey || e.metaKey) return;
     const onButton = !!(e.target as HTMLElement | null)?.closest?.("button");

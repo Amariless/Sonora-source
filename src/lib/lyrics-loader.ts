@@ -1,3 +1,4 @@
+import { getLyricsOnline } from "./lyrics-online-config";
 import { api, type LyricLine, type SyncedLyrics, type TrackRow } from "./invoke";
 
 export type LyricsMode = "synced" | "percent" | "none";
@@ -151,7 +152,7 @@ async function fetchLyricsUncached(
     return { lyrics: local, mode: local.lines.length > 1 ? "synced" : "percent" };
   }
 
-  if (track.artist && track.title) {
+  if (getLyricsOnline() && track.artist && track.title) {
     const remote = await api.fetchLyrics(track.artist, track.title, track.album, track.duration_secs);
     if (remote && remote.lines.length > 0) {
       return { lyrics: remote, mode: remote.lines.length > 1 ? "synced" : "percent" };

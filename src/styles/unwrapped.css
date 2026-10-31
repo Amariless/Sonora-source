@@ -36,8 +36,9 @@
   z-index: 1;
   pointer-events: none;
   background-size: 160px 160px;
-  opacity: 0.09;
-  mix-blend-mode: overlay;
+  /* Ruido casi transparente con mezcla normal: una mezcla tipo overlay sobre un canvas animado
+     obliga a recomponer todo el fondo en cada cuadro. */
+  opacity: 0.55;
 }
 
 /* --- marco: barra de pasos, herramientas, navegación --- */
@@ -2245,4 +2246,77 @@
   height: 22px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+/* Quieto el mouse un rato: los controles (barra de pasos, herramientas, navegación) se van. */
+.uw__top,
+.uw__nav,
+.uw__hint {
+  transition: opacity 0.5s ease;
+}
+.uw.is-idle .uw__top,
+.uw.is-idle .uw__nav,
+.uw.is-idle .uw__hint {
+  opacity: 0;
+  pointer-events: none;
+}
+.uw.is-idle {
+  cursor: none;
+}
+.uw.is-idle * {
+  cursor: none !important;
+}
+
+/* Las barras de década se tocan para oír su canción. */
+button.uw-decade {
+  padding: 0;
+  transition: transform 0.2s;
+  will-change: transform;
+}
+button.uw-decade:hover {
+  transform: translateY(-4px);
+}
+button.uw-decade:hover i {
+  background: rgb(var(--uw-fg, 255 255 255) / 0.5);
+}
+button.uw-decade.is-peak:hover i {
+  background: var(--uw-accent);
+}
+button.uw-decade.is-playing i {
+  background: var(--uw-accent);
+}
+
+/* Aviso "funciona mejor con internet" (al abrir sin conexión). */
+.uw-ask {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(6px);
+}
+.uw-ask__card {
+  max-width: min(92vw, 520px);
+  padding: 26px 28px;
+  border-radius: 20px;
+  text-align: center;
+  background: rgb(var(--uw-fg, 255 255 255) / 0.1);
+  border: 1px solid rgb(var(--uw-fg, 255 255 255) / 0.18);
+  color: var(--uw-fgc, #fff);
+}
+.uw-ask__card h3 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+.uw-ask__card p {
+  margin: 0 0 20px;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+.uw-ask__btns {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
 }

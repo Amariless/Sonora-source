@@ -113,4 +113,14 @@ CREATE TABLE IF NOT EXISTS play_history (
 CREATE INDEX IF NOT EXISTS idx_play_history_played_at ON play_history(played_at);
 CREATE INDEX IF NOT EXISTS idx_play_history_track_path ON play_history(track_path);
 
+-- De dónde es cada artista (ver origins.rs). `city` NULL = se buscó y no se halló.
+CREATE TABLE IF NOT EXISTS artist_origins (
+    artist      TEXT PRIMARY KEY,
+    city        TEXT,
+    country     TEXT,
+    lat         REAL,
+    lon         REAL,
+    checked_at  INTEGER NOT NULL
+);
+
 COMMIT;

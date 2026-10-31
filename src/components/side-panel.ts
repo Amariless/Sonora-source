@@ -45,6 +45,8 @@ export function createSidePanel(): HTMLElement {
   const setPanelWidth = (px: number) => {
     const v = `${px}px`;
     el.style.setProperty("--side-panel-width", v);
+    // Lo que va dentro del panel (portada, letra) necesita el ancho como variable heredada: solo se pone aquí.
+    el.style.setProperty("--side-panel-inner", v);
     document.querySelector<HTMLElement>(".app-shell")?.style.setProperty("--side-panel-width", v);
   };
   setPanelWidth(getSidePanelWidth());

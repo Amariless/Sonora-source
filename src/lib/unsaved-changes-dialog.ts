@@ -19,6 +19,9 @@ export function showUnsavedChangesConfirm(opts: {
   onSaveAndExit: () => void | Promise<void>;
   onDiscardAndExit: () => void;
   zIndex?: number;
+  saveLabel?: string;
+  discardLabel?: string;
+  cancelLabel?: string;
 }): void {
   const overlay = document.createElement("div");
   overlay.className = "confirm-overlay";
@@ -33,10 +36,10 @@ export function showUnsavedChangesConfirm(opts: {
       <div class="confirm-dialog__title">${opts.title ?? "¿Guardar los cambios?"}</div>
       <div class="confirm-dialog__body">${opts.body ?? "Hiciste cambios que todavía no se guardaron."}</div>
       <div class="confirm-dialog__actions" style="justify-content:space-between;">
-        <button class="confirm-dialog__delete" id="uc-discard">Salir sin guardar</button>
+        <button class="confirm-dialog__delete" id="uc-discard">${opts.discardLabel ?? "Salir sin guardar"}</button>
         <div style="display:flex; gap:10px;">
-          <button class="btn-secondary" id="uc-cancel">Cancelar</button>
-          <button class="btn-secondary" id="uc-save" style="background:var(--color-accent); color:var(--color-bg);">Guardar y salir</button>
+          <button class="btn-secondary" id="uc-cancel">${opts.cancelLabel ?? "Cancelar"}</button>
+          <button class="btn-secondary" id="uc-save" style="background:var(--color-accent); color:var(--color-bg);">${opts.saveLabel ?? "Guardar y salir"}</button>
         </div>
       </div>
     </div>

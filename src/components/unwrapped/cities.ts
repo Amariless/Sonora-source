@@ -1,4 +1,4 @@
-import type { UnwrappedReport } from "../../lib/invoke";
+import type { ArtistOrigin, UnwrappedReport } from "../../lib/invoke";
 
 // "Ciudades musicales": de qué ciudades salen tus artistas y qué ciudades son
 // la cuna de los géneros que más escuchaste. Sonora no sabe dónde vive nadie
@@ -86,48 +86,6 @@ export const CITIES: Record<string, City> = Object.fromEntries(
   ].map((c) => [c.id, c])
 );
 
-/** Artista (en minúsculas y sin tildes) -> ciudad donde nació la banda o el artista. */
-const ARTIST_CITY: Record<string, string> = {
-  radiohead: "oxford", "thom yorke": "oxford", muse: "teignmouth", coldplay: "londres", oasis: "manchester", blur: "londres",
-  "the beatles": "liverpool", beatles: "liverpool", "the rolling stones": "londres", "rolling stones": "londres",
-  "pink floyd": "londres", "led zeppelin": "londres", queen: "londres", "david bowie": "londres", "the clash": "londres",
-  "joy division": "manchester", "new order": "manchester", "the smiths": "manchester", "the stone roses": "manchester",
-  "the 1975": "manchester", "arctic monkeys": "sheffield", "massive attack": "bristol", portishead: "bristol",
-  "black sabbath": "birmingham", "judas priest": "birmingham", "iron maiden": "londres", "the who": "londres",
-  "the police": "londres", "elton john": "londres", adele: "londres", "amy winehouse": "londres", "dua lipa": "londres",
-  gorillaz: "londres", bastille: "londres", "florence + the machine": "londres", "florence and the machine": "londres",
-  u2: "dublin", "the cranberries": "dublin", "sinead o'connor": "dublin",
-  nirvana: "seattle", "pearl jam": "seattle", soundgarden: "seattle", "alice in chains": "seattle", "foo fighters": "seattle",
-  "jimi hendrix": "seattle", "system of a down": "losangeles", "red hot chili peppers": "losangeles", "the doors": "losangeles",
-  "guns n' roses": "losangeles", "guns n roses": "losangeles", "linkin park": "losangeles", "rage against the machine": "losangeles",
-  tool: "losangeles", "kendrick lamar": "losangeles", "dr. dre": "losangeles", "snoop dogg": "losangeles", "2pac": "losangeles",
-  "billie eilish": "losangeles", "foster the people": "losangeles", metallica: "sanfrancisco", "green day": "sanfrancisco",
-  "the strokes": "nuevayork", "the velvet underground": "nuevayork", ramones: "nuevayork", blondie: "nuevayork",
-  "jay-z": "nuevayork", nas: "nuevayork", "wu-tang clan": "nuevayork", "beastie boys": "nuevayork", "lady gaga": "nuevayork",
-  madonna: "nuevayork", "bob dylan": "nuevayork", "taylor swift": "nashville", eminem: "detroit", prince: "minneapolis",
-  metric: "toronto", drake: "toronto", "the weeknd": "toronto", "justin bieber": "toronto", "bbno$": "vancouver",
-  "arcade fire": "montreal", "leonard cohen": "montreal",
-  "daft punk": "paris", air: "paris", justice: "paris", phoenix: "paris", stromae: "bruselas", rammstein: "berlin",
-  kraftwerk: "dusseldorf", bjork: "reikiavik", "sigur ros": "reikiavik", abba: "estocolmo", avicii: "estocolmo",
-  maneskin: "roma", "ennio morricone": "roma",
-  "soda stereo": "buenosaires", "gustavo cerati": "buenosaires", "charly garcia": "buenosaires", "luis alberto spinetta": "buenosaires",
-  spinetta: "buenosaires", "los fabulosos cadillacs": "buenosaires", babasonicos: "buenosaires", divididos: "buenosaires",
-  "andres calamaro": "buenosaires", "los piojos": "buenosaires", bersuit: "buenosaires", "bersuit vergarabat": "buenosaires",
-  "ruben rada": "montevideo", "jorge drexler": "montevideo", "la vela puerca": "montevideo", "no te va a gustar": "montevideo",
-  "el cuarteto de nos": "montevideo", "eduardo mateo": "montevideo", "daniel viglietti": "montevideo", "los shakers": "montevideo",
-  "cafe tacvba": "mexico", caifanes: "mexico", mana: "guadalajara", shakira: "barranquilla", juanes: "medellin",
-  "j balvin": "medellin", "karol g": "medellin", maluma: "medellin", "bad bunny": "sanjuan", "daddy yankee": "sanjuan",
-  "ricky martin": "sanjuan", residente: "sanjuan", "calle 13": "sanjuan",
-  "gilberto gil": "salvador", "caetano veloso": "salvador", "tom jobim": "rio", "antonio carlos jobim": "rio", "seu jorge": "rio",
-  sepultura: "belohorizonte", "violeta parra": "santiago", "victor jara": "santiago", "buena vista social club": "lahabana",
-  "celia cruz": "lahabana", "compay segundo": "lahabana", "bob marley": "kingston", "bob marley & the wailers": "kingston",
-  "peter tosh": "kingston", "damian marley": "kingston", shaggy: "kingston", "sean paul": "kingston",
-  "fela kuti": "lagos", wizkid: "lagos", "youssou n'dour": "dakar", "salif keita": "bamako",
-  bts: "seul", blackpink: "seul", psy: "seul", yoasobi: "tokio", "ryuichi sakamoto": "tokio",
-  fairuz: "beirut", "umm kulthum": "elcairo", "ac/dc": "sidney", inxs: "sidney", "tame impala": "perth", gotye: "melbourne",
-  "kylie minogue": "melbourne", "nick cave": "melbourne", lorde: "auckland",
-};
-
 /** Género (pistas de texto, ya sin tildes y en minúsculas) -> ciudades donde se cocinó esa escena. */
 const GENRE_RULES: [RegExp, string[]][] = [
   [/grunge/, ["seattle"]],
@@ -185,20 +143,23 @@ export interface CityMatch {
   genres: string[];
 }
 
-/** Hasta 5 ciudades con más peso en el año; vacío si no se reconoce ningún artista ni género. */
-export function computeCities(r: UnwrappedReport): CityMatch[] {
+/**
+ * Hasta 5 ciudades con más peso en el año. Los artistas se ubican con `origins` (lo que se averiguó
+ * en internet o ya estaba guardado); los géneros, con la tabla de escenas de arriba (sin internet).
+ */
+export function computeCities(r: UnwrappedReport, origins: ArtistOrigin[] = []): CityMatch[] {
   const acc = new Map<string, CityMatch>();
-  const get = (id: string) => {
+  const get = (id: string, city?: City) => {
     let m = acc.get(id);
-    if (!m) acc.set(id, (m = { city: CITIES[id], weight: 0, artists: [], genres: [] }));
+    if (!m) acc.set(id, (m = { city: city ?? CITIES[id], weight: 0, artists: [], genres: [] }));
     return m;
   };
-  for (const a of r.top_artists) {
-    const id = ARTIST_CITY[fold(a.name)];
-    if (!id || !CITIES[id]) continue;
-    const m = get(id);
-    m.weight += a.plays * 2; // lo que sale de un artista concreto pesa más que una escena en general
-    m.artists.push(a.name);
+  const plays = new Map(r.top_artists.map((a) => [fold(a.name), a.plays]));
+  for (const o of origins) {
+    const id = `o:${fold(o.city)}:${fold(o.country)}`;
+    const m = get(id, { id, name: o.city, country: o.country, lat: o.lat, lon: o.lon });
+    m.weight += (plays.get(fold(o.artist)) ?? 1) * 2; // lo que sale de un artista concreto pesa más que una escena en general
+    m.artists.push(o.artist);
   }
   for (const g of r.top_genres) {
     const name = fold(g.name);

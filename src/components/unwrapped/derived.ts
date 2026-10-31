@@ -1,5 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import type { TrackRow, UnwrappedReport } from "../../lib/invoke";
+import type { ArtistOrigin, TrackRow, UnwrappedReport } from "../../lib/invoke";
 import { dominantHsl } from "../../lib/cover-palette";
 import { computeCities, type CityMatch } from "./cities";
 import type { EmblemId } from "./art";
@@ -163,14 +163,14 @@ function auraOf(r: UnwrappedReport, traits: Traits, hues: number[], peakHour: nu
   return { hues: mix.slice(0, 4), name: S.auraName(S.auraColors[ci], S.auraTimes[part]), words };
 }
 
-export async function derive(r: UnwrappedReport): Promise<Derived> {
+export async function derive(r: UnwrappedReport, origins: ArtistOrigin[] = []): Promise<Derived> {
   const peakHour = Math.max(0, r.plays_by_hour.indexOf(Math.max(...r.plays_by_hour)));
   const traits = computeTraits(r);
   const covers = r.top_tracks.slice(0, 5).map((t: TrackRow) => t.cover_cache_path);
   const found = await Promise.all(covers.map((c) => hueOf(c, -1)));
   const hues = found.filter((h) => h >= 0);
   const nature = peakHour < 6 || peakHour >= 22 ? "night" : peakHour < 12 ? "morning" : peakHour < 18 ? "afternoon" : "evening";
-  return { persona: pickPersona(r), traits, aura: auraOf(r, traits, hues, peakHour), cities: computeCities(r), peakHour, nature };
+  return { persona: pickPersona(r), traits, aura: auraOf(r, traits, hues, peakHour), cities: computeCities(r, origins), peakHour, nature };
 }
 
 export const share = (part: number, total: number) => clamp01(part / Math.max(1, total));

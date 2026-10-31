@@ -411,6 +411,8 @@ pub struct UnwrappedReport {
     pub top_genres: Vec<UnwrappedGenre>,
     /// (década, reproducciones), de la más vieja a la más nueva.
     pub decades: Vec<(i64, i64)>,
+    /// Por década (en el mismo orden): su canción más escuchada.
+    pub decade_tracks: Vec<Option<UnwrappedPick>>,
     /// Madrugada, mañana, tarde, noche: su canción más escuchada (con `plays` = veces).
     pub daypart_tracks: Vec<Option<UnwrappedPick>>,
     pub daypart_plays: Vec<i64>,
@@ -539,6 +541,7 @@ pub fn get_unwrapped_report(state: State<'_, AppState>, year: Option<i32>) -> Re
         .iter()
         .map(|g| UnwrappedGenre { name: g.name.clone(), plays: g.plays, top_track: g.top_track_id.and_then(|id| fetch_track(id, None)) })
         .collect();
+    let decade_tracks = agg.decade_tracks.iter().map(|p| pick(*p)).collect();
     let daypart_tracks = agg.daypart_tracks.iter().map(|p| pick(*p)).collect();
     let month_tracks = agg.month_tracks.iter().map(|p| pick(*p)).collect();
 
@@ -584,6 +587,7 @@ pub fn get_unwrapped_report(state: State<'_, AppState>, year: Option<i32>) -> Re
         top_albums,
         top_genres,
         decades: agg.decades,
+        decade_tracks,
         daypart_tracks,
         daypart_plays: agg.daypart_plays.to_vec(),
         month_tracks,
@@ -1153,67 +1157,132 @@ pub fn set_prevent_screensaver(state: State<'_, AppState>, enabled: bool) {
     state.screensaver_block.set_enabled(enabled);
 }
 
-/// Un tramo de una canción como WAV de 16 bits (para las canciones que suenan
-/// dentro del Unwrapped). Se decodifica aquí, con el mismo decodificador del
-/// reproductor, y la interfaz lo reproduce con Web Audio: arranca exacto en el
-/// punto pedido (sin saltos ni cortes por buscar dentro de un archivo) y los
-/// fundidos los hace el propio hilo de audio. No toca el motor ni la cola, así
-/// que no cuenta como reproducción.
+/// ¿Hay internet? (solo para avisar antes de buscar el origen de los artistas en el Unwrapped).
 #[tauri::command]
-pub async fn uw_preview_clip(path: String, start_secs: f64, seconds: f64) -> Result<tauri::ipc::Response, String> {
-    let wav = tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<Vec<u8>> {
-        let mut src = crate::audio::decoder::DecodedSource::open(std::path::Path::new(&path))?;
-        let rate = src.spec.rate.max(1);
-        let ch = src.spec.channels.count().max(1);
-        let out_ch = ch.min(2);
-        let want = (seconds.clamp(1.0, 180.0) * rate as f64) as usize * out_ch;
-        if start_secs > 0.5 && src.seek(start_secs).is_err() {
-            // Sin posición (archivo sin tabla de búsqueda): se vuelve a abrir y suena desde el principio.
-            src = crate::audio::decoder::DecodedSource::open(std::path::Path::new(&path))?;
+pub async fn check_online() -> bool {
+    crate::origins::is_online().await
+}
+
+/// Origen (ciudad y coordenadas) de los artistas, en el orden dado, hasta juntar `want` hallados.
+/// Siempre usa primero lo ya guardado; con `allow_network` busca en internet lo que falte (si no
+/// halla uno, sigue con el siguiente de la lista).
+#[tauri::command]
+pub async fn lookup_artist_origins(
+    state: State<'_, AppState>,
+    artists: Vec<String>,
+    want: usize,
+    allow_network: bool,
+) -> Result<Vec<crate::origins::ArtistOrigin>, String> {
+    let mut found: Vec<crate::origins::ArtistOrigin> = Vec::new();
+    let client = if allow_network { Some(crate::origins::client().map_err(|e| e.to_string())?) } else { None };
+    let mut first_request = true;
+    for artist in artists {
+        if found.len() >= want {
+            break;
         }
-        let mut pcm: Vec<i16> = Vec::with_capacity(want);
-        'outer: loop {
-            let block = match src.next_block() {
-                Ok(Some(b)) => b,
-                Ok(None) => break,
-                Err(e) if pcm.is_empty() => return Err(e),
-                Err(_) => break,
-            };
-            for frame in block.chunks_exact(ch) {
-                for sample in frame.iter().take(out_ch) {
-                    pcm.push((sample.clamp(-1.0, 1.0) * 32767.0) as i16);
+        let known = {
+            let conn = state.db.lock().map_err(|e| e.to_string())?;
+            crate::origins::cached(&conn, &artist)
+        };
+        match known {
+            Some(Some(o)) => found.push(o),
+            Some(None) => continue,
+            None => {
+                let Some(client) = client.as_ref() else { continue };
+                if !first_request {
+                    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
                 }
-                if pcm.len() >= want {
-                    break 'outer;
+                first_request = false;
+                match crate::origins::lookup_online(client, &artist).await {
+                    Ok(origin) => {
+                        let conn = state.db.lock().map_err(|e| e.to_string())?;
+                        crate::origins::store(&conn, &artist, origin.as_ref());
+                        if let Some(o) = origin {
+                            found.push(o);
+                        }
+                    }
+                    // Sin red a mitad de camino: se corta y se devuelve lo que haya (no se anota nada como "no hallado").
+                    Err(e) => {
+                        log::warn!("No se pudo consultar el origen de {artist}: {e}");
+                        break;
+                    }
                 }
             }
         }
-        if pcm.is_empty() {
-            anyhow::bail!("sin audio en ese tramo");
-        }
-        let data_len = (pcm.len() * 2) as u32;
-        let mut wav = Vec::with_capacity(44 + data_len as usize);
-        wav.extend_from_slice(b"RIFF");
-        wav.extend_from_slice(&(36 + data_len).to_le_bytes());
-        wav.extend_from_slice(b"WAVEfmt ");
-        wav.extend_from_slice(&16u32.to_le_bytes());
-        wav.extend_from_slice(&1u16.to_le_bytes());
-        wav.extend_from_slice(&(out_ch as u16).to_le_bytes());
-        wav.extend_from_slice(&rate.to_le_bytes());
-        wav.extend_from_slice(&(rate * out_ch as u32 * 2).to_le_bytes());
-        wav.extend_from_slice(&(out_ch as u16 * 2).to_le_bytes());
-        wav.extend_from_slice(&16u16.to_le_bytes());
-        wav.extend_from_slice(b"data");
-        wav.extend_from_slice(&data_len.to_le_bytes());
-        for v in pcm {
-            wav.extend_from_slice(&v.to_le_bytes());
-        }
-        Ok(wav)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| e.to_string())?;
-    Ok(tauri::ipc::Response::new(wav))
+    }
+    Ok(found)
+}
+
+// --- sonido del Unwrapped (ver audio/uw_mixer.rs) ---------------------------------------------
+
+use crate::audio::uw_mixer::{self, Cmd as UwCmd};
+
+/// Abre la salida de audio propia del Unwrapped; devuelve su frecuencia (la interfaz sintetiza a ella).
+#[tauri::command]
+pub async fn uw_audio_open(app: tauri::AppHandle, device: Option<String>) -> Result<u32, String> {
+    tauri::async_runtime::spawn_blocking(move || uw_mixer::open(device.filter(|d| !d.is_empty()), app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn uw_audio_close() {
+    uw_mixer::close();
+}
+
+/// Guarda una muestra: el cuerpo son f32 little-endian estéreo intercalados; el id va en la cabecera `id`.
+#[tauri::command]
+pub fn uw_audio_load(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let id: u32 = request
+        .headers()
+        .get("id")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse().ok())
+        .ok_or("falta el id de la muestra")?;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("se esperaba un cuerpo binario".into());
+    };
+    let data: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+    uw_mixer::send(UwCmd::Load { id, data: std::sync::Arc::new(data) })
+}
+
+/// Decodifica un tramo de una canción (desde `start_secs`, hasta `seconds` de largo) y lo guarda como la muestra `sample`.
+/// Devuelve cuánto dura el tramo en segundos. No toca el motor del reproductor.
+#[tauri::command]
+pub async fn uw_audio_song(sample: u32, path: String, start_secs: f64, seconds: f64) -> Result<f64, String> {
+    let rate = uw_mixer::rate().ok_or("la salida de audio no está abierta")?;
+    let data = tauri::async_runtime::spawn_blocking(move || uw_mixer::decode_clip(std::path::Path::new(&path), start_secs, seconds, rate))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    let secs = data.len() as f64 / 2.0 / rate as f64;
+    uw_mixer::send(UwCmd::Load { id: sample, data: std::sync::Arc::new(data) })?;
+    Ok(secs)
+}
+
+#[tauri::command]
+pub fn uw_audio_free(sample: u32) {
+    let _ = uw_mixer::send(UwCmd::Free { id: sample });
+}
+
+#[tauri::command]
+pub fn uw_audio_play(voice: u32, sample: u32, gain: f32, looping: bool, tail_secs: f32) -> Result<(), String> {
+    uw_mixer::send(UwCmd::Play { voice, sample, gain, looping, tail_secs })
+}
+
+#[tauri::command]
+pub fn uw_audio_fade(voice: u32, target: f32, secs: f32, stop: bool) -> Result<(), String> {
+    uw_mixer::send(UwCmd::Fade { voice, target, secs, stop })
+}
+
+#[tauri::command]
+pub fn uw_audio_pause(voice: u32, paused: bool) -> Result<(), String> {
+    uw_mixer::send(UwCmd::Pause { voice, paused })
+}
+
+#[tauri::command]
+pub fn uw_audio_master(gain: f32) -> Result<(), String> {
+    uw_mixer::send(UwCmd::Master(gain))
 }
 
 /// Scroll suave (inercia de la rueda) o por saltos. Solo tiene efecto en

@@ -147,8 +147,9 @@ export function resetPlaylistCustomization(id: string) {
 const PREFERRED_SOURCE_KEY = "sonora:playlistPreferredSource";
 export type PlaylistPreferredSource = "local" | "external";
 
+// Siempre se lee de la local (la externa es solo una copia): el ajuste "leer de" ya no existe.
 export function getPlaylistPreferredSource(): PlaylistPreferredSource {
-  return (localStorage.getItem(PREFERRED_SOURCE_KEY) as PlaylistPreferredSource) || "local";
+  return "local";
 }
 
 export function savePlaylistPreferredSource(source: PlaylistPreferredSource) {
@@ -347,5 +348,112 @@ export async function setPlaylistExportToFolders(pl: PlaylistRef, enabled: boole
   } catch (err) {
     console.error("No se pudo copiar la playlist a las carpetas:", err);
     return "error";
+  }
+}
+
+
+// --- Dónde se guardan las playlists: solo locales, o también en una carpeta externa -------------------
+const MODE_KEY = "sonora:playlistsMode";
+const MODE_APPLIED_KEY = "sonora:playlistsModeApplied";
+export type PlaylistsMode = "local" | "external";
+
+/** Lo que el usuario eligió (puede estar sin aplicar). Sin elección: "externa" si ya había una carpeta externa. */
+export function getPlaylistsMode(): PlaylistsMode {
+  const v = localStorage.getItem(MODE_KEY);
+  if (v === "local" || v === "external") return v;
+  return localStorage.getItem(EXTERNAL_FOLDER_KEY) ? "external" : "local";
+}
+export function setPlaylistsMode(mode: PlaylistsMode) {
+  localStorage.setItem(MODE_KEY, mode);
+}
+/** Lo que ya está aplicado en las carpetas de verdad. */
+export function getAppliedPlaylistsMode(): PlaylistsMode {
+  const v = localStorage.getItem(MODE_APPLIED_KEY);
+  if (v === "local" || v === "external") return v;
+  return localStorage.getItem(EXTERNAL_FOLDER_KEY) ? "external" : "local";
+}
+
+const inFolder = (path: string, dir: string) => normPath(path).startsWith(normPath(dir) + "/");
+
+/** Cuántas playlists (archivos) hay hoy en la carpeta externa. */
+export async function countExternalPlaylistFiles(): Promise<number> {
+  const { external } = getConfiguredPlaylistFolders();
+  if (!external) return 0;
+  return (await api.scanPlaylistsFolder(external)).length;
+}
+
+/** Pasa las playlists al modo pedido. "local": borra las de la carpeta externa. "external": copia las que faltan allí. */
+export async function applyPlaylistsMode(mode: PlaylistsMode): Promise<{ removed: number; created: number }> {
+  const { external } = getConfiguredPlaylistFolders();
+  let removed = 0;
+  let created = 0;
+  if (!external) {
+    localStorage.setItem(MODE_APPLIED_KEY, mode);
+    return { removed, created };
+  }
+  if (mode === "local") {
+    for (const f of await api.scanPlaylistsFolder(external)) {
+      await api.deletePlaylistFile(f.path).then(() => removed++).catch(() => {});
+    }
+    const next: PlaylistRef[] = [];
+    for (const p of getStoredPlaylistsRaw()) {
+      const lives = inFolder(p.path, external);
+      const sibling = p.siblingPath && !inFolder(p.siblingPath, external) ? p.siblingPath : undefined;
+      const exported = (p.exportedPaths ?? []).filter((x) => !inFolder(x, external));
+      if (lives && !sibling) continue; // era solo externa: su archivo ya se borró
+      next.push({ ...p, path: lives ? sibling! : p.path, siblingPath: lives ? undefined : sibling, exportedPaths: exported.length ? exported : undefined });
+    }
+    save(next);
+  } else {
+    const plist = getStoredPlaylistsRaw();
+    const existing = new Set((await api.scanPlaylistsFolder(external)).map((f) => f.name.toLowerCase()));
+    const next: PlaylistRef[] = [];
+    for (const p of plist) {
+      const paths = getPlaylistWritePaths(p);
+      if (paths.some((x) => inFolder(x, external))) {
+        next.push(p);
+        continue;
+      }
+      try {
+        const parsed = (await api.loadPlaylistFile(p.path)) as { name: string; entries: unknown[] };
+        const safe = p.name.replace(/[\\/:*?"<>|]+/g, "_").trim() || "playlist";
+        let fileName = safe;
+        for (let n = 2; existing.has(fileName.toLowerCase()); n++) fileName = `${safe} (${n})`;
+        existing.add(fileName.toLowerCase());
+        const target = `${external.replace(/[\\/]+$/, "")}/${fileName}.m3u8`;
+        await api.savePlaylistFile(parsed, target);
+        created++;
+        next.push({ ...p, exportedPaths: [...(p.exportedPaths ?? []), target] });
+      } catch (err) {
+        console.error("No se pudo copiar la playlist a la carpeta externa:", p.name, err);
+        next.push(p);
+      }
+    }
+    save(next);
+  }
+  localStorage.setItem(MODE_APPLIED_KEY, mode);
+  return { removed, created };
+}
+
+/** Agrega a Sonora las playlists que ya haya en las carpetas elegidas (la local .mbp y, si hay, su par externo .m3u8). */
+export async function importPlaylistsFromFolders(): Promise<void> {
+  const { local, external } = getConfiguredPlaylistFolders();
+  const localFiles = local ? (await api.scanPlaylistsFolder(local)).filter((f) => f.path.toLowerCase().endsWith(".mbp")) : [];
+  const externalFiles =
+    external && getPlaylistsMode() === "external"
+      ? (await api.scanPlaylistsFolder(external)).filter((f) => /\.m3u8?$/i.test(f.path))
+      : [];
+  const byExternal = new Map(externalFiles.map((f) => [f.name.toLowerCase(), f]));
+  const known = new Set(getStoredPlaylistsRaw().flatMap((p) => getPlaylistWritePaths(p)));
+  const paired = new Set<string>();
+  for (const lf of localFiles) {
+    const match = byExternal.get(lf.name.toLowerCase());
+    if (match) paired.add(match.name.toLowerCase());
+    if (known.has(lf.path)) continue;
+    addPlaylist(lf.name, lf.path, undefined, match?.path);
+  }
+  for (const ef of externalFiles) {
+    if (paired.has(ef.name.toLowerCase()) || known.has(ef.path)) continue;
+    addPlaylist(ef.name, ef.path);
   }
 }

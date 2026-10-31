@@ -5,6 +5,11 @@ import { escapeHtml } from "./lib/escape-html";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { beginPanelResize, endPanelResize, perFrame } from "./lib/panel-resize";
+import { installSmoothScroll } from "./lib/smooth-scroll";
+import { maybeShowWelcome, openWelcome } from "./components/welcome";
+import { installPendingTracking, isDirty, onPendingChange, applyPending, revertPending, pendingCount } from "./lib/settings-pending";
+import { showUnsavedChangesConfirm } from "./lib/unsaved-changes-dialog";
+import { showNotice } from "./lib/notice-dialog";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { applyActiveTheme, applyMiniPlayerTheme } from "./lib/theme-engine";
 import { getUiScale, scaledNormalSize } from "./lib/ui-scale-config";
@@ -29,7 +34,7 @@ import { refreshAllSmartPlaylists } from "./lib/smart-playlist-store";
 import { setupMouseNavTracker } from "./lib/mouse-nav-tracker";
 import { initCoverColor } from "./lib/cover-color";
 import { snapshotView, armViewEnter, playViewEnter, discardSnapshot } from "./lib/view-transition";
-import { markAppShown, firstContentReady } from "./lib/boot";
+import { markAppShown, firstContentReady, appShown } from "./lib/boot";
 import { speedFactor } from "./lib/motion";
 import { playQuitAnimation } from "./lib/close-animation";
 
@@ -65,8 +70,67 @@ async function bootstrapSettingsWindow() {
   // por una mínima, solo con el botón de cerrar. Cerrar de acá dispara el
   // mismo CloseRequested interceptado en Rust (que la esconde en vez de
   // destruirla, ver lib.rs), así que basta con pedir el cierre normal.
+  // Aplicar / Cancelar: los ajustes se ven al instante, pero hasta tocar "Aplicar" quedan como
+  // "cambios sin aplicar" (y "Cancelar" los devuelve a como estaban). Ver lib/settings-pending.ts.
+  installPendingTracking();
+  const bar = document.createElement("div");
+  bar.className = "settings-bar";
+  bar.innerHTML = `
+    <span class="settings-bar__msg" role="status"></span>
+    <div class="settings-bar__btns">
+      <button class="btn-secondary" id="settings-cancel">Cancelar</button>
+      <button class="btn-secondary settings-bar__apply" id="settings-apply">Aplicar</button>
+    </div>`;
+  document.body.appendChild(bar);
+  const msg = bar.querySelector<HTMLElement>(".settings-bar__msg")!;
+  const cancelBtn = bar.querySelector<HTMLButtonElement>("#settings-cancel")!;
+  const applyBtn = bar.querySelector<HTMLButtonElement>("#settings-apply")!;
+  const paintBar = () => {
+    const n = pendingCount();
+    msg.textContent = n === 0 ? "Todo aplicado" : "Hay cambios sin aplicar";
+    cancelBtn.disabled = applyBtn.disabled = n === 0;
+    bar.classList.toggle("is-dirty", n > 0);
+  };
+  onPendingChange(paintBar);
+  paintBar();
+  const doApply = async (): Promise<boolean> => {
+    applyBtn.disabled = true;
+    try {
+      const r = await applyPending();
+      if (!r.ok && r.reason) await showNotice(r.reason);
+      return r.ok;
+    } catch (e) {
+      console.error("Sonora: no se pudieron aplicar los cambios:", e);
+      await showNotice("Algo falló al aplicar los cambios. Probá de nuevo.", "No se pudo aplicar");
+      return false;
+    } finally {
+      paintBar();
+    }
+  };
+  applyBtn.addEventListener("click", () => void doApply());
+  cancelBtn.addEventListener("click", () => {
+    revertPending();
+    location.reload();
+  });
+  const closeSettings = () => void getCurrentWindow().close();
   app.querySelector<HTMLButtonElement>("#settings-window-close")!.addEventListener("click", () => {
-    void getCurrentWindow().close();
+    if (!isDirty()) return closeSettings();
+    showUnsavedChangesConfirm({
+      title: "Hay cambios sin aplicar",
+      body: "Si cerrás ahora, ¿querés aplicarlos o descartarlos?",
+      saveLabel: "Aplicar y cerrar",
+      discardLabel: "Descartar y cerrar",
+      cancelLabel: "No cerrar",
+      onSaveAndExit: async () => {
+        if (await doApply()) closeSettings();
+      },
+      onDiscardAndExit: () => {
+        revertPending();
+        closeSettings();
+        // Al volver a abrirla, la página se arma de nuevo con los valores devueltos.
+        window.setTimeout(() => location.reload(), 400);
+      },
+    });
   });
 
   // La ventana principal puede cambiar de tema mientras esta está abierta
@@ -764,6 +828,8 @@ async function bootstrap() {
     void playQuitAnimation().then(() => api.quitApp());
   });
   // Configuración (otra ventana) pide abrir el Unwrapped en esta.
+  void listen("open-welcome", () => void openWelcome());
+  void appShown.then(() => window.setTimeout(maybeShowWelcome, 600));
   void listen<number | null>("open-unwrapped", (ev) => {
     void openUnwrapped(ev.payload === null || ev.payload === undefined ? {} : { year: ev.payload });
   });
@@ -1050,6 +1116,7 @@ function revealApp() {
   window.setTimeout(finish, 1800 * k + 400);
 }
 
+installSmoothScroll();
 bootstrap()
   .catch((err) => console.error("Error al iniciar:", err))
   .finally(() => void signalAppReady());

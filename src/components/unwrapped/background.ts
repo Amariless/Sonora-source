@@ -35,7 +35,7 @@ function grainUrl(): string {
   for (let i = 0; i < img.data.length; i += 4) {
     const v = Math.random() * 255;
     img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-    img.data[i + 3] = 255;
+    img.data[i + 3] = 16;
   }
   g.putImageData(img, 0, 0);
   return c.toDataURL("image/png");
@@ -58,9 +58,10 @@ export function startBackground(canvas: HTMLCanvasElement, initial: Palette): Ba
 
   let pal = initial;
   let hue = 262;
-  let targetHue = 262;
   let flash = 0;
-  let ring = -1; // 0..1 mientras el anillo se expande
+  // Cambio de color: una onda que sale del centro; adentro ya está el color nuevo, afuera todavía el viejo.
+  let prevHue: number | null = null;
+  let reveal = -1; // 0..1 mientras la onda se expande
   let low = false;
   let drawMs = 0;
   const shooting: Shooting[] = [];
@@ -106,14 +107,7 @@ export function startBackground(canvas: HTMLCanvasElement, initial: Palette): Ba
   let last = -1000;
   const animated = speedFactor() > 0;
 
-  const draw = (now: number) => {
-    const interval = low ? 50 : 33;
-    if (now - last >= interval) {
-      const t0 = performance.now();
-      last = now;
-      const d = ((targetHue - hue + 540) % 360) - 180;
-      hue = (hue + d * 0.05 + 360) % 360;
-      flash *= 0.9;
+  const drawScene = (now: number, hue: number, interval: number) => {
       const dark = pal.dark;
       const sat = pal.sat;
 
@@ -182,28 +176,51 @@ export function startBackground(canvas: HTMLCanvasElement, initial: Palette): Ba
 
       // Polvo con tres profundidades (las partículas lejanas son más tenues).
       dust.forEach((p) => {
-        p.y -= p.v * interval;
-        if (p.y < -0.02) p.y = 1.02;
-        const a = (0.15 + 0.35 * p.z) * (0.6 + 0.4 * Math.sin(now * 0.002 + p.p));
+          const a = (0.15 + 0.35 * p.z) * (0.6 + 0.4 * Math.sin(now * 0.002 + p.p));
         ctx.fillStyle = dark ? `hsla(${hue} 90% 88% / ${a})` : `hsla(${hue} 50% 40% / ${a * 0.8})`;
         ctx.beginPath();
         ctx.arc(p.x * w, p.y * h, p.s, 0, 6.28);
         ctx.fill();
       });
 
-      // Anillo de luz que sale del centro al cambiar de diapositiva.
-      if (ring >= 0) {
-        ring += interval / 1300;
-        if (ring >= 1) ring = -1;
-        else {
-          const rad = ring * Math.max(w, h) * 0.75;
-          ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
-          ctx.lineWidth = 3 + (1 - ring) * 6;
-          ctx.strokeStyle = dark ? `hsla(${hue} 90% 70% / ${0.22 * (1 - ring)})` : `hsla(${hue} 60% 40% / ${0.18 * (1 - ring)})`;
-          ctx.beginPath();
-          ctx.arc(w * 0.5, h * 0.5, rad, 0, 6.28);
-          ctx.stroke();
+  };
+
+  const draw = (now: number) => {
+    const interval = low ? 50 : 33;
+    if (now - last >= interval) {
+      const t0 = performance.now();
+      last = now;
+      flash *= 0.9;
+      const dark = pal.dark;
+      dust.forEach((p) => {
+        p.y -= p.v * interval;
+        if (p.y < -0.02) p.y = 1.02;
+      });
+
+      if (reveal >= 0 && prevHue !== null) {
+        // La onda cambia el color: afuera sigue el color anterior, adentro ya está el nuevo.
+        reveal += interval / 1150;
+        const e = 1 - Math.pow(1 - Math.min(1, reveal), 3);
+        const R = e * Math.hypot(w, h) * 0.55;
+        drawScene(now, prevHue, interval);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(w * 0.5, h * 0.5, R, 0, 6.28);
+        ctx.clip();
+        drawScene(now, hue, interval);
+        ctx.restore();
+        ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
+        ctx.lineWidth = 3 + (1 - e) * 7;
+        ctx.strokeStyle = dark ? `hsla(${hue} 90% 72% / ${0.5 * (1 - e) + 0.08})` : `hsla(${hue} 60% 35% / ${0.35 * (1 - e) + 0.05})`;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, h * 0.5, R, 0, 6.28);
+        ctx.stroke();
+        if (reveal >= 1) {
+          reveal = -1;
+          prevHue = null;
         }
+      } else {
+        drawScene(now, hue, interval);
       }
 
       // Estrella fugaz.
@@ -242,9 +259,13 @@ export function startBackground(canvas: HTMLCanvasElement, initial: Palette): Ba
 
   return {
     setHue(h2) {
-      targetHue = h2;
+      const diff = Math.abs(((h2 - hue + 540) % 360) - 180);
+      if (animated && diff > 2) {
+        prevHue = hue;
+        reveal = 0;
+      }
+      hue = h2;
       if (!animated) {
-        hue = h2;
         last = -1000;
         draw(0);
       }
@@ -258,7 +279,6 @@ export function startBackground(canvas: HTMLCanvasElement, initial: Palette): Ba
     },
     flash() {
       flash = 1;
-      ring = 0;
       if (animated && pal.dark && shooting.length < 2) {
         const dir = Math.random() < 0.5 ? 1 : -1;
         const sp = 0.32 * SCALE * 2.6;

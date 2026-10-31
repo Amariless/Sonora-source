@@ -546,6 +546,9 @@ export function buildSlides(c: SlideCtx): Slide[] {
       const last = dec[dec.length - 1][0];
       const all: [number, number][] = [];
       for (let y = first; y <= last; y += 10) all.push([y, dec.find((x) => x[0] === y)?.[1] ?? 0]);
+      // La canción más escuchada de cada década (se toca la barra para oírla).
+      const decPick = (y: number) => r.decade_tracks[dec.findIndex((x) => x[0] === y)]?.track ?? null;
+      all.forEach(([y]) => c.reg(decPick(y)));
       slides.push({
         id: "decades",
         hue: 35,
@@ -558,9 +561,11 @@ export function buildSlides(c: SlideCtx): Slide[] {
              <div class="uw-decades" data-rise>${all
                .map(
                  ([y, n]) =>
-                   `<div class="uw-decade${y === best[0] ? " is-peak" : ""}"><i style="height:${n ? Math.max(5, (n / max) * 100) : 2}%"></i><b>${S.decadeShort(y)}</b><small>${n ? fmtInt(n) : ""}</small></div>`
+                   `<${decPick(y) ? "button" : "div"} class="uw-decade${y === best[0] ? " is-peak" : ""}" ${decPick(y) ? `data-track="${decPick(y)!.id}" title="${escapeHtml(trackTitle(decPick(y)!))}"` : ""}><i style="height:${n ? Math.max(5, (n / max) * 100) : 2}%"></i><b>${S.decadeShort(y)}</b><small>${n ? fmtInt(n) : ""}</small></${decPick(y) ? "button" : "div"}>`
                )
-               .join("")}</div>`,
+               .join("")}</div>
+             ${decPick(best[0]) ? hint(S.decadeHint) : ""}
+             ${nowPill()}`,
             "uw-slide--center"
           );
           return {
@@ -572,6 +577,8 @@ export function buildSlides(c: SlideCtx): Slide[] {
               rise(root.querySelector(".uw-decades")!, 0.9, 0, 20);
               grow(root.querySelectorAll(".uw-decade i"), 1.1, 0.12, "y", 1.1);
               all.forEach((_, i) => c.later(1.15 + i * 0.12, () => audio.note(i, 0.07)));
+              const h = root.querySelector("[data-hint]");
+              if (h) rise(h, 1.8);
             },
           };
         },
