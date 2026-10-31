@@ -5,13 +5,15 @@ import { getVersion } from "@tauri-apps/api/app";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "../lib/invoke";
+import { showNotice } from "../lib/notice-dialog";
 import { createDragScrubber } from "../components/drag-scrubber";
 import { wireDragReorder } from "../lib/drag-reorder";
 import { getMinFileSizeKb, setMinFileSizeKb } from "../lib/scan-config";
 import { getTaskbarExtraButtons, setTaskbarExtraButtons } from "../lib/taskbar-buttons-config";
 import { getConfirmDestructiveActions, setConfirmDestructiveActions } from "../lib/confirmations-config";
 import { confirmDestructiveAction } from "../components/confirm-dialog";
-import { registerPendingOp } from "../lib/settings-pending";
+import { deferEffect, registerPendingOp } from "../lib/settings-pending";
+import { buildCurrentFile, buildTemplate, currentLanguage, listLanguages, reloadLanguages, setLanguage } from "../lib/i18n";
 import { getLyricsOnline, setLyricsOnline } from "../lib/lyrics-online-config";
 import {
   getRememberSession,
@@ -354,12 +356,21 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-top:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
-          <div style="font-weight:600;">Buscar letras en internet</div>
+          <div style="font-weight:600;">Sincronizar las letras automáticamente</div>
           <div class="settings-desc" style="margin-top:4px;">
-            Si una canción no trae letra, la busca en LRCLIB (gratis y público). Apagado, Sonora no usa internet para esto.
+            Si una canción no trae su letra sincronizada, Sonora la busca en LRCLIB (gratis y público) y, si solo hay texto, lo reparte a lo largo de la canción. Apagado, Sonora no usa internet para esto y las sincronizas tú.
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="lyrics-online" /><span></span></label>
+      </div>
+      <div class="panel" id="lyrics-sync-all-panel" style="margin-top:16px; display:none; align-items:center; justify-content:space-between; gap:16px;">
+        <div style="min-width:0;">
+          <div style="font-weight:600;">Sincronizar todas las letras</div>
+          <div class="settings-desc" style="margin-top:4px;" id="lyrics-sync-all-status">
+            Busca la letra de cada canción que aún no la tiene sincronizada y la guarda junto al archivo (.lrc). Usa internet mientras dura.
+          </div>
+        </div>
+        <button class="btn-secondary" id="lyrics-sync-all-btn" style="flex:none;">Sincronizar todas</button>
       </div>
       <div class="panel" style="margin-top:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
@@ -753,6 +764,24 @@ export function renderSettingsPage(container: HTMLElement) {
     </div>
 
     <div id="tab-qol" class="tab-panel" data-tab-group="qol" role="tabpanel" style="display:none;">
+      <div class="panel" style="margin-bottom:16px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:16px;">
+          <div>
+            <div style="font-weight:600;">Idioma</div>
+            <div class="settings-desc" style="margin-top:4px;">
+              Cambia al instante, sin reiniciar. Cada idioma es un archivo: puedes corregir los que vienen con Sonora o agregar los tuyos en la carpeta de idiomas.
+            </div>
+          </div>
+          <div id="language-select-slot" style="flex:none; min-width:200px;"></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
+          <button id="btn-lang-folder" class="btn-secondary">${icon("folderOpen", 15)} Abrir carpeta de idiomas</button>
+          <button id="btn-lang-reload" class="btn-secondary">${icon("refreshCw", 15)} Recargar idiomas</button>
+          <button id="btn-lang-export" class="btn-secondary">${icon("image", 15)} Guardar este idioma para editarlo</button>
+          <button id="btn-lang-template" class="btn-secondary">${icon("type", 15)} Plantilla para un idioma nuevo</button>
+        </div>
+        <div id="language-status" style="color:var(--color-accent); font-size:12px; margin-top:8px;"></div>
+      </div>
       <div class="panel" style="margin-bottom:16px;">
         <div style="display:flex; align-items:center; justify-content:space-between;">
           <div>
@@ -1652,9 +1681,42 @@ export function renderSettingsPage(container: HTMLElement) {
 
   const lyricsOnlineToggle = container.querySelector<HTMLInputElement>("#lyrics-online")!;
   lyricsOnlineToggle.checked = getLyricsOnline();
-  lyricsOnlineToggle.addEventListener("change", () => setLyricsOnline(lyricsOnlineToggle.checked));
+  const syncAllPanel = container.querySelector<HTMLDivElement>("#lyrics-sync-all-panel")!;
+  const syncAllBtn = container.querySelector<HTMLButtonElement>("#lyrics-sync-all-btn")!;
+  const syncAllStatus = container.querySelector<HTMLDivElement>("#lyrics-sync-all-status")!;
+  const syncAllIdle = syncAllStatus.textContent ?? "";
+  const paintSyncAll = () => (syncAllPanel.style.display = lyricsOnlineToggle.checked ? "none" : "flex");
+  lyricsOnlineToggle.addEventListener("change", () => {
+    setLyricsOnline(lyricsOnlineToggle.checked);
+    paintSyncAll();
+  });
+  paintSyncAll();
+  let syncingAll = false;
+  syncAllBtn.addEventListener("click", async () => {
+    if (syncingAll) {
+      void api.cancelLyricsSync();
+      return;
+    }
+    syncingAll = true;
+    syncAllBtn.textContent = "Cancelar";
+    syncAllStatus.textContent = "Buscando letras…";
+    const un = api.onLyricsSyncProgress((p) => {
+      syncAllStatus.textContent = `Revisadas ${p.done} de ${p.total} canciones · ${p.written} letras guardadas`;
+    });
+    try {
+      const r = await api.syncAllLyrics(true);
+      syncAllStatus.textContent = `Listo: ${r.written} letras guardadas de ${r.total} canciones revisadas.`;
+    } catch (e) {
+      syncAllStatus.textContent = syncAllIdle;
+      await showNotice(String(e), "No se pudo sincronizar");
+    } finally {
+      void un.then((fn) => fn());
+      syncingAll = false;
+      syncAllBtn.textContent = "Sincronizar todas";
+    }
+  });
   registerReset("playback", () => {
-    lyricsOnlineToggle.checked = false;
+    lyricsOnlineToggle.checked = true;
     lyricsOnlineToggle.dispatchEvent(new Event("change"));
   });
 
@@ -1786,7 +1848,10 @@ export function renderSettingsPage(container: HTMLElement) {
   }
   function syncTaskbarExtraButtons() {
     setTaskbarExtraButtons(taskbarShuffleToggle.checked, taskbarRepeatToggle.checked);
-    api.taskbarMediaSetExtraButtons(taskbarShuffleToggle.checked, taskbarRepeatToggle.checked);
+    deferEffect("taskbar-extra", ["sonora:taskbarBtnShuffle", "sonora:taskbarBtnRepeat"], () => {
+      const { shuffle, repeat } = getTaskbarExtraButtons();
+      api.taskbarMediaSetExtraButtons(shuffle, repeat);
+    });
   }
   taskbarShuffleToggle.addEventListener("change", syncTaskbarExtraButtons);
   taskbarRepeatToggle.addEventListener("change", syncTaskbarExtraButtons);
@@ -2220,7 +2285,7 @@ export function renderSettingsPage(container: HTMLElement) {
   volNormGainWrap.style.display = volNorm.checked ? "block" : "none";
   volNorm.addEventListener("change", () => {
     localStorage.setItem("sonora:volumeNormalization", String(volNorm.checked));
-    api.setVolumeNormalization(volNorm.checked);
+    deferEffect("volnorm", ["sonora:volumeNormalization"], () => api.setVolumeNormalization(localStorage.getItem("sonora:volumeNormalization") === "true"));
     // Punto (reporte del usuario): la ganancia extra es "además de la
     // normalización automática" — sin la normalización prendida no hace
     // nada (ver process() en eq.rs, corta antes de tocar ese gain), así
@@ -2244,7 +2309,9 @@ export function renderSettingsPage(container: HTMLElement) {
       defaultValue: 0,
       onChange: (v) => {
         localStorage.setItem("sonora:volumeNormalizationGainDb", String(v));
-        api.setVolumeNormalizationGain(v);
+        deferEffect("volnorm-gain", ["sonora:volumeNormalizationGainDb"], () =>
+          api.setVolumeNormalizationGain(Number(localStorage.getItem("sonora:volumeNormalizationGainDb") ?? "0"))
+        );
       },
       onReady: ({ reset }) => (resetVolNormGain = reset),
     })
@@ -2538,6 +2605,41 @@ export function renderSettingsPage(container: HTMLElement) {
   });
 
   container.querySelector("#btn-open-welcome")?.addEventListener("click", () => void emit("open-welcome"));
+
+  // --- Idioma ---
+  const langSelect = createStyledSelect({ options: [], value: currentLanguage(), onChange: (v) => void setLanguage(v) });
+  container.querySelector<HTMLDivElement>("#language-select-slot")!.appendChild(langSelect.el);
+  const langStatus = container.querySelector<HTMLDivElement>("#language-status")!;
+  const fillLanguages = async () => {
+    const langs = await listLanguages();
+    langSelect.setOptions(
+      langs.map((l) => ({ value: l.code, label: l.custom ? `${l.name} ✎` : l.name })),
+      currentLanguage()
+    );
+  };
+  void fillLanguages();
+  const langRun = (id: string, job: () => Promise<string | void>) =>
+    container.querySelector(id)?.addEventListener("click", async () => {
+      try {
+        langStatus.textContent = (await job()) ?? "";
+      } catch (e) {
+        langStatus.textContent = "";
+        await showNotice(String(e), "No se pudo completar");
+      }
+    });
+  langRun("#btn-lang-folder", async () => {
+    await api.openLanguagesFolder();
+  });
+  langRun("#btn-lang-reload", async () => {
+    await reloadLanguages();
+    await fillLanguages();
+    return "Idiomas recargados.";
+  });
+  langRun("#btn-lang-export", async () => {
+    const f = await buildCurrentFile();
+    return `Guardado en: ${await api.writeUserLanguage(f.file, f.text)} (edítalo y pulsa "Recargar idiomas")`;
+  });
+  langRun("#btn-lang-template", async () => `Guardada en: ${await api.writeUserLanguage("_plantilla.json", await buildTemplate())}`);
   const smoothScrollToggle = container.querySelector<HTMLInputElement>("#smooth-scroll-toggle")!;
   // En Windows el navegador interno ya desplaza suave y no deja cambiarlo en caliente.
   if (!/linux/i.test(navigator.userAgent)) container.querySelector<HTMLElement>("#smooth-scroll-row")!.style.display = "none";
@@ -2881,7 +2983,9 @@ export function renderSettingsPage(container: HTMLElement) {
   closeToTrayToggle.checked = localStorage.getItem("sonora:closeToTray") !== "false";
   closeToTrayToggle.addEventListener("change", () => {
     localStorage.setItem("sonora:closeToTray", String(closeToTrayToggle.checked));
-    void api.setCloseToTray(closeToTrayToggle.checked).catch(() => {});
+    deferEffect("close-to-tray", ["sonora:closeToTray"], () => {
+      void api.setCloseToTray(localStorage.getItem("sonora:closeToTray") !== "false").catch(() => {});
+    });
   });
 
   const fastOpenToggle = container.querySelector<HTMLInputElement>("#fast-open")!;

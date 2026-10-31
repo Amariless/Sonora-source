@@ -848,6 +848,7 @@ pub async fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
     // antes solo se pedía el foco, que en Windows no alcanza si está minimizada.
     let _ = window.unminimize();
     window.show().map_err(|e| e.to_string())?;
+    let _ = window.emit("settings-shown", ());
     window.set_focus().map_err(|e| e.to_string())
 }
 
@@ -1173,44 +1174,97 @@ pub async fn lookup_artist_origins(
     want: usize,
     allow_network: bool,
 ) -> Result<Vec<crate::origins::ArtistOrigin>, String> {
-    let mut found: Vec<crate::origins::ArtistOrigin> = Vec::new();
-    let client = if allow_network { Some(crate::origins::client().map_err(|e| e.to_string())?) } else { None };
-    let mut first_request = true;
-    for artist in artists {
-        if found.len() >= want {
-            break;
+    use crate::origins;
+    // 1) Lo ya guardado (y, de lo que falta, un vistazo rápido a las etiquetas del archivo).
+    //    `slots[i]`: Some(Some) hallado · Some(None) no hallado · None todavía por averiguar.
+    let mut slots: Vec<Option<Option<origins::ArtistOrigin>>> = Vec::with_capacity(artists.len());
+    let mut tag_places: Vec<Option<String>> = vec![None; artists.len()];
+    {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        for (i, artist) in artists.iter().enumerate() {
+            let known = origins::cached(&conn, artist);
+            if known.is_none() && allow_network {
+                let path: Option<String> = conn
+                    .query_row("SELECT path FROM tracks WHERE artist = ?1 COLLATE NOCASE LIMIT 1", [artist], |r| r.get(0))
+                    .ok();
+                tag_places[i] = path.and_then(|p| origins::place_from_tags(std::path::Path::new(&p)));
+            }
+            slots.push(known);
         }
-        let known = {
-            let conn = state.db.lock().map_err(|e| e.to_string())?;
-            crate::origins::cached(&conn, &artist)
-        };
-        match known {
-            Some(Some(o)) => found.push(o),
-            Some(None) => continue,
-            None => {
-                let Some(client) = client.as_ref() else { continue };
-                if !first_request {
-                    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    }
+    let enough = |slots: &[Option<Option<origins::ArtistOrigin>>]| slots.iter().flatten().flatten().count() >= want;
+    if allow_network && !enough(&slots) {
+        let client = origins::client().map_err(|e| e.to_string())?;
+        // 2) Dos etapas en paralelo, cada una a su ritmo (MusicBrainz → OpenStreetMap): mientras
+        //    una consulta el lugar del artista siguiente, la otra ya le busca las coordenadas al anterior.
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<(usize, Option<(String, Option<String>)>)>(2);
+        let todo: Vec<(usize, String, bool)> = slots
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.is_none())
+            .map(|(i, _)| (i, artists[i].clone(), tag_places[i].is_some()))
+            .collect();
+        let producer_client = client.clone();
+        let producer = tokio::spawn(async move {
+            let mut throttle = origins::Throttle::new();
+            for (i, artist, has_tag) in todo {
+                // Con el dato en el archivo no hace falta preguntarle a MusicBrainz.
+                if has_tag {
+                    if tx.send((i, None)).await.is_err() {
+                        return;
+                    }
+                    continue;
                 }
-                first_request = false;
-                match crate::origins::lookup_online(client, &artist).await {
-                    Ok(origin) => {
-                        let conn = state.db.lock().map_err(|e| e.to_string())?;
-                        crate::origins::store(&conn, &artist, origin.as_ref());
-                        if let Some(o) = origin {
-                            found.push(o);
+                throttle.wait().await;
+                match origins::musicbrainz_place(&producer_client, &artist).await {
+                    Ok(place) => {
+                        if tx.send((i, place)).await.is_err() {
+                            return;
                         }
                     }
-                    // Sin red a mitad de camino: se corta y se devuelve lo que haya (no se anota nada como "no hallado").
+                    // Sin red a mitad de camino: se corta (nada se anota como "no hallado").
                     Err(e) => {
                         log::warn!("No se pudo consultar el origen de {artist}: {e}");
-                        break;
+                        return;
                     }
                 }
             }
+        });
+        let mut throttle = origins::Throttle::new();
+        while let Some((i, place)) = rx.recv().await {
+            let artist = artists[i].clone();
+            let lookup = match (&tag_places[i], place) {
+                (Some(text), _) => Some((text.clone(), None)),
+                (None, p) => p,
+            };
+            let result = match lookup {
+                None => Ok(None),
+                Some((place, country)) => {
+                    throttle.wait().await;
+                    origins::locate(&client, &artist, &place, country.as_deref()).await
+                }
+            };
+            match result {
+                Ok(origin) => {
+                    {
+                        let conn = state.db.lock().map_err(|e| e.to_string())?;
+                        origins::store(&conn, &artist, origin.as_ref());
+                    }
+                    slots[i] = Some(origin);
+                    if enough(&slots) {
+                        break;
+                    }
+                }
+                Err(e) => {
+                    log::warn!("No se pudieron ubicar las coordenadas de {artist}: {e}");
+                    break;
+                }
+            }
         }
+        drop(rx);
+        producer.abort();
     }
-    Ok(found)
+    Ok(slots.into_iter().flatten().flatten().take(want).collect())
 }
 
 // --- sonido del Unwrapped (ver audio/uw_mixer.rs) ---------------------------------------------
@@ -1588,6 +1642,170 @@ pub fn save_local_lyrics(audio_path: String, lrc_text: String) -> Result<(), Str
     // contra lo que se acaba de guardar a mano), se limpia de una.
     crate::lyrics::strip_embedded_synced_lyrics(&audio_path);
     Ok(())
+}
+
+// --- Idiomas del usuario (carpeta `languages` dentro de los datos de la app) ----------------------------
+
+#[derive(Serialize)]
+pub struct UserLanguageFile {
+    pub file: String,
+    pub text: String,
+}
+
+fn languages_dir(state: &State<'_, AppState>) -> Result<PathBuf, String> {
+    let dir = state.data_dir.join("languages");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// Archivos `.json` de la carpeta de idiomas (hasta 64, de máximo 2 MB cada uno).
+#[tauri::command]
+pub fn read_user_languages(state: State<'_, AppState>) -> Result<Vec<UserLanguageFile>, String> {
+    let dir = languages_dir(&state)?;
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("json")) != Some(true) {
+            continue;
+        }
+        if entry.metadata().map(|m| m.len() > 2_000_000).unwrap_or(true) {
+            continue;
+        }
+        if let (Some(name), Ok(text)) = (path.file_name().and_then(|n| n.to_str()), std::fs::read_to_string(&path)) {
+            out.push(UserLanguageFile { file: name.to_string(), text });
+        }
+        if out.len() >= 64 {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+/// Guarda un archivo de idioma (por ejemplo la plantilla) en esa carpeta; devuelve su ruta.
+#[tauri::command]
+pub fn write_user_language(state: State<'_, AppState>, file: String, text: String) -> Result<String, String> {
+    let ok = !file.is_empty()
+        && file.len() <= 40
+        && file.ends_with(".json")
+        && file[..file.len() - 5].chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if !ok {
+        return Err("Nombre de archivo no válido.".into());
+    }
+    let path = languages_dir(&state)?.join(&file);
+    crate::fsutil::atomic_write(&path, text).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+/// Abre la carpeta de idiomas en el explorador de archivos del sistema.
+#[tauri::command]
+pub fn open_languages_folder(state: State<'_, AppState>) -> Result<String, String> {
+    let dir = languages_dir(&state)?;
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(&dir).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let result = std::process::Command::new("xdg-open").arg(&dir).spawn();
+    result.map_err(|e| format!("No se pudo abrir la carpeta: {e}"))?;
+    Ok(dir.to_string_lossy().to_string())
+}
+
+// --- "Sincronizar todas" las letras (Configuración → Reproducción) ---------------------------------
+
+static LYRICS_SYNC_CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static LYRICS_SYNC_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[derive(Serialize, Clone)]
+pub struct LyricsSyncProgress {
+    pub done: usize,
+    pub total: usize,
+    pub written: usize,
+}
+
+/// Busca (en internet, si `online`) o arma de forma aproximada (con la letra que ya trae el archivo)
+/// la letra de cada canción que todavía no tiene una sincronizada de verdad, y la guarda como `.lrc`
+/// junto al archivo. Avisa el avance con el evento `lyrics-sync-progress`; se corta con `cancel_lyrics_sync`.
+#[tauri::command]
+pub async fn sync_all_lyrics(app: tauri::AppHandle, state: State<'_, AppState>, online: bool) -> Result<LyricsSyncProgress, String> {
+    if LYRICS_SYNC_RUNNING.swap(true, Ordering::SeqCst) {
+        return Err("Ya se están sincronizando las letras.".into());
+    }
+    LYRICS_SYNC_CANCEL.store(false, Ordering::SeqCst);
+    let rows: Vec<(String, Option<String>, Option<String>, Option<String>, Option<f64>)> = {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare("SELECT path, artist, title, album, duration_secs FROM tracks")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+            .map_err(|e| e.to_string())?
+            .filter_map(Result::ok)
+            .collect();
+        rows
+    };
+    let total = rows.len();
+    let rows = Arc::new(rows);
+    let next = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let done = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let written = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let mut workers = Vec::new();
+    for _ in 0..3 {
+        let (rows, next, done, written, app) = (rows.clone(), next.clone(), done.clone(), written.clone(), app.clone());
+        workers.push(tauri::async_runtime::spawn(async move {
+            loop {
+                if LYRICS_SYNC_CANCEL.load(Ordering::SeqCst) {
+                    return;
+                }
+                let i = next.fetch_add(1, Ordering::SeqCst);
+                let Some((path, artist, title, album, dur)) = rows.get(i).cloned() else { return };
+                let audio = PathBuf::from(&path);
+                let local = {
+                    let p = audio.clone();
+                    tauri::async_runtime::spawn_blocking(move || crate::lyrics::load_local_lyrics(&p)).await.ok().flatten()
+                };
+                // Ya tiene una letra sincronizada de verdad: no se toca.
+                let has_real = local.as_ref().is_some_and(|l| !l.lines.is_empty() && !l.is_synthetic_sync);
+                if !has_real {
+                    let mut chosen = None;
+                    if online {
+                        if let (Some(a), Some(t)) = (artist.as_deref(), title.as_deref()) {
+                            if let Ok(Some(l)) = crate::lyrics::fetch_from_lrclib(a, t, album.as_deref(), dur).await {
+                                if !l.lines.is_empty() {
+                                    chosen = Some(l);
+                                }
+                            }
+                        }
+                    }
+                    if chosen.is_none() {
+                        chosen = local.filter(|l| !l.lines.is_empty());
+                    }
+                    if let Some(l) = chosen {
+                        let text = crate::lyrics::lrc::to_lrc_text(&l);
+                        if crate::fsutil::atomic_write(&audio.with_extension("lrc"), text).is_ok() {
+                            crate::lyrics::strip_embedded_synced_lyrics(&audio);
+                            written.fetch_add(1, Ordering::SeqCst);
+                        }
+                    }
+                }
+                let d = done.fetch_add(1, Ordering::SeqCst) + 1;
+                if d % 5 == 0 || d == total {
+                    let _ = app.emit("lyrics-sync-progress", LyricsSyncProgress { done: d, total, written: written.load(Ordering::SeqCst) });
+                }
+            }
+        }));
+    }
+    for w in workers {
+        let _ = w.await;
+    }
+    LYRICS_SYNC_RUNNING.store(false, Ordering::SeqCst);
+    let result = LyricsSyncProgress { done: done.load(Ordering::SeqCst), total, written: written.load(Ordering::SeqCst) };
+    let _ = app.emit("lyrics-sync-progress", result.clone());
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn cancel_lyrics_sync() {
+    LYRICS_SYNC_CANCEL.store(true, Ordering::SeqCst);
 }
 
 static APP_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

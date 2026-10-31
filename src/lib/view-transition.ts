@@ -1,5 +1,5 @@
 import { animate } from "motion";
-import { clearAfter, popIn, slideIn, speedFactor, staggerIn } from "./motion";
+import { clearAfter, popIn, slideIn, speedFactor, staggerIn, visibleCount } from "./motion";
 
 // Cambio de vista (Biblioteca, "Ver por", inteligentes, playlists) sin salto.
 // Solo se mueve lo que de verdad cambia de una interfaz a la otra:
@@ -266,10 +266,16 @@ export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null,
   if (listWrap) {
     if (same) {
       // Misma interfaz: solo entran los elementos de la lista, de a uno.
-      staggerIn([...listWrap.querySelectorAll(".group-list__item")], 14, { y: 6, step: 0.014, delay: 0.04 });
+      {
+        const its = [...listWrap.querySelectorAll(".group-list__item")];
+        staggerIn(its, visibleCount(its), { y: 6, step: 0.014, delay: 0.04 });
+      }
     } else {
       slideIn(listWrap, -22, 0, 0.42, 0.06);
-      staggerIn([...listWrap.querySelectorAll(".group-list__item")], 16, { y: 6, step: 0.016, delay: 0.16 });
+      {
+        const its = [...listWrap.querySelectorAll(".group-list__item")];
+        staggerIn(its, visibleCount(its), { y: 6, step: 0.016, delay: 0.16 });
+      }
       popIn(container.querySelector(".grouped-browser__list-sort-btn"), -10, 0.26);
     }
   }

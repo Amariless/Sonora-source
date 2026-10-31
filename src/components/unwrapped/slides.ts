@@ -4,7 +4,7 @@ import { escapeHtml } from "../../lib/escape-html";
 import { coverImageSrc } from "../../lib/cover-src";
 import { icon } from "../../lib/icons";
 import { S, fmtInt } from "./strings";
-import { accentText, breathe, burst, countUp, draw, float, fx, grow, lettersIn, pop, rise, scope, slide as slideIn, spin, SPRING, wipe, wordsIn } from "./anim";
+import { accentText, breathe, burst, countUp, draw, float, fx, getLead, grow, isStatic, k as speed, lettersIn, pop, rise, scope, slide as slideIn, spin, SPRING, wipe, wordsIn } from "./anim";
 import { DAYPART_ICONS, EMBLEMS, NOTE } from "./art";
 import { isLand, MASK_H, MASK_W } from "./cities";
 import type { Derived } from "./derived";
@@ -197,7 +197,7 @@ export function buildSlides(c: SlideCtx): Slide[] {
     const comps = [
       S.compAlbums(Math.max(1, Math.round(secs / 2700))),
       S.compFilms(Math.max(1, Math.round(secs / 7200))),
-      ...(r.active_days >= 3 ? [S.compAwake(Math.min(100, (secs / (r.active_days * 16 * 3600)) * 100))] : []),
+      ...(r.active_days >= 3 ? [S.compAwakeVal(Math.min(100, (secs / (r.active_days * 16 * 3600)) * 100))] : []),
     ];
     slides.push({
       id: "time",
@@ -893,16 +893,18 @@ export function buildSlides(c: SlideCtx): Slide[] {
           .map((v, i) => {
             const [x, y] = pt(i, 128);
             const anchor = Math.abs(x - cx) < 6 ? "middle" : x > cx ? "start" : "end";
-            return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="${anchor}" class="uw-radar__label">${S.traits[i]}<tspan class="uw-radar__val" x="${x.toFixed(1)}" dy="15">${Math.round(v)}</tspan></text>`;
+            void v;
+            return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="${anchor}" class="uw-radar__label">${S.traits[i]}<tspan class="uw-radar__val" x="${x.toFixed(1)}" dy="15">0</tspan></text>`;
           })
           .join("");
-        const dots = d.traits.map((v, i) => `<circle cx="${pt(i, v)[0].toFixed(1)}" cy="${pt(i, v)[1].toFixed(1)}" r="4.5" class="uw-radar__dot"/>`).join("");
+        // Nace colapsado en el centro (los valores reales se despliegan en run()).
+        const dots = d.traits.map((_, i) => `<circle cx="${cx}" cy="${cx}" r="4.5" class="uw-radar__dot" data-i="${i}"/>`).join("");
         const root = shell(
           `<div class="uw-split">
-             <div class="uw-radarwrap" data-depth="10">
+             <div class="uw-radarwrap">
                <svg viewBox="-60 -16 460 372" class="uw-radar" aria-label="${S.traitsKicker}">
                  ${grid}${axes}
-                 <g class="uw-radar__data"><polygon points="${poly(d.traits)}" class="uw-radar__shape"/>${dots}</g>
+                 <g class="uw-radar__data"><polygon points="${poly(Array(6).fill(0))}" class="uw-radar__shape"/>${dots}</g>
                  ${labels}
                </svg>
              </div>
@@ -917,10 +919,43 @@ export function buildSlides(c: SlideCtx): Slide[] {
         return {
           el: root,
           run: () => {
-            const data = root.querySelector<SVGGElement>(".uw-radar__data");
-            if (data) {
-              data.style.transformOrigin = `${cx}px ${cx}px`;
-              fx(data, [{ transform: "scale(0)", opacity: 0 }, { transform: "none", opacity: 1 }], { delay: 0.5, duration: 1.4, ease: SPRING });
+            // El gráfico se dibuja con los valores de verdad: cada vértice sale del centro hasta
+            // su valor (uno tras otro, con un pequeño rebote) y los números suben con él.
+            const shape = root.querySelector<SVGPolygonElement>(".uw-radar__shape")!;
+            const dotEls = [...root.querySelectorAll<SVGCircleElement>(".uw-radar__dot")];
+            const valEls = [...root.querySelectorAll<SVGTSpanElement>(".uw-radar__val")];
+            const paint = (vals: number[]) => {
+              shape.setAttribute("points", poly(vals));
+              vals.forEach((v, i) => {
+                const [x, y] = pt(i, Math.max(0, v));
+                dotEls[i]?.setAttribute("cx", x.toFixed(1));
+                dotEls[i]?.setAttribute("cy", y.toFixed(1));
+                if (valEls[i]) valEls[i].textContent = String(Math.round(Math.max(0, v)));
+              });
+            };
+            if (isStatic()) paint(d.traits);
+            else {
+              const f = speed();
+              const t0 = performance.now() + (450 + getLead() * 1000) * f;
+              const dur = 1100 * f;
+              const gap = 120 * f;
+              const back = (p: number) => {
+                const c1 = 1.4;
+                const c3 = c1 + 1;
+                return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+              };
+              let raf = 0;
+              const tick = (now: number) => {
+                const vals = d.traits.map((v, i) => {
+                  const p = Math.min(1, Math.max(0, (now - t0 - i * gap) / dur));
+                  return v * back(p);
+                });
+                paint(vals);
+                if (now - t0 < dur + gap * d.traits.length) raf = requestAnimationFrame(tick);
+                else paint(d.traits);
+              };
+              raf = requestAnimationFrame(tick);
+              scope.add(() => cancelAnimationFrame(raf));
             }
             fx(root.querySelector(".uw-radar")!, [{ opacity: 0 }, { opacity: 1 }], { duration: 0.6 });
             rise(root.querySelector("[data-k]")!, 0.2);

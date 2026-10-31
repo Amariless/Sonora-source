@@ -6,6 +6,7 @@ import { getVisiblePlaylists, getPlaylistWritePaths, createNewNormalPlaylist } f
 import { showCreatePlaylistDialog } from "../lib/create-playlist-dialog";
 import { openSmartPlaylistEditorDialog } from "../lib/smart-playlist-editor-dialog";
 import { invalidateLyricsCache, loadLyricsForTrack } from "../lib/lyrics-loader";
+import { getLyricsOnline } from "../lib/lyrics-online-config";
 import { openLyricsSyncEditor } from "./lyrics-sync-editor";
 import { openCutTrackEditor } from "./cut-track-editor";
 import { showUnsavedChangesConfirm } from "../lib/unsaved-changes-dialog";
@@ -416,6 +417,7 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
         <span class="edit-track-dialog__lyrics-hint">Cada renglón empieza con su marca de tiempo (minuto:segundo). Solo tocala si corregís esa línea.</span>
         <div class="edit-track-dialog__sync-row">
           <button type="button" class="btn-secondary" id="edit-sync-start">${icon("activity", 14)} Sincronizar con la canción</button>
+          ${getLyricsOnline() ? "" : `<button type="button" class="btn-secondary" id="edit-sync-auto">${icon("refreshCw", 14)} Sincronizar solo esta canción</button>`}
           <!-- Punto (pedido del usuario): 2 modos para la caja de letra —
                "Texto plano" (de siempre) y "Vista simple" (tabla tiempo |
                texto, una fila por renglón — ver wireLyricsTableMode). -->
@@ -763,6 +765,28 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
   // cuando el usuario termina, lo que haya sincronizado vuelve a escribirse
   // acá — el diálogo de "Editar canción" sigue siendo el único lugar donde
   // se guarda de verdad (con "Guardar"), esto solo llena la caja.
+  // Con la sincronía automática apagada: busca y reparte la letra de ESTA canción (como lo haría
+  // "Sincronizar todas"); queda en la caja para revisarla y guardarla con "Guardar".
+  overlay.querySelector<HTMLButtonElement>("#edit-sync-auto")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    btn.disabled = true;
+    const label = btn.innerHTML;
+    btn.textContent = "Buscando…";
+    try {
+      const found = (await loadLyricsForTrack(track, { force: true })).lyrics;
+      if (found && found.lines.length > 0) {
+        lyricsTextarea.value = lyricsToDisplayText(found);
+        renderLyricsGutter();
+        lyricsTextarea.dispatchEvent(new Event("input"));
+      } else {
+        lyricsTextarea.placeholder = "No se encontró una letra para esta canción. Escríbela o pégala aquí.";
+      }
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = label;
+    }
+  });
+
   overlay.querySelector("#edit-sync-start")!.addEventListener("click", () => {
     openLyricsSyncEditor({
       track,

@@ -4,7 +4,7 @@ import { store, playFromQueue } from "../lib/store";
 import { coverThumbSrc } from "../lib/cover-src";
 import { showTrackContextMenu } from "./track-context-menu";
 import { swapActiveLibraryView } from "../lib/active-library-view";
-import { staggerIn } from "../lib/motion";
+import { staggerIn, visibleCount } from "../lib/motion";
 import { appShown, markFirstContent } from "../lib/boot";
 
 // Sin portada real, el mismo criterio que ya usa "Ver por" (library.ts,
@@ -86,9 +86,12 @@ export function createCoverGrid(
     if (!entered && tracks.length > 0) {
       entered = true;
       const items = [...wrapper.querySelectorAll(".cover-grid__item")];
-      void appShown.then(() => staggerIn(items));
+      void appShown.then(() => staggerIn(items, visibleCount(items)));
     } else if (animate && tracks.length > 0) {
-      staggerIn([...wrapper.querySelectorAll(".cover-grid__item")]);
+      {
+        const its = [...wrapper.querySelectorAll(".cover-grid__item")];
+        staggerIn(its, visibleCount(its));
+      }
     }
     markFirstContent();
 

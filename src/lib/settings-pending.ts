@@ -1,19 +1,21 @@
 // "Aplicar / Cancelar" de Configuración.
 //
-// Los controles siguen aplicando su cambio al instante (así se ve el efecto en la ventana
-// principal), pero cada cambio hecho DESDE Configuración queda anotado con su valor anterior.
-// Mientras haya algo distinto al valor de partida, hay "cambios sin aplicar":
-//  - Aplicar: da los cambios por buenos (y corre las operaciones pendientes, como pasar las
-//    playlists de "solo locales" a "también externas").
-//  - Cancelar: devuelve cada ajuste a su valor anterior (y se descartan las operaciones pendientes).
+// Nada de lo que se toque en Configuración llega al resto de la app hasta pulsar "Aplicar":
+// los ajustes se guardan en una capa aparte (`staged`) que solo ve la propia ventana de
+// Configuración (por eso allí los controles se ven cambiar), y recién al aplicar se escriben de
+// verdad en `localStorage` — que es lo que hace reaccionar a la ventana principal.
+//  - Aplicar: escribe esos ajustes, corre las operaciones pendientes (pasar las playlists de
+//    "solo locales" a "también externas", avisar al motor de audio…).
+//  - Cancelar: descarta la capa (la página se recarga con los valores de siempre).
 // Las acciones que ya tocan archivos en el momento (agregar carpetas, importar temas, crear o
-// borrar playlists…) no se anotan: no se pueden "deshacer" soltando un ajuste.
+// borrar playlists…) no pasan por la capa: no se pueden "deshacer" soltando un ajuste.
 
 /** Claves que no son "ajustes": cambian solas o por acciones inmediatas. */
 const IGNORE =
   /(playlists$|playlistsFolder|importedThemes|libraryRoots|customFonts|ratings|session|queue|debug|scrollPos|scroll-pos|scrollTop|lastGroup|groupList|pendingNew|DialogWidth|unwrapped|smartPlaylists|lastScan|recent|lastOpened|welcome)/i;
 
-const touched = new Map<string, string | null>();
+/** Ajustes tocados y todavía sin escribir: clave → valor nuevo (null = borrado). */
+const staged = new Map<string, string | null>();
 const listeners = new Set<() => void>();
 
 export interface PendingOp {
@@ -40,43 +42,66 @@ export function registerPendingOp(op: PendingOp) {
 }
 export const refreshPending = emit;
 
+let realSet: Storage["setItem"] | null = null;
+let realRemove: Storage["removeItem"] | null = null;
+let realGet: Storage["getItem"] | null = null;
+
 export function installPendingTracking() {
   const proto = Storage.prototype;
-  const set = proto.setItem;
-  const remove = proto.removeItem;
+  realSet = proto.setItem;
+  realRemove = proto.removeItem;
+  realGet = proto.getItem;
+  const set = realSet, remove = realRemove, get = realGet;
   proto.setItem = function (this: Storage, key: string, value: string) {
-    if (this === localStorage && !IGNORE.test(key) && !touched.has(key)) touched.set(key, localStorage.getItem(key));
+    if (this === localStorage && !IGNORE.test(key)) {
+      staged.set(key, String(value));
+      emit();
+      return;
+    }
     set.call(this, key, value);
-    if (this === localStorage) emit();
   };
   proto.removeItem = function (this: Storage, key: string) {
-    if (this === localStorage && !IGNORE.test(key) && !touched.has(key)) touched.set(key, localStorage.getItem(key));
+    if (this === localStorage && !IGNORE.test(key)) {
+      staged.set(key, null);
+      emit();
+      return;
+    }
     remove.call(this, key);
-    if (this === localStorage) emit();
+  };
+  proto.getItem = function (this: Storage, key: string) {
+    if (this === localStorage && staged.has(key)) return staged.get(key) ?? null;
+    return get.call(this, key);
   };
 }
 
+/** ¿Este ajuste quedó distinto a lo que ya está guardado de verdad? */
+const differs = (k: string) => staged.has(k) && (staged.get(k) ?? null) !== (realGet ? realGet.call(localStorage, k) : localStorage.getItem(k));
+
 export function isDirty(): boolean {
-  for (const [k, orig] of touched) if (localStorage.getItem(k) !== orig) return true;
+  for (const k of staged.keys()) if (differs(k)) return true;
   for (const op of ops.values()) if (op.pending()) return true;
   return false;
 }
 
 export function pendingCount(): number {
   let n = 0;
-  for (const [k, orig] of touched) if (localStorage.getItem(k) !== orig) n++;
+  for (const k of staged.keys()) if (differs(k)) n++;
   for (const op of ops.values()) if (op.pending()) n++;
   return n;
 }
 
-/** Devuelve cada ajuste a su valor anterior. */
+/** Descarta los ajustes sin aplicar. */
 export function revertPending() {
-  for (const [k, orig] of touched) {
-    if (orig === null) localStorage.removeItem(k);
-    else localStorage.setItem(k, orig);
-  }
-  touched.clear();
+  staged.clear();
   emit();
+}
+
+/**
+ * Un efecto que no es solo un valor guardado (avisarle al motor de audio, a la bandeja…):
+ * se anota y corre al aplicar, solo si alguno de esos ajustes cambió.
+ */
+export function deferEffect(id: string, keys: string[], run: () => void | Promise<void>) {
+  registerPendingOp({ id: `fx:${id}`, pending: () => keys.some(differs), run: async () => void (await run()) });
 }
 
 export type ApplyResult = { ok: true } | { ok: false; reason: string };
@@ -92,7 +117,14 @@ export async function applyPending(): Promise<ApplyResult> {
     if (op.confirm && !(await op.confirm())) return { ok: false, reason: "" };
   }
   for (const op of active) await op.run();
-  touched.clear();
+  // Recién ahora los ajustes llegan a `localStorage` (y con eso a la ventana principal).
+  const write = realSet ?? Storage.prototype.setItem;
+  const del = realRemove ?? Storage.prototype.removeItem;
+  for (const [k, v] of staged) {
+    if (v === null) del.call(localStorage, k);
+    else write.call(localStorage, k, v);
+  }
+  staged.clear();
   emit();
   return { ok: true };
 }

@@ -17,6 +17,18 @@ export const SPRING = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 export const SOFT = "cubic-bezier(0.45, 0, 0.2, 1)";
 
 export const k = () => speedFactor();
+
+/**
+ * Retraso común (en segundos) que se suma a toda animación que se crea mientras vale. El
+ * controlador lo usa para armar la diapositiva de inmediato —antes del primer cuadro— y que cada
+ * pieza quede en su primer fotograma esperando su turno, en vez de verse entera un instante y
+ * saltar a su estado inicial cuando por fin arranca.
+ */
+let lead = 0;
+export const setLead = (seconds: number) => {
+  lead = seconds;
+};
+export const getLead = () => lead;
 export const isStatic = () => speedFactor() === 0;
 
 // --- cosas que hay que frenar al salir de una diapositiva ---------------------
@@ -51,7 +63,7 @@ export function fx(el: Element, frames: Keyframe[], o: FxOptions = {}): Animatio
   if (f === 0) return null;
   return el.animate(frames, {
     duration: (o.duration ?? 0.7) * 1000 * f,
-    delay: (o.delay ?? 0) * 1000 * f,
+    delay: ((o.delay ?? 0) + lead) * 1000 * f,
     easing: o.ease ?? EASE,
     fill: o.fill ?? "backwards",
     iterations: o.iterations ?? 1,
@@ -138,7 +150,7 @@ export function countUp(
   let lastShown = format(0);
   const ctl = animate(0, to, {
     duration: (o.seconds ?? 1.8) * k(),
-    delay: (o.delay ?? 0) * k(),
+    delay: ((o.delay ?? 0) + lead) * k(),
     ease: [0.16, 1, 0.3, 1],
     onUpdate: (v) => {
       const s = format(v);

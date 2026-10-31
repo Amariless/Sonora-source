@@ -1,6 +1,7 @@
 import { animate } from "motion";
 import { icon } from "../lib/icons";
 import { speedFactor } from "../lib/motion";
+import { coverLargeSrc } from "../lib/cover-src";
 
 let openEl: HTMLDivElement | null = null;
 let sourceEl: HTMLElement | null = null;
@@ -82,6 +83,16 @@ export function openCoverLightbox(coverSrc: string, source?: HTMLElement | null)
   animate(openEl.querySelector(".cover-lightbox__backdrop")!, { opacity: [0, 1] }, { duration: 0.3 * k, ease: "easeOut" });
   animate(openEl.querySelector(".cover-lightbox__close")!, { opacity: [0, 1] }, { duration: 0.25 * k, delay: 0.2 * k });
   img.style.transformOrigin = "top left";
+  // La imagen que ya se ve en pantalla arranca el vuelo sin esperar; la versión
+  // grande se carga aparte y la reemplaza cuando está decodificada.
+  const big = new Image();
+  big.src = coverLargeSrc(coverSrc);
+  void big.decode().then(
+    () => {
+      if (openEl && img.isConnected && !closing) img.src = big.src;
+    },
+    () => {}
+  );
   const fly = () => {
     if (!openEl || closing) return;
     const flip = sourceEl ? flipTo(img, sourceEl) : null;

@@ -131,6 +131,12 @@ export interface LyricLine {
   words: LyricWord[] | null;
 }
 
+export interface LyricsSyncProgress {
+  done: number;
+  total: number;
+  written: number;
+}
+
 export interface SyncedLyrics {
   lines: LyricLine[];
   has_word_level_sync: boolean;
@@ -337,6 +343,12 @@ export const api = {
     invoke<SyncedLyrics | null>("fetch_lyrics", { artist, title, album, durationSecs }),
   getLocalLyrics: (audioPath: string) => invoke<SyncedLyrics | null>("get_local_lyrics", { audioPath }),
   saveLocalLyrics: (audioPath: string, lrcText: string) => invoke<void>("save_local_lyrics", { audioPath, lrcText }),
+  readUserLanguages: () => invoke<{ file: string; text: string }[]>("read_user_languages"),
+  writeUserLanguage: (file: string, text: string) => invoke<string>("write_user_language", { file, text }),
+  openLanguagesFolder: () => invoke<string>("open_languages_folder"),
+  syncAllLyrics: (online: boolean) => invoke<LyricsSyncProgress>("sync_all_lyrics", { online }),
+  cancelLyricsSync: () => invoke<void>("cancel_lyrics_sync"),
+  onLyricsSyncProgress: (cb: (p: LyricsSyncProgress) => void) => listen<LyricsSyncProgress>("lyrics-sync-progress", (e) => cb(e.payload)),
 
   // Ícono personalizado de la app (ventana, bandeja, accesos directos). Sin
   // ruta, vuelve al original. Devuelve un texto con lo que se actualizó.

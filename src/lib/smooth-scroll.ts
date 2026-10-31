@@ -68,3 +68,34 @@ export function installSmoothScroll() {
     { passive: false }
   );
 }
+
+// ── Desplazamiento programado (la letra que sigue a la canción) ──
+// `scrollTo({behavior:"smooth"})` en WebKitGTK sin desplazamiento suave nativo salta de golpe, y
+// cada línea nueva reiniciaba el anterior. Aquí una curva propia, cancelable.
+const glides = new WeakMap<HTMLElement, number>();
+
+export function cancelGlide(el: HTMLElement) {
+  const id = glides.get(el);
+  if (id) cancelAnimationFrame(id);
+  glides.delete(el);
+}
+
+export function glideScrollTo(el: HTMLElement, top: number, ms = 520) {
+  cancelGlide(el);
+  const from = el.scrollTop;
+  const to = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, top));
+  if (Math.abs(to - from) < 1 || ms <= 0) {
+    el.scrollTop = to;
+    return;
+  }
+  const t0 = performance.now();
+  const tick = (now: number) => {
+    const p = Math.min(1, (now - t0) / ms);
+    // easeInOutCubic: arranca y frena suave, sin tirón.
+    const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    el.scrollTop = from + (to - from) * e;
+    if (p < 1) glides.set(el, requestAnimationFrame(tick));
+    else glides.delete(el);
+  };
+  glides.set(el, requestAnimationFrame(tick));
+}

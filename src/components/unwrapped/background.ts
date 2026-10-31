@@ -62,6 +62,11 @@ export function startBackground(canvas: HTMLCanvasElement, initial: Palette): Ba
   // Cambio de color: una onda que sale del centro; adentro ya está el color nuevo, afuera todavía el viejo.
   let prevHue: number | null = null;
   let reveal = -1; // 0..1 mientras la onda se expande
+  let revealStart = 0;
+  // Foto del fondo anterior: durante la onda, lo de afuera es esta imagen (un solo drawImage) en
+  // vez de dibujar la escena completa dos veces por cuadro.
+  const snap = document.createElement("canvas");
+  const snapCtx = snap.getContext("2d")!;
   let low = false;
   let drawMs = 0;
   const shooting: Shooting[] = [];
@@ -186,7 +191,9 @@ export function startBackground(canvas: HTMLCanvasElement, initial: Palette): Ba
   };
 
   const draw = (now: number) => {
-    const interval = low ? 50 : 33;
+    // La onda va a 60 cuadros (a 30 se veía a tirones); el resto del tiempo basta con 30.
+    const rippling = reveal >= 0 && prevHue !== null;
+    const interval = rippling && !low ? 12 : low ? 50 : 33;
     if (now - last >= interval) {
       const t0 = performance.now();
       last = now;
@@ -199,10 +206,12 @@ export function startBackground(canvas: HTMLCanvasElement, initial: Palette): Ba
 
       if (reveal >= 0 && prevHue !== null) {
         // La onda cambia el color: afuera sigue el color anterior, adentro ya está el nuevo.
-        reveal += interval / 1150;
+        if (!revealStart) revealStart = now;
+        reveal = (now - revealStart) / 1150;
         const e = 1 - Math.pow(1 - Math.min(1, reveal), 3);
         const R = e * Math.hypot(w, h) * 0.55;
-        drawScene(now, prevHue, interval);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.drawImage(snap, 0, 0, w, h);
         ctx.save();
         ctx.beginPath();
         ctx.arc(w * 0.5, h * 0.5, R, 0, 6.28);
@@ -217,6 +226,7 @@ export function startBackground(canvas: HTMLCanvasElement, initial: Palette): Ba
         ctx.stroke();
         if (reveal >= 1) {
           reveal = -1;
+          revealStart = 0;
           prevHue = null;
         }
       } else {
@@ -261,8 +271,12 @@ export function startBackground(canvas: HTMLCanvasElement, initial: Palette): Ba
     setHue(h2) {
       const diff = Math.abs(((h2 - hue + 540) % 360) - 180);
       if (animated && diff > 2) {
+        snap.width = w;
+        snap.height = h;
+        snapCtx.drawImage(canvas, 0, 0);
         prevHue = hue;
         reveal = 0;
+        revealStart = 0;
       }
       hue = h2;
       if (!animated) {

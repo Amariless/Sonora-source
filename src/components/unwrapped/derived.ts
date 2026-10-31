@@ -4,6 +4,7 @@ import { dominantHsl } from "../../lib/cover-palette";
 import { computeCities, type CityMatch } from "./cities";
 import type { EmblemId } from "./art";
 import { S } from "./strings";
+import { t } from "../../lib/i18n";
 
 // Todo lo que se deduce del informe para las diapositivas "de personalidad"
 // (forma de escuchar, rasgos, aura, ciudades) y para la exportación. Se calcula
@@ -15,16 +16,11 @@ export interface Persona {
   text: string;
 }
 
-const PERSONAS: Record<EmblemId, Persona> = {
-  explorer: { id: "explorer", name: "Colibrí curioso", text: "Casi nunca repetís: vas de flor en flor, siempre detrás de algo que todavía no conocés." },
-  loyal: { id: "loyal", name: "Ancla fiel", text: "Cuando algo te enamora, lo escuchás hasta aprenderlo de memoria. Tus favoritas lo saben." },
-  owl: { id: "owl", name: "Búho nocturno", text: "La música se pone buena cuando el resto del mundo duerme." },
-  lark: { id: "lark", name: "Alondra madrugadora", text: "Arrancás el día con música, antes de que nadie más haya dicho una palabra." },
-  marathon: { id: "marathon", name: "Maratón sin pausa", text: "Tu música no tiene días libres: la constancia es tu estilo." },
-  chameleon: { id: "chameleon", name: "Camaleón", text: "Pasás de un género a otro sin pestañear. Tu biblioteca no tiene fronteras." },
-  focus: { id: "focus", name: "Fiel a un género", text: "Sabés lo que te gusta y vas directo ahí, sin vueltas." },
-  eclectic: { id: "eclectic", name: "Corazón ecléctico", text: "Un poco de todo, a toda hora: tu forma de escuchar es solo tuya." },
-};
+const PERSONA_IDS: EmblemId[] = ["explorer", "loyal", "owl", "lark", "marathon", "chameleon", "focus", "eclectic"];
+/** Las personalidades salen de los archivos de idioma (`uw.persona.<id>.name` / `.text`). */
+const PERSONAS = Object.fromEntries(
+  PERSONA_IDS.map((id) => [id, { id, get name() { return t(`uw.persona.${id}.name`); }, get text() { return t(`uw.persona.${id}.text`); } }])
+) as Record<EmblemId, Persona>;
 
 /** Seis rasgos de 0 a 100, en el orden de `S.traits`. */
 export type Traits = [number, number, number, number, number, number];

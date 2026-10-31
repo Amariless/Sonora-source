@@ -28,3 +28,14 @@ export function coverThumbSrc(
   if (!track.cover_cache_path) return "";
   return `${convertFileSrc(track.cover_cache_path, "sonora-thumb")}?s=${size}&t=${track.file_mtime}`;
 }
+
+/// Versión grande (hasta 1024 px) de una portada ya visible, para ampliarla:
+/// la barra de reproducción solo tiene la miniatura chica y el panel lateral la
+/// original completa (pesada de decodificar). Ambas pasan por `sonora-thumb`.
+export function coverLargeSrc(src: string): string {
+  if (!src) return src;
+  const [base, query = ""] = src.split("?");
+  const t = new URLSearchParams(query).get("t");
+  const swapped = base.replace(/^((?:https?:\/\/)?)(?:asset|sonora-thumb)(?=[:.])/, "$1sonora-thumb");
+  return `${swapped}?s=1024${t ? `&t=${t}` : ""}`;
+}

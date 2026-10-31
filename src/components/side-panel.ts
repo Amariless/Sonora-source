@@ -13,6 +13,7 @@ import {
   saveSidePanelWidth,
 } from "../lib/side-panel-config";
 import { openCoverLightbox } from "./cover-lightbox";
+import { cancelGlide, glideScrollTo } from "../lib/smooth-scroll";
 import { fadeIn } from "../lib/motion";
 import { driveMelodyDots } from "../lib/melody-dots-viz";
 import { beginPanelResize, endPanelResize, perFrame } from "../lib/panel-resize";
@@ -98,10 +99,10 @@ export function createSidePanel(): HTMLElement {
     const shell = document.querySelector<HTMLElement>(".app-shell");
     // Se avisa cuánto va a cambiar el ancho de la vista (ver track-table.ts).
     window.dispatchEvent(
-      new CustomEvent("sonora:layout-will-change", { detail: { delta: (getSidePanelVisible() ? 1 : -1) * (getSidePanelWidth() + 1) } })
+      new CustomEvent("sonora:layout-will-change", { detail: { delta: (getSidePanelVisible() ? 1 : -1) * (getSidePanelWidth() + 1), ms: 380, ease: "cubic-bezier(0.45, 0, 0.15, 1)" } })
     );
     shell?.classList.add("is-panel-toggling");
-    window.setTimeout(() => shell?.classList.remove("is-panel-toggling"), 420);
+    window.setTimeout(() => shell?.classList.remove("is-panel-toggling"), 460);
     const next = !getSidePanelVisible();
     saveSidePanelVisible(next);
     applyVisible(next);
@@ -133,6 +134,7 @@ export function createSidePanel(): HTMLElement {
   // el trackpad) es una señal inequívoca de que es el usuario, no nosotros.
   body.addEventListener("wheel", () => {
     lastManualScrollAtMs = performance.now();
+    cancelGlide(body);
   });
 
   let activeTab: "lyrics" | "queue" = "lyrics";
@@ -359,7 +361,7 @@ export function createSidePanel(): HTMLElement {
       const bodyRect = body.getBoundingClientRect();
       const lineRect = activeEl.getBoundingClientRect();
       const target = body.scrollTop + (lineRect.top - bodyRect.top) - body.clientHeight / 2 + lineRect.height / 2;
-      body.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+      glideScrollTo(body, target);
     }
   }
 

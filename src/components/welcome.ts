@@ -6,6 +6,7 @@ import { icon } from "../lib/icons";
 import { UI_SCALE_OPTIONS, getUiScale, setUiScale, type UiScale } from "../lib/ui-scale-config";
 import { getOutputDevice, setOutputDevice } from "../lib/output-device-config";
 import { getLyricsOnline, setLyricsOnline } from "../lib/lyrics-online-config";
+import { currentLanguage, listLanguages, setLanguage } from "../lib/i18n";
 import { applyPlaylistsMode, importPlaylistsFromFolders, setPlaylistsMode } from "../lib/playlists-store";
 import { createStyledSelect } from "../lib/styled-select";
 
@@ -14,6 +15,8 @@ import { createStyledSelect } from "../lib/styled-select";
 // aplicado. Se puede volver a ver desde Configuración → Extras. Nada de esto sale a internet.
 
 const DONE_KEY = "sonora:welcomeDone";
+const PREVIEW_KEY = "sonora:welcomePreview";
+const PREVIEW_ID = "2026-10-31";
 const ROOTS_KEY = "sonora:libraryRoots";
 const LOCAL_FOLDER_KEY = "sonora:playlistsFolderLocal";
 const EXTERNAL_FOLDER_KEY = "sonora:playlistsFolderExternal";
@@ -31,6 +34,12 @@ const readRoots = (): string[] => {
 
 /** La primera vez (sin carpetas ni asistente visto) se muestra solo. */
 export function maybeShowWelcome() {
+  // Prueba única (2026-10-31): se muestra una vez aunque ya haya carpetas, para poder verlo como la primera vez.
+  if (localStorage.getItem(PREVIEW_KEY) !== PREVIEW_ID) {
+    localStorage.setItem(PREVIEW_KEY, PREVIEW_ID);
+    void openWelcome();
+    return;
+  }
   if (localStorage.getItem(DONE_KEY) === "true" || readRoots().length > 0) return;
   void openWelcome();
 }
@@ -107,9 +116,13 @@ export async function openWelcome() {
   function pageFolders(page: HTMLElement) {
     page.innerHTML = `
       <h2>Bienvenido a Sonora</h2>
+      <div class="welcome__field"><span>Idioma / Language</span><div id="w-lang"></div></div>
       <p>Tu música, en tu equipo y sin internet. Para empezar, elegí la carpeta (o las carpetas) donde tenés tus canciones.</p>
       <div class="welcome__list"></div>
       <button class="btn-secondary" data-add>${icon("folderOpen", 15)} Agregar carpeta</button>`;
+    const langSel = createStyledSelect({ options: [], value: currentLanguage(), onChange: (v) => void setLanguage(v) });
+    page.querySelector("#w-lang")!.appendChild(langSel.el);
+    void listLanguages().then((ls) => langSel.setOptions(ls.map((l) => ({ value: l.code, label: l.name })), currentLanguage()));
     const list = page.querySelector<HTMLElement>(".welcome__list")!;
     const draw = () => {
       list.innerHTML = roots.size
@@ -218,7 +231,7 @@ export async function openWelcome() {
       <p>Podés cambiar todo esto después en Configuración.</p>
       <div class="welcome__field"><span>Dispositivo de salida</span><div id="w-device"></div></div>
       <label class="welcome__check"><input type="checkbox" id="w-lyrics" ${lyricsOnline ? "checked" : ""} />
-        <span><b>Buscar letras en internet</b><br /><small>Si una canción no trae su letra, la busca en LRCLIB. Apagado, Sonora no usa internet para esto.</small></span></label>`;
+        <span><b>Sincronizar las letras automáticamente</b><br /><small>Busca la letra de cada canción en LRCLIB (necesita internet) y la reparte a lo largo de la canción. Si lo desactivas, sincronizas tú con el botón "Sincronizar todas" de Configuración o canción por canción.</small></span></label>`;
     const sel = createStyledSelect({
       options: [{ value: "", label: "Predeterminado del sistema" }, ...devices.map((d) => ({ value: d.name, label: d.label }))],
       value: device,
@@ -237,7 +250,7 @@ export async function openWelcome() {
         <li>${icon("palette", 15)} Tema ${escapeHtml(themes.find((t) => t.id === themeId)?.name.replace(" (por defecto)", "") ?? "")} · interfaz al ${scale}%</li>
         <li>${icon("listMusic", 15)} Playlists ${mode === "local" ? "solo en Sonora" : "en Sonora y en una carpeta externa"}</li>
         <li>${icon("volume2", 15)} ${device ? escapeHtml(devices.find((d) => d.name === device)?.label ?? device) : "Salida predeterminada del sistema"}</li>
-        <li>${icon("type", 15)} Letras ${lyricsOnline ? "con búsqueda en internet" : "solo las de tus archivos"}</li>
+        <li>${icon("type", 15)} Letras ${lyricsOnline ? "sincronizadas automáticamente" : "sincronización manual"}</li>
       </ul>`;
   }
 

@@ -52,7 +52,7 @@ pub fn store(conn: &Connection, artist: &str, origin: Option<&ArtistOrigin>) {
 }
 
 pub fn client() -> anyhow::Result<reqwest::Client> {
-    Ok(reqwest::Client::builder().user_agent(USER_AGENT).timeout(Duration::from_secs(8)).build()?)
+    Ok(reqwest::Client::builder().user_agent(USER_AGENT).timeout(Duration::from_secs(6)).build()?)
 }
 
 /// ¿Hay internet? (Cualquier respuesta de MusicBrainz sirve.)
@@ -115,11 +115,67 @@ async fn geocode(client: &reqwest::Client, place: &str, country: Option<&str>) -
     Ok(Some((lat, lon, name, country)))
 }
 
-/// Busca en internet el origen de un artista (con la pausa que piden los dos servicios).
-pub async fn lookup_online(client: &reqwest::Client, artist: &str) -> anyhow::Result<Option<ArtistOrigin>> {
-    let Some((place, country)) = find_place(client, artist).await? else { return Ok(None) };
-    tokio::time::sleep(Duration::from_millis(1100)).await;
-    let Some((lat, lon, city, country)) = geocode(client, &place, country.as_deref()).await? else { return Ok(None) };
+/// Marcas de tiempo de las últimas consultas a cada servicio (cada uno pide una por segundo, por
+/// separado: así una consulta de MusicBrainz y una de OpenStreetMap pueden ir a la vez).
+pub struct Throttle {
+    last: std::time::Instant,
+    gap: Duration,
+    first: bool,
+}
+
+impl Throttle {
+    pub fn new() -> Self {
+        Throttle { last: std::time::Instant::now(), gap: Duration::from_millis(1050), first: true }
+    }
+    /// Espera solo lo que falta desde la consulta anterior (no un segundo entero de más).
+    pub async fn wait(&mut self) {
+        if !self.first {
+            let since = self.last.elapsed();
+            if since < self.gap {
+                tokio::time::sleep(self.gap - since).await;
+            }
+        }
+        self.first = false;
+        self.last = std::time::Instant::now();
+    }
+}
+
+/// Primer dato de lugar que traiga el archivo de música en sus etiquetas (origen, ciudad, país…).
+/// Casi ningún archivo lo trae, pero mirarlo cuesta milisegundos y ahorra dos consultas a internet.
+pub fn place_from_tags(path: &std::path::Path) -> Option<String> {
+    use lofty::file::TaggedFileExt;
+    use lofty::tag::ItemKey;
+    let tagged = lofty::probe::Probe::open(path).ok()?.read().ok()?;
+    const NAMES: [&str; 9] = ["ORIGIN", "ARTISTORIGIN", "ARTIST_ORIGIN", "CITY", "LOCATION", "BIRTHPLACE", "ARTISTCOUNTRY", "ARTIST_COUNTRY", "COUNTRY"];
+    let mut best: Option<(usize, String)> = None;
+    for tag in tagged.tags() {
+        for item in tag.items() {
+            let ItemKey::Unknown(name) = item.key() else { continue };
+            let up = name.to_uppercase().replace(' ', "");
+            let Some(rank) = NAMES.iter().position(|n| *n == up) else { continue };
+            let Some(text) = item.value().text().map(str::trim).filter(|t| !t.is_empty() && t.len() < 80) else { continue };
+            if best.as_ref().map_or(true, |(r, _)| rank < *r) {
+                best = Some((rank, text.to_string()));
+            }
+        }
+    }
+    best.map(|(_, t)| t)
+}
+
+/// Pasa un lugar de las etiquetas ("Buenos Aires, Argentina") a coordenadas.
+pub async fn geocode_text(client: &reqwest::Client, artist: &str, place: &str) -> anyhow::Result<Option<ArtistOrigin>> {
+    let Some((lat, lon, city, country)) = geocode(client, place, None).await? else { return Ok(None) };
+    Ok(Some(ArtistOrigin { artist: artist.to_string(), city, country, lat, lon }))
+}
+
+/// Primera etapa: el lugar de origen de un artista según MusicBrainz.
+pub async fn musicbrainz_place(client: &reqwest::Client, artist: &str) -> anyhow::Result<Option<(String, Option<String>)>> {
+    find_place(client, artist).await
+}
+
+/// Segunda etapa: las coordenadas de ese lugar.
+pub async fn locate(client: &reqwest::Client, artist: &str, place: &str, country: Option<&str>) -> anyhow::Result<Option<ArtistOrigin>> {
+    let Some((lat, lon, city, country)) = geocode(client, place, country).await? else { return Ok(None) };
     Ok(Some(ArtistOrigin { artist: artist.to_string(), city, country, lat, lon }))
 }
 

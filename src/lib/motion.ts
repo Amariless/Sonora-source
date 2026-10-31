@@ -42,11 +42,28 @@ export interface CascadeOptions {
   delay?: number;
 }
 
+/**
+ * Cuántos de estos elementos se ven ahora en pantalla (incluido el último, que asoma cortado por
+ * el borde de abajo): la cascada anima justo esos, sea cual sea el alto de la pantalla.
+ */
+export function visibleCount(elements: Element[], cap = 120): number {
+  const limit = window.innerHeight;
+  let n = 0;
+  for (const el of elements) {
+    if (n >= cap) break;
+    if (el.getBoundingClientRect().top >= limit) break;
+    n++;
+  }
+  return Math.max(1, n);
+}
+
 /** Aparición escalonada (sube y se hace visible) de los primeros elementos. */
 export function staggerIn(elements: Element[], max = 24, options: CascadeOptions = {}) {
   const k = speedFactor();
   if (k === 0 || elements.length === 0) return;
   const targets = elements.slice(0, max);
+  // Con muchos elementos (pantallas altas) la cascada no se alarga: el paso se achica.
+  const step = Math.min(options.step ?? 0.022, 0.75 / targets.length);
   // Ocultos desde ya: mientras esperan su turno (retraso) no pueden verse.
   targets.forEach((el) => ((el as HTMLElement).style.opacity = "0"));
   const controls = animate(
@@ -54,7 +71,7 @@ export function staggerIn(elements: Element[], max = 24, options: CascadeOptions
     { opacity: [0, 1], y: [options.y ?? 10, 0] },
     {
       duration: 0.32 * k,
-      delay: stagger((options.step ?? 0.022) * k, { startDelay: (options.delay ?? 0) * k }),
+      delay: stagger(step * k, { startDelay: (options.delay ?? 0) * k }),
       ease: [0.2, 0.8, 0.2, 1],
     }
   );

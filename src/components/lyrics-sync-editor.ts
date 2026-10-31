@@ -921,7 +921,10 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
 
     const chunk = pendingChunks[0];
     if (!chunk) {
-      rows.push(`<div class="lyrics-sync__line lyrics-sync__line--pending lyrics-sync__pending-empty">No queda letra pendiente</div>`);
+      rows.push(
+        `<div class="lyrics-sync__line lyrics-sync__line--pending lyrics-sync__pending-empty">No queda letra pendiente` +
+          `<button type="button" class="lyrics-sync__add-line" title="Añadir un renglón al final" aria-label="Añadir un renglón al final">+</button></div>`
+      );
     } else {
       // Punto (pedido del usuario): "al hacer clic en una palabra del
       // renglón siguiente... se selecciona esa palabra y todas las que
@@ -938,6 +941,10 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     }
 
     lyricsTrackEl.innerHTML = rows.join("");
+    lyricsTrackEl.querySelector<HTMLButtonElement>(".lyrics-sync__add-line")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      startAddingPending();
+    });
     lyricsTrackEl.querySelectorAll<HTMLSpanElement>(".lyrics-sync__word").forEach((el) => {
       el.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -1036,6 +1043,46 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     renderMarkers();
   }
 
+  // Añade un renglón al final de toda la letra: se escribe en la fila de abajo y queda como
+  // texto pendiente (sin marcador); se marca después con el flujo normal.
+  function startAddingPending() {
+    const row = lyricsTrackEl.querySelector<HTMLElement>(".lyrics-sync__pending-empty");
+    if (!row || editingIdx !== null) return;
+    editingIdx = -1; // mientras se escribe, la letra no se reconstruye
+    row.innerHTML = "";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "lyrics-sync__line-edit";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.placeholder = "Nuevo renglón";
+    row.appendChild(input);
+    input.focus();
+    let done = false;
+    const finish = (save: boolean) => {
+      if (done) return;
+      done = true;
+      editingIdx = null;
+      const val = input.value.trim();
+      if (save && val) {
+        pushUndoSnapshot();
+        pendingChunks.push(val.split(/\s+/));
+      }
+      renderLyrics();
+    };
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") {
+        e.preventDefault();
+        finish(true);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        finish(false);
+      }
+    });
+    input.addEventListener("blur", () => finish(true));
+  }
+
   // Punto (pedido del usuario): "al hacer clic en una línea, permite
   // también editarla para cambiarle el texto" — doble clic (ver el
   // wiring en renderLyrics) reemplaza el renglón por un <input> in-place;
@@ -1103,7 +1150,18 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
       const after = input.value.slice(caret).trim();
       line!.text = before;
 
-      const nextMs = committed[idx + 1]?.startMs ?? duration * 1000;
+      // Sin marcador más adelante (es la última línea ya marcada) no se inventa uno: lo que
+      // quedó después del cursor pasa a ser texto pendiente, para marcarlo cuando suene. Con
+      // un marcador adelante, el nuevo va justo en la mitad entre ambos.
+      if (!committed[idx + 1]) {
+        if (after) pendingChunks.unshift(after.split(/\s+/));
+        editingIdx = null;
+        renderLyrics();
+        renderMarkers();
+        if (!after && pendingChunks.length === 0) startAddingPending();
+        return;
+      }
+      const nextMs = committed[idx + 1].startMs;
       const gapMs = Math.max(2, nextMs - line!.startMs);
       const newMs = Math.min(nextMs - 1, line!.startMs + Math.round(gapMs / 2));
       committed.splice(idx + 1, 0, { text: after, startMs: Math.max(line!.startMs + 1, newMs) });

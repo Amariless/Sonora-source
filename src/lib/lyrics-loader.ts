@@ -103,9 +103,12 @@ export function invalidateLyricsCache(path: string): void {
 /// archivo), después remota (LRCLIB). Punto 16: se comparte entre el modo
 /// cine y el panel lateral nuevo para no repetir esta lógica dos veces.
 export function loadLyricsForTrack(
-  track: Pick<TrackRow, "path" | "artist" | "title" | "album" | "duration_secs"> | null
+  track: Pick<TrackRow, "path" | "artist" | "title" | "album" | "duration_secs"> | null,
+  opts: { force?: boolean } = {}
 ): Promise<LyricsLoadResult> {
   if (!track) return Promise.resolve({ lyrics: null, mode: "none" });
+  // "Sincronizar solo esta canción": busca y aproxima aunque la sincronía automática esté apagada.
+  if (opts.force) return fetchLyricsUncached(track, true).catch(() => ({ lyrics: null, mode: "none" as const }));
 
   const cached = cache.get(track.path);
   if (cached) return cached;
@@ -117,7 +120,7 @@ export function loadLyricsForTrack(
   // Acá solo se cachea un resultado genuino (encontrada o realmente no
   // encontrada); si hubo una excepción, se saca de la cache para que el
   // próximo pedido reintente solo.
-  const promise = fetchLyricsUncached(track).catch((err) => {
+  const promise = fetchLyricsUncached(track, getLyricsOnline()).catch((err) => {
     console.error("Error buscando letra:", err);
     cache.delete(track.path);
     return { lyrics: null, mode: "none" as const };
@@ -145,14 +148,17 @@ export function loadLyricsForTrack(
 // se prueba LRCLIB igual, y solo si LRCLIB no tiene nada se cae de vuelta
 // a esa sintética local (mejor que nada, pero como último recurso).
 async function fetchLyricsUncached(
-  track: Pick<TrackRow, "path" | "artist" | "title" | "album" | "duration_secs">
+  track: Pick<TrackRow, "path" | "artist" | "title" | "album" | "duration_secs">,
+  auto: boolean
 ): Promise<LyricsLoadResult> {
   const local = await api.getLocalLyrics(track.path);
   if (local && local.lines.length > 0 && !local.is_synthetic_sync) {
     return { lyrics: local, mode: local.lines.length > 1 ? "synced" : "percent" };
   }
+  // Sincronía automática apagada: solo cuentan las letras ya sincronizadas de verdad.
+  if (!auto) return { lyrics: null, mode: "none" };
 
-  if (getLyricsOnline() && track.artist && track.title) {
+  if (track.artist && track.title) {
     const remote = await api.fetchLyrics(track.artist, track.title, track.album, track.duration_secs);
     if (remote && remote.lines.length > 0) {
       return { lyrics: remote, mode: remote.lines.length > 1 ? "synced" : "percent" };

@@ -369,7 +369,16 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   const label = getBrowseFieldDef(groupBy)?.label ?? "Biblioteca";
   // La lista nace ya abierta o cerrada (clase puesta desde el HTML): si se
   // cerrara después de armarse, la columna se vería encogerse un instante.
-  let listVisible = localStorage.getItem("sonora:groupListVisible") !== "false";
+  // Sin nada elegido la lista siempre nace abierta: el estado guardado (abierta/cerrada) solo
+  // cuenta cuando ya hay un elemento seleccionado.
+  const hadSelection = (() => {
+    try {
+      return !!selectGroupValue || localStorage.getItem(`sonora:lastGroup:${groupBy}`) !== null;
+    } catch {
+      return !!selectGroupValue;
+    }
+  })();
+  let listVisible = !hadSelection || localStorage.getItem("sonora:groupListVisible") !== "false";
   container.innerHTML = `
     <h1>${label}</h1>
     <div class="grouped-browser${listVisible ? "" : " is-list-hidden"}" id="grouped-browser">
@@ -422,12 +431,12 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
     // Las transiciones de la columna solo corren al abrir/cerrar a mano.
     // Se avisa cuánto va a cambiar el ancho de la tabla (ver track-table.ts).
     const listW = Number(getComputedStyle(browserEl).getPropertyValue("--group-list-width").replace("px", "")) || 280;
-    window.dispatchEvent(new CustomEvent("sonora:layout-will-change", { detail: { delta: (listVisible ? 1 : -1) * (listW + 24) } }));
+    window.dispatchEvent(new CustomEvent("sonora:layout-will-change", { detail: { delta: (listVisible ? 1 : -1) * (listW + 24), ms: 240, ease: "cubic-bezier(0.2, 0.8, 0.2, 1)" } }));
     browserEl.classList.add("is-toggling");
     window.clearTimeout(toggleTimer);
     toggleTimer = window.setTimeout(() => browserEl.classList.remove("is-toggling"), 500);
     listVisible = !listVisible;
-    localStorage.setItem("sonora:groupListVisible", String(listVisible));
+    if (activeGroup !== null) localStorage.setItem("sonora:groupListVisible", String(listVisible));
     applyListVisible(listVisible);
     updateHint();
     // Al abrirla, las miniaturas que quedan a la vista pasan al frente.
@@ -536,6 +545,10 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
   let activeGroup: string | null =
     selectGroupValue && counts.has(selectGroupValue) ? selectGroupValue : remembered && counts.has(remembered) ? remembered : null;
   rememberGroup(activeGroup);
+  if (activeGroup === null && !listVisible) {
+    listVisible = true;
+    applyListVisible(true);
+  }
 
   const viewKey = `by:${groupBy}`;
   let filters = getViewFilters(viewKey);
@@ -838,7 +851,7 @@ async function renderPlaylistView(container: HTMLElement, playlistId: string): P
   // Las playlists del usuario no llevan descripción (solo las automáticas de
   // Sonora muestran un texto explicativo).
   container.innerHTML = `
-    <h1>${escapeHtml(playlist?.name ?? "Playlist")}</h1>
+    <h1 data-no-i18n>${escapeHtml(playlist?.name ?? "Playlist")}</h1>
     ${searchBarHtml()}
     <div id="track-table-container"></div>
   `;

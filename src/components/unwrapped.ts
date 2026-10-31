@@ -9,8 +9,9 @@ import { applyPalette, getPalette, savedPaletteId, savePaletteId, type PaletteId
 import { derive, hueOf, type Derived } from "./unwrapped/derived";
 import { buildSlides, type Slide, type SlideCtx } from "./unwrapped/slides";
 import { UwAudio } from "./unwrapped/sound";
-import { fx, isStatic, k, parallax, rise, scope } from "./unwrapped/anim";
+import { fx, getLead, isStatic, k, parallax, rise, scope, setLead } from "./unwrapped/anim";
 import { S } from "./unwrapped/strings";
+import { setUnwrappedOpen, type ExternalControl } from "../lib/unwrapped-state";
 
 // "Sonora Unwrapped": el resumen de escucha como una experiencia a pantalla
 // completa, en diapositivas que SOLO avanzan cuando el usuario lo pide (←, →,
@@ -329,9 +330,14 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
       built.run();
     } else {
       fx(built.el, [{ opacity: 0, transform: `translateX(${5 * dir}%) scale(1.02)` }, { opacity: 1, transform: "none" }], { delay: 0.2, duration: 0.55 });
-      runTimer = window.setTimeout(() => {
-        if (!closed && current === built.el) built.run();
-      }, 230 * k());
+      // Las piezas se arman ya (antes del primer cuadro) con su retraso, en vez de esperar 230 ms:
+      // si no, el título se veía entero un instante y luego saltaba a su estado inicial.
+      setLead(0.23);
+      try {
+        built.run();
+      } finally {
+        setLead(0);
+      }
     }
   }
 
@@ -437,7 +443,16 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
             if (await api.checkOnline().catch(() => false)) {
               loading.textContent = S.originsLoading;
               loading.style.display = "";
-              origins = await api.lookupArtistOrigins(names, 5, true).catch(() => origins);
+              // Si tarda, se puede seguir sin ese dato (la búsqueda sigue sola y queda guardada para la próxima).
+              const skip = document.createElement("button");
+              skip.className = "uw-btn uw-loading__skip";
+              skip.textContent = S.originsSkip;
+              skip.hidden = true;
+              loading.appendChild(skip);
+              const skipTimer = window.setTimeout(() => (skip.hidden = false), 3500);
+              const skipped = new Promise<ArtistOrigin[]>((resolve) => skip.addEventListener("click", () => resolve(origins)));
+              origins = await Promise.race([api.lookupArtistOrigins(names, 5, true).catch(() => origins), skipped]);
+              window.clearTimeout(skipTimer);
               loading.textContent = S.loading;
             } else if (!offlineAccepted) {
               const go = await askOffline();
@@ -463,7 +478,7 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
           reg: (t) => t && registry.set(t.id, t),
           later: (seconds, fn) => {
             if (isStatic()) return fn();
-            const id = window.setTimeout(fn, seconds * 1000 * k());
+            const id = window.setTimeout(fn, (seconds + getLead()) * 1000 * k());
             scope.add(() => window.clearTimeout(id));
           },
           rootEl: () => root,
@@ -530,6 +545,7 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
     if (closed) return;
     closed = true;
     document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("sonora:external-control", onExternal);
     window.clearTimeout(idleTimer);
     scope.clear();
     window.clearTimeout(runTimer);
@@ -540,6 +556,7 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
       bg.stop();
       root.remove();
       openInstance = null;
+      setUnwrappedOpen(false);
     };
     // La ventana vuelve a como estaba y la música del reproductor sigue donde la dejó.
     if (enteredFullscreen) {
@@ -635,6 +652,20 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
     };
   }
   openInstance = { close };
+  setUnwrappedOpen(true);
+  // Teclas multimedia y demás controles externos: pausan/siguen la canción que suena aquí o pasan
+  // las diapositivas (el reproductor de la app no se toca mientras esto está abierto).
+  const onExternal = (e: Event) => {
+    const a = (e as CustomEvent<ExternalControl>).detail;
+    wake();
+    if (a === "next") next();
+    else if (a === "prev") prevSlide();
+    else if (audio.currentPreview()) {
+      audio.start();
+      audio.togglePause();
+    }
+  };
+  window.addEventListener("sonora:external-control", onExternal);
   let initial: number | null;
   if (options.year !== undefined) initial = options.year;
   else {

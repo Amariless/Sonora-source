@@ -1,5 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { api, type Theme } from "./invoke";
+import { deferEffect } from "./settings-pending";
 
 const KEYS = {
   fontBody: "sonora:appearance:fontBody",
@@ -247,5 +248,6 @@ export function applySmoothScroll(enabled: boolean = getSmoothScrollEnabled()): 
 
 export function setSmoothScrollEnabled(enabled: boolean): void {
   localStorage.setItem(SMOOTH_SCROLL_KEY, String(enabled));
-  applySmoothScroll(enabled);
+  // El ajuste nativo se aplica al pulsar "Aplicar" (ver settings-pending.ts).
+  deferEffect("smooth-scroll", [SMOOTH_SCROLL_KEY], () => applySmoothScroll());
 }

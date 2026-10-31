@@ -1,4 +1,5 @@
 import { openUnwrapped } from "./components/unwrapped";
+import { initI18n, onLanguageChange } from "./lib/i18n";
 import { maybeShowUnwrappedInvite } from "./lib/unwrapped-invite";
 import { api, type TrackRow } from "./lib/invoke";
 import { escapeHtml } from "./lib/escape-html";
@@ -112,7 +113,59 @@ async function bootstrapSettingsWindow() {
     revertPending();
     location.reload();
   });
-  const closeSettings = () => void getCurrentWindow().close();
+  // Entrada y salida rápidas de la ventana: el contenido vive en opacidad 0 mientras la ventana
+  // está escondida y se anima al mostrarla (Rust avisa con "settings-shown"; foco y visibilidad
+  // son el plan B si el aviso no llega).
+  const stage = [app, bar];
+  const setStage = (o: number) => stage.forEach((el) => (el.style.opacity = String(o)));
+  let entering = false;
+  const enter = () => {
+    if (entering) return;
+    entering = true;
+    window.setTimeout(() => (entering = false), 400);
+    const k = speedFactor();
+    stage.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+    if (k === 0) return setStage(1);
+    setStage(0);
+    stage.forEach((el) => {
+      const a = el.animate(
+        [
+          { opacity: 0, transform: "translateY(10px) scale(0.985)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 190 * k, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "forwards" }
+      );
+      void a.finished.then(() => {
+        el.style.opacity = "1";
+        a.cancel();
+      }).catch(() => {});
+    });
+  };
+  const leave = async () => {
+    const k = speedFactor();
+    if (k === 0) return;
+    await Promise.all(
+      stage.map((el) => {
+        const a = el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(8px) scale(0.99)" }], {
+          duration: 120 * k,
+          easing: "ease-in",
+          fill: "forwards",
+        });
+        return a.finished.catch(() => {});
+      })
+    );
+    setStage(0);
+    stage.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+  };
+  setStage(0);
+  void listen("settings-shown", enter);
+  window.addEventListener("focus", () => {
+    if (Number(app.style.opacity) === 0) enter();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Number(app.style.opacity) === 0) enter();
+  });
+  const closeSettings = () => void leave().then(() => getCurrentWindow().close());
   app.querySelector<HTMLButtonElement>("#settings-window-close")!.addEventListener("click", () => {
     if (!isDirty()) return closeSettings();
     showUnsavedChangesConfirm({
@@ -223,6 +276,7 @@ async function applyUiScale() {
 }
 
 async function bootstrap() {
+  await initI18n();
   setupMouseNavTracker();
   migrateLegacySettings();
   if (new URLSearchParams(window.location.search).get("view") === "settings") {
@@ -607,6 +661,8 @@ async function bootstrap() {
     }
   }
   renderSmartNav();
+  // Al cambiar de idioma los rótulos del menú cambian de ancho: la raya de la pestaña activa se recalcula.
+  onLanguageChange(() => window.setTimeout(() => syncNavIndicator(false), 90));
 
   // Punto 4 (ronda C): antes esto era una lista fija de 3 — ahora sale de
   // lo que el usuario configuró en Configuración → Biblioteca ("ver por"),

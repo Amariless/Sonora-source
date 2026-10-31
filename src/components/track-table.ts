@@ -1,5 +1,5 @@
 import { appShown, markFirstContent } from "../lib/boot";
-import { speedFactor, staggerIn, slideIn } from "../lib/motion";
+import { speedFactor, staggerIn, slideIn, visibleCount } from "../lib/motion";
 import { api, type TrackRow } from "../lib/invoke";
 import { escapeHtml } from "../lib/escape-html";
 import { store, playFromQueue } from "../lib/store";
@@ -593,7 +593,7 @@ export function createTrackTable(
       if (!head) return;
       if (speedFactor() === 0) head.style.removeProperty("opacity");
       else slideIn(head, 0, -6, 0.3);
-      staggerIn(rows, 22, { y: 8, step: 0.016, delay: 0.06 });
+      staggerIn(rows, visibleCount(rows), { y: 8, step: 0.016, delay: 0.06 });
     });
   }
 
@@ -797,7 +797,8 @@ export function createTrackTable(
     // Las primeras filas se dibujan de una (lo que se ve sin scrollear) y el
     // resto en tandas chicas, sin trabar la pantalla: con miles de canciones
     // (por ejemplo "Ver por") armar todas juntas congelaba el clic.
-    const FIRST_BATCH = 50;
+    // Alcanza para llenar la pantalla (en pantallas altas, más de 50 filas se ven de entrada).
+    const FIRST_BATCH = Math.max(50, Math.ceil(window.innerHeight / 28) + 8);
     const BATCH = 80;
     let next = 0;
     for (; next < Math.min(FIRST_BATCH, tracks.length); next++) buildRow(tracks[next], next);
@@ -808,7 +809,10 @@ export function createTrackTable(
     const wasFirstReveal = firstReveal;
     revealFirstRender(tbody);
     // Al cambiar de grupo ("Ver por") las canciones nuevas entran en cascada.
-    if (animate && !wasFirstReveal) staggerIn([...tbody.querySelectorAll(".track-row")], 22, { y: 8, step: 0.016 });
+    if (animate && !wasFirstReveal) {
+      const rows = [...tbody.querySelectorAll(".track-row")];
+      staggerIn(rows, visibleCount(rows), { y: 8, step: 0.016 });
+    }
 
     const pump = () => {
       // Si mientras tanto llegó otro dibujado, esta tanda ya no sirve.
@@ -909,17 +913,36 @@ export function createTrackTable(
     }
     const ths = [...table.querySelectorAll<HTMLElement>("thead th")];
     const widths = computeColumnWidthsPx(ths.map((th) => [th.dataset.columnKey as keyof VisibleColumns, ""]));
-    // La tabla se distribuye UNA vez, ya con el ancho final, y conserva ese ancho mientras el panel
-    // se mueve (se desliza/recorta en vez de re-acomodar cientos de filas en cada cuadro).
+    // Las columnas se resuelven UNA vez (con el ancho final, en porcentaje) y es la tabla entera la
+    // que se ensancha/achica con la misma curva que la columna que se abre o cierra: así las
+    // columnas escalan juntas, sin saltar de golpe a su lugar final antes de que llegue el espacio.
+    const startWidth = table.getBoundingClientRect().width;
+    const detail = (e as CustomEvent<{ ms?: number; ease?: string }>).detail;
+    const ms = detail?.ms ?? 240;
+    const ease = detail?.ease ?? "cubic-bezier(0.2, 0.8, 0.2, 1)";
+    // Parten de las proporciones de ahora (sin salto) y viajan a las finales.
+    const from = ths.map((th) => th.getBoundingClientRect().width);
+    ths.forEach((th, i) => {
+      th.style.transition = "none";
+      th.style.width = `${(from[i] / startWidth) * 100}%`;
+    });
+    table.style.transition = "none";
+    table.style.width = `${startWidth}px`;
+    void table.offsetWidth;
+    const motion = `width ${ms}ms ${ease}`;
+    table.style.transition = motion;
+    table.style.width = `${finalWidth}px`;
     ths.forEach((th) => {
       const px = widths[th.dataset.columnKey as keyof VisibleColumns];
-      if (px != null) th.style.width = `${px}px`;
+      th.style.transition = motion;
+      if (px != null) th.style.width = `${(px / finalWidth) * 100}%`;
     });
-    table.style.width = `${finalWidth}px`;
     window.clearTimeout(overrideTimer);
     overrideTimer = window.setTimeout(() => {
       widthOverride = null;
+      table.style.transition = "";
       table.style.width = "";
+      table.querySelectorAll<HTMLElement>("thead th").forEach((th) => (th.style.transition = ""));
       relayout();
     }, 520);
   };
