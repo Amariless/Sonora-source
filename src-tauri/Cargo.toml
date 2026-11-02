@@ -7,7 +7,9 @@ rust-version = "1.77"
 
 [lib]
 name = "sonora_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Solo escritorio: staticlib/cdylib son para móvil y triplicaban el tamaño de la
+# biblioteca (y el tiempo de enlazado) sin usarse.
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -153,3 +155,11 @@ webkit2gtk = "2.0"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
+
+# Mantener `target/` chico: la información de depuración completa pesaba ~10 GB
+# solo para correr las pruebas. Las líneas bastan para ver dónde falla un panic.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
