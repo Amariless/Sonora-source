@@ -824,7 +824,12 @@ export function createTrackTable(
       for (; next < end; next++) buildRow(tracks[next], next);
       if (next < tracks.length) window.setTimeout(pump, 24);
     };
-    if (next < tracks.length) window.setTimeout(pump, 24);
+    if (next < tracks.length) {
+      // En el arranque, las tandas de filas de más abajo esperan a que termine la animación de apertura:
+      // construirlas mientras se anima la pantalla de carga/apertura bajaba los cuadros a ~30/s.
+      if (wasFirstReveal) void appShown.then(() => window.setTimeout(pump, 1000 * speedFactor() + 100));
+      else window.setTimeout(pump, 24);
+    }
   }
 
   // El store avisa ~2 veces por segundo mientras suena algo (posición) —

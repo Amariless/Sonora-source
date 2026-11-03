@@ -5,6 +5,7 @@ import { api, type Theme } from "../lib/invoke";
 import { applyTheme } from "../lib/theme-engine";
 import { escapeHtml } from "../lib/escape-html";
 import { icon, type IconName } from "../lib/icons";
+import { transitionUiScale } from "../lib/ui-scale-apply";
 import { UI_SCALE_OPTIONS, getUiScale, setUiScale, type UiScale } from "../lib/ui-scale-config";
 import { getOutputDevice, setOutputDevice } from "../lib/output-device-config";
 import { getLyricsOnline, setLyricsOnline, getLyricsSearch, setLyricsSearch } from "../lib/lyrics-online-config";
@@ -79,7 +80,7 @@ export async function openWelcome() {
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", "Bienvenida a Sonora");
   overlay.innerHTML = `
-    <div class="welcome__bg" aria-hidden="true"></div>
+    <div class="welcome__bg" aria-hidden="true"><i></i><i></i><i></i></div>
     <header class="welcome__top">
       <span class="welcome__logo" data-no-i18n>${icon("audioWaveform", 18)} Sonora</span>
       <div class="welcome__progress">
@@ -281,9 +282,9 @@ export async function openWelcome() {
       b.addEventListener("click", () => {
         scale = Number(b.dataset.s) as UiScale;
         seg.querySelectorAll("button").forEach((o) => o.classList.toggle("is-active", o === b));
-        // Se ve al elegirlo (si se sale con "Saltar" vuelve al tamaño de antes).
-        setUiScale(scale);
-        window.dispatchEvent(new StorageEvent("storage", { key: "sonora:uiScale" }));
+        // Se ve al elegirlo (si se sale con "Saltar" vuelve al tamaño de antes). Es solo el zoom: la ventana
+        // se redimensiona al terminar (cambiar su tamaño con el asistente a pantalla completa dejaba rayas).
+        void transitionUiScale(scale / 100, null, true);
       })
     );
   }

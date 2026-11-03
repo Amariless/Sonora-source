@@ -355,7 +355,7 @@ async function bootstrap() {
   // comparar medidas: en monitores ultra anchos / con escala fraccionaria las
   // medidas de `screen` no coinciden al píxel y los bordes quedaban "vivos".
   const syncWindowFilled = () => {
-    const bySize = window.innerWidth >= screen.availWidth - 6 && window.innerHeight >= screen.availHeight - 6;
+    const bySize = window.outerWidth >= screen.availWidth - 6 && window.outerHeight >= screen.availHeight - 6;
     document.body.classList.toggle("is-window-filled", bySize);
     const win = getCurrentWindow();
     void Promise.all([win.isFullscreen(), win.isMaximized()])

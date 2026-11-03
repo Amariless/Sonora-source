@@ -1,3 +1,4 @@
+import { appliedZoom } from "../lib/ui-scale-apply";
 import { playCloseAnimation } from "../lib/close-animation";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
@@ -108,7 +109,7 @@ export function createTitleBar(): HTMLElement {
     inCompactMode = true;
     document.body.classList.add("compact-mode");
     const size = compactSizeForConfig();
-    await appWindow.setSize(new LogicalSize(size.width, size.height));
+    await appWindow.setSize(new LogicalSize(size.width * appliedZoom(), size.height * appliedZoom()));
     await appWindow.setAlwaysOnTop(true);
     await appWindow.setResizable(false);
   }
@@ -135,7 +136,7 @@ export function createTitleBar(): HTMLElement {
   window.addEventListener("sonora:theme-applied", () => {
     if (!inCompactMode) return;
     const size = compactSizeForConfig();
-    void appWindow.setSize(new LogicalSize(size.width, size.height));
+    void appWindow.setSize(new LogicalSize(size.width * appliedZoom(), size.height * appliedZoom()));
   });
 
   // Punto 3: el botón "cerrar" dibujado POR EL SKIN (no el de la barra de

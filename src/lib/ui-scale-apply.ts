@@ -58,7 +58,15 @@ export async function transitionUiScale(toZoom: number, finalSize: { width: numb
   const id = ++run;
   const from = appliedZoom();
   const k = speedFactor();
-  if (Math.abs(from - toZoom) < 0.001) return; // ya está así (p. ej. lo aplicó Rust al arrancar)
+  if (Math.abs(from - toZoom) < 0.001) {
+    // El zoom ya es el pedido (p. ej. lo aplicó Rust al arrancar, o se vio de antemano en el asistente). Si lo
+    // que falta es el tamaño de la ventana (cambio pedido por el usuario), se ajusta.
+    if (animate && finalSize && (Math.abs(window.outerWidth - finalSize.width) > 2 || Math.abs(window.outerHeight - finalSize.height) > 2)) {
+      await call(toZoom, finalSize);
+      updateHairline();
+    }
+    return;
+  }
   if (!animate || k === 0) {
     remember(toZoom);
     await call(toZoom, finalSize);

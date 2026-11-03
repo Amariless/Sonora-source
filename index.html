@@ -237,7 +237,8 @@
           var offs = [cc - 0.3, cc - 0.12, cc, cc + 0.12, cc + 0.3];
           for (var k = 0; k < 5; k++) stops[k].setAttribute("offset", String(Math.max(0, Math.min(1, offs[k]))));
         }
-        var last = 0;
+        var last = 0, prevNow = 0;
+        try { window.__bootDebug = localStorage.getItem("sonora:debugBoot") === "1"; } catch (e) {}
         function frame(now) {
           if (stopped) return;
           if (last && window.__bootDts.length < 900) window.__bootDts.push(Math.round(now - last));
@@ -246,7 +247,8 @@
           if (draw) draw(t);
           if (full) shine(t);
           // Con el hilo aparte, el hilo principal solo hace falta mientras dura el brillo.
-          if (draw || (full && t < 1.7)) raf = requestAnimationFrame(frame);
+          if (window.__bootDebug && now - t0 < 6000) { if (last && now - prevNow > 24) (window.__bootLong = window.__bootLong || []).push([Math.round(now - t0), Math.round(now - prevNow)]); prevNow = now; }
+          if (draw || window.__bootDebug || (full && t < 1.7)) raf = requestAnimationFrame(frame);
         }
         raf = requestAnimationFrame(frame);
         window.__stopBootWaves = function () {
@@ -272,7 +274,9 @@
       try { fast = localStorage.getItem("sonora:fastOpen") === "true"; } catch (e) {}
       var wait = rootEl.classList.contains("boot-transparent") && !fast
         ? Math.max(0, 1650 - (performance.now() - (window.__bootT0 || 0))) : 0;
-      setTimeout(function () { import("/src/main.ts"); }, wait);
+      var noLoad = false;
+      try { noLoad = localStorage.getItem("sonora:debugBootNoLoad") === "1"; } catch (e) {}
+      if (!noLoad) setTimeout(function () { import("/src/main.ts"); }, wait);
     </script>
   </body>
 </html>

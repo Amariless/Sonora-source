@@ -123,7 +123,11 @@ export async function openUnwrapped(options: OpenUnwrappedOptions = {}) {
   const kk = k();
   const o = options.origin ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
   // El radio sale de la pantalla entera: la ventana puede estar creciendo (pantalla completa) mientras se abre.
-  const maxR = Math.hypot(Math.max(o.x, screen.width - o.x), Math.max(o.y, screen.height - o.y));
+  // `screen` está en píxeles reales y `o` en px de la interfaz (distintos con la escala): se convierte.
+  const zf = window.outerWidth / Math.max(1, window.innerWidth);
+  const sw = screen.width / zf;
+  const sh = screen.height / zf;
+  const maxR = Math.hypot(Math.max(o.x, sw - o.x), Math.max(o.y, sh - o.y));
   if (kk > 0) {
     root.animate([{ clipPath: `circle(0px at ${o.x}px ${o.y}px)` }, { clipPath: `circle(${maxR}px at ${o.x}px ${o.y}px)` }], {
       duration: 700 * kk,

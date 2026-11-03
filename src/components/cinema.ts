@@ -249,7 +249,8 @@ function getFadeDurationMs(): number {
 // eso no importa acá (solo decide QUÉ TAN chico renderizar el próximo
 // cuadro, no ningún estado persistente).
 function isLikelyTrueFullscreen(): boolean {
-  return window.innerWidth >= window.screen.width && window.innerHeight >= window.screen.height;
+  // outer* y screen.* están en píxeles reales; inner* en px de la interfaz (distintos con la escala).
+  return window.outerWidth >= window.screen.width && window.outerHeight >= window.screen.height;
 }
 
 // Calidad elegida en Configuración (solo con aceleración por GPU; el modo

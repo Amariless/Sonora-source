@@ -455,10 +455,18 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     const h = canvas.clientHeight;
     if (w === 0 || h === 0) return;
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+    // Con zoom la onda mide hasta 30 veces el visor: un lienzo de ese tamaño real pasaba el límite del
+    // navegador (queda en blanco) y reservarlo en cada paso de la rueda trababa la pantalla. El ancho del
+    // bitmap tiene tope y se estira (las barras ya son anchas a ese zoom).
+    const bw = Math.min(Math.round(w * dpr), 8192);
+    const bh = Math.round(h * dpr);
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(bw / w, 0, 0, bh / h, 0, 0);
     const playedColor = getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim() || "#e8a33d";
     const unplayedColor = getComputedStyle(document.documentElement).getPropertyValue("--color-text-secondary").trim() || "#888";
     const displayPeaks = effectivePeaks();
@@ -629,8 +637,8 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
       waveOuter.scrollLeft = Math.max(0, Math.min(maxScrollLeft, pct * contentWidthAfter - cursorInOuter));
     }
     drawWave();
-    updatePlayhead();
-    renderMarkers();
+    updatePlayhead(false);
+    repositionMarkers();
   }
   // Bug real (hallazgo de auditoría): un trackpad puede disparar varios
   // eventos "wheel" por cuadro — cada uno llamaba applyZoom() (que redibuja
@@ -676,7 +684,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     return Math.min(xForMs(ms), waveContent.clientWidth - 6);
   }
 
-  function updatePlayhead() {
+  function updatePlayhead(redraw = true) {
     // Bug real (reporte del usuario): "llegar al final del todo saca una
     // barra de scroll abajo de la onda" — el cabezal tiene 2px de ancho
     // centrados con `transform: translateX(-1px)` (ver global.css); al
@@ -688,7 +696,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     // llegue a salirse nunca.
     playheadEl.style.left = `${Math.min(xForMs(currentPosSecs * 1000), waveContent.clientWidth - 1)}px`;
     timeEl.textContent = `${formatClock(currentPosSecs)} / ${formatClock(duration)}`;
-    drawWave();
+    if (redraw) drawWave();
     const activeIdx = activeCommittedIndex();
     // Reconstruir la letra entera en cada tick de reproducción (cada
     // 100ms) sería tirar trabajo — solo hace falta cuando la línea activa
@@ -802,6 +810,17 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   // según sea salto de letra o instrumental, y resaltado si es el marcador
   // "actual" según la posición de reproducción (ver
   // updateCurrentMarkerHighlight, punto 5 pedido por el usuario). ──
+  // Al hacer zoom solo cambia la posición de cada marcador: se mueven los que ya existen en vez de
+  // rehacerlos (rehacerlos en cada paso de la rueda descartaba el que se estaba arrastrando).
+  function repositionMarkers() {
+    if (markersEl.children.length !== committed.length) {
+      renderMarkers();
+      return;
+    }
+    committed.forEach((line, i) => {
+      (markersEl.children[i] as HTMLElement).style.left = `${markerXForMs(line.startMs)}px`;
+    });
+  }
   function renderMarkers() {
     markersEl.innerHTML = "";
     committed.forEach((line, i) => {
