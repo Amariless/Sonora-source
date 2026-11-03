@@ -606,7 +606,7 @@ export function createTrackTable(
   let lastRenderSignature = "";
 
   let renderGeneration = 0;
-  async function renderRows(search = "", animate = false) {
+  async function renderRows(search = "", animate = false, useCache = false) {
     lastSearch = search;
     const myGeneration = ++renderGeneration;
     // Bug real (reporte del usuario: "al buscar el programa se congela y
@@ -618,7 +618,10 @@ export function createTrackTable(
     // silencio "sin hacer nada" en vez de avisar que algo salió mal.
     let tracks: TrackRow[];
     try {
-      tracks = sortTracks(await fetchTracks(search));
+      // Al ocultar/mostrar columnas por el ancho se reusan las canciones ya cargadas: así el encabezado y
+      // las filas cambian en el mismo cuadro (con la consulta de por medio se veían un instante filas viejas
+      // con celdas de más a la derecha).
+      tracks = useCache && lastTracks.length ? lastTracks : sortTracks(await fetchTracks(search));
       // Si mientras tanto se pidió otra búsqueda/refresco, este resultado ya es
       // viejo y no debe pisar a uno más nuevo que resuelva antes.
       if (myGeneration !== renderGeneration) return;
@@ -909,7 +912,7 @@ export function createTrackTable(
       autoHidden = next;
       table.querySelector("thead")?.remove();
       table.prepend(renderHeader());
-      void renderRows(lastSearch);
+      void renderRows(lastSearch, false, true);
     }
     const ths = [...table.querySelectorAll<HTMLElement>("thead th")];
     const widths = computeColumnWidthsPx(ths.map((th) => [th.dataset.columnKey as keyof VisibleColumns, ""]));
@@ -953,7 +956,7 @@ export function createTrackTable(
       autoHidden = next;
       table.querySelector("thead")?.remove();
       table.prepend(renderHeader());
-      void renderRows(lastSearch);
+      void renderRows(lastSearch, false, true);
     } else {
       reflowColumnWidths();
     }

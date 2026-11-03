@@ -142,6 +142,7 @@ pub fn run() {
                 .app_data_dir()
                 .expect("no se pudo resolver el directorio de datos de la app");
             std::fs::create_dir_all(&data_dir)?;
+            commands::apply_saved_ui_scale(app.handle(), &data_dir);
 
             let db_path = data_dir.join("library.sqlite3");
             let conn = db::open(&db_path)?;
@@ -468,6 +469,7 @@ pub fn run() {
             commands::get_builtin_themes,
             commands::fetch_lyrics,
             commands::search_lyrics,
+            commands::get_boot_ui_zoom,
             commands::get_local_lyrics,
             commands::set_custom_icon,
             commands::app_ready,

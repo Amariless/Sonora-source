@@ -1,4 +1,4 @@
-import { appliedZoom, transitionUiScale } from "./lib/ui-scale-apply";
+import { appliedZoom, syncBootZoom, transitionUiScale } from "./lib/ui-scale-apply";
 import { openUnwrapped } from "./components/unwrapped";
 import { initI18n, onLanguageChange } from "./lib/i18n";
 import { maybeShowUnwrappedInvite } from "./lib/unwrapped-invite";
@@ -298,7 +298,7 @@ async function bootstrap() {
     document.getElementById("boot-overlay")?.remove();
   }, 9000);
   loadAllCustomFontFaces();
-  void applyUiScale();
+  void syncBootZoom().then(() => applyUiScale());
   initCoverColor();
   // Versiones anteriores guardaban la ruta del ícono acá; ahora lo guarda el
   // backend (ver app_icon.rs). Se pasa una sola vez y se borra la clave.

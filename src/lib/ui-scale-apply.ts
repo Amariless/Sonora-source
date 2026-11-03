@@ -27,6 +27,20 @@ const remember = (z: number) => {
   }
 };
 
+/**
+ * Al arrancar, Rust ya aplicó la escala guardada (`apply_saved_ui_scale`) antes de dibujar nada: se lo
+ * anota para no repetir el cambio (y su relayout) en pleno arranque. Solo la primera vez de la sesión.
+ */
+export async function syncBootZoom(): Promise<void> {
+  try {
+    if (sessionStorage.getItem(KEY) !== null) return;
+    const z = await invoke<number>("get_boot_ui_zoom");
+    if (z > 0) remember(z);
+  } catch {
+    /* sin dato: se aplica como siempre */
+  }
+}
+
 let run = 0;
 const call = (factor: number, size: { width: number; height: number } | null) =>
   invoke("set_ui_scale", { factor, width: size?.width ?? null, height: size?.height ?? null }).catch(() => {});
@@ -44,9 +58,11 @@ export async function transitionUiScale(toZoom: number, finalSize: { width: numb
   const id = ++run;
   const from = appliedZoom();
   const k = speedFactor();
-  if (!animate || k === 0 || Math.abs(from - toZoom) < 0.001) {
+  if (Math.abs(from - toZoom) < 0.001) return; // ya está así (p. ej. lo aplicó Rust al arrancar)
+  if (!animate || k === 0) {
     remember(toZoom);
     await call(toZoom, finalSize);
+    updateHairline();
     return;
   }
   const root = document.documentElement;
@@ -58,6 +74,7 @@ export async function transitionUiScale(toZoom: number, finalSize: { width: numb
   if (id !== run) return;
   remember(toZoom);
   await call(toZoom, finalSize);
+  updateHairline();
   // Un cuadro para que el relayout se asiente antes de mostrar.
   await new Promise<void>((res) => {
     requestAnimationFrame(() => requestAnimationFrame(() => res()));
@@ -78,3 +95,17 @@ export async function transitionUiScale(toZoom: number, finalSize: { width: numb
   root.style.transformOrigin = "";
   endPanelResize();
 }
+
+/**
+ * `--hairline` = 1 píxel REAL de pantalla expresado en px de la interfaz. Con el zoom de página, "1px" CSS
+ * mide `zoom` píxeles reales (1,1 con 110 %), y las líneas finas dibujadas como fondo (la divisoria entre
+ * canciones) se redondeaban a 1 o a 2 píxeles según la fila. Con esta medida siempre son exactamente 1.
+ */
+export function updateHairline(): void {
+  const dpr = window.devicePixelRatio || 1;
+  const value = `${(1 / dpr).toFixed(4)}px`;
+  const root = document.documentElement;
+  if (root.style.getPropertyValue("--hairline") !== value) root.style.setProperty("--hairline", value);
+}
+updateHairline();
+window.addEventListener("resize", updateHairline);

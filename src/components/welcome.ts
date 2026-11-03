@@ -79,7 +79,7 @@ export async function openWelcome() {
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", "Bienvenida a Sonora");
   overlay.innerHTML = `
-    <div class="welcome__bg" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="welcome__bg" aria-hidden="true"></div>
     <header class="welcome__top">
       <span class="welcome__logo" data-no-i18n>${icon("audioWaveform", 18)} Sonora</span>
       <div class="welcome__progress">

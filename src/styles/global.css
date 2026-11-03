@@ -1806,7 +1806,9 @@ body.is-col-resizing * {
       var(--track-row-border-color) calc(100% - var(--track-row-fade-px, 16px)),
       transparent
     )
-    bottom / 100% 1px no-repeat;
+    /* Alto = exactamente 1 píxel de pantalla (--hairline, ver ui-scale-apply.ts): con escalas como 110 %
+       un "1px" CSS mide 1,1 píxeles reales y la línea salía de 1 o 2 según la fila (o no salía). */
+    bottom / 100% var(--hairline, 1px) no-repeat;
   background: var(--track-row-fade), var(--track-row-border), var(--color-bg);
 }
 .track-row:nth-child(even) {
@@ -7134,46 +7136,19 @@ body.is-panel-resizing .grouped-browser__scroll {
   opacity: 0;
   pointer-events: none;
 }
-/* Fondo: tres manchas de color del tema que derivan despacio (solo transform: no repinta). */
+/* Fondo: manchas de color del tema, ESTÁTICAS y pintadas como un solo fondo (sin capas animadas). Las
+   tres manchas que derivaban (capas enormes con transform) dejaban un recuadro parpadeando y, después,
+   rayas tipo "glitch" en distintas partes de la pantalla (artefactos del compositor con capas grandes). */
 .welcome__bg {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  overflow: hidden;
+  background:
+    radial-gradient(circle 55vmax at 8% -4%, color-mix(in srgb, var(--color-accent) 30%, transparent), transparent),
+    radial-gradient(circle 55vmax at 96% 108%, color-mix(in srgb, var(--color-accent-secondary) 30%, transparent), transparent),
+    radial-gradient(circle 30vmax at 52% 56%, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent);
 }
-.welcome__bg i {
-  position: absolute;
-  width: 70vmax;
-  height: 70vmax;
-  border-radius: 50%;
-  /* Degradado radial (no `filter: blur`): una capa borrosa tan grande dejaba un recuadro parpadeando. */
-  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--wc, var(--color-accent)) 34%, transparent), transparent);
-}
-.welcome__bg i:nth-child(1) {
-  left: -22vmax;
-  top: -32vmax;
-  animation: welcome-drift-a 24s ease-in-out infinite alternate;
-}
-.welcome__bg i:nth-child(2) {
-  --wc: var(--color-accent-secondary);
-  right: -26vmax;
-  bottom: -36vmax;
-  animation: welcome-drift-b 30s ease-in-out infinite alternate;
-}
-.welcome__bg i:nth-child(3) {
-  left: 36%;
-  top: 38%;
-  width: 36vmax;
-  height: 36vmax;
-  opacity: 0.45;
-  animation: welcome-drift-b 36s ease-in-out infinite alternate-reverse;
-}
-@keyframes welcome-drift-a {
-  to { transform: translate(14vmax, 10vmax) scale(1.12); }
-}
-@keyframes welcome-drift-b {
-  to { transform: translate(-12vmax, -9vmax) scale(1.18); }
-}
+.welcome__bg i { display: none; }
 
 .welcome__top {
   position: relative;
@@ -7769,6 +7744,5 @@ body.is-panel-resizing .grouped-browser__scroll {
   .welcome__page h2 { font-size: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .welcome__bg i,
   .welcome__eq i { animation: none; }
 }

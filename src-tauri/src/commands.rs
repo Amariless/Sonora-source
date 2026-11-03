@@ -1925,7 +1925,48 @@ pub fn set_ui_scale(window: tauri::WebviewWindow, factor: f64, width: Option<f64
     if let (Some(w), Some(h)) = (width, height) {
         window.set_size(tauri::LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
     }
+    // La escala de la ventana principal se recuerda en un archivo para aplicarla ANTES de que se
+    // dibuje la pantalla de carga (ver `apply_saved_ui_scale`): si se aplicara desde la interfaz, la
+    // ventana cambiaría de tamaño en pleno arranque.
+    if window.label() == "main" {
+        if let Ok(dir) = window.app_handle().path().app_data_dir() {
+            let _ = std::fs::write(dir.join("ui_zoom.txt"), factor.to_string());
+        }
+    }
     Ok(())
+}
+
+/// Tamaño base de la ventana normal (el mismo que `BASE_WIDTH/BASE_HEIGHT` de `ui-scale-config.ts`).
+const BASE_WINDOW_SIZE: (f64, f64) = (1280.0, 800.0);
+static BOOT_UI_ZOOM_BITS: AtomicU64 = AtomicU64::new(0x3FF0_0000_0000_0000); // 1.0
+
+/// Aplica la escala guardada a la ventana principal (zoom + tamaño + centrada) al arrancar, antes de
+/// que la pantalla de carga se dibuje. Así no hay saltos de tamaño ni de posición en pleno arranque, y
+/// el lienzo de las ondas nace con la densidad de píxeles correcta (no se ve pixelado).
+pub fn apply_saved_ui_scale(app: &tauri::AppHandle, data_dir: &std::path::Path) {
+    let Some(factor) = std::fs::read_to_string(data_dir.join("ui_zoom.txt"))
+        .ok()
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .map(|f| f.clamp(0.5, 3.0))
+    else {
+        return;
+    };
+    if (factor - 1.0).abs() < 0.001 {
+        return;
+    }
+    let Some(window) = app.get_webview_window("main") else { return };
+    if window.set_zoom(factor).is_err() {
+        return;
+    }
+    let _ = window.set_size(tauri::LogicalSize::new(BASE_WINDOW_SIZE.0 * factor, BASE_WINDOW_SIZE.1 * factor));
+    let _ = window.center();
+    BOOT_UI_ZOOM_BITS.store(factor.to_bits(), Ordering::SeqCst);
+}
+
+/// El zoom que ya se aplicó al arrancar (1.0 si no hubo), para que la interfaz no lo repita.
+#[tauri::command]
+pub fn get_boot_ui_zoom() -> f64 {
+    f64::from_bits(BOOT_UI_ZOOM_BITS.load(Ordering::SeqCst))
 }
 
 /// Cierra la app de verdad (la interfaz ya terminó su animación de salida).
