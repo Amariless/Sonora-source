@@ -10,6 +10,10 @@ import {
   getSidePanelVisible,
   saveSidePanelVisible,
   getSidePanelWidth,
+  getSidePanelCoverSize,
+  saveSidePanelCoverSize,
+  clampSidePanelWidth,
+  SIDE_PANEL_COVER_MIN,
   saveSidePanelWidth,
 } from "../lib/side-panel-config";
 import { openCoverLightbox } from "./cover-lightbox";
@@ -32,6 +36,7 @@ export function createSidePanel(): HTMLElement {
         <div class="side-panel__title" id="sp-title">Nada reproduciéndose</div>
         <div class="side-panel__artist" id="sp-artist"></div>
         <div class="side-panel__extra" id="sp-extra"></div>
+        <div class="side-panel__splitter" id="sp-splitter" title="Arrastra para cambiar el tamaño de la portada (doble clic: restablecer)" role="separator" aria-orientation="horizontal"></div>
       </div>
       <div class="side-panel__tabs">
         <button class="side-panel__tab is-active" id="sp-tab-lyrics">${icon("music", 13)} Letra</button>
@@ -65,7 +70,7 @@ export function createSidePanel(): HTMLElement {
   // El panel está pegado al borde derecho de la ventana, así que su
   // ancho es simplemente la distancia entre el mouse y ese borde.
   const applyWidth = perFrame((width: number) => {
-    setPanelWidth(Math.min(480, Math.max(240, width)));
+    setPanelWidth(clampSidePanelWidth(width));
   });
   resizeHandle.addEventListener("pointermove", (e) => {
     if (!dragging) return;
@@ -75,13 +80,62 @@ export function createSidePanel(): HTMLElement {
     if (!dragging) return;
     dragging = false;
     resizeHandle.classList.remove("is-dragging");
-    setPanelWidth(Math.min(480, Math.max(240, window.innerWidth - e.clientX)));
-    endPanelResize();
     const width = window.innerWidth - e.clientX;
+    setPanelWidth(clampSidePanelWidth(width));
+    endPanelResize();
     saveSidePanelWidth(width);
   };
   resizeHandle.addEventListener("pointerup", endDrag);
   resizeHandle.addEventListener("pointercancel", endDrag);
+
+  // Al cambiar la escala de la interfaz, los límites del ancho cambian: se vuelve a ajustar.
+  window.addEventListener("sonora:ui-scale-applied", () => setPanelWidth(getSidePanelWidth()));
+
+  // Separador entre la portada y la letra: arrastrarlo achica/agranda la portada (la letra gana o pierde
+  // el espacio). Límites: de una miniatura al ancho completo del panel.
+  {
+    const info = el.querySelector<HTMLElement>(".side-panel__info")!;
+    const coverEl = el.querySelector<HTMLImageElement>("#sp-cover")!;
+    const splitter = el.querySelector<HTMLDivElement>("#sp-splitter")!;
+    const applyCover = (px: number) => {
+      if (px > 0) el.style.setProperty("--sp-cover-size", `${px}px`);
+      else el.style.removeProperty("--sp-cover-size");
+    };
+    applyCover(getSidePanelCoverSize());
+    const maxCover = () => Math.max(SIDE_PANEL_COVER_MIN, info.clientWidth - 36);
+    let startY = 0;
+    let startSize = 0;
+    let size = 0;
+    let drag = false;
+    const paint = perFrame((px: number) => applyCover(px));
+    splitter.addEventListener("pointerdown", (e) => {
+      drag = true;
+      startY = e.clientY;
+      startSize = coverEl.offsetWidth;
+      size = startSize;
+      splitter.classList.add("is-dragging");
+      splitter.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    splitter.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      size = Math.min(maxCover(), Math.max(SIDE_PANEL_COVER_MIN, startSize + (e.clientY - startY)));
+      paint(size);
+    });
+    const end = () => {
+      if (!drag) return;
+      drag = false;
+      splitter.classList.remove("is-dragging");
+      applyCover(size);
+      saveSidePanelCoverSize(size >= maxCover() - 1 ? 0 : size);
+    };
+    splitter.addEventListener("pointerup", end);
+    splitter.addEventListener("pointercancel", end);
+    splitter.addEventListener("dblclick", () => {
+      applyCover(0);
+      saveSidePanelCoverSize(0);
+    });
+  }
 
   // Punto 3: el toggle vive en el panel mismo (no en la barra de título,
   // que también se usa en modo compacto donde este botón no pinta nada).

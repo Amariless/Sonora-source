@@ -347,7 +347,7 @@ function renderThemeGrid(
           <div class="theme-card__meta-text">
             <div style="font-weight:600;">${group.groupName}</div>
             <div style="font-size:11.5px; color:var(--color-text-secondary); margin-top:2px;">
-              ${sourceLabel(activeVariant.source)}${activeVariant.author ? " · " + activeVariant.author : ""}
+              <span>${sourceLabel(activeVariant.source)}</span>${activeVariant.author ? " · " + escapeHtml(activeVariant.author) : ""}
             </div>
           </div>
           ${group.variants.length > 1 ? `<div class="variant-switch" id="variant-switch"></div>` : ""}
@@ -441,12 +441,12 @@ export function renderThemesPage(container: HTMLElement) {
         ${icon("upload", 15)} Importar skin (.wsz)
       </button>
     </div>
-    <div style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:8px; max-width:640px;">
+    <div class="themes-text" style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:8px; max-width:640px;">
       Un skin de Winamp queda disponible para elegir en cualquiera de las dos listas de abajo, de forma
       independiente.
     </div>
 
-    <h2 style="margin-top:20px;">Ventana principal</h2>
+    <h2 class="themes-text" style="margin-top:20px;">Ventana principal</h2>
     <div class="theme-grid-section is-collapsed" id="theme-section-main">
       <div class="theme-grid-section__clip">
         <div class="grid-cards" id="theme-grid-main"></div>
@@ -455,7 +455,7 @@ export function renderThemesPage(container: HTMLElement) {
       <button class="btn-secondary theme-grid-section__toggle" id="theme-toggle-main">Mostrar todos los temas</button>
     </div>
 
-    <h2 style="margin-top:28px;">Mini-reproductor</h2>
+    <h2 class="themes-text" style="margin-top:28px;">Mini-reproductor</h2>
     <div class="theme-grid-section is-collapsed" id="theme-section-mini">
       <div class="theme-grid-section__clip">
         <div class="grid-cards" id="theme-grid-mini"></div>

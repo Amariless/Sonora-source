@@ -39,7 +39,7 @@ Para corregir un idioma existente: **Guardar este idioma para editarlo** crea `<
 ## Rendimiento
 
 * En español no corre ningún observador ni traducción.
-* En otro idioma, traducir es una búsqueda en un objeto plano por cada texto fijo; solo se miran las zonas de la interfaz (ajustes, menús, diálogos, barra lateral…), y los cambios de la página se juntan en lotes de 30 ms.
+* En otro idioma, traducir es una búsqueda en un objeto plano por cada texto fijo; solo se miran las zonas de la interfaz (ajustes, menús, diálogos, barra lateral…), y los cambios de la página se traducen apenas llegan (antes de pintar), así que no se ve el texto en español ni un instante.
 * Cada idioma de la app es un archivo aparte que se carga solo cuando se elige.
 
 ## Para quien programa

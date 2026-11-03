@@ -1621,6 +1621,19 @@ pub async fn fetch_lyrics(
         .map_err(|e| e.to_string())
 }
 
+/// Busca la letra en internet por el artista y título (de las etiquetas o del nombre del archivo
+/// "Artista - Título"), en LRCLIB y NetEase a la vez.
+#[tauri::command]
+pub async fn search_lyrics(
+    audio_path: String,
+    artist: Option<String>,
+    title: Option<String>,
+    album: Option<String>,
+    duration_secs: Option<f64>,
+) -> Option<crate::lyrics::lrc::SyncedLyrics> {
+    crate::lyrics::search_online(&PathBuf::from(audio_path), artist.as_deref(), title.as_deref(), album.as_deref(), duration_secs).await
+}
+
 #[tauri::command(async)]
 pub fn get_local_lyrics(audio_path: String) -> Option<crate::lyrics::lrc::SyncedLyrics> {
     crate::lyrics::load_local_lyrics(&PathBuf::from(audio_path))
@@ -1783,13 +1796,9 @@ pub async fn sync_all_lyrics(app: tauri::AppHandle, state: State<'_, AppState>, 
                 if !has_real {
                     let mut chosen = None;
                     if online {
-                        if let (Some(a), Some(t)) = (artist.as_deref(), title.as_deref()) {
-                            if let Ok(Some(l)) = crate::lyrics::fetch_from_lrclib(a, t, album.as_deref(), dur).await {
-                                if !l.lines.is_empty() {
-                                    chosen = Some(l);
-                                }
-                            }
-                        }
+                        chosen = crate::lyrics::search_online(&audio, artist.as_deref(), title.as_deref(), album.as_deref(), dur)
+                            .await
+                            .filter(|l| !l.lines.is_empty());
                     }
                     if chosen.is_none() {
                         chosen = local.filter(|l| !l.lines.is_empty());
@@ -1904,6 +1913,19 @@ pub async fn app_ready(app: tauri::AppHandle, fast: Option<bool>) -> bool {
     })
     .await;
     false
+}
+
+/// Escala de la interfaz: zoom de página de esta ventana (el navegador mide TODO en px de interfaz:
+/// mouse, rectángulos, ventana) y, si se pasa, el tamaño de la ventana en el mismo paso. Un solo
+/// comando para que cada cuadro de la animación de cambio de escala quede sincronizado.
+#[tauri::command]
+pub fn set_ui_scale(window: tauri::WebviewWindow, factor: f64, width: Option<f64>, height: Option<f64>) -> Result<(), String> {
+    let factor = factor.clamp(0.5, 3.0);
+    window.set_zoom(factor).map_err(|e| e.to_string())?;
+    if let (Some(w), Some(h)) = (width, height) {
+        window.set_size(tauri::LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 /// Cierra la app de verdad (la interfaz ya terminó su animación de salida).

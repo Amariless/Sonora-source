@@ -440,5 +440,17 @@
 "Ícono de la app",
 "Ícono de la app:",
 "Ícono de la playlist",
-"Íconos de la interfaz: Lucide (ISC)"
+"Íconos de la interfaz: Lucide (ISC)",
+"Buscar las letras por mí",
+"Si una canción no tiene letra, Sonora la busca en internet (LRCLIB y NetEase) con el formato \"artista - canción\", tomando los datos de las etiquetas o del nombre del archivo. Apagado, solo se usan las letras que ya tengas.",
+"Si una canción tiene su letra pero sin tiempos (texto plano), Sonora la reparte a lo largo de la canción. Necesita que la letra ya exista: en la canción, en un archivo .lrc o encontrada con \"Buscar las letras por mí\". Apagado, las sincronizas tú.",
+"Buscar las letras",
+"Buscarlas por mí",
+"Si una canción no tiene letra, Sonora la busca en internet con el formato \"artista - canción\" (de las etiquetas o del nombre del archivo).",
+"Solo las que ya tengo",
+"No se usa internet para buscar letras: solo se muestran las que ya están en tus canciones o en archivos .lrc.",
+"Sincronizar las letras",
+"Si una letra no trae tiempos, la reparte a lo largo de la canción. Necesita que la letra ya exista (la tuya o una encontrada).",
+"Sonora busca las letras por ti",
+"Sin búsqueda de letras en internet"
 ]

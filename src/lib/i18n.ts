@@ -57,6 +57,10 @@ const SCOPES = [
   ".side-panel__lyrics-hint",
   ".player-bar",
   ".main-view h1",
+  ".main-view .themes-text",
+  ".main-view .theme-card",
+  ".main-view .theme-grid-section__toggle",
+  ".main-view #btn-import-skin",
   ".main-view .track-table thead",
   ".main-view .grouped-browser__hint",
   ".main-view .search-bar",
@@ -343,7 +347,8 @@ function observe() {
         if (r.type === "childList") r.addedNodes.forEach((n) => pendingNodes.add(n));
         else pendingNodes.add(r.target);
       }
-      if (!flushTimer) flushTimer = window.setTimeout(flush, 30);
+      // Enseguida (antes de pintar): esperar unos ms dejaba ver el texto en español un instante al abrir algo.
+      flush();
     });
   }
   observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: [...ATTRS] });

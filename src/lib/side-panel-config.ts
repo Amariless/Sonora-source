@@ -1,6 +1,8 @@
 // Config del panel lateral nuevo (punto 16): qué info de la pista mostrar
 // arriba, y en qué pestaña se queda por defecto (letra / cola).
 
+import { uiZoom } from "./ui-zoom";
+
 export type SidePanelInfoField = "album" | "year" | "genre" | "quality";
 
 export const ALL_SIDE_PANEL_FIELDS: SidePanelInfoField[] = ["album", "year", "genre", "quality"];
@@ -72,13 +74,38 @@ export const SIDE_PANEL_MIN_WIDTH = 240;
 export const SIDE_PANEL_MAX_WIDTH = 480;
 const SIDE_PANEL_DEFAULT_WIDTH = 300;
 
+/** Límites en px CSS. Se definen como ancho de PANTALLA a escala 100 % y se achican con la escala de la
+ *  interfaz: a 150 % el panel no puede ocupar 1,5 veces más de la ventana que a 100 %. */
+export function sidePanelLimits(): { min: number; max: number } {
+  const z = uiZoom();
+  return { min: Math.max(170, Math.round(SIDE_PANEL_MIN_WIDTH / z)), max: Math.round(SIDE_PANEL_MAX_WIDTH / z) };
+}
+
+export function clampSidePanelWidth(px: number): number {
+  const { min, max } = sidePanelLimits();
+  return Math.min(max, Math.max(min, px));
+}
+
 export function getSidePanelWidth(): number {
   const raw = Number(localStorage.getItem(WIDTH_KEY));
-  if (!raw || Number.isNaN(raw)) return SIDE_PANEL_DEFAULT_WIDTH;
-  return Math.min(SIDE_PANEL_MAX_WIDTH, Math.max(SIDE_PANEL_MIN_WIDTH, raw));
+  if (!raw || Number.isNaN(raw)) return clampSidePanelWidth(Math.round(SIDE_PANEL_DEFAULT_WIDTH / uiZoom()));
+  return clampSidePanelWidth(raw);
 }
 
 export function saveSidePanelWidth(width: number) {
-  const clamped = Math.min(SIDE_PANEL_MAX_WIDTH, Math.max(SIDE_PANEL_MIN_WIDTH, width));
-  localStorage.setItem(WIDTH_KEY, String(clamped));
+  localStorage.setItem(WIDTH_KEY, String(clampSidePanelWidth(width)));
+}
+
+// Tamaño de la portada (px CSS) arrastrando el separador entre la portada y la letra; 0 = ocupa todo el ancho.
+const COVER_KEY = "sonora:sidePanelCoverSize";
+export const SIDE_PANEL_COVER_MIN = 88;
+
+export function getSidePanelCoverSize(): number {
+  const raw = Number(localStorage.getItem(COVER_KEY));
+  return raw > 0 ? Math.max(SIDE_PANEL_COVER_MIN, raw) : 0;
+}
+
+export function saveSidePanelCoverSize(px: number) {
+  if (px > 0) localStorage.setItem(COVER_KEY, String(Math.round(px)));
+  else localStorage.removeItem(COVER_KEY);
 }

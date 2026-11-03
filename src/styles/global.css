@@ -138,10 +138,11 @@ body.is-window-filled .window-resize-edge {
 /* Ancho del panel derecho: NO se hereda. Cambiarlo en cada cuadro al arrastrar solo toca a
    `.app-shell` y a `.side-panel` (quienes lo ponen), en vez de recalcular el estilo de toda la
    página, como pasaba con una variable común puesta en la raíz. */
+/* Sintaxis "*" y no "<length>": con el zoom de página de WebKit una propiedad registrada como longitud
+   se multiplica otra vez por el zoom (a 150 % el panel medía 1,5 veces lo pedido). */
 @property --side-panel-width {
-  syntax: "<length>";
+  syntax: "*";
   inherits: false;
-  initial-value: 340px;
 }
 
 .app-shell {
@@ -153,7 +154,7 @@ body.is-window-filled .window-resize-edge {
      era que en ventanas chicas terminaba empujando literalmente al panel
      lateral, y hasta los botones de la barra de título, fuera del área
      visible en vez de activar su propio scroll interno. */
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--side-panel-width);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--side-panel-width, 340px);
   grid-template-rows: var(--titlebar-height) 1fr var(--player-bar-height);
   height: 100vh;
 }
@@ -587,11 +588,43 @@ body.side-panel-hidden .side-panel__toggle:hover {
   transform: translateX(-11px);
 }
 .side-panel__info {
+  position: relative;
   padding: 18px 18px 14px;
   border-bottom: 1px solid var(--color-border);
 }
+/* Separador portada/letra: una franja fina sobre el borde de abajo que se arrastra. */
+.side-panel__splitter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 10px;
+  cursor: row-resize;
+  z-index: 3;
+  touch-action: none;
+}
+.side-panel__splitter::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  width: 34px;
+  height: 3px;
+  margin-left: -17px;
+  border-radius: 3px;
+  background: var(--color-text-secondary);
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+.side-panel__splitter:hover::after,
+.side-panel__splitter.is-dragging::after {
+  opacity: 0.7;
+}
 .side-panel__cover {
-  width: 100%;
+  width: min(100%, var(--sp-cover-size, 100%));
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
   aspect-ratio: 1 / 1;
   border-radius: var(--radius-lg);
   object-fit: cover;
@@ -3899,6 +3932,16 @@ input[type="range"]::-webkit-slider-thumb:hover {
   padding-right: 2px;
   scrollbar-gutter: stable;
 }
+/* Barra de la lista más angosta (8 px en vez de 10): le devuelve ancho a los nombres. */
+body .grouped-browser__list::-webkit-scrollbar {
+  width: 8px;
+}
+body .grouped-browser__list::-webkit-scrollbar-thumb {
+  border-width: 2px;
+}
+body .grouped-browser__list::-webkit-scrollbar-thumb:hover {
+  border-width: 1px;
+}
 .group-list__spacer {
   flex-shrink: 0;
   pointer-events: none;
@@ -3906,8 +3949,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .group-list__item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px;
+  gap: 10px;
+  /* Poco aire a la derecha: el nombre llega casi hasta el borde antes de cortarse en "…". */
+  padding: 8px 4px 8px 8px;
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
   font-size: 13px;
@@ -7099,34 +7143,29 @@ body.is-panel-resizing .grouped-browser__scroll {
 }
 .welcome__bg i {
   position: absolute;
-  width: 62vmax;
-  height: 62vmax;
+  width: 70vmax;
+  height: 70vmax;
   border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.2;
-  will-change: transform;
-  transition: background-color 0.5s ease;
+  /* Degradado radial (no `filter: blur`): una capa borrosa tan grande dejaba un recuadro parpadeando. */
+  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--wc, var(--color-accent)) 34%, transparent), transparent);
 }
 .welcome__bg i:nth-child(1) {
-  left: -18vmax;
-  top: -26vmax;
-  background: var(--color-accent);
+  left: -22vmax;
+  top: -32vmax;
   animation: welcome-drift-a 24s ease-in-out infinite alternate;
 }
 .welcome__bg i:nth-child(2) {
-  right: -22vmax;
-  bottom: -30vmax;
-  background: var(--color-accent-secondary);
-  opacity: 0.17;
+  --wc: var(--color-accent-secondary);
+  right: -26vmax;
+  bottom: -36vmax;
   animation: welcome-drift-b 30s ease-in-out infinite alternate;
 }
 .welcome__bg i:nth-child(3) {
-  left: 38%;
-  top: 40%;
-  width: 30vmax;
-  height: 30vmax;
-  background: var(--color-accent);
-  opacity: 0.08;
+  left: 36%;
+  top: 38%;
+  width: 36vmax;
+  height: 36vmax;
+  opacity: 0.45;
   animation: welcome-drift-b 36s ease-in-out infinite alternate-reverse;
 }
 @keyframes welcome-drift-a {
@@ -7626,6 +7665,14 @@ body.is-panel-resizing .grouped-browser__scroll {
 }
 .welcome__more summary:hover {
   color: var(--color-text-primary);
+}
+.welcome__hint {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.welcome ~ .ctx-menu,
+.welcome ~ .confirm-overlay {
+  z-index: 3100;
 }
 .welcome__warn {
   padding: 10px 14px;

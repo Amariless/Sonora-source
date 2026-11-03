@@ -1,4 +1,4 @@
-import { getLyricsOnline } from "./lyrics-online-config";
+import { getLyricsOnline, getLyricsSearch } from "./lyrics-online-config";
 import { api, type LyricLine, type SyncedLyrics, type TrackRow } from "./invoke";
 
 export type LyricsMode = "synced" | "percent" | "none";
@@ -108,7 +108,7 @@ export function loadLyricsForTrack(
 ): Promise<LyricsLoadResult> {
   if (!track) return Promise.resolve({ lyrics: null, mode: "none" });
   // "Sincronizar solo esta canción": busca y aproxima aunque la sincronía automática esté apagada.
-  if (opts.force) return fetchLyricsUncached(track, true).catch(() => ({ lyrics: null, mode: "none" as const }));
+  if (opts.force) return fetchLyricsUncached(track, true, true).catch(() => ({ lyrics: null, mode: "none" as const }));
 
   const cached = cache.get(track.path);
   if (cached) return cached;
@@ -120,7 +120,7 @@ export function loadLyricsForTrack(
   // Acá solo se cachea un resultado genuino (encontrada o realmente no
   // encontrada); si hubo una excepción, se saca de la cache para que el
   // próximo pedido reintente solo.
-  const promise = fetchLyricsUncached(track, getLyricsOnline()).catch((err) => {
+  const promise = fetchLyricsUncached(track, getLyricsOnline(), getLyricsSearch()).catch((err) => {
     console.error("Error buscando letra:", err);
     cache.delete(track.path);
     return { lyrics: null, mode: "none" as const };
@@ -149,26 +149,28 @@ export function loadLyricsForTrack(
 // a esa sintética local (mejor que nada, pero como último recurso).
 async function fetchLyricsUncached(
   track: Pick<TrackRow, "path" | "artist" | "title" | "album" | "duration_secs">,
-  auto: boolean
+  auto: boolean,
+  search: boolean
 ): Promise<LyricsLoadResult> {
   const local = await api.getLocalLyrics(track.path);
   if (local && local.lines.length > 0 && !local.is_synthetic_sync) {
     return { lyrics: local, mode: local.lines.length > 1 ? "synced" : "percent" };
   }
-  // Sincronía automática apagada: solo cuentan las letras ya sincronizadas de verdad.
-  if (!auto) return { lyrics: null, mode: "none" };
+  // Sin búsqueda ni sincronía automática: solo cuentan las letras ya sincronizadas de verdad.
+  if (!auto && !search) return { lyrics: null, mode: "none" };
 
-  if (track.artist && track.title) {
-    const remote = await api.fetchLyrics(track.artist, track.title, track.album, track.duration_secs);
-    if (remote && remote.lines.length > 0) {
+  // Búsqueda en internet (LRCLIB + NetEase) por "artista - canción", de las etiquetas o del nombre
+  // del archivo. Un texto sin tiempos solo se acepta si la sincronía automática lo va a repartir.
+  if (search) {
+    const remote = await api.searchLyrics(track.path, track.artist, track.title, track.album, track.duration_secs);
+    if (remote && remote.lines.length > 0 && (auto || !remote.is_synthetic_sync)) {
       return { lyrics: remote, mode: remote.lines.length > 1 ? "synced" : "percent" };
     }
   }
 
-  // LRCLIB no tuvo nada (o la canción no tiene artista/título para
-  // buscar): la sintética local, si había una, sigue siendo mejor que
-  // texto plano sin avanzar en absoluto.
-  if (local && local.lines.length > 0) {
+  // La búsqueda no halló nada (o está apagada): la sintética local, si había una, sigue siendo
+  // mejor que texto plano sin avanzar en absoluto.
+  if (auto && local && local.lines.length > 0) {
     return { lyrics: local, mode: local.lines.length > 1 ? "synced" : "percent" };
   }
   return { lyrics: null, mode: "none" };

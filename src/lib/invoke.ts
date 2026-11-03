@@ -347,6 +347,8 @@ export const api = {
   writeUserLanguage: (file: string, text: string) => invoke<string>("write_user_language", { file, text }),
   openLanguagesFolder: () => invoke<string>("open_languages_folder"),
   openLogsFolder: () => invoke<string>("open_logs_folder"),
+  searchLyrics: (audioPath: string, artist: string | null, title: string | null, album: string | null, durationSecs: number | null) =>
+    invoke<SyncedLyrics | null>("search_lyrics", { audioPath, artist, title, album, durationSecs }),
   syncAllLyrics: (online: boolean) => invoke<LyricsSyncProgress>("sync_all_lyrics", { online }),
   cancelLyricsSync: () => invoke<void>("cancel_lyrics_sync"),
   onLyricsSyncProgress: (cb: (p: LyricsSyncProgress) => void) => listen<LyricsSyncProgress>("lyrics-sync-progress", (e) => cb(e.payload)),

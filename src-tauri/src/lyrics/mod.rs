@@ -1,4 +1,5 @@
 pub mod lrc;
+mod netease;
 
 use serde::Deserialize;
 use std::path::Path;
@@ -333,6 +334,103 @@ pub async fn fetch_from_lrclib(
     }
 }
 
+/// Quita acentos y signos y pasa a minúsculas, para comparar nombres sin que importen detalles.
+fn norm(s: &str) -> String {
+    let folded: String = s
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'ä' | 'â' => 'a',
+            'é' | 'è' | 'ë' | 'ê' => 'e',
+            'í' | 'ì' | 'ï' | 'î' => 'i',
+            'ó' | 'ò' | 'ö' | 'ô' => 'o',
+            'ú' | 'ù' | 'ü' | 'û' => 'u',
+            'ñ' => 'n',
+            c => c,
+        })
+        .collect::<String>()
+        .to_lowercase();
+    folded
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == ' ' { c } else { ' ' })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Igual (ya normalizado) o uno contiene al otro (con al menos 3 letras).
+fn loose_match(a: &str, b: &str) -> bool {
+    let (na, nb) = (norm(a), norm(b));
+    if na.is_empty() || nb.is_empty() {
+        return false;
+    }
+    if na == nb {
+        return true;
+    }
+    let (shorter, longer) = if na.len() <= nb.len() { (&na, &nb) } else { (&nb, &na) };
+    shorter.len() >= 3 && longer.contains(shorter.as_str())
+}
+
+/// Artista y título sacados del nombre del archivo con el formato "Artista - Título"
+/// (se ignora un número de pista al principio: "03 - Artista - Título").
+pub fn artist_title_from_filename(audio_path: &Path) -> Option<(String, String)> {
+    let stem = audio_path.file_stem()?.to_str()?;
+    let mut parts: Vec<&str> = stem.split(" - ").map(str::trim).filter(|p| !p.is_empty()).collect();
+    if parts.len() >= 3 && parts[0].len() <= 3 && parts[0].chars().all(|c| c.is_ascii_digit()) {
+        parts.remove(0);
+    }
+    let (artist, title) = parts.split_first()?;
+    if title.is_empty() {
+        return None;
+    }
+    Some((artist.to_string(), title.join(" - ")))
+}
+
+/// Busca la letra de una canción en internet (LRCLIB y NetEase a la vez). Prueba primero con el
+/// artista y título de las etiquetas y, si faltan o no hay resultado, con el nombre del archivo
+/// ("Artista - Título"). Prefiere una letra sincronizada de verdad (LRCLIB, luego NetEase) y deja
+/// como último recurso el texto repartido de forma aproximada.
+pub async fn search_online(
+    audio_path: &Path,
+    artist: Option<&str>,
+    title: Option<&str>,
+    album: Option<&str>,
+    duration_secs: Option<f64>,
+) -> Option<lrc::SyncedLyrics> {
+    let mut candidates: Vec<(String, String)> = Vec::new();
+    if let (Some(a), Some(t)) = (artist.map(str::trim), title.map(str::trim)) {
+        if !a.is_empty() && !t.is_empty() {
+            candidates.push((a.to_string(), t.to_string()));
+        }
+    }
+    if let Some((a, t)) = artist_title_from_filename(audio_path) {
+        let repeated = candidates.iter().any(|(ca, ct)| norm(ca) == norm(&a) && norm(ct) == norm(&t));
+        if !repeated {
+            candidates.push((a, t));
+        }
+    }
+    let limit = std::time::Duration::from_secs(12);
+    let mut fallback: Option<lrc::SyncedLyrics> = None;
+    for (a, t) in candidates {
+        let (lrclib, netease) = tokio::join!(
+            tokio::time::timeout(limit, fetch_from_lrclib(&a, &t, album, duration_secs)),
+            tokio::time::timeout(limit, netease::fetch(&a, &t, duration_secs)),
+        );
+        let lrclib = lrclib.ok().and_then(|r| r.ok()).flatten().filter(|l| !l.lines.is_empty());
+        let netease = netease.ok().flatten();
+        if let Some(l) = lrclib.as_ref().filter(|l| !l.is_synthetic_sync) {
+            return Some(l.clone());
+        }
+        if let Some(l) = netease {
+            return Some(l);
+        }
+        if fallback.is_none() {
+            fallback = lrclib;
+        }
+    }
+    fallback
+}
+
 /// Saca sufijos/paréntesis que suelen aparecer en la metadata local pero
 /// no en la forma en que LRCLIB tiene indexada la canción: "(feat. ...)",
 /// "(Live)", "(Remastered ...)", " - Remastered 2011", "[...]" al final.
@@ -542,4 +640,24 @@ async fn try_fuzzy_search(
         }
     }
     Ok(None)
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+
+    #[test]
+    fn nombre_de_archivo_artista_titulo() {
+        let p = |s: &str| artist_title_from_filename(Path::new(s));
+        assert_eq!(p("/m/Daft Punk - Digital Love.mp3"), Some(("Daft Punk".into(), "Digital Love".into())));
+        assert_eq!(p("/m/03 - Soda Stereo - De música ligera.flac"), Some(("Soda Stereo".into(), "De música ligera".into())));
+        assert_eq!(p("/m/Solo un nombre.mp3"), None);
+    }
+
+    #[test]
+    fn coincidencia_floja() {
+        assert!(loose_match("Beyoncé", "beyonce"));
+        assert!(loose_match("Love Story", "Love Story (Taylor's Version)"));
+        assert!(!loose_match("ab", "abc"));
+    }
 }

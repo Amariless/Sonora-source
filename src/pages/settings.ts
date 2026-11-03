@@ -14,7 +14,7 @@ import { getConfirmDestructiveActions, setConfirmDestructiveActions } from "../l
 import { confirmDestructiveAction } from "../components/confirm-dialog";
 import { deferEffect, registerPendingOp } from "../lib/settings-pending";
 import { buildCurrentFile, buildTemplate, currentLanguage, listLanguages, reloadLanguages, setLanguage } from "../lib/i18n";
-import { getLyricsOnline, setLyricsOnline } from "../lib/lyrics-online-config";
+import { getLyricsOnline, setLyricsOnline, getLyricsSearch, setLyricsSearch } from "../lib/lyrics-online-config";
 import {
   getRememberSession,
   setRememberSession,
@@ -356,9 +356,18 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-top:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
+          <div style="font-weight:600;">Buscar las letras por mí</div>
+          <div class="settings-desc" style="margin-top:4px;">
+            Si una canción no tiene letra, Sonora la busca en internet (LRCLIB y NetEase) con el formato "artista - canción", tomando los datos de las etiquetas o del nombre del archivo. Apagado, solo se usan las letras que ya tengas.
+          </div>
+        </div>
+        <label class="switch"><input type="checkbox" id="lyrics-search" /><span></span></label>
+      </div>
+      <div class="panel" style="margin-top:16px; display:flex; align-items:center; justify-content:space-between;">
+        <div>
           <div style="font-weight:600;">Sincronizar las letras automáticamente</div>
           <div class="settings-desc" style="margin-top:4px;">
-            Si una canción no trae su letra sincronizada, Sonora la busca en LRCLIB (gratis y público) y, si solo hay texto, lo reparte a lo largo de la canción. Apagado, Sonora no usa internet para esto y las sincronizas tú.
+            Si una canción tiene su letra pero sin tiempos (texto plano), Sonora la reparte a lo largo de la canción. Necesita que la letra ya exista: en la canción, en un archivo .lrc o encontrada con "Buscar las letras por mí". Apagado, las sincronizas tú.
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="lyrics-online" /><span></span></label>
@@ -1686,6 +1695,14 @@ export function renderSettingsPage(container: HTMLElement) {
     lyricsToggle.dispatchEvent(new Event("change"));
   });
 
+  const lyricsSearchToggle = container.querySelector<HTMLInputElement>("#lyrics-search")!;
+  lyricsSearchToggle.checked = getLyricsSearch();
+  lyricsSearchToggle.addEventListener("change", () => setLyricsSearch(lyricsSearchToggle.checked));
+  registerReset("playback", () => {
+    lyricsSearchToggle.checked = true;
+    lyricsSearchToggle.dispatchEvent(new Event("change"));
+  });
+
   const lyricsOnlineToggle = container.querySelector<HTMLInputElement>("#lyrics-online")!;
   lyricsOnlineToggle.checked = getLyricsOnline();
   const syncAllPanel = container.querySelector<HTMLDivElement>("#lyrics-sync-all-panel")!;
@@ -2587,12 +2604,16 @@ export function renderSettingsPage(container: HTMLElement) {
   const uiScaleSelect = createStyledSelect({
     options: UI_SCALE_OPTIONS.map((v) => ({ value: String(v), label: v === 100 ? "100% (normal)" : `${v}%` })),
     value: String(getUiScale()),
-    onChange: (v) => setUiScale(Number(v) as UiScale),
+    onChange: (v) => {
+      setUiScale(Number(v) as UiScale);
+      window.dispatchEvent(new Event("sonora:ui-scale-staged"));
+    },
   });
   container.querySelector<HTMLDivElement>("#ui-scale-slot")!.appendChild(uiScaleSelect.el);
   registerReset("appearance", () => {
     uiScaleSelect.setValue("100");
     setUiScale(100);
+    window.dispatchEvent(new Event("sonora:ui-scale-staged"));
   });
 
   // Punto 119/113 (bloque de personalización): negrita y scrollbars finas.

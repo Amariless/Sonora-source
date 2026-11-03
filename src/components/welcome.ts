@@ -7,8 +7,8 @@ import { escapeHtml } from "../lib/escape-html";
 import { icon, type IconName } from "../lib/icons";
 import { UI_SCALE_OPTIONS, getUiScale, setUiScale, type UiScale } from "../lib/ui-scale-config";
 import { getOutputDevice, setOutputDevice } from "../lib/output-device-config";
-import { getLyricsOnline, setLyricsOnline } from "../lib/lyrics-online-config";
-import { currentLanguage, listLanguages, onLanguageChange, setLanguage, t } from "../lib/i18n";
+import { getLyricsOnline, setLyricsOnline, getLyricsSearch, setLyricsSearch } from "../lib/lyrics-online-config";
+import { currentLanguage, listLanguages, onLanguageChange, setLanguage, t, tr } from "../lib/i18n";
 import { applyPlaylistsMode, importPlaylistsFromFolders, setPlaylistsMode } from "../lib/playlists-store";
 import { createStyledSelect } from "../lib/styled-select";
 import { speedFactor } from "../lib/motion";
@@ -67,6 +67,7 @@ export async function openWelcome() {
   let externalDir = localStorage.getItem(EXTERNAL_FOLDER_KEY) ?? "";
   let device = getOutputDevice() ?? "";
   let lyricsOnline = getLyricsOnline();
+  let lyricsSearch = getLyricsSearch();
   const startTheme = themeId;
   const startScale = scale;
   let step = 0;
@@ -81,7 +82,10 @@ export async function openWelcome() {
     <div class="welcome__bg" aria-hidden="true"><i></i><i></i><i></i></div>
     <header class="welcome__top">
       <span class="welcome__logo" data-no-i18n>${icon("audioWaveform", 18)} Sonora</span>
-      <div class="welcome__progress"></div>
+      <div class="welcome__progress">
+        <div class="welcome__segs">${STEPS.map((st, i) => `<button class="welcome__seg" data-go="${i}" title="${escapeHtml(st.label)}" aria-label="${escapeHtml(st.label)}"></button>`).join("")}</div>
+        <div class="welcome__crumb"><span></span> · <b></b></div>
+      </div>
       <button class="welcome__skip" data-skip>Saltar</button>
     </header>
     <main class="welcome__stage"></main>
@@ -97,16 +101,20 @@ export async function openWelcome() {
     return typeof d === "string" ? d : null;
   };
   const short = (p: string) => (p.length > 58 ? `…${p.slice(-57)}` : p);
-  const themeName = (id: string) => themes.find((x) => x.id === id)?.name.replace(" (por defecto)", "") ?? "";
+  const themeName = (id: string) => tr(themes.find((x) => x.id === id)?.name.replace(" (por defecto)", "") ?? "");
 
   // --- marco: progreso, pie, transición entre pantallas -----------------------------------------
+  // Las rayitas de arriba se arman una sola vez: así, al cambiar de paso, crecen y cambian de color con
+  // transición en vez de rehacerse.
+  progressEl.querySelectorAll<HTMLButtonElement>("[data-go]").forEach((b) => b.addEventListener("click", () => void go(Number(b.dataset.go))));
   function paintChrome() {
-    progressEl.innerHTML = `
-      <div class="welcome__segs">${STEPS.map(
-        (s, i) => `<button class="welcome__seg${i === step ? " is-on" : ""}${i < step ? " is-done" : ""}" data-go="${i}" title="${escapeHtml(s.label)}" aria-label="${escapeHtml(s.label)}"${i > step ? " disabled" : ""}></button>`
-      ).join("")}</div>
-      <div class="welcome__crumb"><span>${escapeHtml(t("welcome.stepOf", { n: step + 1, total: STEPS.length }))}</span> · <b>${STEPS[step].label}</b></div>`;
-    progressEl.querySelectorAll<HTMLButtonElement>("[data-go]").forEach((b) => b.addEventListener("click", () => void go(Number(b.dataset.go))));
+    progressEl.querySelectorAll<HTMLButtonElement>("[data-go]").forEach((b, i) => {
+      b.classList.toggle("is-on", i === step);
+      b.classList.toggle("is-done", i < step);
+      b.disabled = i > step;
+    });
+    progressEl.querySelector(".welcome__crumb span")!.textContent = t("welcome.stepOf", { n: step + 1, total: STEPS.length });
+    progressEl.querySelector(".welcome__crumb b")!.textContent = STEPS[step].label;
     skipEl.hidden = step === STEPS.length - 1;
     const last = step === STEPS.length - 1;
     footEl.innerHTML = `
@@ -253,7 +261,7 @@ export async function openWelcome() {
       .map(
         (th) => `<button role="radio" aria-checked="${th.id === themeId}" class="welcome__theme${th.id === themeId ? " is-on" : ""}" data-theme="${escapeHtml(th.id)}" style="--bg:${th.colors.background};--sf:${th.colors.surface};--se:${th.colors.surface_elevated};--ac:${th.colors.accent};--tx:${th.colors.text_primary};--t2:${th.colors.text_secondary};--bd:${th.colors.border}">
           <span class="welcome__mock"><i class="wm-side"><b></b><b></b><b></b></i><i class="wm-main"><b class="wm-h"></b><b></b><b></b><b></b></i><i class="wm-bar"><b></b></i></span>
-          <span class="welcome__theme-name" data-no-i18n>${escapeHtml(th.name.replace(" (por defecto)", ""))}</span></button>`
+          <span class="welcome__theme-name">${escapeHtml(th.name.replace(" (por defecto)", ""))}</span></button>`
       )
       .join("");
     grid.querySelectorAll<HTMLButtonElement>("[data-theme]").forEach((b) =>
@@ -287,21 +295,25 @@ export async function openWelcome() {
 
   function pagePlaylists(page: HTMLElement) {
     page.innerHTML = `
-      ${head("listMusic", "Tus playlists", "Sonora guarda tus playlists por su cuenta. Si quieres usarlas también en otras apps, puede dejar una copia en una carpeta.")}
+      ${head("listMusic", "Tus playlists", "Elige dónde se guardan tus playlists. Si quieres usarlas también en otras apps, Sonora puede dejar una copia en otra carpeta.")}
+      <div class="welcome__field"><span>Carpeta de las playlists de Sonora</span>
+        <div class="welcome__pick"><button class="welcome__ghost" data-pick="local">${icon("folderOpen", 15)} Elegir carpeta</button><em data-show="local"></em></div>
+        <small class="welcome__hint">Aquí vive cada playlist como archivo .mbp. Es obligatoria.</small></div>
       <div class="welcome__opts" role="radiogroup" id="w-mode">
-        ${optionCard("local", "disc3", "Solo en Sonora", "Lo más simple: tus playlists viven dentro de Sonora.", mode === "local")}
-        ${optionCard("external", "folderOpen", "También en una carpeta", "Cada playlist se copia como .m3u8 en la carpeta que elijas, para usarla en otras apps.", mode === "external")}
+        ${optionCard("local", "disc3", "Solo en Sonora", "Lo más simple: tus playlists viven solo en esa carpeta.", mode === "local")}
+        ${optionCard("external", "folderOpen", "También en una carpeta externa", "Cada playlist se copia como .m3u8 en otra carpeta, para usarla en otras apps.", mode === "external")}
       </div>
-      <div class="welcome__field" data-ext><span>Carpeta de las copias</span>
+      <div class="welcome__field" data-ext><span>Carpeta externa</span>
         <div class="welcome__pick"><button class="welcome__ghost" data-pick="external">${icon("folderOpen", 15)} Elegir carpeta</button><em data-show="external"></em></div></div>
-      <div class="welcome__warn" hidden></div>
-      <details class="welcome__more"><summary>¿Ya tienes playlists de Sonora (.mbp) en una carpeta?</summary>
-        <div class="welcome__pick"><button class="welcome__ghost" data-pick="local">${icon("folderOpen", 15)} Elegir carpeta</button><em data-show="local"></em></div></details>`;
+      <div class="welcome__warn" hidden></div>`;
+    const hideWarn = () => {
+      const warn = page.querySelector<HTMLElement>(".welcome__warn");
+      if (warn) warn.hidden = true;
+    };
     const sync = () => {
       page.querySelector<HTMLElement>("[data-ext]")!.style.display = mode === "external" ? "" : "none";
       page.querySelector<HTMLElement>('[data-show="local"]')!.textContent = localDir ? short(localDir) : "";
       page.querySelector<HTMLElement>('[data-show="external"]')!.textContent = externalDir ? short(externalDir) : "";
-      (page.querySelector("details") as HTMLDetailsElement).open ||= !!localDir;
     };
     sync();
     page.querySelectorAll<HTMLButtonElement>("#w-mode [data-opt]").forEach((b) =>
@@ -311,8 +323,7 @@ export async function openWelcome() {
           o.classList.toggle("is-on", o === b);
           o.setAttribute("aria-checked", String(o === b));
         });
-        const warn = page.querySelector<HTMLElement>(".welcome__warn");
-        if (warn) warn.hidden = true;
+        hideWarn();
         sync();
       })
     );
@@ -322,8 +333,7 @@ export async function openWelcome() {
         if (!d) return;
         if (b.dataset.pick === "local") localDir = d;
         else externalDir = d;
-        const warn = page.querySelector<HTMLElement>(".welcome__warn");
-        if (warn) warn.hidden = true;
+        hideWarn();
         sync();
       })
     );
@@ -331,7 +341,11 @@ export async function openWelcome() {
 
   function validatePlaylists(): boolean {
     const warn = stageEl.querySelector<HTMLElement>(".welcome__warn");
-    const problem = mode === "external" && !externalDir ? 'Elige la carpeta de las copias, o cambia a "Solo en Sonora".' : "";
+    const problem = !localDir
+      ? "Elige la carpeta de las playlists de Sonora para continuar."
+      : mode === "external" && !externalDir
+        ? 'Elige la carpeta externa, o cambia a "Solo en Sonora".'
+        : "";
     if (warn) {
       warn.hidden = !problem;
       warn.textContent = problem;
@@ -344,9 +358,14 @@ export async function openWelcome() {
     page.innerHTML = `
       ${head("audioWaveform", "Sonido y letras", "Puedes cambiar todo esto después en Configuración.")}
       <div class="welcome__field"><span>Dispositivo de salida</span><div id="w-device"></div></div>
-      <div class="welcome__field"><span>Letras de las canciones</span></div>
+      <div class="welcome__field"><span>Buscar las letras</span></div>
+      <div class="welcome__opts" role="radiogroup" id="w-search">
+        ${optionCard("yes", "search", "Buscarlas por mí", "Si una canción no tiene letra, Sonora la busca en internet con el formato \"artista - canción\" (de las etiquetas o del nombre del archivo).", lyricsSearch)}
+        ${optionCard("no", "pencil", "Solo las que ya tengo", "No se usa internet para buscar letras: solo se muestran las que ya están en tus canciones o en archivos .lrc.", !lyricsSearch)}
+      </div>
+      <div class="welcome__field"><span>Sincronizar las letras</span></div>
       <div class="welcome__opts" role="radiogroup" id="w-lyrics">
-        ${optionCard("auto", "zap", "Sincronizarlas automáticamente", "Busca la letra de cada canción en LRCLIB y la reparte a lo largo de la canción. Necesita internet solo para esto.", lyricsOnline)}
+        ${optionCard("auto", "zap", "Sincronizarlas automáticamente", "Si una letra no trae tiempos, la reparte a lo largo de la canción. Necesita que la letra ya exista (la tuya o una encontrada).", lyricsOnline)}
         ${optionCard("manual", "pencil", "Sincronizarlas yo", "Solo se muestran las letras ya sincronizadas. Las haces tú, canción por canción o con \"Sincronizar todas\" en Configuración.", !lyricsOnline)}
       </div>`;
     const sel = createStyledSelect({
@@ -355,6 +374,15 @@ export async function openWelcome() {
       onChange: (v) => (device = v),
     });
     page.querySelector("#w-device")!.appendChild(sel.el);
+    page.querySelectorAll<HTMLButtonElement>("#w-search [data-opt]").forEach((b) =>
+      b.addEventListener("click", () => {
+        lyricsSearch = b.dataset.opt === "yes";
+        page.querySelectorAll<HTMLButtonElement>("#w-search [data-opt]").forEach((o) => {
+          o.classList.toggle("is-on", o === b);
+          o.setAttribute("aria-checked", String(o === b));
+        });
+      })
+    );
     page.querySelectorAll<HTMLButtonElement>("#w-lyrics [data-opt]").forEach((b) =>
       b.addEventListener("click", () => {
         lyricsOnline = b.dataset.opt === "auto";
@@ -376,6 +404,7 @@ export async function openWelcome() {
         <li>${icon("palette", 17)} <span>${escapeHtml(t("welcome.sumTheme", { theme: themeName(themeId), scale }))}</span></li>
         <li>${icon("listMusic", 17)} <span>${mode === "local" ? "Playlists solo en Sonora" : "Playlists en Sonora y en una carpeta externa"}</span></li>
         <li>${icon("volume2", 17)} <span>${deviceLabel}</span></li>
+        <li>${icon("search", 17)} <span>${lyricsSearch ? "Sonora busca las letras por ti" : "Sin búsqueda de letras en internet"}</span></li>
         <li>${icon("type", 17)} <span>${lyricsOnline ? "Letras sincronizadas automáticamente" : "Letras con sincronización manual"}</span></li>
       </ul>`;
   }
@@ -390,7 +419,8 @@ export async function openWelcome() {
       window.dispatchEvent(new StorageEvent("storage", { key: "sonora:uiScale" }));
       setOutputDevice(device || null);
       setLyricsOnline(lyricsOnline);
-      if (localDir) localStorage.setItem(LOCAL_FOLDER_KEY, localDir);
+      setLyricsSearch(lyricsSearch);
+      localStorage.setItem(LOCAL_FOLDER_KEY, localDir);
       setPlaylistsMode(mode);
       if (mode === "external") localStorage.setItem(EXTERNAL_FOLDER_KEY, externalDir);
       else localStorage.removeItem(EXTERNAL_FOLDER_KEY);

@@ -1,3 +1,4 @@
+import { appliedZoom, transitionUiScale } from "./lib/ui-scale-apply";
 import { openUnwrapped } from "./components/unwrapped";
 import { initI18n, onLanguageChange } from "./lib/i18n";
 import { maybeShowUnwrappedInvite } from "./lib/unwrapped-invite";
@@ -47,9 +48,20 @@ type ViewId = string | { playlistId: string } | { by: string; value: string };
 /// de navegar de ida y vuelta dentro de la misma ventana. Esta ventana
 /// carga el mismo `index.html`, así que el arranque se bifurca acá según
 /// el parámetro de la URL con la que Rust la abrió.
+// La ventana de Configuración también sigue la escala de la interfaz (la que esté elegida ahora, aunque
+// todavía sin aplicar). Su tamaño se escala por la razón entre el zoom nuevo y el que ya tenía.
+async function applySettingsScale(animate: boolean) {
+  const to = getUiScale() / 100;
+  const z = appliedZoom();
+  const ratio = to / z;
+  await transitionUiScale(to, ratio === 1 ? null : { width: window.innerWidth * z * ratio, height: window.innerHeight * z * ratio }, animate);
+}
+
 async function bootstrapSettingsWindow() {
   loadAllCustomFontFaces();
   await applyActiveTheme();
+  void applySettingsScale(false);
+  window.addEventListener("sonora:ui-scale-staged", () => void applySettingsScale(true));
   // Punto (bloque de personalización, ronda H): un borde sutil para poder
   // distinguir de un vistazo esta ventana de la principal (mismo tema,
   // misma paleta — a veces se confundían al tener varias ventanas
@@ -262,17 +274,11 @@ if (navigator.userAgent.includes("Linux")) {
 // la ventana es fijo y no se enteraba del cambio de viewport CSS. Solo
 // aplica a la ventana normal — el modo compacto ya tiene su propio
 // cálculo de tamaño (compactSizeForConfig en title-bar.ts) y no se toca acá.
-async function applyUiScale() {
+async function applyUiScale(animate = false) {
   const scale = getUiScale();
-  (document.body.style as unknown as { zoom: string }).zoom = scale === 100 ? "" : String(scale / 100);
-  if (!document.body.classList.contains("compact-mode")) {
-    const size = scaledNormalSize(scale);
-    try {
-      await getCurrentWindow().setSize(new LogicalSize(size.width, size.height));
-    } catch {
-      /* no crítico — ej. la ventana ya se cerró */
-    }
-  }
+  const compact = document.body.classList.contains("compact-mode");
+  await transitionUiScale(scale / 100, compact ? null : scaledNormalSize(scale), animate);
+  window.dispatchEvent(new Event("sonora:ui-scale-applied"));
 }
 
 async function bootstrap() {
@@ -1003,7 +1009,7 @@ async function bootstrap() {
       // volviendo a renderizar lo que se esté viendo ahora mismo.
       renderView(currentView);
     } else if (e.key === "sonora:uiScale") {
-      void applyUiScale();
+      void applyUiScale(true);
     }
   });
 
