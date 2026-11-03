@@ -56,7 +56,7 @@ const SCOPES = [
   ".side-panel__tabs",
   ".side-panel__lyrics-hint",
   ".player-bar",
-  ".main-view > h1",
+  ".main-view h1",
   ".main-view .track-table thead",
   ".main-view .grouped-browser__hint",
   ".main-view .search-bar",

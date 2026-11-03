@@ -1,25 +1,36 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import { exists } from "@tauri-apps/plugin-fs";
+import { audioDir } from "@tauri-apps/api/path";
 import { api, type Theme } from "../lib/invoke";
 import { applyTheme } from "../lib/theme-engine";
 import { escapeHtml } from "../lib/escape-html";
-import { icon } from "../lib/icons";
+import { icon, type IconName } from "../lib/icons";
 import { UI_SCALE_OPTIONS, getUiScale, setUiScale, type UiScale } from "../lib/ui-scale-config";
 import { getOutputDevice, setOutputDevice } from "../lib/output-device-config";
 import { getLyricsOnline, setLyricsOnline } from "../lib/lyrics-online-config";
-import { currentLanguage, listLanguages, setLanguage } from "../lib/i18n";
+import { currentLanguage, listLanguages, onLanguageChange, setLanguage, t } from "../lib/i18n";
 import { applyPlaylistsMode, importPlaylistsFromFolders, setPlaylistsMode } from "../lib/playlists-store";
 import { createStyledSelect } from "../lib/styled-select";
+import { speedFactor } from "../lib/motion";
 
-// Asistente de bienvenida: la primera vez que se abre Sonora (sin carpetas de música todavía) pregunta
-// lo básico en cinco pasos cortos — carpetas, apariencia, playlists, sonido y letras — y lo deja
-// aplicado. Se puede volver a ver desde Configuración → Extras. Nada de esto sale a internet.
+// Asistente de bienvenida: la primera vez que se abre Sonora (sin carpetas de música todavía) deja la app
+// lista en seis pantallas cortas — idioma, música, apariencia, playlists, sonido/letras y un resumen — y
+// aplica todo al final. Se puede volver a ver desde Configuración → Extras o con Ctrl+Shift+B.
+// Nada de esto sale a internet (salvo la búsqueda de letras, si se deja activada).
 
 const DONE_KEY = "sonora:welcomeDone";
-const PREVIEW_KEY = "sonora:welcomePreview";
-const PREVIEW_ID = "2026-10-31";
 const ROOTS_KEY = "sonora:libraryRoots";
 const LOCAL_FOLDER_KEY = "sonora:playlistsFolderLocal";
 const EXTERNAL_FOLDER_KEY = "sonora:playlistsFolderExternal";
+
+const STEPS: { label: string; icon: IconName }[] = [
+  { label: "Bienvenida", icon: "sparkles" },
+  { label: "Tu música", icon: "folderOpen" },
+  { label: "Apariencia", icon: "palette" },
+  { label: "Playlists", icon: "listMusic" },
+  { label: "Sonido y letras", icon: "audioWaveform" },
+  { label: "Listo", icon: "check" },
+];
 
 let openNow = false;
 
@@ -34,12 +45,6 @@ const readRoots = (): string[] => {
 
 /** La primera vez (sin carpetas ni asistente visto) se muestra solo. */
 export function maybeShowWelcome() {
-  // Prueba única (2026-10-31): se muestra una vez aunque ya haya carpetas, para poder verlo como la primera vez.
-  if (localStorage.getItem(PREVIEW_KEY) !== PREVIEW_ID) {
-    localStorage.setItem(PREVIEW_KEY, PREVIEW_ID);
-    void openWelcome();
-    return;
-  }
   if (localStorage.getItem(DONE_KEY) === "true" || readRoots().length > 0) return;
   void openWelcome();
 }
@@ -53,7 +58,7 @@ export async function openWelcome() {
   const themes: Theme[] = await api.getBuiltinThemes().catch(() => []);
   const devices = await api.listOutputDevices().catch(() => []);
 
-  // Lo elegido hasta ahora (todo se aplica al final, salvo el tema, que se ve al elegirlo).
+  // Lo elegido hasta ahora. Todo se aplica al final, salvo el tema y el tamaño, que se ven al elegirlos.
   const roots = new Set(readRoots());
   let themeId = localStorage.getItem("sonora:lastThemeId") ?? themes[0]?.id ?? "";
   let scale: UiScale = getUiScale();
@@ -63,79 +68,173 @@ export async function openWelcome() {
   let device = getOutputDevice() ?? "";
   let lyricsOnline = getLyricsOnline();
   const startTheme = themeId;
+  const startScale = scale;
   let step = 0;
-  const STEPS = ["Carpetas", "Apariencia", "Playlists", "Sonido", "Listo"];
+  let busy = false;
 
   const overlay = document.createElement("div");
   overlay.className = "welcome";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", "Bienvenida a Sonora");
-  overlay.innerHTML = `<div class="welcome__card"><div class="welcome__steps"></div><div class="welcome__body"></div><div class="welcome__foot"></div></div>`;
+  overlay.innerHTML = `
+    <div class="welcome__bg" aria-hidden="true"><i></i><i></i><i></i></div>
+    <header class="welcome__top">
+      <span class="welcome__logo" data-no-i18n>${icon("audioWaveform", 18)} Sonora</span>
+      <div class="welcome__progress"></div>
+      <button class="welcome__skip" data-skip>Saltar</button>
+    </header>
+    <main class="welcome__stage"></main>
+    <footer class="welcome__foot"></footer>`;
   document.body.appendChild(overlay);
-  const stepsEl = overlay.querySelector<HTMLElement>(".welcome__steps")!;
-  const bodyEl = overlay.querySelector<HTMLElement>(".welcome__body")!;
+  const progressEl = overlay.querySelector<HTMLElement>(".welcome__progress")!;
+  const stageEl = overlay.querySelector<HTMLElement>(".welcome__stage")!;
   const footEl = overlay.querySelector<HTMLElement>(".welcome__foot")!;
+  const skipEl = overlay.querySelector<HTMLButtonElement>("[data-skip]")!;
 
   const pickDir = async () => {
     const d = await open({ directory: true, multiple: false });
     return typeof d === "string" ? d : null;
   };
-  const short = (p: string) => (p.length > 46 ? `…${p.slice(-45)}` : p);
+  const short = (p: string) => (p.length > 58 ? `…${p.slice(-57)}` : p);
+  const themeName = (id: string) => themes.find((x) => x.id === id)?.name.replace(" (por defecto)", "") ?? "";
 
-  function paint() {
-    stepsEl.innerHTML = STEPS.map((s, i) => `<span class="welcome__step${i === step ? " is-on" : ""}${i < step ? " is-done" : ""}"><i>${i + 1}</i>${s}</span>`).join("");
-    bodyEl.innerHTML = "";
-    const page = document.createElement("div");
-    page.className = "welcome__page";
-    bodyEl.appendChild(page);
-    if (step === 0) pageFolders(page);
-    else if (step === 1) pageLook(page);
-    else if (step === 2) pagePlaylists(page);
-    else if (step === 3) pageSound(page);
-    else pageDone(page);
+  // --- marco: progreso, pie, transición entre pantallas -----------------------------------------
+  function paintChrome() {
+    progressEl.innerHTML = `
+      <div class="welcome__segs">${STEPS.map(
+        (s, i) => `<button class="welcome__seg${i === step ? " is-on" : ""}${i < step ? " is-done" : ""}" data-go="${i}" title="${escapeHtml(s.label)}" aria-label="${escapeHtml(s.label)}"${i > step ? " disabled" : ""}></button>`
+      ).join("")}</div>
+      <div class="welcome__crumb"><span>${escapeHtml(t("welcome.stepOf", { n: step + 1, total: STEPS.length }))}</span> · <b>${STEPS[step].label}</b></div>`;
+    progressEl.querySelectorAll<HTMLButtonElement>("[data-go]").forEach((b) => b.addEventListener("click", () => void go(Number(b.dataset.go))));
+    skipEl.hidden = step === STEPS.length - 1;
+    const last = step === STEPS.length - 1;
     footEl.innerHTML = `
-      <button class="btn-secondary" data-skip>${step === STEPS.length - 1 ? "" : "Ahora no"}</button>
-      <div class="welcome__nav">
-        ${step > 0 ? `<button class="btn-secondary" data-back>${icon("chevronLeft", 15)} Atrás</button>` : ""}
-        <button class="btn-secondary welcome__next" data-next>${step === STEPS.length - 1 ? "Empezar" : "Siguiente"} ${step === STEPS.length - 1 ? "" : icon("chevronRight", 15)}</button>
-      </div>`;
-    footEl.querySelector("[data-back]")?.addEventListener("click", () => {
-      step--;
-      paint();
-    });
-    footEl.querySelector("[data-next]")!.addEventListener("click", async () => {
-      if (step === 2 && !validatePlaylists()) return;
-      if (step === STEPS.length - 1) return void finish();
-      step++;
-      paint();
-    });
-    footEl.querySelector("[data-skip]")?.addEventListener("click", () => close(true));
+      <button class="welcome__back" data-back ${step === 0 ? "hidden" : ""}>${icon("chevronLeft", 16)} Atrás</button>
+      <button class="welcome__primary" data-next>${step === 0 ? "Comenzar" : last ? "Empezar a escuchar" : "Siguiente"} ${last ? "" : icon("chevronRight", 16)}</button>`;
+    footEl.querySelector("[data-back]")!.addEventListener("click", () => void go(step - 1));
+    footEl.querySelector("[data-next]")!.addEventListener("click", () => void next());
   }
 
+  async function next() {
+    if (step === 3 && !validatePlaylists()) return;
+    if (step === STEPS.length - 1) return void finish();
+    await go(step + 1);
+  }
+
+  /** Cambia de pantalla: la que sale se corre un poco y se desvanece, la nueva entra por piezas. */
+  async function go(to: number) {
+    if (busy || to === step || to < 0 || to >= STEPS.length) return;
+    busy = true;
+    const dir = to > step ? 1 : -1;
+    const k = speedFactor();
+    const old = stageEl.firstElementChild as HTMLElement | null;
+    if (old && k > 0) {
+      await old
+        .animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${-26 * dir}px)` }], { duration: 150 * k, easing: "ease-in", fill: "forwards" })
+        .finished.catch(() => {});
+    }
+    step = to;
+    paintChrome();
+    renderPage(dir);
+    busy = false;
+  }
+
+  function renderPage(dir: number) {
+    stageEl.innerHTML = "";
+    stageEl.scrollTop = 0;
+    const page = document.createElement("section");
+    page.className = "welcome__page";
+    stageEl.appendChild(page);
+    [pageHello, pageFolders, pageLook, pagePlaylists, pageSound, pageDone][step](page);
+    const k = speedFactor();
+    if (k === 0) return;
+    // Cada pieza de la pantalla entra un poco después que la anterior.
+    [...page.children].forEach((el, i) => {
+      el.animate([{ opacity: 0, transform: `translate(${22 * dir}px, 10px)` }, { opacity: 1, transform: "none" }], {
+        duration: 420 * k,
+        delay: (40 + i * 55) * k,
+        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        fill: "backwards",
+      });
+    });
+  }
+
+  const head = (ic: IconName, title: string, lead: string) => `
+    <div class="welcome__icon">${icon(ic, 26)}</div>
+    <h2>${title}</h2>
+    <p class="welcome__lead">${lead}</p>`;
+
+  // --- 1. bienvenida e idioma -----------------------------------------------------------------------
+  function pageHello(page: HTMLElement) {
+    page.classList.add("welcome__page--hello");
+    page.innerHTML = `
+      <div class="welcome__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h1 class="welcome__brand" data-no-i18n>Sonora</h1>
+      <p class="welcome__lead welcome__lead--big">Tu música, en tu equipo y sin cuentas. En un minuto la dejamos lista.</p>
+      <div class="welcome__langs" role="radiogroup" aria-label="Idioma / Language" data-no-i18n></div>`;
+    const wrap = page.querySelector<HTMLElement>(".welcome__langs")!;
+    void listLanguages().then((ls) => {
+      wrap.innerHTML = ls
+        .map((l) => `<button role="radio" aria-checked="${l.code === currentLanguage()}" class="welcome__lang${l.code === currentLanguage() ? " is-on" : ""}" data-code="${escapeHtml(l.code)}">${escapeHtml(l.name)}</button>`)
+        .join("");
+      wrap.querySelectorAll<HTMLButtonElement>("[data-code]").forEach((b) =>
+        b.addEventListener("click", () => {
+          wrap.querySelectorAll<HTMLButtonElement>("[data-code]").forEach((o) => {
+            o.classList.toggle("is-on", o === b);
+            o.setAttribute("aria-checked", String(o === b));
+          });
+          void setLanguage(b.dataset.code!);
+        })
+      );
+    });
+  }
+
+  // --- 2. carpetas de música ------------------------------------------------------------------------
   function pageFolders(page: HTMLElement) {
     page.innerHTML = `
-      <h2>Bienvenido a Sonora</h2>
-      <div class="welcome__field"><span>Idioma / Language</span><div id="w-lang"></div></div>
-      <p>Tu música, en tu equipo y sin internet. Para empezar, elegí la carpeta (o las carpetas) donde tenés tus canciones.</p>
-      <div class="welcome__list"></div>
-      <button class="btn-secondary" data-add>${icon("folderOpen", 15)} Agregar carpeta</button>`;
-    const langSel = createStyledSelect({ options: [], value: currentLanguage(), onChange: (v) => void setLanguage(v) });
-    page.querySelector("#w-lang")!.appendChild(langSel.el);
-    void listLanguages().then((ls) => langSel.setOptions(ls.map((l) => ({ value: l.code, label: l.name })), currentLanguage()));
+      ${head("folderOpen", "¿Dónde está tu música?", "Elige las carpetas con tus canciones. Sonora las lee donde están: no copia ni mueve nada.")}
+      <button class="welcome__drop" data-add>
+        <span class="welcome__drop-ic">${icon("folderPlus", 22)}</span>
+        <span><b>Agregar carpeta</b><small>Puedes agregar todas las que quieras</small></span>
+      </button>
+      <div class="welcome__suggest" hidden></div>
+      <div class="welcome__list"></div>`;
     const list = page.querySelector<HTMLElement>(".welcome__list")!;
+    const suggest = page.querySelector<HTMLElement>(".welcome__suggest")!;
+    let sysMusic = "";
     const draw = () => {
       list.innerHTML = roots.size
-        ? [...roots].map((r) => `<div class="welcome__row"><span title="${escapeHtml(r)}">${escapeHtml(short(r))}</span><button data-rm="${escapeHtml(r)}" title="Quitar" aria-label="Quitar">${icon("x", 14)}</button></div>`).join("")
-        : `<div class="welcome__empty">Todavía no elegiste ninguna carpeta.</div>`;
+        ? [...roots]
+            .map((r) => `<div class="welcome__row" data-no-i18n>${icon("folderOpen", 16)}<span title="${escapeHtml(r)}">${escapeHtml(short(r))}</span><button data-rm="${escapeHtml(r)}" title="Quitar" aria-label="Quitar">${icon("x", 14)}</button></div>`)
+            .join("")
+        : "";
       list.querySelectorAll<HTMLButtonElement>("[data-rm]").forEach((b) =>
         b.addEventListener("click", () => {
           roots.delete(b.dataset.rm!);
           draw();
         })
       );
+      suggest.hidden = !sysMusic || roots.has(sysMusic);
     };
+    suggest.innerHTML = `<button class="welcome__chip" data-sys>${icon("music", 14)} Usar mi carpeta de Música</button>`;
+    suggest.querySelector("[data-sys]")!.addEventListener("click", () => {
+      if (sysMusic) roots.add(sysMusic);
+      draw();
+    });
     draw();
+    // La carpeta de Música del sistema, solo si existe de verdad.
+    void (async () => {
+      try {
+        const dir = (await audioDir()).replace(/[\\/]+$/, "");
+        if (dir && (await exists(dir))) {
+          sysMusic = dir;
+          draw();
+        }
+      } catch {
+        /* sin carpeta de Música: no se ofrece */
+      }
+    })();
     page.querySelector("[data-add]")!.addEventListener("click", async () => {
       const d = await pickDir();
       if (d) roots.add(d);
@@ -143,25 +242,29 @@ export async function openWelcome() {
     });
   }
 
+  // --- 3. apariencia ----------------------------------------------------------------------------------
   function pageLook(page: HTMLElement) {
     page.innerHTML = `
-      <h2>Cómo querés verla</h2>
-      <p>Elegí un tema (se ve al instante) y el tamaño de la interfaz.</p>
-      <div class="welcome__themes"></div>
+      ${head("palette", "Cómo quieres verla", "Elige un tema y lo ves al instante. Puedes cambiarlo cuando quieras.")}
+      <div class="welcome__themes" role="radiogroup" aria-label="Tema"></div>
       <div class="welcome__field"><span>Tamaño de la interfaz</span><div class="settings-seg" id="w-scale"></div></div>`;
     const grid = page.querySelector<HTMLElement>(".welcome__themes")!;
     grid.innerHTML = themes
       .map(
-        (t) => `<button class="welcome__theme${t.id === themeId ? " is-on" : ""}" data-theme="${escapeHtml(t.id)}" style="--bg:${t.colors.background};--sf:${t.colors.surface};--ac:${t.colors.accent};--tx:${t.colors.text_primary}">
-          <i><b></b><b></b><b></b></i><span>${escapeHtml(t.name.replace(" (por defecto)", ""))}</span></button>`
+        (th) => `<button role="radio" aria-checked="${th.id === themeId}" class="welcome__theme${th.id === themeId ? " is-on" : ""}" data-theme="${escapeHtml(th.id)}" style="--bg:${th.colors.background};--sf:${th.colors.surface};--se:${th.colors.surface_elevated};--ac:${th.colors.accent};--tx:${th.colors.text_primary};--t2:${th.colors.text_secondary};--bd:${th.colors.border}">
+          <span class="welcome__mock"><i class="wm-side"><b></b><b></b><b></b></i><i class="wm-main"><b class="wm-h"></b><b></b><b></b><b></b></i><i class="wm-bar"><b></b></i></span>
+          <span class="welcome__theme-name" data-no-i18n>${escapeHtml(th.name.replace(" (por defecto)", ""))}</span></button>`
       )
       .join("");
     grid.querySelectorAll<HTMLButtonElement>("[data-theme]").forEach((b) =>
       b.addEventListener("click", () => {
         themeId = b.dataset.theme!;
-        const t = themes.find((x) => x.id === themeId);
-        if (t) applyTheme(t);
-        grid.querySelectorAll(".welcome__theme").forEach((o) => o.classList.toggle("is-on", o === b));
+        const th = themes.find((x) => x.id === themeId);
+        if (th) applyTheme(th);
+        grid.querySelectorAll<HTMLButtonElement>(".welcome__theme").forEach((o) => {
+          o.classList.toggle("is-on", o === b);
+          o.setAttribute("aria-checked", String(o === b));
+        });
       })
     );
     const seg = page.querySelector<HTMLElement>("#w-scale")!;
@@ -170,33 +273,46 @@ export async function openWelcome() {
       b.addEventListener("click", () => {
         scale = Number(b.dataset.s) as UiScale;
         seg.querySelectorAll("button").forEach((o) => o.classList.toggle("is-active", o === b));
+        // Se ve al elegirlo (si se sale con "Saltar" vuelve al tamaño de antes).
+        setUiScale(scale);
+        window.dispatchEvent(new StorageEvent("storage", { key: "sonora:uiScale" }));
       })
     );
   }
 
+  // --- 4. playlists -----------------------------------------------------------------------------------
+  const optionCard = (id: string, ic: IconName, title: string, text: string, on: boolean) =>
+    `<button role="radio" aria-checked="${on}" class="welcome__opt${on ? " is-on" : ""}" data-opt="${id}">
+      <span class="welcome__opt-ic">${icon(ic, 20)}</span><span><b>${title}</b><small>${text}</small></span><i class="welcome__opt-dot"></i></button>`;
+
   function pagePlaylists(page: HTMLElement) {
     page.innerHTML = `
-      <h2>Tus playlists</h2>
-      <p>Sonora siempre guarda tus playlists en una carpeta propia (.mbp). Si querés usarlas también en otras apps, puede dejar una copia en una carpeta externa (.m3u8).</p>
-      <div class="settings-seg" id="w-mode">
-        <button type="button" data-m="local" class="${mode === "local" ? "is-active" : ""}">Solo en Sonora</button>
-        <button type="button" data-m="external" class="${mode === "external" ? "is-active" : ""}">También en una carpeta externa</button>
+      ${head("listMusic", "Tus playlists", "Sonora guarda tus playlists por su cuenta. Si quieres usarlas también en otras apps, puede dejar una copia en una carpeta.")}
+      <div class="welcome__opts" role="radiogroup" id="w-mode">
+        ${optionCard("local", "disc3", "Solo en Sonora", "Lo más simple: tus playlists viven dentro de Sonora.", mode === "local")}
+        ${optionCard("external", "folderOpen", "También en una carpeta", "Cada playlist se copia como .m3u8 en la carpeta que elijas, para usarla en otras apps.", mode === "external")}
       </div>
-      <div class="welcome__field"><span>Carpeta de las playlists de Sonora</span>
-        <div class="welcome__pick"><button class="btn-secondary" data-pick="local">${icon("folderOpen", 15)} Elegir carpeta</button><em data-show="local"></em></div></div>
-      <div class="welcome__field" data-ext><span>Carpeta externa</span>
-        <div class="welcome__pick"><button class="btn-secondary" data-pick="external">${icon("folderOpen", 15)} Elegir carpeta</button><em data-show="external"></em></div></div>
-      <div class="welcome__warn" hidden></div>`;
+      <div class="welcome__field" data-ext><span>Carpeta de las copias</span>
+        <div class="welcome__pick"><button class="welcome__ghost" data-pick="external">${icon("folderOpen", 15)} Elegir carpeta</button><em data-show="external"></em></div></div>
+      <div class="welcome__warn" hidden></div>
+      <details class="welcome__more"><summary>¿Ya tienes playlists de Sonora (.mbp) en una carpeta?</summary>
+        <div class="welcome__pick"><button class="welcome__ghost" data-pick="local">${icon("folderOpen", 15)} Elegir carpeta</button><em data-show="local"></em></div></details>`;
     const sync = () => {
       page.querySelector<HTMLElement>("[data-ext]")!.style.display = mode === "external" ? "" : "none";
-      page.querySelector<HTMLElement>('[data-show="local"]')!.textContent = localDir ? short(localDir) : "(sin elegir)";
-      page.querySelector<HTMLElement>('[data-show="external"]')!.textContent = externalDir ? short(externalDir) : "(sin elegir)";
+      page.querySelector<HTMLElement>('[data-show="local"]')!.textContent = localDir ? short(localDir) : "";
+      page.querySelector<HTMLElement>('[data-show="external"]')!.textContent = externalDir ? short(externalDir) : "";
+      (page.querySelector("details") as HTMLDetailsElement).open ||= !!localDir;
     };
     sync();
-    page.querySelectorAll<HTMLButtonElement>("#w-mode [data-m]").forEach((b) =>
+    page.querySelectorAll<HTMLButtonElement>("#w-mode [data-opt]").forEach((b) =>
       b.addEventListener("click", () => {
-        mode = b.dataset.m as "local" | "external";
-        page.querySelectorAll("#w-mode button").forEach((o) => o.classList.toggle("is-active", o === b));
+        mode = b.dataset.opt as "local" | "external";
+        page.querySelectorAll<HTMLButtonElement>("#w-mode [data-opt]").forEach((o) => {
+          o.classList.toggle("is-on", o === b);
+          o.setAttribute("aria-checked", String(o === b));
+        });
+        const warn = page.querySelector<HTMLElement>(".welcome__warn");
+        if (warn) warn.hidden = true;
         sync();
       })
     );
@@ -206,18 +322,16 @@ export async function openWelcome() {
         if (!d) return;
         if (b.dataset.pick === "local") localDir = d;
         else externalDir = d;
+        const warn = page.querySelector<HTMLElement>(".welcome__warn");
+        if (warn) warn.hidden = true;
         sync();
       })
     );
   }
 
   function validatePlaylists(): boolean {
-    const warn = bodyEl.querySelector<HTMLElement>(".welcome__warn");
-    const problem = !localDir
-      ? "Elegí la carpeta donde Sonora guarda tus playlists."
-      : mode === "external" && !externalDir
-        ? "Elegí la carpeta externa, o cambiá a \"Solo en Sonora\"."
-        : "";
+    const warn = stageEl.querySelector<HTMLElement>(".welcome__warn");
+    const problem = mode === "external" && !externalDir ? 'Elige la carpeta de las copias, o cambia a "Solo en Sonora".' : "";
     if (warn) {
       warn.hidden = !problem;
       warn.textContent = problem;
@@ -225,32 +339,44 @@ export async function openWelcome() {
     return !problem;
   }
 
+  // --- 5. sonido y letras -----------------------------------------------------------------------------
   function pageSound(page: HTMLElement) {
     page.innerHTML = `
-      <h2>Sonido y letras</h2>
-      <p>Podés cambiar todo esto después en Configuración.</p>
+      ${head("audioWaveform", "Sonido y letras", "Puedes cambiar todo esto después en Configuración.")}
       <div class="welcome__field"><span>Dispositivo de salida</span><div id="w-device"></div></div>
-      <label class="welcome__check"><input type="checkbox" id="w-lyrics" ${lyricsOnline ? "checked" : ""} />
-        <span><b>Sincronizar las letras automáticamente</b><br /><small>Busca la letra de cada canción en LRCLIB (necesita internet) y la reparte a lo largo de la canción. Si lo desactivas, sincronizas tú con el botón "Sincronizar todas" de Configuración o canción por canción.</small></span></label>`;
+      <div class="welcome__field"><span>Letras de las canciones</span></div>
+      <div class="welcome__opts" role="radiogroup" id="w-lyrics">
+        ${optionCard("auto", "zap", "Sincronizarlas automáticamente", "Busca la letra de cada canción en LRCLIB y la reparte a lo largo de la canción. Necesita internet solo para esto.", lyricsOnline)}
+        ${optionCard("manual", "pencil", "Sincronizarlas yo", "Solo se muestran las letras ya sincronizadas. Las haces tú, canción por canción o con \"Sincronizar todas\" en Configuración.", !lyricsOnline)}
+      </div>`;
     const sel = createStyledSelect({
       options: [{ value: "", label: "Predeterminado del sistema" }, ...devices.map((d) => ({ value: d.name, label: d.label }))],
       value: device,
       onChange: (v) => (device = v),
     });
     page.querySelector("#w-device")!.appendChild(sel.el);
-    page.querySelector<HTMLInputElement>("#w-lyrics")!.addEventListener("change", (e) => (lyricsOnline = (e.target as HTMLInputElement).checked));
+    page.querySelectorAll<HTMLButtonElement>("#w-lyrics [data-opt]").forEach((b) =>
+      b.addEventListener("click", () => {
+        lyricsOnline = b.dataset.opt === "auto";
+        page.querySelectorAll<HTMLButtonElement>("#w-lyrics [data-opt]").forEach((o) => {
+          o.classList.toggle("is-on", o === b);
+          o.setAttribute("aria-checked", String(o === b));
+        });
+      })
+    );
   }
 
+  // --- 6. resumen -------------------------------------------------------------------------------------
   function pageDone(page: HTMLElement) {
+    const deviceLabel = device ? escapeHtml(devices.find((d) => d.name === device)?.label ?? device) : "Salida predeterminada del sistema";
     page.innerHTML = `
-      <h2>Todo listo</h2>
-      <p>Esto es lo que vas a tener:</p>
+      ${head("check", "Todo listo", "Esto es lo que vas a tener. Si te equivocas en algo, lo cambias cuando quieras en Configuración.")}
       <ul class="welcome__sum">
-        <li>${icon("folderOpen", 15)} ${roots.size ? `${roots.size} ${roots.size === 1 ? "carpeta" : "carpetas"} de música` : "Sin carpetas de música (las agregás en Configuración → Biblioteca)"}</li>
-        <li>${icon("palette", 15)} Tema ${escapeHtml(themes.find((t) => t.id === themeId)?.name.replace(" (por defecto)", "") ?? "")} · interfaz al ${scale}%</li>
-        <li>${icon("listMusic", 15)} Playlists ${mode === "local" ? "solo en Sonora" : "en Sonora y en una carpeta externa"}</li>
-        <li>${icon("volume2", 15)} ${device ? escapeHtml(devices.find((d) => d.name === device)?.label ?? device) : "Salida predeterminada del sistema"}</li>
-        <li>${icon("type", 15)} Letras ${lyricsOnline ? "sincronizadas automáticamente" : "sincronización manual"}</li>
+        <li>${icon("folderOpen", 17)} <span>${roots.size ? escapeHtml(t("welcome.sumFolders", { count: roots.size })) : "Sin carpetas todavía (las agregas en Configuración → Biblioteca)"}</span></li>
+        <li>${icon("palette", 17)} <span>${escapeHtml(t("welcome.sumTheme", { theme: themeName(themeId), scale }))}</span></li>
+        <li>${icon("listMusic", 17)} <span>${mode === "local" ? "Playlists solo en Sonora" : "Playlists en Sonora y en una carpeta externa"}</span></li>
+        <li>${icon("volume2", 17)} <span>${deviceLabel}</span></li>
+        <li>${icon("type", 17)} <span>${lyricsOnline ? "Letras sincronizadas automáticamente" : "Letras con sincronización manual"}</span></li>
       </ul>`;
   }
 
@@ -264,7 +390,7 @@ export async function openWelcome() {
       window.dispatchEvent(new StorageEvent("storage", { key: "sonora:uiScale" }));
       setOutputDevice(device || null);
       setLyricsOnline(lyricsOnline);
-      localStorage.setItem(LOCAL_FOLDER_KEY, localDir);
+      if (localDir) localStorage.setItem(LOCAL_FOLDER_KEY, localDir);
       setPlaylistsMode(mode);
       if (mode === "external") localStorage.setItem(EXTERNAL_FOLDER_KEY, externalDir);
       else localStorage.removeItem(EXTERNAL_FOLDER_KEY);
@@ -276,25 +402,63 @@ export async function openWelcome() {
     } catch (e) {
       console.error("Sonora: no se pudo terminar la bienvenida:", e);
       btn.disabled = false;
-      btn.textContent = "Empezar";
+      btn.textContent = "Empezar a escuchar";
     }
   }
 
   function close(skipped: boolean) {
     if (skipped) {
-      // Sin elegir: el tema vuelve a como estaba y no se vuelve a ofrecer solo.
+      // Sin elegir: el tema y el tamaño vuelven a como estaban y no se vuelve a ofrecer solo.
       if (themeId !== startTheme) {
-        const t = themes.find((x) => x.id === startTheme);
-        if (t) applyTheme(t);
+        const th = themes.find((x) => x.id === startTheme);
+        if (th) applyTheme(th);
+      }
+      if (scale !== startScale) {
+        setUiScale(startScale);
+        window.dispatchEvent(new StorageEvent("storage", { key: "sonora:uiScale" }));
       }
       localStorage.setItem(DONE_KEY, "true");
     }
+    document.removeEventListener("keydown", onKey, true);
+    offLang();
     overlay.classList.add("is-leaving");
     window.setTimeout(() => {
       overlay.remove();
       openNow = false;
-    }, 260);
+    }, 320);
   }
 
-  paint();
+  // Enter avanza; Esc sale; ← → recorren las pantallas (salvo escribiendo o con un desplegable abierto).
+  function onKey(e: KeyboardEvent) {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (e.key === "Escape") {
+      if (document.querySelector(".styled-select__menu")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close(true);
+    } else if (e.key === "Enter" && tag !== "BUTTON" && tag !== "SUMMARY" && tag !== "INPUT") {
+      e.preventDefault();
+      void next();
+    } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && tag !== "INPUT" && tag !== "SELECT") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "ArrowRight") void next();
+      else void go(step - 1);
+    }
+  }
+  document.addEventListener("keydown", onKey, true);
+  skipEl.addEventListener("click", () => close(true));
+  const offLang = onLanguageChange(() => {
+    paintChrome();
+    if (step === STEPS.length - 1) {
+      const page = stageEl.firstElementChild as HTMLElement | null;
+      if (page) pageDone(page);
+    }
+  });
+
+  paintChrome();
+  renderPage(1);
+  // Entrada: el fondo se enciende y el contenido sube.
+  const k = speedFactor();
+  if (k > 0) overlay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 * k, easing: "ease-out" });
 }

@@ -8,7 +8,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "limpiar": "bash scripts/limpiar-build.sh"
+    "limpiar": "bash scripts/limpiar-build.sh",
+    "compilar": "tauri build --no-bundle; bash scripts/limpiar-build.sh"
   },
   "dependencies": {
     "@fontsource/bricolage-grotesque": "^5.3.0",

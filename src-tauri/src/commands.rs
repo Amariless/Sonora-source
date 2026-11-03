@@ -1710,6 +1710,21 @@ pub fn open_languages_folder(state: State<'_, AppState>) -> Result<String, Strin
     Ok(dir.to_string_lossy().to_string())
 }
 
+/// Abre la carpeta del registro (`sonora.log`): sirve para mandar el detalle si algo falla.
+#[tauri::command]
+pub fn open_logs_folder(state: State<'_, AppState>) -> Result<String, String> {
+    let dir = crate::logging::dir().cloned().unwrap_or_else(|| state.data_dir.join("logs"));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(&dir).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let result = std::process::Command::new("xdg-open").arg(&dir).spawn();
+    result.map_err(|e| format!("No se pudo abrir la carpeta: {e}"))?;
+    Ok(dir.to_string_lossy().to_string())
+}
+
 // --- "Sincronizar todas" las letras (Configuración → Reproducción) ---------------------------------
 
 static LYRICS_SYNC_CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

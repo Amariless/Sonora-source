@@ -885,6 +885,13 @@ async function bootstrap() {
   });
   // Configuración (otra ventana) pide abrir el Unwrapped en esta.
   void listen("open-welcome", () => void openWelcome());
+  // Atajo para volver a ver la bienvenida (pruebas): Ctrl+Mayús+B.
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && e.shiftKey && !e.altKey && e.code === "KeyB") {
+      e.preventDefault();
+      void openWelcome();
+    }
+  });
   void appShown.then(() => window.setTimeout(maybeShowWelcome, 600));
   void listen<number | null>("open-unwrapped", (ev) => {
     void openUnwrapped(ev.payload === null || ev.payload === undefined ? {} : { year: ev.payload });
@@ -1093,6 +1100,8 @@ async function signalAppReady() {
     /* sin fuentes no se espera más */
   }
   void api.startupLog("fuentes y primera vista listas").catch(() => {});
+  // La barra de la pantalla de carga da una sola vuelta si ya está todo listo (ver index.html).
+  (window as unknown as { __bootLoaded?: boolean }).__bootLoaded = true;
   // Una ventana oculta no dibuja cuadros de animación: esperar uno sin tope
   // dejaba la app sin mostrarse hasta que saltaba el plan B de Rust (12 s).
   await Promise.race([

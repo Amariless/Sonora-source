@@ -1654,7 +1654,7 @@ export function createPlayerBar(): HTMLElement {
     // menús abiertos: manejan Espacio/Enter/flechas por su cuenta, y sin esto
     // el reproductor de atrás también los ejecutaba (pausaba, subía/bajaba el
     // volumen, calificaba la canción).
-    if (document.querySelector(".cut-editor, .confirm-overlay, .ctx-menu, .styled-select__menu")) return;
+    if (document.querySelector(".cut-editor, .confirm-overlay, .ctx-menu, .styled-select__menu, .welcome")) return;
     // Punto 3 (reporte del usuario): esto antes cortaba TODOS los atajos
     // configurables mientras el modo cine estaba abierto — Espacio, M,
     // volumen, F11, calificar con números, nada funcionaba ahí. El modo

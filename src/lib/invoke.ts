@@ -346,6 +346,7 @@ export const api = {
   readUserLanguages: () => invoke<{ file: string; text: string }[]>("read_user_languages"),
   writeUserLanguage: (file: string, text: string) => invoke<string>("write_user_language", { file, text }),
   openLanguagesFolder: () => invoke<string>("open_languages_folder"),
+  openLogsFolder: () => invoke<string>("open_logs_folder"),
   syncAllLyrics: (online: boolean) => invoke<LyricsSyncProgress>("sync_all_lyrics", { online }),
   cancelLyricsSync: () => invoke<void>("cancel_lyrics_sync"),
   onLyricsSyncProgress: (cb: (p: LyricsSyncProgress) => void) => listen<LyricsSyncProgress>("lyrics-sync-progress", (e) => cb(e.payload)),

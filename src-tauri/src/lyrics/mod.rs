@@ -270,7 +270,7 @@ pub async fn fetch_from_lrclib(
     duration_secs: Option<f64>,
 ) -> anyhow::Result<Option<lrc::SyncedLyrics>> {
     let client = reqwest::Client::builder()
-        .user_agent("Sonora Music Player (https://github.com/tu-usuario/sonora)")
+        .user_agent(concat!("Sonora/", env!("CARGO_PKG_VERSION"), " (reproductor de escritorio; https://github.com/Amariless/sonora-releases)"))
         // Sin esto, un pedido colgado de red podía convertir el "varios
         // segundos" en un cuelgue indefinido de la búsqueda de letra.
         .timeout(std::time::Duration::from_secs(6))

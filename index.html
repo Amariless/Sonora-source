@@ -61,11 +61,14 @@
         animation: boot-ring 0.8s cubic-bezier(0.1, 0.6, 0.3, 1) 0.88s forwards;
       }
       .boot-transparent .boot-scan { opacity: 0; animation: boot-fade-in 0.4s ease 1.2s forwards; }
+      /* Una sola vuelta que termina justo al abrirse la app (espera mínima, ver MIN_BOOT_MS);
+         si la carga se demora, main.ts/boot-scan-loop la repite hasta que termine. */
       .boot-transparent .boot-scan::after {
-        content: ""; position: absolute; top: 0; bottom: 0; width: 46px;
+        content: ""; position: absolute; top: 0; bottom: 0; width: 46px; left: -46px;
         background: linear-gradient(90deg, transparent, #a99bff, #5ad7ff, transparent);
-        animation: boot-scan 1.3s ease-in-out infinite;
+        animation: boot-scan 1.45s ease-in-out 1.2s 1 both;
       }
+      .boot-transparent .boot-scan.boot-scan-loop::after { animation: boot-scan 1.3s ease-in-out infinite; }
       @keyframes boot-trace { to { stroke-dashoffset: 0; } }
       @keyframes boot-ol-out { to { opacity: 0; } }
       @keyframes boot-fill-in { from { opacity: 0; transform: translateY(16%) scale(0.9); } to { opacity: 1; transform: none; } }
@@ -193,11 +196,30 @@
           }
         }
         var t0 = window.__bootT0 || performance.now(), raf = 0;
-        function frame(now) { draw((full ? 0 : 3) + Math.max(0, now - t0) / 1000); raf = requestAnimationFrame(frame); }
+        window.__bootDts = []; var last = 0;
+        function frame(now) { if (last && window.__bootDts.length < 900) window.__bootDts.push(Math.round(now - last)); last = now; draw((full ? 0 : 3) + Math.max(0, now - t0) / 1000); raf = requestAnimationFrame(frame); }
         raf = requestAnimationFrame(frame);
         window.__stopBootWaves = function () { cancelAnimationFrame(raf); };
+        // Termina la primera vuelta de la barra (1,2 s de espera + 1,45 s): si la app ya está lista no se
+        // repite; si no, sigue dando vueltas hasta que se abra. (WebKitGTK no avisa el fin de esta
+        // animación con eventos, por eso es un temporizador.)
+        var scan = document.querySelector(".boot-scan");
+        if (scan) setTimeout(function () {
+          if (!window.__bootLoaded) scan.classList.add("boot-scan-loop");
+        }, Math.max(0, 2650 - (performance.now() - (window.__bootT0 || 0))));
       })();
     </script>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module">
+      // En Linux la carga se anima dentro de esta página. Cargar y armar la interfaz bloquea el hilo
+      // ~1 s: si empezara a la vez, las ondas del principio irían a ~25 cuadros/s y saltarían de la
+      // línea a la animación completa. Por eso el programa se carga cuando la entrada ya terminó
+      // (cabe dentro de la espera mínima de MIN_BOOT_MS); con "abrir rápido" no se espera.
+      var rootEl = document.documentElement;
+      var fast = false;
+      try { fast = localStorage.getItem("sonora:fastOpen") === "true"; } catch (e) {}
+      var wait = rootEl.classList.contains("boot-transparent") && !fast
+        ? Math.max(0, 1350 - (performance.now() - (window.__bootT0 || 0))) : 0;
+      setTimeout(function () { import("/src/main.ts"); }, wait);
+    </script>
   </body>
 </html>

@@ -206,5 +206,9 @@
  "uw.persona.focus.name": "Fiel a un género",
  "uw.persona.focus.text": "Sabés lo que te gusta y vas directo ahí, sin vueltas.",
  "uw.persona.eclectic.name": "Corazón ecléctico",
- "uw.persona.eclectic.text": "Un poco de todo, a toda hora: tu forma de escuchar es solo tuya."
+ "uw.persona.eclectic.text": "Un poco de todo, a toda hora: tu forma de escuchar es solo tuya.",
+ "welcome.stepOf": "Paso {n} de {total}",
+ "welcome.sumFolders_one": "{count} carpeta de música",
+ "welcome.sumFolders_other": "{count} carpetas de música",
+ "welcome.sumTheme": "Tema {theme} · interfaz al {scale}%"
 }

@@ -31,13 +31,30 @@ function truncateQueueForSave(
   return { queue: queue.slice(start, end), queueIndex: queueIndex - start };
 }
 
+const POS_KEY = "sonora:lastSession:pos";
+let lastSavedQueue: unknown = null;
+let lastSavedIndex = -1;
+let lastSavedPos = -1;
+
 export function saveSession() {
   const s = store.get();
   if (!s.currentTrack || s.queue.length === 0) return;
-  const { queue, queueIndex } = truncateQueueForSave(s.queue, s.queueIndex);
-  const session: SavedSession = { queue, queueIndex, positionSecs: s.positionSecs };
   try {
-    localStorage.setItem(KEY, JSON.stringify(session));
+    // La cola (hasta 2000 canciones, ~1 MB) solo se reescribe si cambió; cada 5 s se guarda
+    // únicamente la posición, que es un número. Antes se serializaba la cola entera cada vez.
+    const { queue, queueIndex } = truncateQueueForSave(s.queue, s.queueIndex);
+    if (s.queue !== lastSavedQueue || s.queueIndex !== lastSavedIndex) {
+      const session: SavedSession = { queue, queueIndex, positionSecs: s.positionSecs };
+      localStorage.setItem(KEY, JSON.stringify(session));
+      lastSavedQueue = s.queue;
+      lastSavedIndex = s.queueIndex;
+      lastSavedPos = -1;
+    }
+    const pos = Math.floor(s.positionSecs);
+    if (pos !== lastSavedPos) {
+      localStorage.setItem(POS_KEY, JSON.stringify({ queueIndex, positionSecs: s.positionSecs }));
+      lastSavedPos = pos;
+    }
   } catch {
     /* localStorage lleno o similar — no es crítico, seguimos sin guardar */
   }
@@ -49,6 +66,13 @@ export function loadSession(): SavedSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SavedSession;
     if (!Array.isArray(parsed.queue) || parsed.queueIndex < 0 || parsed.queueIndex >= parsed.queue.length) return null;
+    // La posición más reciente va en una clave aparte (ver saveSession); vale si es de esta misma canción.
+    try {
+      const p = JSON.parse(localStorage.getItem(POS_KEY) ?? "null") as { queueIndex?: number; positionSecs?: number } | null;
+      if (p && p.queueIndex === parsed.queueIndex && typeof p.positionSecs === "number") parsed.positionSecs = p.positionSecs;
+    } catch {
+      /* sin posición aparte: se usa la de la sesión */
+    }
     return parsed;
   } catch {
     return null;

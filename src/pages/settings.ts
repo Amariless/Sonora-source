@@ -804,6 +804,13 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <button id="btn-open-welcome" class="btn-secondary">Abrir</button>
       </div>
+      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+        <div>
+          <div style="font-weight:600;">Registro de la aplicación</div>
+          <div class="settings-desc" style="margin-top:4px;">Si algo falla, Sonora deja el detalle (y el motivo de un cierre inesperado) en un archivo. Es chico y se renueva solo.</div>
+        </div>
+        <button id="btn-open-logs" class="btn-secondary" style="flex:none;">${icon("folderOpen", 15)} Abrir carpeta</button>
+      </div>
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
         <div>
           <div style="font-weight:600;">Al minimizar, convertir en mini-reproductor</div>
@@ -2605,6 +2612,7 @@ export function renderSettingsPage(container: HTMLElement) {
   });
 
   container.querySelector("#btn-open-welcome")?.addEventListener("click", () => void emit("open-welcome"));
+  container.querySelector("#btn-open-logs")?.addEventListener("click", () => void api.openLogsFolder().catch(() => {}));
 
   // --- Idioma ---
   const langSelect = createStyledSelect({ options: [], value: currentLanguage(), onChange: (v) => void setLanguage(v) });

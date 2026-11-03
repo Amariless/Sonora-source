@@ -9,6 +9,7 @@ pub mod lyrics;
 // Equivalente Linux de smtc.rs (Windows) — ver el comentario grande al
 // principio de mpris.rs para el porqué.
 #[cfg(target_os = "linux")]
+pub mod logging;
 pub mod mpris;
 // Parche Linux: entero Win32 puro (HWND, WM_NCCALCSIZE, DWM...), sin
 // sentido/sin compilar fuera de Windows — en Linux, `native_fullscreen_*`
@@ -96,7 +97,7 @@ pub fn run() {
         }
     }
 
-    env_logger::init();
+    logging::init();
 
     tauri::Builder::default()
         .on_page_load(|webview, payload| {
@@ -312,6 +313,9 @@ pub fn run() {
             if let Err(e) = tray::init(app.handle()) {
                 eprintln!("[sonora] No se pudo crear el ícono de la bandeja: {e}");
             }
+            if let Ok(data_dir) = app.path().app_data_dir() {
+                logging::attach_file(&data_dir.join("logs"));
+            }
             commands::log_startup("setup de Tauri terminado");
             // Si la interfaz no llega a avisar que está lista (error al
             // cargar), la ventana se muestra igual pasado un rato.
@@ -426,6 +430,7 @@ pub fn run() {
             commands::read_user_languages,
             commands::write_user_language,
             commands::open_languages_folder,
+            commands::open_logs_folder,
             commands::cancel_lyrics_sync,
             commands::check_online,
             commands::lookup_artist_origins,
