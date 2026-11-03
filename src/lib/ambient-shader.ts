@@ -12,12 +12,8 @@ import { makeColorReader, type RGB } from "./welcome-shader";
 
 const VERT = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }`;
 
-const FRAG = `
-precision highp float;
-uniform vec2 uRes;
-uniform float uT;
-uniform vec3 uC;
-
+/** Funciones GLSL de las luces (las usa también la transición del modo cine, para que el color sea el mismo). */
+export const LIGHTS_GLSL = `
 float hash(vec2 p){
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -29,15 +25,10 @@ float light(vec2 uv, vec2 c, vec2 r){
   float x = clamp(1.0 - length(d) / 0.72, 0.0, 1.0);
   return x * x * (3.0 - 2.0 * x);
 }
-
-void main(){
-  vec2 uv = gl_FragCoord.xy / uRes;
-  uv.y = 1.0 - uv.y;
-  float t = uT;
-  // La capa de antes medía 150 % de la pantalla: las posiciones y radios se llevan a esa escala.
+// Campo de luces completo (uv con el origen arriba a la izquierda). La capa del DOM luego se muestra al 95 %.
+vec3 ambientField(vec2 uv, float t, vec3 uC){
   vec2 off = vec2(sin(t * 0.21), cos(t * 0.17)) * 0.05;
   vec2 u = (uv - 0.5) / 1.5 + 0.5 + off;
-
   vec3 col = vec3(0.0196, 0.0235, 0.0392);
   vec3 c4 = mix(uC, vec3(1.0), 0.20);
   vec3 c3 = mix(uC, vec3(1.0, 0.353, 0.796), 0.45);
@@ -46,8 +37,24 @@ void main(){
   col = mix(col, c3, light(u, vec2(0.58 + cos(t * 0.27) * 0.05, 0.26 + sin(t * 0.20) * 0.04), vec2(0.30, 0.34)));
   col = mix(col, c2, light(u, vec2(0.70 + sin(t * 0.22) * 0.05, 0.62 + cos(t * 0.26) * 0.04), vec2(0.34, 0.38)));
   col = mix(col, uC, 0.85 * light(u, vec2(0.30 + cos(t * 0.24) * 0.05, 0.36 + sin(t * 0.18) * 0.05), vec2(0.36, 0.40)));
+  return col;
+}
+`;
 
-  float n = hash(gl_FragCoord.xy + fract(t) * 91.7) + hash(gl_FragCoord.xy * 1.37 + 17.0 + fract(t * 1.7) * 53.1) - 1.0;
+/** Reloj común de las luces y de la transición: así, al fundirse una con otra, las manchas están en el mismo lugar. */
+export const lightsClock = (now = performance.now()) => now / 1000;
+
+const FRAG = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uT;
+uniform vec3 uC;
+${LIGHTS_GLSL}
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes;
+  uv.y = 1.0 - uv.y;
+  vec3 col = ambientField(uv, uT, uC);
+  float n = hash(gl_FragCoord.xy + fract(uT) * 91.7) + hash(gl_FragCoord.xy * 1.37 + 17.0 + fract(uT * 1.7) * 53.1) - 1.0;
   col += n / 255.0;
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -89,7 +96,6 @@ export function createAmbientLights(host: HTMLElement): () => void {
   let last = 0;
   let raf = 0;
   let stopped = false;
-  const t0 = performance.now();
   const size = () => {
     const dpr = window.devicePixelRatio || 1;
     let w = Math.max(2, Math.round(host.clientWidth * dpr));
@@ -112,7 +118,7 @@ export function createAmbientLights(host: HTMLElement): () => void {
     cur = [cur[0] + (target[0] - cur[0]) * 0.12, cur[1] + (target[1] - cur[1]) * 0.12, cur[2] + (target[2] - cur[2]) * 0.12];
     size();
     gl.uniform2f(uRes, canvas.width, canvas.height);
-    gl.uniform1f(uT, (now - t0) / 1000 + 10);
+    gl.uniform1f(uT, lightsClock(now));
     gl.uniform3f(uC, cur[0], cur[1], cur[2]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
@@ -123,7 +129,7 @@ export function createAmbientLights(host: HTMLElement): () => void {
     last = now;
     draw(now);
   };
-  draw(t0);
+  draw(performance.now());
   raf = requestAnimationFrame(loop);
   return () => {
     stopped = true;

@@ -127,6 +127,11 @@ export function updateHairline(): void {
   const value = `${(1 / dpr).toFixed(4)}px`;
   const root = document.documentElement;
   if (root.style.getPropertyValue("--hairline") !== value) root.style.setProperty("--hairline", value);
+  // Estrellas de valoración: lado y paso en píxeles reales enteros (13 y 14 a 100 %).
+  const star = `${(Math.round(13 * dpr) / dpr).toFixed(4)}px`;
+  const pitch = `${(Math.round(14 * dpr) / dpr).toFixed(4)}px`;
+  root.style.setProperty("--star-s", star);
+  root.style.setProperty("--star-p", pitch);
 }
 updateHairline();
 window.addEventListener("resize", updateHairline);

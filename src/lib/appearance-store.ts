@@ -235,6 +235,17 @@ export function setThinScrollbarsEnabled(enabled: boolean): void {
   applyThinScrollbars(enabled);
 }
 
+// Portada pequeña junto al título en la lista de canciones (miniatura chica: más liviana que la original).
+const TITLE_COVER_KEY = "sonora:appearance:titleCover";
+
+export function getTitleCoverEnabled(): boolean {
+  return localStorage.getItem(TITLE_COVER_KEY) === "true";
+}
+
+export function setTitleCoverEnabled(enabled: boolean): void {
+  localStorage.setItem(TITLE_COVER_KEY, String(enabled));
+}
+
 // Scroll de la rueda: suave (con inercia) o por saltos. Por defecto suave.
 const SMOOTH_SCROLL_KEY = "sonora:appearance:smoothScroll";
 

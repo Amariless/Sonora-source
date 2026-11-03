@@ -212,5 +212,19 @@
  "welcome.stepOf": "Paso {n} de {total}",
  "welcome.sumFolders_one": "{count} carpeta de música",
  "welcome.sumFolders_other": "{count} carpetas de música",
- "welcome.sumTheme": "Tema {theme} · interfaz al {scale}%"
+ "welcome.sumTheme": "Tema {theme} · interfaz al {scale}%",
+ "cinema.tipCurrent": "Visualizador actual: {name}",
+ "cinema.tipReactAll": "Visualizadores: todos",
+ "cinema.tipReactSome": "Solo reactivos al audio",
+ "cinema.tipReactStrong": "Solo muy reactivos",
+ "cinema.tipFavAll": "Ciclar entre todos",
+ "cinema.tipFavOnly": "Ciclando solo favoritos",
+ "cinema.tipFavNeutral": "Ciclando solo sin marcar",
+ "cinema.tipBgNormal": "Fondo visible",
+ "cinema.tipBgBlur": "Fondo difuminado",
+ "cinema.tipBgHidden": "Fondo oculto, mostrando la portada",
+ "cinema.tipBgNone": "Fondo negro, sin portada",
+ "cinema.tipBroken": "Falló al cargarse",
+ "cinema.tipBlacklisted": "En la lista negra",
+ "cinema.tipHide": "Ocultar (clic derecho)"
 }

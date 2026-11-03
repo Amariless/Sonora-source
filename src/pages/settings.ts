@@ -156,6 +156,8 @@ import {
   getBoldFontEnabled,
   setBoldFontEnabled,
   getThinScrollbarsEnabled,
+  getTitleCoverEnabled,
+  setTitleCoverEnabled,
   getSmoothScrollEnabled,
   setSmoothScrollEnabled,
   setThinScrollbarsEnabled,
@@ -576,6 +578,13 @@ export function renderSettingsPage(container: HTMLElement) {
         <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
           <span style="font-size:12.5px;">Scrollbars finas</span>
           <label class="switch"><input type="checkbox" id="thin-scrollbars-toggle" /><span></span></label>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
+          <div>
+            <span style="font-size:12.5px;">Portada junto al título</span>
+            <div class="settings-desc" style="margin-top:2px;">Muestra una portada pequeña al lado del título de cada canción de la lista. Usa miniaturas livianas.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="title-cover-toggle" /><span></span></label>
         </div>
         <div id="smooth-scroll-row" style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
           <div>
@@ -2630,6 +2639,14 @@ export function renderSettingsPage(container: HTMLElement) {
   registerReset("appearance", () => {
     thinScrollbarsToggle.checked = false;
     thinScrollbarsToggle.dispatchEvent(new Event("change"));
+  });
+
+  const titleCoverToggle = container.querySelector<HTMLInputElement>("#title-cover-toggle")!;
+  titleCoverToggle.checked = getTitleCoverEnabled();
+  titleCoverToggle.addEventListener("change", () => setTitleCoverEnabled(titleCoverToggle.checked));
+  registerReset("appearance", () => {
+    titleCoverToggle.checked = false;
+    titleCoverToggle.dispatchEvent(new Event("change"));
   });
 
   container.querySelector("#btn-open-welcome")?.addEventListener("click", () => void emit("open-welcome"));

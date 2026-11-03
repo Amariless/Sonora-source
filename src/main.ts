@@ -34,7 +34,8 @@ import { getBrowseCategories, getBrowseFieldDef } from "./lib/browse-categories-
 import { getSmartNavItems, getSmartNavDef } from "./lib/smart-nav-config";
 import { refreshAllSmartPlaylists } from "./lib/smart-playlist-store";
 import { setupMouseNavTracker } from "./lib/mouse-nav-tracker";
-import { initCoverColor } from "./lib/cover-color";
+import { initCoverColor, followCoverColor } from "./lib/cover-color";
+import { installScrollbarHoverFix } from "./lib/scrollbar-hover-fix";
 import { snapshotView, armViewEnter, playViewEnter, discardSnapshot } from "./lib/view-transition";
 import { markAppShown, firstContentReady, appShown } from "./lib/boot";
 import { speedFactor } from "./lib/motion";
@@ -67,6 +68,7 @@ async function bootstrapSettingsWindow() {
   // misma paleta — a veces se confundían al tener varias ventanas
   // superpuestas).
   document.body.classList.add("is-settings-window");
+  followCoverColor();
   const app = document.querySelector<HTMLDivElement>("#app")!;
   app.innerHTML = `
     <div class="settings-window__titlebar" data-tauri-drag-region>
@@ -282,6 +284,7 @@ async function applyUiScale(animate = false) {
 }
 
 async function bootstrap() {
+  installScrollbarHoverFix();
   await initI18n();
   setupMouseNavTracker();
   migrateLegacySettings();

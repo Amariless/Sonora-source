@@ -6,26 +6,23 @@ let openEl: HTMLDivElement | null = null;
 let sourceEl: HTMLElement | null = null;
 let closing = false;
 
-// Animaciones WAAPI (las hace el compositor, sin tocar el hilo de JS cuadro a cuadro). El desplazamiento y la
-// escala usan curvas distintas: el vuelo sale rápido y se asienta con suavidad, y la escala lo alcanza con un
-// leve rebote, así la trayectoria no es una línea recta a velocidad pareja.
-const EASE_MOVE = "cubic-bezier(0.16, 1, 0.3, 1)";
-const EASE_SCALE = "cubic-bezier(0.22, 1.18, 0.36, 1)";
-const EASE_OUT = "cubic-bezier(0.4, 0, 0.2, 1)";
+// Animación WAAPI de UNA sola propiedad (`transform`): la hace el compositor con la capa ya dibujada a su tamaño
+// final (no se vuelve a pintar en el camino). Antes eran dos animaciones (translate + scale con un rebote) sobre una
+// imagen con una sombra enorme: la sombra tan difusa dejaba bandas/rayas negras al agrandarse y el rebote se sentía a tirones.
+const EASE_OPEN = "cubic-bezier(0.22, 0.9, 0.28, 1)";
+const EASE_CLOSE = "cubic-bezier(0.4, 0, 0.6, 1)";
 
 function fadeEl(el: Element, from: number, to: number, ms: number, delay = 0, easing = "ease-out") {
   return el.animate([{ opacity: from }, { opacity: to }], { duration: ms, delay, easing, fill: "both" });
 }
 function flight(img: HTMLElement, dx: number, dy: number, s: number, opening: boolean, k: number) {
-  const ms = (opening ? 560 : 360) * k;
-  const t0 = `${dx}px ${dy}px`;
-  const keys = (a: string, b: string) => [{ translate: opening ? a : b }, { translate: opening ? b : a }];
-  const move = img.animate(keys(t0, "0px 0px"), { duration: ms, easing: opening ? EASE_MOVE : EASE_OUT, fill: "both" });
-  img.animate(
-    [{ scale: opening ? String(s) : "1" }, { scale: opening ? "1" : String(s) }],
-    { duration: ms, easing: opening ? EASE_SCALE : EASE_OUT, fill: "both" }
-  );
-  return move;
+  const ms = (opening ? 400 : 280) * k;
+  const away = `translate(${dx}px, ${dy}px) scale(${s})`;
+  return img.animate(opening ? [{ transform: away }, { transform: "none" }] : [{ transform: "none" }, { transform: away }], {
+    duration: ms,
+    easing: opening ? EASE_OPEN : EASE_CLOSE,
+    fill: "both",
+  });
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -65,10 +62,10 @@ function close() {
   const flip = src ? flipTo(img, src) : null;
   if (backdrop) fadeEl(backdrop, 1, 0, 300 * k);
   if (closeBtn) fadeEl(closeBtn, 1, 0, 150 * k);
-  img.style.transformOrigin = "top left";
+  img.style.transformOrigin = "0 0";
   const done = flip
     ? flight(img, flip.dx, flip.dy, flip.s, false, k)
-    : img.animate([{ opacity: 1, scale: "1" }, { opacity: 0, scale: "0.94" }], { duration: 240 * k, easing: "ease-out", fill: "both" });
+    : img.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.94)" }], { duration: 220 * k, easing: "ease-out", fill: "both" });
   void done.finished.then(() => finishClose(el), () => finishClose(el));
 }
 
@@ -102,43 +99,29 @@ export function openCoverLightbox(coverSrc: string, source?: HTMLElement | null)
   if (k === 0) return;
   fadeEl(openEl.querySelector(".cover-lightbox__backdrop")!, 0, 1, 360 * k);
   fadeEl(openEl.querySelector(".cover-lightbox__close")!, 0, 1, 250 * k, 220 * k);
-  img.style.transformOrigin = "top left";
-  // La imagen que ya se ve en pantalla arranca el vuelo sin esperar; la versión grande se carga aparte y
-  // la reemplaza cuando termina el vuelo (cambiarla a mitad del viaje repintaba la capa en pleno movimiento).
+  img.style.transformOrigin = "0 0";
+  // La versión grande (hasta 1024 px) se pide antes del vuelo y se espera un instante a que esté decodificada: así la
+  // imagen sale ya nítida y no hay que cambiarla a mitad del viaje. Si tarda, vuela con la que ya se ve en pantalla.
   const big = new Image();
   big.src = coverLargeSrc(coverSrc);
-  let bigReady = false;
-  let flying = true;
-  const swapBig = () => {
-    if (openEl && img.isConnected && !closing && bigReady && !flying) img.src = big.src;
-  };
-  void big.decode().then(
-    () => {
-      bigReady = true;
-      swapBig();
-    },
-    () => {}
-  );
-  const landed = () => {
-    flying = false;
-    swapBig();
-  };
-  const fly = () => {
+  const bigReady = Promise.race([big.decode().then(() => true, () => false), new Promise<boolean>((r) => window.setTimeout(() => r(false), 160))]);
+  const fly = async () => {
+    if (!openEl || closing) return;
+    if (await bigReady) img.src = big.src;
     if (!openEl || closing) return;
     const flip = sourceEl ? flipTo(img, sourceEl) : null;
     if (flip && sourceEl) {
       sourceEl.style.visibility = "hidden";
-      void flight(img, flip.dx, flip.dy, flip.s, true, k).finished.then(() => {
-        // `fill: both` mantiene el estado final; se limpia para no dejar estilos colgados.
-        img.getAnimations().forEach((a) => a.cancel());
-        landed();
-      }, landed);
+      void flight(img, flip.dx, flip.dy, flip.s, true, k).finished.then(() => img.getAnimations().forEach((a) => a.cancel()), () => {});
     } else {
-      img.animate([{ opacity: 0, scale: "0.94" }, { opacity: 1, scale: "1" }], { duration: 320 * k, easing: EASE_MOVE, fill: "none" });
-      window.setTimeout(landed, 320 * k);
+      img.animate([{ opacity: 0, transform: "scale(0.94)" }, { opacity: 1, transform: "none" }], { duration: 300 * k, easing: EASE_OPEN });
     }
+    // La grande llegó tarde: se cambia al terminar el vuelo.
+    void bigReady.then((ok) => {
+      if (!ok) void big.decode().then(() => openEl && !closing && img.isConnected && (img.src = big.src), () => {});
+    });
   };
   // La imagen ya suele estar en caché; si no, se espera a que tenga tamaño.
-  if (img.complete && img.naturalWidth > 0) fly();
-  else img.decode().then(fly, fly);
+  if (img.complete && img.naturalWidth > 0) void fly();
+  else img.decode().then(() => void fly(), () => void fly());
 }

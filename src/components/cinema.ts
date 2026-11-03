@@ -14,7 +14,8 @@ import { loadLyricsForTrack, buildLyricsDisplayLines, findActiveLyricIndex, type
 import { showTrackContextMenu } from "./track-context-menu";
 import { toggleAppFullscreen, exitAppFullscreen, isAppFullscreen } from "../lib/fullscreen";
 import { coverImageSrc } from "../lib/cover-src";
-import { playBlob } from "../lib/blob-reveal";
+import { playCinemaTransition } from "../lib/cinema-transition";
+import type { RGB } from "../lib/welcome-shader";
 import { openCoverLightbox } from "./cover-lightbox";
 import { speedFactor, cssDurationMs } from "../lib/motion";
 import { driveMelodyDots, type MelodyDotsHandle } from "../lib/melody-dots-viz";
@@ -47,6 +48,7 @@ import extraPresets from "butterchurn-presets/dist/extra";
 import imagePresets from "butterchurn-presets/dist/image";
 import md1Presets from "butterchurn-presets/dist/md1";
 import { createAmbientLights } from "../lib/ambient-shader";
+import { t } from "../lib/i18n";
 import minimalPresets from "butterchurn-presets/dist/minimal";
 import nonMinimalPresets from "butterchurn-presets/dist/nonMinimal";
 import {
@@ -1029,7 +1031,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const likeBtn = el?.querySelector<HTMLButtonElement>("#preset-like");
     if (!listBtn || presetKeys.length === 0) return;
     const name = presetKeys[presetIndex];
-    listBtn.title = `Visualizador actual: ${name} (ver todos)`;
+    listBtn.title = t("cinema.tipCurrent", { name });
     const liked = getLikedPresets().has(name);
     likeBtn?.classList.toggle("is-active", liked);
   }
@@ -1053,9 +1055,9 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     btn.classList.toggle("is-active", presetReactiveFilter !== "off");
     btn.innerHTML = icon(({ off: "waves", reactive: "activity", strong: "zap" } as const)[presetReactiveFilter], 15);
     btn.title = {
-      off: "Visualizadores: todos (clic para solo reactivos)",
-      reactive: "Solo reactivos al audio (clic para solo muy reactivos)",
-      strong: "Solo muy reactivos (clic para quitar el filtro)",
+      off: t("cinema.tipReactAll"),
+      reactive: t("cinema.tipReactSome"),
+      strong: t("cinema.tipReactStrong"),
     }[presetReactiveFilter];
   }
 
@@ -1065,12 +1067,12 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     btn.classList.toggle("is-active", presetFilterMode !== "off");
     const iconByMode = { off: "star", favOnly: "star", neutralOnly: "starOff" } as const;
     const titleByMode = {
-      off: "Ciclar entre todos (clic para ver solo favoritos)",
-      favOnly: "Ciclando solo favoritos (clic para ver solo sin marcar)",
-      neutralOnly: "Ciclando solo sin marcar, ni favoritos ni ocultos (clic para quitar el filtro)",
+      off: t("cinema.tipFavAll"),
+      favOnly: t("cinema.tipFavOnly"),
+      neutralOnly: t("cinema.tipFavNeutral"),
     } as const;
     btn.innerHTML = icon(iconByMode[presetFilterMode], 15);
-    btn.title = titleByMode[presetFilterMode] + " (triple clic: ver lista negra)";
+    btn.title = titleByMode[presetFilterMode];
   }
 
   // Difuminar o quitar por completo el fondo del visualizador, para cuando
@@ -1085,10 +1087,10 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     if (!btn) return;
     const iconByState = { normal: "eye", blurred: "eyeDashed", hidden: "eyeClosed", hiddenNoCover: "eyeOff" } as const;
     const titleByState = {
-      normal: "Fondo visible (clic para difuminar)",
-      blurred: "Fondo difuminado (clic para ocultar)",
-      hidden: "Fondo oculto, mostrando la portada (clic para ocultar también la portada)",
-      hiddenNoCover: "Fondo negro, sin portada (clic para volver a mostrar el fondo)",
+      normal: t("cinema.tipBgNormal"),
+      blurred: t("cinema.tipBgBlur"),
+      hidden: t("cinema.tipBgHidden"),
+      hiddenNoCover: t("cinema.tipBgNone"),
     } as const;
     btn.innerHTML = icon(iconByState[visualizerVisibility], 15);
     btn.title = titleByState[visualizerVisibility];
@@ -1207,9 +1209,9 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
               <button class="cinema__preset-list-item${i === presetIndex ? " is-active" : ""}" data-index="${i}" data-name="${escapeHtml(name)}" title="${
                 showingBlacklist
                   ? broken.has(name)
-                    ? "Falló al cargarse. Clic para devolverlo a la lista"
-                    : "Clic para sacar de la lista negra"
-                  : "Clic derecho para ocultar"
+                    ? t("cinema.tipBroken")
+                    : t("cinema.tipBlacklisted")
+                  : t("cinema.tipHide")
               }">
                 <span>${showingBlacklist ? icon("x", 12) : liked.has(name) ? icon("thumbsUp", 12) : ""}</span>
                 <span>${escapeHtml(name)}${showingBlacklist && broken.has(name) ? ' <em class="cinema__preset-list-tag">falló</em>' : ""}</span>
@@ -1898,6 +1900,39 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     return audioLevelsBuffers;
   }
 
+  // Colores de las cuatro esquinas del visualizador (0..1), muestreados justo después de dibujar (una
+  // vez terminado el cuadro, un lienzo WebGL ya no se puede leer).
+  let vizColors: RGB[] | null = null;
+  let vizSampleCounter = 0;
+  let sampleCtx: CanvasRenderingContext2D | null = null;
+  function sampleVizColors() {
+    const canvas = el?.querySelector<HTMLCanvasElement>("#cinema-canvas");
+    if (!canvas || canvas.width === 0) return;
+    try {
+      if (!sampleCtx) {
+        const c = document.createElement("canvas");
+        c.width = c.height = 8;
+        sampleCtx = c.getContext("2d", { willReadFrequently: true });
+      }
+      if (!sampleCtx) return;
+      sampleCtx.drawImage(canvas, 0, 0, 8, 8);
+      const d = sampleCtx.getImageData(0, 0, 8, 8).data;
+      const q: RGB[] = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const i = (y * 8 + x) * 4;
+          const c = q[(y >> 2) * 2 + (x >> 2)];
+          c[0] += d[i] / 255 / 16;
+          c[1] += d[i + 1] / 255 / 16;
+          c[2] += d[i + 2] / 255 / 16;
+        }
+      }
+      vizColors = q;
+    } catch {
+      /* sin lectura: la transición usa las luces de la portada */
+    }
+  }
+
   function drawBackground() {
     if (isBackgroundHidden()) return;
     if (visualizer) {
@@ -1913,6 +1948,8 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       lastVisualizerRenderTime = now;
       try {
         visualizer.render({ audioLevels: currentAudioLevels() });
+        // Cada ~1,5 s se guardan los colores del visualizador (para que al cerrar la transición los use).
+        if (++vizSampleCounter % 45 === 0) sampleVizColors();
         // 3 segundos sanos seguidos: la racha de fallos no era sistemática.
         if (++framesRenderedOk >= 90) {
           presetFailStreak = 0;
@@ -2329,33 +2366,53 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     );
   }
 
-  // Al abrir: una mancha irregular (distinta cada vez) crece desde el botón;
-  // dos capas de color la siguen con otra forma y dejan un borde líquido de
-  // grosor cambiante. Detrás, un fondo de luces de color sacado de la
-  // portada (no la portada misma). Los controles, la portada pequeña y la
-  // letra llegan por turnos. Lo pesado (WebGL) espera a que esto termine. Con
-  // render por software (sin GPU) el recorte animado sería pesado: ahí solo
-  // se desvanece.
-  const ENTER_MS = 980;
+  // Al abrir: una mancha líquida (distinta cada vez, dibujada con un shader en un lienzo aparte) crece desde el
+  // botón con las luces de color de la portada; al cubrirlo todo, el modo cine (escondido hasta entonces) se
+  // destapa debajo —con esas mismas luces de fondo— y el lienzo se disuelve. Los controles, la portada pequeña y
+  // la letra entran justo ahí. Lo pesado (WebGL del visualizador) arranca cuando la mancha ya casi lo cubre todo.
+  // Sin GPU (render por software) o sin WebGL solo se desvanece.
+  const REVEAL_IN = 620;
+  const FADE_IN = 300;
+  const ENTER_MS = 500; // cuándo arranca lo pesado (ver runAfterEnter)
+  function showEntering(node: HTMLElement, k: number) {
+    node.style.removeProperty("visibility");
+    node.classList.add("is-entering");
+    window.setTimeout(() => node.classList.remove("is-entering"), 1300 * k);
+  }
   function playEnter(node: HTMLElement) {
     const k = speedFactor();
     if (k === 0) return;
-    node.classList.add("is-entering");
-    window.setTimeout(() => node.classList.remove("is-entering"), 1500 * k);
-    if (document.body.classList.contains("is-software-render")) {
+    const plainFade = () => {
+      showEntering(node, k);
       node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 * k, easing: "ease-out" });
-      return;
-    }
+    };
+    if (document.body.classList.contains("is-software-render")) return plainFade();
     const o = transitionOrigin();
+    node.style.visibility = "hidden";
+    const stop = playCinemaTransition({
+      direction: "in",
+      origin: o,
+      full: revealRadius(o),
+      revealMs: REVEAL_IN * k,
+      fadeMs: FADE_IN * k,
+      onCovered: () => showEntering(node, k),
+      onDone: () => (cancelBlob = null),
+    });
+    if (!stop) return plainFade();
     pulseButton(0);
-    recedeApp(true, o, ENTER_MS * k);
-    cancelBlob = playBlob({ node, origin: o, full: revealRadius(o), direction: "in", duration: ENTER_MS * k, onDone: () => (cancelBlob = null) });
+    recedeApp(true, o, REVEAL_IN * k);
+    cancelBlob = () => {
+      stop();
+      node.style.removeProperty("visibility");
+    };
   }
 
-  // Al cerrar: la letra se deshace (se desenfoca, se abre y sube, de a poco
-  // desde las líneas lejanas a la activa), los controles se van hacia sus
-  // bordes y después la mancha se recoge girando hacia el botón.
-  const LEAVE_MS = 760;
+  // Al cerrar: la letra se deshace (se desenfoca, se abre y sube, de a poco desde las líneas lejanas a la
+  // activa) y los controles se van hacia sus bordes; el lienzo se funde encima con los colores que tenía el
+  // visualizador y de ahí se abre un hueco líquido hacia el botón, que deja ver la app.
+  const REVEAL_OUT = 560;
+  const FADE_OUT = 240;
+  const LEAVE_MS = REVEAL_OUT + FADE_OUT;
   function playLeave(node: HTMLElement, done: () => void) {
     const k = speedFactor();
     node.classList.add("is-leaving");
@@ -2373,17 +2430,35 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       row.style.setProperty("--d", String(Math.max(0, 5 - dist)));
       if (dist > 7) row.style.display = "none";
     });
-    const wait = 150 * k;
-    if (document.body.classList.contains("is-software-render")) {
+    const wait = 90 * k;
+    const plainFade = () => {
       const anim = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 * k, delay: wait, easing: "ease-in", fill: "forwards" });
       anim.onfinish = done;
       anim.oncancel = done;
-      return;
-    }
+    };
+    if (document.body.classList.contains("is-software-render")) return plainFade();
     const o = transitionOrigin();
-    recedeApp(false, o, LEAVE_MS * k, wait);
+    const colors = isBackgroundHidden() ? null : vizColors;
+    let stop: (() => void) | null = null;
+    const startTimer = window.setTimeout(() => {
+      stop = playCinemaTransition({
+        direction: "out",
+        origin: o,
+        full: revealRadius(o),
+        revealMs: REVEAL_OUT * k,
+        fadeMs: FADE_OUT * k,
+        vizColors: colors,
+        onCovered: () => (node.style.visibility = "hidden"),
+        onDone: done,
+      });
+      if (!stop) plainFade();
+    }, wait);
+    recedeApp(false, o, REVEAL_OUT * k, wait + FADE_OUT * k);
     pulseButton(wait + LEAVE_MS * k - 120);
-    playBlob({ node, origin: o, full: revealRadius(o), direction: "out", duration: LEAVE_MS * k, delay: wait, onDone: done });
+    cancelBlob = () => {
+      window.clearTimeout(startTimer);
+      stop?.();
+    };
   }
   let cancelBlob: (() => void) | null = null;
 

@@ -4,6 +4,9 @@ import { api, type TrackRow } from "../lib/invoke";
 import { escapeHtml } from "../lib/escape-html";
 import { store, playFromQueue } from "../lib/store";
 import { icon } from "../lib/icons";
+import { coverThumbSrc } from "../lib/cover-src";
+import { getTitleCoverEnabled } from "../lib/appearance-store";
+import { getUiScale } from "../lib/ui-scale-config";
 import { getRating, setRating } from "../lib/ratings";
 import { showTrackContextMenu } from "./track-context-menu";
 import { swapActiveLibraryView } from "../lib/active-library-view";
@@ -19,18 +22,20 @@ import {
 
 // Máscaras (una sola vez) de los íconos que se repiten en cada fila: un <svg> por fila pesaba mucho
 // al redistribuir cientos de filas; con máscara CSS es una caja cualquiera.
-const maskUrl = (name: "star" | "disc3") =>
+const maskUrl = (name: "star" | "disc3", padRight = 0) =>
   `url("data:image/svg+xml,${encodeURIComponent(
     icon(name, 24)
       .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/\s(width|height|style)="[^"]*"/g, "")
-      .replace("<svg", '<svg width="24" height="24"')
+      .replace(/\s(width|height|style|viewBox)="[^"]*"/g, "")
+      .replace("<svg", `<svg width="${24 + padRight}" height="24" viewBox="0 0 ${24 + padRight} 24"`)
       .replace(/currentColor/g, "#000")
   )}")`;
 document.documentElement.style.setProperty("--disc-mask", maskUrl("disc3"));
 
 // Máscara de las estrellas de la columna de valoración (ver `.star-strip` en global.css).
-document.documentElement.style.setProperty("--star-mask", maskUrl("star"));
+// Cada casilla de estrella lleva 1/13 de margen a la derecha: la separación va DENTRO de la máscara, y el relleno
+// (acento) termina en ese margen, así no se "escapa" color a la estrella de al lado con escalas fraccionarias.
+document.documentElement.style.setProperty("--star-mask", maskUrl("star", 24 / 13));
 
 export interface VisibleColumns {
   title: boolean;
@@ -648,6 +653,8 @@ export function createTrackTable(
       "|" +
       [...autoHidden].join(",") +
       "|" +
+      (getTitleCoverEnabled() ? "cover" : "nocover") +
+      "|" +
       tracks
         .map(
           (t) =>
@@ -670,6 +677,9 @@ export function createTrackTable(
     // parseos redundantes en cada render. Ahora usa directamente `order`
     // (variable local de esta tabla, la misma que lee/actualiza el header).
     const columnOrder = order;
+    // Portada pequeña junto al título (opcional): miniatura de 64 px, o de 96 con escalas grandes.
+    const titleCover = getTitleCoverEnabled();
+    const titleCoverSize = getUiScale() >= 125 ? 96 : 64;
 
     const buildRow = (t: TrackRow, index: number) => {
       const tr = document.createElement("tr");
@@ -729,7 +739,7 @@ export function createTrackTable(
       const cellBuilders: Record<keyof VisibleColumns, () => HTMLElement> = {
         title: () =>
           cell(
-            `<span class="track-row__now-playing-dot${isCurrent ? " is-visible" : ""}"></span><span>${escapeHtml(t.title ?? "(sin título)")}</span>`,
+            `<span class="track-row__now-playing-dot${isCurrent ? " is-visible" : ""}"></span>${titleCover ? `<span class="track-row__cover">${t.cover_cache_path ? `<img src="${coverThumbSrc(t, titleCoverSize)}" loading="lazy" decoding="async" alt="">` : ""}</span>` : ""}<span>${escapeHtml(t.title ?? "(sin título)")}</span>`,
             "track-row__title"
           ),
         artist: () => cell(escapeHtml(t.artist ?? "-"), "track-row__secondary"),
@@ -955,6 +965,11 @@ export function createTrackTable(
     }, 520);
   };
   window.addEventListener("sonora:layout-will-change", onLayoutWillChange);
+  const onAppearanceVar = (e: Event) => {
+    const d = (e as CustomEvent<string>).detail;
+    if (d === "titleCover") void renderRows(lastSearch, false, true);
+  };
+  window.addEventListener("sonora:appearance-var-changed", onAppearanceVar);
   function relayout() {
     const next = computeAutoHidden();
     if (!sameSet(next, autoHidden)) {
@@ -976,6 +991,7 @@ export function createTrackTable(
     document.removeEventListener("click", onDocumentClick);
     unsubscribeStore();
     window.removeEventListener("sonora:layout-will-change", onLayoutWillChange);
+    window.removeEventListener("sonora:appearance-var-changed", onAppearanceVar);
     window.removeEventListener("sonora:panel-resize-start", onPanelResizeStart);
     window.removeEventListener("sonora:panel-resize-end", onPanelResizeEnd);
     window.clearTimeout(overrideTimer);

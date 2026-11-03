@@ -74,6 +74,36 @@ function applyColor(c: Hsl | null) {
   if (!css) return;
   root.style.setProperty("--cover-target", css);
   document.body.classList.add("has-cover-color");
+  // La ventana de Configuración (otra ventana) lo toma de acá para teñirse igual.
+  try {
+    localStorage.setItem(TARGET_KEY, css);
+  } catch {
+    /* sin almacenamiento: la ventana de Configuración usa el acento del tema */
+  }
+}
+
+const TARGET_KEY = "sonora:coverTarget";
+
+/** Para la ventana de Configuración: sigue el color de portada que calcula la ventana principal. */
+export function followCoverColor() {
+  const apply = () => {
+    syncBodyClasses();
+    let c: string | null = null;
+    try {
+      c = localStorage.getItem(TARGET_KEY);
+    } catch {
+      /* nada */
+    }
+    if (c) {
+      document.documentElement.style.setProperty("--cover-target", c);
+      document.body.classList.add("has-cover-color");
+    }
+  };
+  apply();
+  window.addEventListener("storage", (e) => {
+    if (e.key === TARGET_KEY || e.key === MODE_KEY) apply();
+  });
+  window.addEventListener("sonora:theme-applied", apply);
 }
 
 const cache = new Map<string, Hsl | null>();
