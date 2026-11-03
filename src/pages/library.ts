@@ -23,6 +23,7 @@ import { getSmartPlaylistDef } from "../lib/smart-playlist-store";
 import { getScrollPosition, saveScrollPosition } from "../lib/scroll-position-store";
 import { getAllTracksCached, invalidateAllTracksCache } from "../lib/track-cache";
 import { beginPanelResize, endPanelResize, perFrame } from "../lib/panel-resize";
+import { t } from "../lib/i18n";
 
 // Género no tiene una "portada" real de ningún lado — en vez de salir a
 // buscar una imagen a internet (dependencia externa, límites de uso,
@@ -688,7 +689,7 @@ async function renderGroupedView(container: HTMLElement, groupBy: string, select
       item.innerHTML = `${groupThumbHtml(groupBy, value, covers.get(value) ?? null)}
         <span class="group-list__text">
           <span class="group-list__name">${escapeHtml(value)}</span>
-          <span class="group-list__count">${count} canci${count === 1 ? "ón" : "ones"}</span>
+          <span class="group-list__count">${t("lib.songCount", { count })}</span>
         </span>`;
       item.addEventListener("click", () => {
         const previous = activeGroup;

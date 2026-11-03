@@ -46,6 +46,7 @@ import basePresets from "butterchurn-presets/dist/base";
 import extraPresets from "butterchurn-presets/dist/extra";
 import imagePresets from "butterchurn-presets/dist/image";
 import md1Presets from "butterchurn-presets/dist/md1";
+import { createAmbientLights } from "../lib/ambient-shader";
 import minimalPresets from "butterchurn-presets/dist/minimal";
 import nonMinimalPresets from "butterchurn-presets/dist/nonMinimal";
 import {
@@ -527,6 +528,8 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     wireTransportRow();
   }
 
+  let stopAmbient: (() => void) | null = null;
+
   function buildDom() {
     const { transportSide } = getCinemaSettings();
 
@@ -584,6 +587,8 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       <div class="cinema__preset-list" id="preset-list"></div>
     `;
     document.body.appendChild(el);
+    stopAmbient?.();
+    stopAmbient = el.querySelector<HTMLElement>("#cinema-ambient") ? createAmbientLights(el.querySelector<HTMLElement>("#cinema-ambient")!) : null;
     // Hallazgo 4 (auditoría): sin esto, abrir el modo cine no movía el foco
     // a ningún lado — quedaba en el botón que lo abrió (tapado por el
     // overlay) en vez de entrar al overlay mismo. Se hace acá, no en open(),
@@ -807,7 +812,11 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       if (el.classList.contains("is-ambient")) {
         const node = el;
         node.classList.add("is-live");
-        window.setTimeout(() => node.querySelector(".cinema__ambient")?.remove(), 1900 * speedFactor());
+        window.setTimeout(() => {
+          stopAmbient?.();
+          stopAmbient = null;
+          node.querySelector(".cinema__ambient")?.remove();
+        }, 1900 * speedFactor());
       }
       loadLyricsForCurrentTrack();
       // Punto 126 (reporte del usuario): los personalizados de la carpeta se
@@ -2449,6 +2458,8 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     if (coverStageFadeHandle !== undefined) window.clearTimeout(coverStageFadeHandle);
     coverStageFadeHandle = undefined;
     leaving.remove();
+    stopAmbient?.();
+    stopAmbient = null;
     el = null;
     closing = false;
     void exitAppFullscreen();

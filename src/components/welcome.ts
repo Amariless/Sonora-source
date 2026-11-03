@@ -13,6 +13,7 @@ import { currentLanguage, listLanguages, onLanguageChange, setLanguage, t, tr } 
 import { applyPlaylistsMode, importPlaylistsFromFolders, setPlaylistsMode } from "../lib/playlists-store";
 import { createStyledSelect } from "../lib/styled-select";
 import { speedFactor } from "../lib/motion";
+import { createWelcomeBackground } from "../lib/welcome-shader";
 
 // Asistente de bienvenida: la primera vez que se abre Sonora (sin carpetas de música todavía) deja la app
 // lista en seis pantallas cortas — idioma, música, apariencia, playlists, sonido/letras y un resumen — y
@@ -80,8 +81,8 @@ export async function openWelcome() {
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", "Bienvenida a Sonora");
   overlay.innerHTML = `
-    <div class="welcome__bg" aria-hidden="true"><i></i><i></i><i></i></div>
-    <header class="welcome__top">
+    <div class="welcome__bg" aria-hidden="true" data-tauri-drag-region></div>
+    <header class="welcome__top" data-tauri-drag-region>
       <span class="welcome__logo" data-no-i18n>${icon("audioWaveform", 18)} Sonora</span>
       <div class="welcome__progress">
         <div class="welcome__segs">${STEPS.map((st, i) => `<button class="welcome__seg" data-go="${i}" title="${escapeHtml(st.label)}" aria-label="${escapeHtml(st.label)}"></button>`).join("")}</div>
@@ -89,9 +90,11 @@ export async function openWelcome() {
       </div>
       <button class="welcome__skip" data-skip>Saltar</button>
     </header>
-    <main class="welcome__stage"></main>
-    <footer class="welcome__foot"></footer>`;
+    <main class="welcome__stage" data-tauri-drag-region></main>
+    <footer class="welcome__foot" data-tauri-drag-region></footer>`;
+  overlay.setAttribute("data-tauri-drag-region", "");
   document.body.appendChild(overlay);
+  const stopBg = createWelcomeBackground(overlay.querySelector<HTMLElement>(".welcome__bg")!);
   const progressEl = overlay.querySelector<HTMLElement>(".welcome__progress")!;
   const stageEl = overlay.querySelector<HTMLElement>(".welcome__stage")!;
   const footEl = overlay.querySelector<HTMLElement>(".welcome__foot")!;
@@ -454,6 +457,7 @@ export async function openWelcome() {
     offLang();
     overlay.classList.add("is-leaving");
     window.setTimeout(() => {
+      stopBg();
       overlay.remove();
       openNow = false;
     }, 320);

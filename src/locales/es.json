@@ -87,6 +87,8 @@
  "uw.streak": "Tu racha",
  "uw.streakDays_one": "{count} día seguido",
  "uw.streakDays_other": "{count} días seguidos",
+ "lib.songCount_one": "{count} canción",
+ "lib.songCount_other": "{count} canciones",
  "uw.dayPlays": "{n} canciones",
  "uw.monthsKicker": "Tu año, mes a mes",
  "uw.monthsHint": "Tocá un mes para escuchar su canción",

@@ -1799,16 +1799,10 @@ body.is-col-resizing * {
      que tenía el border-bottom viejo (ver el comentario que tenía al lado,
      sobre contraste contra columnas sin texto cerca). */
   --track-row-border-color: color-mix(in srgb, var(--color-border), var(--color-text-secondary) 30%);
-  --track-row-border: linear-gradient(
-      to right,
-      transparent,
-      var(--track-row-border-color) var(--track-row-fade-px, 16px),
-      var(--track-row-border-color) calc(100% - var(--track-row-fade-px, 16px)),
-      transparent
-    )
-    /* Alto = exactamente 1 píxel de pantalla (--hairline, ver ui-scale-apply.ts): con escalas como 110 %
-       un "1px" CSS mide 1,1 píxeles reales y la línea salía de 1 o 2 según la fila (o no salía). */
-    bottom / 100% var(--hairline, 1px) no-repeat;
+  /* La línea ya NO es un fondo de la fila (ver `.track-row td` abajo): un fondo de 1 píxel pegado a una fila
+     cuya posición cae entre dos píxeles reales se redondeaba a 0 en algunas filas con escalas como 110 %
+     (la línea "desaparecía" en un sitio fijo). Un borde se dibuja siempre con 1 píxel real como mínimo. */
+  --track-row-border: linear-gradient(transparent, transparent);
   background: var(--track-row-fade), var(--track-row-border), var(--color-bg);
 }
 .track-row:nth-child(even) {
@@ -1840,11 +1834,23 @@ body.is-col-resizing * {
      usara nunca. Acá es donde tiene que entrar: el padding VERTICAL de
      cada celda (el horizontal, 12px, no es lo que ese control describe). */
   padding: var(--row-padding, 9px) 12px;
+  /* Divisoria entre canciones: borde inferior de cada celda (siempre de 1 píxel real, ver arriba). */
+  border-bottom: 1px solid var(--track-row-border-color);
   font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 1px; /* fuerza el ellipsis a respetar el ancho de columna */
+}
+/* La divisoria se difumina en los extremos de la fila (primera y última celda). */
+.track-row td:first-child {
+  border-image: linear-gradient(to right, transparent, var(--track-row-border-color) var(--track-row-fade-px, 16px)) 0 0 1 0;
+}
+.track-row td:last-child {
+  border-image: linear-gradient(to left, transparent, var(--track-row-border-color) var(--track-row-fade-px, 16px)) 0 0 1 0;
+}
+.track-row td:first-child:last-child {
+  border-image: none;
 }
 .track-row__title {
   color: var(--color-text-primary);
@@ -6972,16 +6978,11 @@ body.cinema-open .app-shell {
 /* ---------- Modo cine: fondo ambiental, anillo de luz, letra que entra y se deshace ---------- */
 .cinema__ambient {
   position: absolute;
-  inset: -25%;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
-  /* Luces de color sacadas de la portada (no la portada misma). */
-  background:
-    radial-gradient(36% 40% at 30% 36%, color-mix(in srgb, var(--cover-target, #8f7dff) 85%, transparent), transparent 72%),
-    radial-gradient(34% 38% at 70% 62%, color-mix(in srgb, var(--cover-target, #8f7dff) 50%, #4d7cff), transparent 72%),
-    radial-gradient(30% 34% at 58% 26%, color-mix(in srgb, var(--cover-target, #8f7dff) 55%, #ff5acb), transparent 72%),
-    radial-gradient(50% 34% at 50% 78%, color-mix(in srgb, var(--cover-target, #8f7dff) 80%, #fff), transparent 74%),
-    #05060a;
+  /* Las luces las dibuja un shader (lib/ambient-shader.ts); este es el fondo si no hay WebGL. */
+  background: #05060a;
   opacity: 0;
 }
 /* Mientras abre, el fondo no es negro: son esas luces a la deriva. Se quedan
@@ -6989,7 +6990,6 @@ body.cinema-open .app-shell {
 .cinema.is-ambient .cinema__ambient {
   opacity: 0.95;
   transition: opacity calc(var(--duration-medium) * 5.5) ease-in-out;
-  animation: cinema-ambient-drift 14s ease-in-out both;
 }
 .cinema.is-ambient.is-live .cinema__ambient {
   opacity: 0;
@@ -7137,49 +7137,25 @@ body.is-panel-resizing .grouped-browser__scroll {
   opacity: 0;
   pointer-events: none;
 }
-/* Fondo: tres manchas de color del tema que derivan despacio (solo transform: no repinta). */
+/* Fondo: manchas de color del tema que derivan despacio, dibujadas con un shader (lib/welcome-shader.ts). */
 .welcome__bg {
   position: absolute;
   inset: 0;
-  pointer-events: none;
   overflow: hidden;
   contain: strict;
 }
-.welcome__bg i {
+.welcome__canvas {
   position: absolute;
-  width: 70vmax;
-  height: 70vmax;
-  border-radius: 50%;
-  /* Degradado radial (no `filter: blur`): una capa borrosa tan grande dejaba un recuadro parpadeando. */
-  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--wc, var(--color-accent)) 34%, transparent), transparent);
-  /* Capa propia desde el principio: si el navegador la crea recién cuando arranca la animación, se ve un
-     recuadro parpadeando un instante. */
-  will-change: transform;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-.welcome__bg i:nth-child(1) {
-  left: -22vmax;
-  top: -32vmax;
-  animation: welcome-drift-a 24s ease-in-out infinite alternate;
-}
-.welcome__bg i:nth-child(2) {
-  --wc: var(--color-accent-secondary);
-  right: -26vmax;
-  bottom: -36vmax;
-  animation: welcome-drift-b 30s ease-in-out infinite alternate;
-}
-.welcome__bg i:nth-child(3) {
-  left: 36%;
-  top: 38%;
-  width: 36vmax;
-  height: 36vmax;
-  opacity: 0.45;
-  animation: welcome-drift-b 36s ease-in-out infinite alternate-reverse;
-}
-@keyframes welcome-drift-a {
-  to { transform: translate(14vmax, 10vmax) scale(1.12); }
-}
-@keyframes welcome-drift-b {
-  to { transform: translate(-12vmax, -9vmax) scale(1.18); }
+/* Sin WebGL: fondo fijo con las mismas manchas. */
+.welcome__bg.no-gl {
+  background:
+    radial-gradient(circle at 8% 0%, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 55%),
+    radial-gradient(circle at 96% 100%, color-mix(in srgb, var(--color-accent-secondary) 19%, transparent), transparent 55%);
 }
 
 .welcome__top {
@@ -7776,7 +7752,7 @@ body.is-panel-resizing .grouped-browser__scroll {
   .welcome__page h2 { font-size: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .welcome__bg i,
+
   .welcome__eq i { animation: none; }
 }
 

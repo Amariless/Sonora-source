@@ -88,6 +88,8 @@
  "uw.streak": "Your streak",
  "uw.streakDays_one": "{count} day in a row",
  "uw.streakDays_other": "{count} days in a row",
+ "lib.songCount_one": "{count} song",
+ "lib.songCount_other": "{count} songs",
  "uw.dayPlays": "{n} songs",
  "uw.monthsKicker": "Your year, month by month",
  "uw.monthsHint": "Tap a month to hear its song",

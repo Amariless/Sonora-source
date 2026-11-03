@@ -73,13 +73,21 @@ export async function transitionUiScale(toZoom: number, finalSize: { width: numb
     updateHairline();
     return;
   }
-  const root = document.documentElement;
   const r = toZoom / from;
+  // Se anima el CONTENIDO (los hijos de <body>), no la raíz: con la raíz en opacidad 0 la ventana (transparente
+  // en Linux) quedaba invisible mientras se redimensionaba y se veía el escritorio detrás. Así el fondo sólido
+  // de <body> se queda y solo el contenido se desvanece y vuelve.
+  const parts = Array.from(document.body.children).filter(
+    (el): el is HTMLElement => el instanceof HTMLElement && !["SCRIPT", "STYLE", "LINK"].includes(el.tagName),
+  );
   // La tabla de canciones no reparte columnas mientras dura el cambio (ver panel-resize.ts).
   beginPanelResize();
-  const out = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90 * k, easing: "ease-in", fill: "forwards" });
-  await out.finished.catch(() => {});
-  if (id !== run) return;
+  const outs = parts.map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90 * k, easing: "ease-in", fill: "forwards" }));
+  await Promise.all(outs.map((o) => o.finished.catch(() => {})));
+  if (id !== run) {
+    outs.forEach((o) => o.cancel());
+    return;
+  }
   remember(toZoom);
   await call(toZoom, finalSize);
   updateHairline();
@@ -88,19 +96,24 @@ export async function transitionUiScale(toZoom: number, finalSize: { width: numb
     requestAnimationFrame(() => requestAnimationFrame(() => res()));
     window.setTimeout(res, 120);
   });
-  if (id !== run) return;
-  root.style.transformOrigin = "0 0";
-  const grow = root.animate(
-    [
-      { opacity: 0, transform: `scale(${1 / r})` },
-      { opacity: 1, transform: `scale(${1 / r + (1 - 1 / r) * 0.3})`, offset: 0.25 },
-      { opacity: 1, transform: "scale(1)" },
-    ],
-    { duration: 340 * k, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
-  );
-  out.cancel();
-  await grow.finished.catch(() => {});
-  root.style.transformOrigin = "";
+  if (id !== run) {
+    outs.forEach((o) => o.cancel());
+    return;
+  }
+  const grows = parts.map((el) => {
+    el.style.transformOrigin = "0 0";
+    return el.animate(
+      [
+        { opacity: 0, transform: `scale(${1 / r})` },
+        { opacity: 1, transform: `scale(${1 / r + (1 - 1 / r) * 0.3})`, offset: 0.25 },
+        { opacity: 1, transform: "scale(1)" },
+      ],
+      { duration: 340 * k, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+    );
+  });
+  outs.forEach((o) => o.cancel());
+  await Promise.all(grows.map((g) => g.finished.catch(() => {})));
+  parts.forEach((el) => el.style.removeProperty("transform-origin"));
   endPanelResize();
 }
 
