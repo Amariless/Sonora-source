@@ -24,6 +24,7 @@ import { api, type TrackRow } from "../lib/invoke";
 import { store, getInterpolatedPositionSecs, setKnownPosition } from "../lib/store";
 import { icon } from "../lib/icons";
 import { driveMelodyDots } from "../lib/melody-dots-viz";
+import { followTranslateY } from "../lib/smooth-scroll";
 import {
   type LyricsSyncActionId,
   LYRICS_SYNC_ACTION_LABELS,
@@ -109,6 +110,52 @@ function parseInitialText(initialText: string): { committed: CommittedLine[]; pe
   }
   committed.sort((a, b) => a.startMs - b.startMs);
   return { committed, pendingChunks, allTextLines };
+}
+
+// Posición del texto (índice) bajo un punto de la pantalla dentro de un <textarea>: se copia el texto a una caja
+// idéntica y transparente y se mide cada letra (los <textarea> no dan esto por sí solos).
+function caretIndexFromPoint(input: HTMLTextAreaElement, x: number, y: number): number {
+  const r = input.getBoundingClientRect();
+  const cs = getComputedStyle(input);
+  const mirror = document.createElement("div");
+  const copy = ["fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing", "lineHeight", "textTransform", "wordSpacing", "textIndent", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "boxSizing", "textAlign"] as const;
+  for (const k of copy) mirror.style[k] = cs[k];
+  Object.assign(mirror.style, {
+    position: "fixed",
+    left: `${r.left}px`,
+    top: `${r.top}px`,
+    width: `${r.width}px`,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "break-word",
+    visibility: "hidden",
+    pointerEvents: "none",
+  });
+  const text = input.value;
+  mirror.textContent = text;
+  document.body.appendChild(mirror);
+  let best = text.length;
+  const node = mirror.firstChild;
+  if (node && text.length > 0) {
+    const range = document.createRange();
+    let bestDist = Infinity;
+    for (let i = 0; i < text.length; i++) {
+      range.setStart(node, i);
+      range.setEnd(node, i + 1);
+      const rect = range.getClientRects()[0];
+      if (!rect) continue;
+      // La línea de abajo gana si el punto cae por debajo de la primera; entre letras, la mitad decide.
+      const dy = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
+      const before = Math.abs(x - rect.left);
+      const after = Math.abs(x - rect.right);
+      const d = dy * 1000 + Math.min(before, after);
+      if (d < bestDist) {
+        bestDist = d;
+        best = before <= after ? i : i + 1;
+      }
+    }
+  }
+  mirror.remove();
+  return best;
 }
 
 export interface LyricsSyncEditorOptions {
@@ -823,7 +870,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     // Reconstruir la letra entera en cada tick de reproducción sería tirar
     // trabajo — solo hace falta cuando la línea activa cambió de verdad (se
     // cruzó un marcador), no en cada avance chico de la posición.
-    if (activeIdx !== lastActiveIdx) renderLyrics();
+    if (activeIdx !== lastActiveIdx) updateActiveRow(activeIdx);
     if (activeIdx !== lastHighlightIdx) {
       lastHighlightIdx = activeIdx;
       updateCurrentMarkerHighlight(activeIdx);
@@ -1188,13 +1235,30 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   }
 
   // Centra el carril de letras en el renglón activo (o en el que se está seleccionando con Mayús+flechas).
+  // Cambio de renglón activo durante la reproducción: solo se mueve la marca "activo" entre las filas que ya
+  // están (así el color y el tamaño se animan) y se desliza el carril; reconstruir todas las filas cada vez
+  // las hacía aparecer de golpe y costaba cuadros en letras largas.
+  function updateActiveRow(activeIdx: number) {
+    if (editingIdx !== null) return;
+    const rows = lyricsTrackEl.children;
+    if (rows.length < committed.length) {
+      renderLyrics();
+      return;
+    }
+    lastActiveIdx = activeIdx;
+    for (let i = 0; i < committed.length; i++) (rows[i] as HTMLElement).classList.toggle("is-active", i === activeIdx);
+    centerLyrics();
+  }
+
+  let centeredOnce = false;
   function centerLyrics(rowCount = lyricsTrackEl.children.length) {
     const activeIdx = activeCommittedIndex();
     const focusIdx = selectedSet.size > 1 && selectedIdx !== null ? selectedIdx : activeIdx;
     const centerIdx = focusIdx >= 0 ? focusIdx : committed.length > 0 ? 0 : rowCount - 1;
     const activeRow = lyricsTrackEl.children[centerIdx] as HTMLElement | undefined;
     const centerOffset = activeRow ? activeRow.offsetTop + activeRow.offsetHeight / 2 - lyricsViewportEl.clientHeight / 2 : 0;
-    lyricsTrackEl.style.transform = `translateY(${-centerOffset}px)`;
+    followTranslateY(lyricsTrackEl, -centerOffset, !centeredOnce);
+    centeredOnce = true;
   }
 
   function selectRange(a: number, b: number) {
@@ -1461,6 +1525,18 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     // difícil quitar la selección con el mouse (un clic dentro de lo seleccionado empieza un arrastre).
     input.addEventListener("dragstart", (e) => e.preventDefault());
     input.addEventListener("drop", (e) => e.preventDefault());
+    // Un clic dentro de lo seleccionado (o los clics seguidos justo al entrar, que el navegador cuenta como doble/triple
+    // y selecciona palabra/renglón) tiene que poner el cursor ahí y nada más.
+    const openedAt = performance.now();
+    input.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      const hasSel = input.selectionStart !== input.selectionEnd;
+      if (!(hasSel || (e.detail >= 2 && performance.now() - openedAt < 900))) return;
+      e.preventDefault();
+      input.focus();
+      const at = caretIndexFromPoint(input, e.clientX, e.clientY);
+      input.setSelectionRange(at, at);
+    });
     input.addEventListener("input", () => {
       if (input.value.includes("\n")) input.value = input.value.replace(/\s*\n+\s*/g, " ");
       fit();
@@ -2107,9 +2183,10 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     const lrc = committed
       .slice()
       .sort((a, b) => a.startMs - b.startMs)
-      .map((l) => `${lrcStamp(l.startMs)}${l.text}`)
-      .join("\n");
-    await api.saveLocalLyrics(track.path, lrc);
+      .map((l) => `${lrcStamp(l.startMs)}${l.text}`);
+    // Lo que falta por sincronizar se guarda igual, sin marca de tiempo, al final: no se pierde al reabrir.
+    const leftover = pendingChunks.map((chunk) => chunk.join(" ")).filter((t) => t.trim().length > 0);
+    await api.saveLocalLyrics(track.path, [...lrc, ...leftover].join("\n"));
     invalidateLyricsCache(track.path);
   }
 
@@ -2158,7 +2235,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
       if (save) await saveLyricsToDisk().catch((err) => alert(`No se pudo guardar la letra: ${err}`));
       // La letra de la otra canción, tal como la vería "Editar canción".
       const found = (await loadLyricsForTrack(target).catch(() => null))?.lyrics;
-      const text = found && found.lines.length > 0 ? found.lines.map((l) => `${formatTimestamp(l.start_ms)}  ${l.text}`).join("\n") : "";
+      const text = found && found.lines.length > 0 ? [...found.lines.map((l) => `${formatTimestamp(l.start_ms)}  ${l.text}`), ...(found.untimed ?? [])].join("\n") : "";
       // Se suelta todo esto SIN devolver la reproducción de antes: la ventana siguiente la hereda y la
       // devuelve al salir del todo.
       await restorePreviousPlayback(false);

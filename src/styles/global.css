@@ -1650,6 +1650,18 @@ h2 {
   white-space: nowrap;
   transition: color var(--duration-fast);
 }
+/* Con el encabezado pegado, una extensión opaca hacia arriba tapa el hueco por donde se asomaban las filas
+   (ver lib/sticky-header-guard.ts). */
+.track-table.is-stuck th::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 48px;
+  background: var(--color-bg);
+  pointer-events: none;
+}
 /* El texto del título arranca donde el de las canciones (que llevan adelante
    el ícono de "sonando"). */
 .track-table th:first-child {
@@ -2674,7 +2686,8 @@ body.is-col-resizing * {
   /* Punto 48: única animación de la letra. El transform cambia de golpe
      desde JS, pero esta transición lo interpola suavemente; CUÁNDO se
      dispara sigue el timestamp real de cada línea (ver updateLyrics). */
-  transition: transform 550ms cubic-bezier(0.4, 0, 0.2, 1);
+  /* Sin transición CSS: lo desliza un resorte en JS (followTranslateY en lib/smooth-scroll.ts), que no se
+     reinicia ni salta cuando la línea cambia a mitad de camino. */
   will-change: transform;
 }
 .cinema__lyric-line {
@@ -2695,19 +2708,20 @@ body.is-col-resizing * {
   font-size: calc(clamp(16px, 1.15vw, 46px) * var(--cinema-lyrics-scale, 1));
   font-weight: 600;
   color: rgba(255, 255, 255, 0.28);
+  /* Sin `font-size` en la transición (ni distinto entre activa y no): cada cuadro obligaba a re-maquetar toda la
+     letra y la activa se agrandaba con retraso respecto al carril. La activa crece con `transform: scale`. */
   transition: color var(--duration-medium) var(--ease-standard), transform var(--duration-medium) var(--ease-standard),
-    font-size var(--duration-medium) var(--ease-standard), opacity var(--duration-medium) var(--ease-standard),
-    filter var(--duration-medium) var(--ease-standard);
+    opacity var(--duration-medium) var(--ease-standard), filter var(--duration-medium) var(--ease-standard);
   text-align: center;
-  max-width: 80vw;
+  /* 80vw ÷ el escalado de la activa: al crecer sigue cabiendo en lo mismo de antes. */
+  max-width: 60vw;
 }
 .cinema__lyric-line.is-near {
   color: rgba(255, 255, 255, 0.5);
 }
 .cinema__lyric-line.is-active {
   color: #fff;
-  font-size: calc(clamp(20px, 1.56vw, 60px) * var(--cinema-lyrics-scale, 1));
-  transform: scale(1.02);
+  transform: scale(1.34);
 }
 .cinema__word.is-sung {
   color: var(--color-accent);
@@ -4912,7 +4926,8 @@ body.burn-in-shift .app-shell {
   align-items: center;
   gap: 16px;
   padding: 10px 0;
-  transition: transform 0.35s var(--ease-standard);
+  /* El carril lo desliza un resorte en JS (followTranslateY): una transición CSS se reinicia con cada cambio. */
+  will-change: transform;
 }
 .lyrics-sync__line {
   /* En pantallas grandes/anchas (ultrawide) la letra crece un poco en vez de quedar como una tira chica. */
@@ -5112,13 +5127,21 @@ body.burn-in-shift .app-shell {
      hacer zoom se cortan los circulitos"). `overflow-y` no puede quedar en
      "visible" al lado de un `overflow-x: auto`, así que el margen tiene
      que estar dentro de la propia caja en vez de desbordarla. */
-  height: 132px;
+  height: 126px;
   margin: 0 40px;
   flex-shrink: 0;
   background: var(--color-surface);
   border-radius: var(--radius-sm);
-  overflow-x: auto;
+  /* La barra de abajo está SIEMPRE (fina): si apareciera y desapareciera al pausar/seguir o al hacer zoom, el
+     alto de la onda saltaría. 28 px libres arriba para los circulitos de los marcadores + 90 de onda + 8 de barra. */
+  overflow-x: scroll;
   overflow-y: hidden;
+}
+.lyrics-sync__waveform-outer::-webkit-scrollbar {
+  height: 8px;
+}
+.lyrics-sync__waveform-outer::-webkit-scrollbar-thumb {
+  border-width: 2px;
 }
 /* Punto (pedido del usuario): "bloquea el mover la onda manualmente cuando
    se está reproduciendo" — mientras suena, `centerViewOnPlayhead` (ver
@@ -5127,8 +5150,8 @@ body.burn-in-shift .app-shell {
    que no se lo pelee cada ~100ms — el scroll PROGRAMÁTICO
    (`waveOuter.scrollLeft = ...`) sigue andando igual con overflow:hidden,
    solo se pierde la posibilidad de tocarlo a mano mientras tanto. */
-.lyrics-sync__waveform-outer.is-playback-locked {
-  overflow-x: hidden;
+.lyrics-sync__waveform-outer.is-playback-locked::-webkit-scrollbar-thumb {
+  background: transparent;
 }
 .lyrics-sync__waveform-wrap {
   position: relative;

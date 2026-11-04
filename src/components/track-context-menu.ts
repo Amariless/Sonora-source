@@ -37,7 +37,8 @@ function formatTimestamp(ms: number): string {
 }
 
 function lyricsToDisplayText(lyrics: SyncedLyrics): string {
-  return lyrics.lines.map((l) => `${formatTimestamp(l.start_ms)}  ${l.text}`).join("\n");
+  // Los renglones que quedaron sin marca (sincronización a medias) van al final, tal cual.
+  return [...lyrics.lines.map((l) => `${formatTimestamp(l.start_ms)}  ${l.text}`), ...(lyrics.untimed ?? [])].join("\n");
 }
 
 // Reconoce tanto el formato de pantalla de acá arriba ("0:09  texto") como

@@ -86,6 +86,11 @@ export function driveMelodyDots(
   let raf: number | undefined;
   let idleTimer: number | undefined;
   let lastFetch = 0;
+  const MIN_REF = 0.12; // por debajo de esto es silencio: no se amplifica el ruido
+  const REF_DECAY_MS = 4000;
+  const CURVE = 1.7;
+  let refPeak = 0.3;
+  let lastRefAt = 0;
 
   function levelOf(el: HTMLElement): number {
     return levels.get(el) ?? 0;
@@ -115,14 +120,27 @@ export function driveMelodyDots(
         .then((samples) => {
           if (stopped || samples.length === 0) return;
           const perDot = Math.max(1, Math.floor(samples.length / count));
+          const peaks: number[] = [];
+          let framePeak = 0;
           for (let i = 0; i < count; i++) {
-            const el = dots[i] as HTMLElement;
             let peak = 0;
             const start = i * perDot;
             for (let j = start; j < start + perDot && j < samples.length; j++) {
               peak = Math.max(peak, Math.abs(samples[j]));
             }
-            const target = Math.min(1, peak * sensitivity);
+            peaks.push(peak);
+            framePeak = Math.max(framePeak, peak);
+          }
+          // Ganancia automática: antes el nivel era `pico × sensibilidad` fijo, así que una canción fuerte dejaba
+          // los puntos casi siempre al tope y una suave casi siempre al mínimo. Ahora el nivel es relativo a lo más
+          // fuerte de los últimos segundos (la referencia sube de golpe con un pico y baja despacio) y se curva un
+          // poco para que quede espacio entre lo suave y lo fuerte.
+          refPeak = Math.max(framePeak, MIN_REF, refPeak * Math.exp(-(now - lastRefAt) / REF_DECAY_MS));
+          lastRefAt = now;
+          for (let i = 0; i < count; i++) {
+            const el = dots[i] as HTMLElement;
+            const peak = peaks[i]!;
+            const target = Math.min(1, Math.pow(peak / refPeak, CURVE) * (sensitivity / 2.6));
             const prev = levelOf(el);
             const since = activatedAt.get(el) ?? 0;
             const rampT = Math.min(1, (now - since) / RAMP_MS);

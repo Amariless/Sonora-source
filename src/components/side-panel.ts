@@ -396,10 +396,22 @@ export function createSidePanel(): HTMLElement {
   // precisión por cuadro del modo cine (esto es un panel de referencia, no
   // el foco de la pantalla), así que alcanza con actualizarlo cada vez que
   // el store avisa una posición nueva (~500ms, ver player-bar.ts).
+  // El store solo avisa la posición cada ~500 ms, y esperar ese aviso retrasaba cada cambio de renglón hasta
+  // medio segundo. Mientras suena, se programa un temporizador justo para el inicio del renglón siguiente.
+  let nextLineTimer: number | undefined;
+  function scheduleNextLine(activeIdx: number, positionMs: number) {
+    if (nextLineTimer !== undefined) clearTimeout(nextLineTimer);
+    nextLineTimer = undefined;
+    const next = lyricsDisplayLines[activeIdx + 1];
+    if (!next || !store.get().isPlaying) return;
+    nextLineTimer = window.setTimeout(updateActiveLyricLine, Math.max(8, next.startMs - positionMs));
+  }
+
   function updateActiveLyricLine() {
     if (activeTab !== "lyrics" || lyricsMode !== "synced" || !currentLyrics) return;
     const positionMs = getInterpolatedPositionSecs() * 1000;
     const activeIdx = findActiveLyricIndex(lyricsDisplayLines, positionMs);
+    scheduleNextLine(activeIdx, positionMs);
     if (activeIdx === lastActiveLyricIdx) return;
     lastActiveLyricIdx = activeIdx;
     const lines = body.querySelectorAll<HTMLDivElement>(".side-panel__lyric-line");

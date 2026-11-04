@@ -36,6 +36,7 @@ import { refreshAllSmartPlaylists } from "./lib/smart-playlist-store";
 import { setupMouseNavTracker } from "./lib/mouse-nav-tracker";
 import { initCoverColor, followCoverColor } from "./lib/cover-color";
 import { installScrollbarHoverFix } from "./lib/scrollbar-hover-fix";
+import { installStickyHeaderGuard } from "./lib/sticky-header-guard";
 import { snapshotView, armViewEnter, playViewEnter, discardSnapshot } from "./lib/view-transition";
 import { markAppShown, firstContentReady, appShown } from "./lib/boot";
 import { speedFactor } from "./lib/motion";
@@ -285,6 +286,7 @@ async function applyUiScale(animate = false) {
 
 async function bootstrap() {
   installScrollbarHoverFix();
+  installStickyHeaderGuard();
   await initI18n();
   setupMouseNavTracker();
   migrateLegacySettings();

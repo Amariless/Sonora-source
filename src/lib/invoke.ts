@@ -145,6 +145,8 @@ export interface SyncedLyrics {
   // ver lyrics-loader.ts, que usa esto para no dejar que una letra
   // embebida sin sincronía real le gane el paso a LRCLIB.
   is_synthetic_sync: boolean;
+  // Renglones del .lrc sin marca de tiempo (lo que falta por sincronizar): se conservan, pero no suenan ni mueven la letra.
+  untimed?: string[];
 }
 
 export interface ThemeColorTokens {

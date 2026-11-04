@@ -70,32 +70,103 @@ export function installSmoothScroll() {
 }
 
 // ── Desplazamiento programado (la letra que sigue a la canción) ──
-// `scrollTo({behavior:"smooth"})` en WebKitGTK sin desplazamiento suave nativo salta de golpe, y
-// cada línea nueva reiniciaba el anterior. Aquí una curva propia, cancelable.
-const glides = new WeakMap<HTMLElement, number>();
-
-export function cancelGlide(el: HTMLElement) {
-  const id = glides.get(el);
-  if (id) cancelAnimationFrame(id);
-  glides.delete(el);
+// `scrollTo({behavior:"smooth"})` en WebKitGTK sin desplazamiento suave nativo salta de golpe, y las
+// transiciones CSS de `transform` se reinician (con su arranque lento) cada vez que cambia el objetivo a mitad
+// de camino. Aquí un resorte críticamente amortiguado: el objetivo puede cambiar en cualquier momento sin que
+// el movimiento se detenga ni arranque de cero, y un cuadro largo no hace saltar la letra (el paso se limita:
+// se atrasa un poco y sigue, en vez de teletransportarse).
+export interface Follower {
+  /** Lleva el valor hacia `target` con el resorte (la primera vez salta directo). */
+  to(target: number): void;
+  /** Pone el valor ya, sin animar. */
+  jump(value: number): void;
+  stop(): void;
 }
 
-export function glideScrollTo(el: HTMLElement, top: number, ms = 520) {
-  cancelGlide(el);
-  const from = el.scrollTop;
-  const to = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, top));
-  if (Math.abs(to - from) < 1 || ms <= 0) {
-    el.scrollTop = to;
-    return;
-  }
-  const t0 = performance.now();
+const OMEGA = 9.5; // rad/s: se asienta en ~0,5 s sin pasarse
+const MAX_STEP_S = 0.032;
+
+export function createFollower(apply: (value: number) => void, read?: () => number): Follower {
+  let x = 0;
+  let v = 0;
+  let target = 0;
+  let raf = 0;
+  let last = 0;
+  let started = false;
   const tick = (now: number) => {
-    const p = Math.min(1, (now - t0) / ms);
-    // easeInOutCubic: arranca y frena suave, sin tirón.
-    const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-    el.scrollTop = from + (to - from) * e;
-    if (p < 1) glides.set(el, requestAnimationFrame(tick));
-    else glides.delete(el);
+    raf = 0;
+    const dt = Math.min(MAX_STEP_S, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    if (read) x = read(); // el valor puede haber cambiado desde fuera (el usuario movió el scroll)
+    v += (OMEGA * OMEGA * (target - x) - 2 * OMEGA * v) * dt;
+    x += v * dt;
+    if (Math.abs(target - x) < 0.15 && Math.abs(v) < 2) {
+      x = target;
+      v = 0;
+      apply(x);
+      return;
+    }
+    apply(x);
+    raf = requestAnimationFrame(tick);
   };
-  glides.set(el, requestAnimationFrame(tick));
+  return {
+    to(t) {
+      target = t;
+      if (!started) {
+        started = true;
+        x = t;
+        v = 0;
+        apply(x);
+        return;
+      }
+      if (!raf) {
+        last = performance.now();
+        if (read) x = read();
+        raf = requestAnimationFrame(tick);
+      }
+    },
+    jump(value) {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      started = true;
+      x = target = value;
+      v = 0;
+      apply(x);
+    },
+    stop() {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      v = 0;
+    },
+  };
+}
+
+const scrollFollowers = new WeakMap<HTMLElement, Follower>();
+const translateFollowers = new WeakMap<HTMLElement, Follower>();
+
+export function cancelGlide(el: HTMLElement) {
+  scrollFollowers.get(el)?.stop();
+}
+
+/** Desplaza `el` hasta `top` con el resorte (ver arriba). `ms <= 0` = de golpe. */
+export function glideScrollTo(el: HTMLElement, top: number, ms = 520) {
+  const to = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, top));
+  let f = scrollFollowers.get(el);
+  if (!f) {
+    f = createFollower((value) => (el.scrollTop = value), () => el.scrollTop);
+    scrollFollowers.set(el, f);
+  }
+  if (ms <= 0 || Math.abs(to - el.scrollTop) < 1) f.jump(to);
+  else f.to(to);
+}
+
+/** Mueve un carril de letra (`translateY`) hacia `y` con el resorte; `instant` lo coloca sin animar. */
+export function followTranslateY(el: HTMLElement, y: number, instant = false) {
+  let f = translateFollowers.get(el);
+  if (!f) {
+    f = createFollower((value) => (el.style.transform = `translate3d(0, ${value}px, 0)`));
+    translateFollowers.set(el, f);
+  }
+  if (instant) f.jump(y);
+  else f.to(y);
 }

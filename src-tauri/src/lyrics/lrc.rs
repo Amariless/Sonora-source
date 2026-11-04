@@ -42,6 +42,10 @@ pub struct SyncedLyrics {
     /// una de verdad todavía no consultada (ver `lyrics-loader.ts`).
     #[serde(default)]
     pub is_synthetic_sync: bool,
+    /// Renglones de texto que el .lrc trae SIN marca de tiempo (lo que quedó por sincronizar en el
+    /// sincronizador): se conservan para no perderlos, pero no se reproducen ni mueven la letra.
+    #[serde(default)]
+    pub untimed: Vec<String>,
 }
 
 fn parse_timestamp(s: &str) -> Option<u32> {
@@ -150,11 +154,27 @@ pub fn parse(raw: &str) -> SyncedLyrics {
     }
 
     lines.sort_by_key(|l| l.start_ms);
+    // Renglones de texto sin marca de tiempo (los pendientes del sincronizador), solo si ya hay algo sincronizado.
+    let untimed = if lines.is_empty() {
+        Vec::new()
+    } else {
+        raw.lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && (!l.starts_with('[') || is_bracket_text(l)))
+            .map(str::to_string)
+            .collect()
+    };
     SyncedLyrics {
         lines,
         has_word_level_sync,
         is_synthetic_sync: false,
+        untimed,
     }
+}
+
+/// `[Estribillo]`: un renglón entre corchetes que no es una marca de tiempo ni una etiqueta (`[ar:...]`).
+fn is_bracket_text(line: &str) -> bool {
+    line.find(']').is_some_and(|close| !line[1..close].contains(':'))
 }
 
 fn is_timestamp_tag(tag: &str) -> bool {
@@ -263,6 +283,28 @@ pub fn to_lrc_text(lyrics: &SyncedLyrics) -> String {
                 format!("[{}]{}", format_timestamp(l.start_ms), l.text)
             }
         })
+        .chain(lyrics.untimed.iter().cloned())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+#[cfg(test)]
+mod untimed_tests {
+    use super::*;
+
+    #[test]
+    fn renglones_sin_marca_se_conservan_y_se_reescriben() {
+        let raw = "[ar:Alguien]\n[00:10.00]Primera\n[00:14.50]Segunda\nTercera sin marca\n[Estribillo]\n";
+        let p = parse(raw);
+        assert_eq!(p.lines.len(), 2);
+        assert_eq!(p.untimed, vec!["Tercera sin marca".to_string(), "[Estribillo]".to_string()]);
+        let back = parse(&to_lrc_text(&p));
+        assert_eq!(back.lines.len(), 2);
+        assert_eq!(back.untimed, p.untimed);
+    }
+
+    #[test]
+    fn solo_texto_no_cuenta_como_sin_marca() {
+        assert!(parse("Solo texto\nOtra linea").untimed.is_empty());
+    }
 }

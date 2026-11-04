@@ -10,6 +10,7 @@ import {
   type CinemaTransportExtraId,
   type CinemaAutoSwitchMode,
 } from "../lib/cinema-config";
+import { followTranslateY } from "../lib/smooth-scroll";
 import { loadLyricsForTrack, buildLyricsDisplayLines, findActiveLyricIndex, type LyricsDisplayLine } from "../lib/lyrics-loader";
 import { showTrackContextMenu } from "./track-context-menu";
 import { toggleAppFullscreen, exitAppFullscreen, isAppFullscreen } from "../lib/fullscreen";
@@ -2105,7 +2106,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const positionMs = getInterpolatedPositionSecs() * 1000;
     const initialIdx = lyricsDisplayLines.reduce((acc, dl, i) => (dl.startMs <= positionMs ? i : acc), 0);
     lastActiveLyricIdx = initialIdx;
-    applyActiveLyricLine(track, container, initialIdx);
+    applyActiveLyricLine(track, container, initialIdx, true);
     void track.offsetHeight; // se asienta sin transición
     Array.from(track.children).forEach((row, i) => {
       (row as HTMLElement).style.setProperty("--k", String(Math.min(6, Math.abs(i - initialIdx))));
@@ -2128,7 +2129,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   let lastStyledTrackEl: HTMLElement | null = null;
   let lastStyledIdx = -1;
   let lastStyledSettingsKey = "";
-  function applyActiveLyricLine(trackEl: HTMLDivElement, container: HTMLDivElement, activeIdx: number) {
+  function applyActiveLyricLine(trackEl: HTMLDivElement, container: HTMLDivElement, activeIdx: number, instant = false) {
     const { lyricsFadeLines, lyricsBlurEnabled, lyricsBlurMaxPx } = getCinemaSettings();
     const rows = trackEl.children;
     const reach = (lyricsFadeLines > 0 ? lyricsFadeLines : 6) + 2;
@@ -2165,7 +2166,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     const centerOffset = activeRow
       ? activeRow.offsetTop + activeRow.offsetHeight / 2 - container.clientHeight / 2
       : 0;
-    trackEl.style.transform = `translateY(${-centerOffset}px)`;
+    followTranslateY(trackEl, -centerOffset, instant);
   }
 
   function updateLyrics() {

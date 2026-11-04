@@ -37,14 +37,15 @@ export type SmartRule =
   | { kind: "min_bitrate_kbps"; value: number }
   | { kind: "lyrics_status"; value: LyricsStatusFilter };
 
-/** Estado de la letra de una canción (lo calcula Rust: `lyrics_status`). `needs_sync` junta los tres que
- * todavía necesitan trabajo: sin letra, texto sin marcas y sincronía automática (a intervalos iguales). */
-export type LyricsStatusFilter = "needs_sync" | "none" | "plain" | "auto" | "synced";
+/** Estado de la letra de una canción (lo calcula Rust: `lyrics_status`). `needs_sync` junta los que
+ * todavía necesitan trabajo: sin letra, texto sin marcas, sincronizada a medias y sincronía automática. */
+export type LyricsStatusFilter = "needs_sync" | "none" | "plain" | "partial" | "auto" | "synced";
 
 export const LYRICS_STATUS_LABELS: Record<LyricsStatusFilter, string> = {
   needs_sync: "Sin sincronizar bien (sin letra, sin marcas o automática)",
   none: "Sin letra",
   plain: "Letra sin sincronizar (texto plano)",
+  partial: "Sincronizada a medias (quedan renglones sin marca)",
   auto: "Sincronía automática (marcas a intervalos iguales)",
   synced: "Sincronizada de verdad",
 };

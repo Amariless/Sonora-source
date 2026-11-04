@@ -55,6 +55,7 @@ fn parse_lyrics_text(raw: &str, duration_secs: Option<f64>) -> lrc::SyncedLyrics
         lines: build_synthetic_lines(split, duration_secs),
         has_word_level_sync: false,
         is_synthetic_sync: true,
+        untimed: Vec::new(),
     }
 }
 
@@ -157,6 +158,7 @@ fn read_embedded_synced_lyrics(audio_path: &Path) -> Option<lrc::SyncedLyrics> {
             lines,
             has_word_level_sync: false,
             is_synthetic_sync: false,
+            untimed: Vec::new(),
         })
     })
     .flatten()
@@ -475,6 +477,7 @@ fn to_synced_lyrics(parsed: LrcLibResult) -> Option<lrc::SyncedLyrics> {
                 lines: build_synthetic_lines(split_lines, parsed.duration),
                 has_word_level_sync: false,
                 is_synthetic_sync: true,
+                untimed: Vec::new(),
             });
         }
     }
@@ -663,7 +666,7 @@ mod search_tests {
 }
 
 /// Estado de la letra de una canción, para la regla "Letra" de las playlists inteligentes:
-/// `none` (sin letra), `plain` (texto sin marcas de tiempo), `auto` (con marcas, pero repartidas
+/// `none` (sin letra), `plain` (texto sin marcas de tiempo), `partial` (sincronizada solo hasta cierto renglón), `auto` (con marcas, pero repartidas
 /// a intervalos iguales: sincronía inventada que no sigue a la voz) y `synced` (marcas reales).
 pub fn lyrics_status(audio_path: &Path) -> &'static str {
     let parsed = match find_local_lrc(audio_path) {
@@ -687,7 +690,9 @@ pub fn lyrics_status(audio_path: &Path) -> &'static str {
             }
         }
     };
-    if parsed.is_synthetic_sync || looks_evenly_spaced(&parsed) {
+    if !parsed.untimed.is_empty() {
+        "partial"
+    } else if parsed.is_synthetic_sync || looks_evenly_spaced(&parsed) {
         "auto"
     } else {
         "synced"
@@ -754,13 +759,14 @@ mod status_tests {
             lines: starts.iter().map(|&s| lrc::LyricLine { start_ms: s, text: "x".into(), words: None }).collect(),
             has_word_level_sync: false,
             is_synthetic_sync: false,
+            untimed: Vec::new(),
         }
     }
 
     #[test]
     fn detects_even_spacing() {
         let synth = build_synthetic_lines((0..20).map(|i| format!("l{i}")).collect(), Some(200.0));
-        let l = lrc::SyncedLyrics { lines: synth, has_word_level_sync: false, is_synthetic_sync: false };
+        let l = lrc::SyncedLyrics { lines: synth, has_word_level_sync: false, is_synthetic_sync: false, untimed: Vec::new() };
         assert!(looks_evenly_spaced(&l));
     }
 
@@ -768,7 +774,7 @@ mod status_tests {
     fn even_spacing_survives_saving_to_lrc() {
         // "Sincronizar todas" guarda las marcas inventadas como .lrc (centésimas): se siguen reconociendo.
         let synth = build_synthetic_lines((0..37).map(|i| format!("l{i}")).collect(), Some(213.4));
-        let l = lrc::SyncedLyrics { lines: synth, has_word_level_sync: false, is_synthetic_sync: true };
+        let l = lrc::SyncedLyrics { lines: synth, has_word_level_sync: false, is_synthetic_sync: true, untimed: Vec::new() };
         let back = lrc::parse(&lrc::to_lrc_text(&l));
         assert!(looks_evenly_spaced(&back));
     }
