@@ -805,6 +805,31 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
         }
       },
       onCancel: () => {},
+      // Flechas de las esquinas del sincronizador (pasar a la canción anterior/siguiente de la cola): esta
+      // ventana de "Editar canción" ya no tiene sentido detrás, así que se cierra — pero si hay cambios en
+      // los datos (título, artista…) sin guardar, antes se pregunta.
+      onNavigate: () => {
+        if (!otherFieldsChanged()) {
+          closeModal();
+          return true;
+        }
+        return new Promise<boolean>((resolve) => {
+          showUnsavedChangesConfirm({
+            title: "Hay datos de la canción sin guardar",
+            body: "Si pasas a otra canción se perderán los cambios de título, artista, etc. que todavía no guardaste.",
+            saveLabel: "Guardar datos y pasar",
+            discardLabel: "Pasar sin guardar",
+            onSaveAndExit: () => {
+              overlay.querySelector<HTMLButtonElement>("#edit-save")!.click();
+              resolve(true);
+            },
+            onDiscardAndExit: () => {
+              closeModal();
+              resolve(true);
+            },
+          });
+        });
+      },
     });
   });
 
@@ -834,7 +859,7 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
     year: track.year != null ? String(track.year) : "",
     genre: track.genre ?? "",
   };
-  function hasUnsavedChanges(): boolean {
+  function otherFieldsChanged(): boolean {
     const val = (id: string) => (overlay.querySelector<HTMLInputElement>(id)!.value || "").trim();
     return (
       val("#edit-title") !== initialFieldValues.title.trim() ||
@@ -842,9 +867,11 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
       val("#edit-album") !== initialFieldValues.album.trim() ||
       val("#edit-year") !== initialFieldValues.year.trim() ||
       val("#edit-genre") !== initialFieldValues.genre.trim() ||
-      filenameStemInput.value.trim() !== fileStem.trim() ||
-      lyricsTextarea.value.trim() !== originalLyricsText.trim()
+      filenameStemInput.value.trim() !== fileStem.trim()
     );
+  }
+  function hasUnsavedChanges(): boolean {
+    return otherFieldsChanged() || lyricsTextarea.value.trim() !== originalLyricsText.trim();
   }
   function requestCloseModal() {
     if (!hasUnsavedChanges()) {

@@ -341,6 +341,7 @@ export const api = {
 
   fetchLyrics: (artist: string, title: string, album: string | null, durationSecs: number | null) =>
     invoke<SyncedLyrics | null>("fetch_lyrics", { artist, title, album, durationSecs }),
+  getLyricsStatuses: (paths: string[]) => invoke<Record<string, string>>("get_lyrics_statuses", { paths }),
   getLocalLyrics: (audioPath: string) => invoke<SyncedLyrics | null>("get_local_lyrics", { audioPath }),
   saveLocalLyrics: (audioPath: string, lrcText: string) => invoke<void>("save_local_lyrics", { audioPath, lrcText }),
   readUserLanguages: () => invoke<{ file: string; text: string }[]>("read_user_languages"),

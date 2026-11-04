@@ -14,6 +14,8 @@ import {
   type SmartSortField,
   type SmartPlaylistDef,
   RULE_LABELS,
+  LYRICS_STATUS_LABELS,
+  type LyricsStatusFilter,
   defaultRuleFor,
   saveSmartPlaylistDef,
   refreshSmartPlaylistFile,
@@ -44,6 +46,7 @@ const RULE_KINDS: SmartRule["kind"][] = [
   "duration_under_mins",
   "duration_over_mins",
   "min_bitrate_kbps",
+  "lyrics_status",
 ];
 
 const TEXT_INPUT_STYLE =
@@ -79,6 +82,10 @@ function ruleValueHtml(rule: SmartRule): string {
       return `<input type="number" class="sp-rule-val" min="0" step="0.5" value="${escapeAttr(String(rule.value))}" style="width:90px; ${TEXT_INPUT_STYLE}" /> min`;
     case "min_bitrate_kbps":
       return `<input type="number" class="sp-rule-val" min="0" step="32" value="${escapeAttr(String(rule.value))}" style="width:90px; ${TEXT_INPUT_STYLE}" /> kbps`;
+    case "lyrics_status":
+      return `<select class="sp-rule-val" style="max-width:320px; ${TEXT_INPUT_STYLE}">${(Object.keys(LYRICS_STATUS_LABELS) as LyricsStatusFilter[])
+        .map((k) => `<option value="${k}"${k === rule.value ? " selected" : ""}>${LYRICS_STATUS_LABELS[k]}</option>`)
+        .join("")}</select>`;
   }
 }
 
@@ -90,7 +97,7 @@ const ruleKindSelects = new WeakMap<HTMLElement, StyledSelectHandle>();
 
 function readRuleFromRow(row: HTMLElement): SmartRule {
   const kind = ruleKindSelects.get(row)!.getValue() as SmartRule["kind"];
-  const valEl = row.querySelector<HTMLInputElement>(".sp-rule-val");
+  const valEl = row.querySelector<HTMLInputElement | HTMLSelectElement>(".sp-rule-val");
   switch (kind) {
     case "min_plays":
     case "max_plays":
@@ -118,6 +125,8 @@ function readRuleFromRow(row: HTMLElement): SmartRule {
       return { kind, value: Number(valEl?.value ?? 6) };
     case "min_bitrate_kbps":
       return { kind, value: Number(valEl?.value ?? 256) };
+    case "lyrics_status":
+      return { kind, value: (valEl?.value ?? "needs_sync") as LyricsStatusFilter };
   }
 }
 

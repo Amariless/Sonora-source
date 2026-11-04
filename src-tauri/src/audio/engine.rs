@@ -434,15 +434,17 @@ fn run_audio_thread(
         .find(|c| desired_rate >= c.min_sample_rate().0 && desired_rate <= c.max_sample_rate().0);
     let chosen = rate_and_channels_match.or(rate_only_match).cloned();
 
-    let (config, output_rate, needs_resample) = match chosen {
+    let (config, output_rate, needs_resample, supported_buffer) = match chosen {
         Some(range) => {
+            let buffer = range.buffer_size().clone();
             let cfg = range.with_sample_rate(SampleRate(desired_rate));
-            (cfg.config(), desired_rate, false)
+            (cfg.config(), desired_rate, false, buffer)
         }
         None => match device.default_output_config() {
             Ok(default_cfg) => {
                 let rate = default_cfg.sample_rate().0;
-                (default_cfg.config(), rate, rate != desired_rate)
+                let buffer = default_cfg.buffer_size().clone();
+                (default_cfg.config(), rate, rate != desired_rate, buffer)
             }
             Err(e) => {
                 let _ = setup_tx.send(SetupResult::Err(format!(
@@ -613,70 +615,102 @@ fn run_audio_thread(
       }
     });
 
-    let volume_cb = volume;
-    let eq_cb = eq;
-    let is_paused_cb = is_paused;
-    let position_cb = position_samples_played;
-    let visualizer_samples_cb = visualizer_samples;
-    let seek_epoch_cb = seek_epoch;
-    let mut last_seen_seek_epoch = seek_epoch_cb.load(Ordering::SeqCst);
-
-    let stream_result = device.build_output_stream(
-        &config,
-        move |data: &mut [f32], _| {
-            // Ver el comentario en `PlaybackHandle::seek_to` — esto corre
-            // en CADA callback (esté pausado o no) para vaciar de una
-            // cualquier audio viejo que haya quedado en el buffer de un
-            // seek reciente, en vez de dejar que se reproduzca antes que
-            // el audio nuevo cuando se reanuda desde pausa.
-            let current_seek_epoch = seek_epoch_cb.load(Ordering::SeqCst);
-            if current_seek_epoch != last_seen_seek_epoch {
-                last_seen_seek_epoch = current_seek_epoch;
-                while consumer.pop().is_ok() {}
-            }
-
-            if is_paused_cb.load(Ordering::Relaxed) {
-                data.fill(0.0);
-                // En pausa el visualizador debe quedar en silencio, no
-                // repitiendo el último trozo.
-                if let Ok(mut buf) = visualizer_samples_cb.try_lock() {
-                    buf.clear();
+    // Buffer de salida corto (~20 ms) cuando el dispositivo deja elegirlo: el valor por defecto de
+    // ALSA/PipeWire/WASAPI suele ser de 100-500 ms, y eso es lo que se oía como retraso al pausar,
+    // reanudar o saltar de lugar (y desplazaba las marcas del sincronizador de letras). Si el
+    // dispositivo rechaza ese tamaño se reintenta con el que trae por defecto.
+    let consumer = Arc::new(Mutex::new(consumer));
+    let build_stream = |cfg: &cpal::StreamConfig| {
+        let consumer = consumer.clone();
+        let volume_cb = volume.clone();
+        let eq_cb = eq.clone();
+        let is_paused_cb = is_paused.clone();
+        let position_cb = position_samples_played.clone();
+        let visualizer_samples_cb = visualizer_samples.clone();
+        let seek_epoch_cb = seek_epoch.clone();
+        let ended_cb = ended_cb.clone();
+        let mut last_seen_seek_epoch = seek_epoch_cb.load(Ordering::SeqCst);
+        device.build_output_stream(
+            cfg,
+            move |data: &mut [f32], _| {
+                let Ok(mut consumer) = consumer.try_lock() else {
+                    data.fill(0.0);
+                    return;
+                };
+                // Ver el comentario en `PlaybackHandle::seek_to` — esto corre
+                // en CADA callback (esté pausado o no) para vaciar de una
+                // cualquier audio viejo que haya quedado en el buffer de un
+                // seek reciente, en vez de dejar que se reproduzca antes que
+                // el audio nuevo cuando se reanuda desde pausa.
+                let current_seek_epoch = seek_epoch_cb.load(Ordering::SeqCst);
+                if current_seek_epoch != last_seen_seek_epoch {
+                    last_seen_seek_epoch = current_seek_epoch;
+                    while consumer.pop().is_ok() {}
                 }
-                return;
-            }
-            let vol = perceptual_volume_gain(f32::from_bits(volume_cb.load(Ordering::Relaxed)));
-            for sample in data.iter_mut() {
-                *sample = consumer.pop().unwrap_or(0.0) * vol;
-            }
-            position_cb.fetch_add(data.len() as u64, Ordering::Relaxed);
 
-            if let Ok(mut eq) = eq_cb.try_lock() {
-                eq.process(data);
-            }
+                if is_paused_cb.load(Ordering::Relaxed) {
+                    data.fill(0.0);
+                    // En pausa el visualizador debe quedar en silencio, no
+                    // repitiendo el último trozo.
+                    if let Ok(mut buf) = visualizer_samples_cb.try_lock() {
+                        buf.clear();
+                    }
+                    return;
+                }
+                let vol = perceptual_volume_gain(f32::from_bits(volume_cb.load(Ordering::Relaxed)));
+                for sample in data.iter_mut() {
+                    *sample = consumer.pop().unwrap_or(0.0) * vol;
+                }
+                position_cb.fetch_add(data.len() as u64, Ordering::Relaxed);
 
-            // Punto: alimentar al visualizador con audio real. `try_lock`
-            // (no `lock`) para no arriesgar bloquear jamás el callback de
-            // audio en tiempo real si el frontend está leyendo justo en
-            // este instante — si está ocupado, simplemente se salta este
-            // frame y se actualiza en el próximo callback (son ~cada
-            // 10-90ms, no se nota).
-            if let Ok(mut buf) = visualizer_samples_cb.try_lock() {
-                // Sin el volumen: el visualizador no debe apagarse ni
-                // ensuciarse al bajar la perilla.
-                let undo_volume = if vol > 0.01 { 1.0 / vol } else { 0.0 };
-                push_visualizer_mono(&mut buf, data, channels, undo_volume);
+                if let Ok(mut eq) = eq_cb.try_lock() {
+                    eq.process(data);
+                }
+
+                // Punto: alimentar al visualizador con audio real. `try_lock`
+                // (no `lock`) para no arriesgar bloquear jamás el callback de
+                // audio en tiempo real si el frontend está leyendo justo en
+                // este instante — si está ocupado, simplemente se salta este
+                // frame y se actualiza en el próximo callback (son ~cada
+                // 10-90ms, no se nota).
+                if let Ok(mut buf) = visualizer_samples_cb.try_lock() {
+                    // Sin el volumen: el visualizador no debe apagarse ni
+                    // ensuciarse al bajar la perilla.
+                    let undo_volume = if vol > 0.01 { 1.0 / vol } else { 0.0 };
+                    push_visualizer_mono(&mut buf, data, channels, undo_volume);
+                }
+            },
+            move |err| {
+                log::error!("Error en el stream de audio: {err}");
+                // Hallazgo (auditoría): antes solo se logueaba — el frontend
+                // nunca se enteraba de que la reproducción se cortó por un error
+                // real del dispositivo (no un fin de canción normal), porque
+                // nada marcaba `ended`.
+                ended_cb.store(true, Ordering::SeqCst);
+            },
+            None,
+        )
+    };
+
+    let low_latency_frames: Option<u32> = match &supported_buffer {
+        cpal::SupportedBufferSize::Range { min, max } if *max >= 128 => {
+            Some(((output_rate as f64 * 0.02) as u32).clamp((*min).max(128), *max))
+        }
+        _ => None,
+    };
+    let mut stream_result = None;
+    if let Some(frames) = low_latency_frames {
+        let mut low = config.clone();
+        low.buffer_size = cpal::BufferSize::Fixed(frames);
+        match build_stream(&low) {
+            Ok(s) => {
+                log::info!("Salida de audio con buffer de {frames} cuadros");
+                stream_result = Some(Ok(s));
             }
-        },
-        move |err| {
-            log::error!("Error en el stream de audio: {err}");
-            // Hallazgo (auditoría): antes solo se logueaba — el frontend
-            // nunca se enteraba de que la reproducción se cortó por un error
-            // real del dispositivo (no un fin de canción normal), porque
-            // nada marcaba `ended`.
-            ended_cb.store(true, Ordering::SeqCst);
-        },
-        None,
-    );
+            Err(e) => log::warn!("El dispositivo rechazó un buffer de {frames} cuadros ({e}); se usa el predeterminado"),
+        }
+    }
+    let stream_result = stream_result.unwrap_or_else(|| build_stream(&config));
 
     let stream = match stream_result {
         Ok(s) => s,

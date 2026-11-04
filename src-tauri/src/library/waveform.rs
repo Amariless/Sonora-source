@@ -6,7 +6,7 @@ use crate::audio::decoder::DecodedSource;
 use serde::Serialize;
 use std::path::Path;
 
-const BUCKET_FRAMES: usize = 2048; // ~46ms a 44.1kHz, suficientemente fino para downsamplear después
+const BUCKET_FRAMES: usize = 512; // ~12ms a 44.1kHz: con mucho zoom en el sincronizador cada barra sigue siendo de ~12-25 ms
 
 /// Punto (pedido del usuario): masterizaciones muy limitadas ("guerra del
 /// volumen") dejan el PICO por bucket pegado cerca de 1.0 durante

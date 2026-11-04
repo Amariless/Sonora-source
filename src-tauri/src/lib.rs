@@ -471,6 +471,7 @@ pub fn run() {
             commands::search_lyrics,
             commands::get_boot_ui_zoom,
             commands::get_local_lyrics,
+            commands::get_lyrics_statuses,
             commands::set_custom_icon,
             commands::app_ready,
             commands::startup_log,

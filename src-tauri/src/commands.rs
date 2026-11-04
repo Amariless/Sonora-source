@@ -1634,6 +1634,12 @@ pub async fn search_lyrics(
     crate::lyrics::search_online(&PathBuf::from(audio_path), artist.as_deref(), title.as_deref(), album.as_deref(), duration_secs).await
 }
 
+/// Estado de la letra de cada canción (`none`/`plain`/`auto`/`synced`), para las playlists inteligentes.
+#[tauri::command(async)]
+pub fn get_lyrics_statuses(paths: Vec<String>) -> std::collections::HashMap<String, String> {
+    crate::lyrics::lyrics_statuses(&paths)
+}
+
 #[tauri::command(async)]
 pub fn get_local_lyrics(audio_path: String) -> Option<crate::lyrics::lrc::SyncedLyrics> {
     crate::lyrics::load_local_lyrics(&PathBuf::from(audio_path))

@@ -661,3 +661,125 @@ mod search_tests {
         assert!(!loose_match("ab", "abc"));
     }
 }
+
+/// Estado de la letra de una canción, para la regla "Letra" de las playlists inteligentes:
+/// `none` (sin letra), `plain` (texto sin marcas de tiempo), `auto` (con marcas, pero repartidas
+/// a intervalos iguales: sincronía inventada que no sigue a la voz) y `synced` (marcas reales).
+pub fn lyrics_status(audio_path: &Path) -> &'static str {
+    let parsed = match find_local_lrc(audio_path) {
+        Some(path) => match std::fs::read_to_string(path) {
+            Ok(raw) if raw.trim().is_empty() => return "none",
+            Ok(raw) => {
+                let p = lrc::parse(&raw);
+                if p.lines.is_empty() {
+                    return "plain"; // un .lrc con solo texto
+                }
+                p
+            }
+            Err(_) => return "none",
+        },
+        None => {
+            let embedded = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| load_embedded_lyrics(audio_path))).ok().flatten();
+            match embedded {
+                None => return "none",
+                Some(l) if l.is_synthetic_sync => return "plain",
+                Some(l) => l,
+            }
+        }
+    };
+    if parsed.is_synthetic_sync || looks_evenly_spaced(&parsed) {
+        "auto"
+    } else {
+        "synced"
+    }
+}
+
+/// Las marcas automáticas se reparten con el mismo paso de punta a punta (ver `build_synthetic_lines`);
+/// una sincronía hecha oyendo la canción nunca deja 5 o más renglones seguidos a intervalos iguales.
+fn looks_evenly_spaced(l: &lrc::SyncedLyrics) -> bool {
+    let mut starts: Vec<i64> = l.lines.iter().filter(|x| !x.text.trim().is_empty()).map(|x| x.start_ms as i64).collect();
+    starts.sort_unstable();
+    if starts.len() < 5 {
+        return false;
+    }
+    let mut gaps: Vec<i64> = starts.windows(2).map(|w| w[1] - w[0]).collect();
+    gaps.sort_unstable();
+    let median = gaps[gaps.len() / 2];
+    median > 0 && gaps.iter().all(|g| (g - median).abs() <= 60)
+}
+
+static LYRICS_STATUS_CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, (u64, u64, &'static str)>>> =
+    std::sync::OnceLock::new();
+
+fn mtime_secs(p: &Path) -> u64 {
+    std::fs::metadata(p)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// `lyrics_status` de varias canciones, con caché por (fecha del audio, fecha del .lrc): la primera vez
+/// lee las etiquetas de cada archivo; después solo mira las fechas.
+pub fn lyrics_statuses(paths: &[String]) -> std::collections::HashMap<String, String> {
+    let cache = LYRICS_STATUS_CACHE.get_or_init(Default::default);
+    let mut out = std::collections::HashMap::with_capacity(paths.len());
+    for p in paths {
+        let path = Path::new(p);
+        let audio_m = mtime_secs(path);
+        let lrc_m = mtime_secs(&path.with_extension("lrc"));
+        let cached = cache.lock().ok().and_then(|c| c.get(p).copied());
+        let status = match cached {
+            Some((a, l, s)) if a == audio_m && l == lrc_m => s,
+            _ => {
+                let s = lyrics_status(path);
+                if let Ok(mut c) = cache.lock() {
+                    c.insert(p.clone(), (audio_m, lrc_m, s));
+                }
+                s
+            }
+        };
+        out.insert(p.clone(), status.to_string());
+    }
+    out
+}
+
+#[cfg(test)]
+mod status_tests {
+    use super::*;
+
+    fn lines(starts: &[u32]) -> lrc::SyncedLyrics {
+        lrc::SyncedLyrics {
+            lines: starts.iter().map(|&s| lrc::LyricLine { start_ms: s, text: "x".into(), words: None }).collect(),
+            has_word_level_sync: false,
+            is_synthetic_sync: false,
+        }
+    }
+
+    #[test]
+    fn detects_even_spacing() {
+        let synth = build_synthetic_lines((0..20).map(|i| format!("l{i}")).collect(), Some(200.0));
+        let l = lrc::SyncedLyrics { lines: synth, has_word_level_sync: false, is_synthetic_sync: false };
+        assert!(looks_evenly_spaced(&l));
+    }
+
+    #[test]
+    fn even_spacing_survives_saving_to_lrc() {
+        // "Sincronizar todas" guarda las marcas inventadas como .lrc (centésimas): se siguen reconociendo.
+        let synth = build_synthetic_lines((0..37).map(|i| format!("l{i}")).collect(), Some(213.4));
+        let l = lrc::SyncedLyrics { lines: synth, has_word_level_sync: false, is_synthetic_sync: true };
+        let back = lrc::parse(&lrc::to_lrc_text(&l));
+        assert!(looks_evenly_spaced(&back));
+    }
+
+    #[test]
+    fn real_sync_is_not_even() {
+        assert!(!looks_evenly_spaced(&lines(&[12_000, 16_400, 21_900, 25_100, 33_000, 36_200, 41_800])));
+    }
+
+    #[test]
+    fn few_lines_are_not_judged() {
+        assert!(!looks_evenly_spaced(&lines(&[1000, 2000, 3000])));
+    }
+}

@@ -34,7 +34,20 @@ export type SmartRule =
   | { kind: "year_to"; value: number }
   | { kind: "duration_under_mins"; value: number }
   | { kind: "duration_over_mins"; value: number }
-  | { kind: "min_bitrate_kbps"; value: number };
+  | { kind: "min_bitrate_kbps"; value: number }
+  | { kind: "lyrics_status"; value: LyricsStatusFilter };
+
+/** Estado de la letra de una canción (lo calcula Rust: `lyrics_status`). `needs_sync` junta los tres que
+ * todavía necesitan trabajo: sin letra, texto sin marcas y sincronía automática (a intervalos iguales). */
+export type LyricsStatusFilter = "needs_sync" | "none" | "plain" | "auto" | "synced";
+
+export const LYRICS_STATUS_LABELS: Record<LyricsStatusFilter, string> = {
+  needs_sync: "Sin sincronizar bien (sin letra, sin marcas o automática)",
+  none: "Sin letra",
+  plain: "Letra sin sincronizar (texto plano)",
+  auto: "Sincronía automática (marcas a intervalos iguales)",
+  synced: "Sincronizada de verdad",
+};
 
 export const RULE_LABELS: Record<SmartRule["kind"], string> = {
   min_plays: "Mínimo de reproducciones",
@@ -53,6 +66,7 @@ export const RULE_LABELS: Record<SmartRule["kind"], string> = {
   duration_under_mins: "Duración menor a... minutos",
   duration_over_mins: "Duración mayor a... minutos",
   min_bitrate_kbps: "Calidad mínima (kbps)",
+  lyrics_status: "Letra",
 };
 
 export function defaultRuleFor(kind: SmartRule["kind"]): SmartRule {
@@ -84,6 +98,8 @@ export function defaultRuleFor(kind: SmartRule["kind"]): SmartRule {
       return { kind, value: 6 };
     case "min_bitrate_kbps":
       return { kind, value: 256 };
+    case "lyrics_status":
+      return { kind, value: "needs_sync" };
   }
 }
 
@@ -186,7 +202,7 @@ export async function deleteSmartPlaylistDef(id: string): Promise<void> {
   }
 }
 
-function matchesRule(t: TrackRow, rule: SmartRule): boolean {
+function matchesRule(t: TrackRow, rule: SmartRule, lyrics: Map<string, string>): boolean {
   const nowSecs = Date.now() / 1000;
   switch (rule.kind) {
     case "min_plays":
@@ -223,11 +239,27 @@ function matchesRule(t: TrackRow, rule: SmartRule): boolean {
       return t.duration_secs > rule.value * 60;
     case "min_bitrate_kbps":
       return (t.bitrate_kbps ?? 0) >= rule.value;
+    case "lyrics_status": {
+      const status = lyrics.get(t.path) ?? "none";
+      return rule.value === "needs_sync" ? status !== "synced" : status === rule.value;
+    }
   }
 }
 
-function matchesGroup(t: TrackRow, group: SmartRuleGroup): boolean {
-  return group.rules.length > 0 && group.rules.every((r) => matchesRule(t, r));
+function matchesGroup(t: TrackRow, group: SmartRuleGroup, lyrics: Map<string, string>): boolean {
+  return group.rules.length > 0 && group.rules.every((r) => matchesRule(t, r, lyrics));
+}
+
+/** Estado de la letra de cada canción, pedido a Rust por tandas (solo si alguna regla lo usa). */
+async function loadLyricsStatuses(def: SmartPlaylistDef, tracks: TrackRow[]): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  if (!def.groups.some((g) => g.rules.some((r) => r.kind === "lyrics_status"))) return map;
+  const CHUNK = 400;
+  for (let i = 0; i < tracks.length; i += CHUNK) {
+    const part = await api.getLyricsStatuses(tracks.slice(i, i + CHUNK).map((t) => t.path)).catch(() => ({}) as Record<string, string>);
+    for (const [path, status] of Object.entries(part)) map.set(path, status);
+  }
+  return map;
 }
 
 function sortTracks(tracks: TrackRow[], field: SmartSortField, dir: "asc" | "desc"): TrackRow[] {
@@ -255,12 +287,13 @@ export async function evaluateSmartPlaylist(def: SmartPlaylistDef): Promise<Trac
   // reescaneo, con "Actualizar ahora") repetía el viaje de IPC completo aun
   // cuando otra vista ya lo había pedido segundos antes.
   const allTracks = await getAllTracksCached();
+  const lyrics = await loadLyricsStatuses(def, allTracks);
   const weights = [...new Set(def.groups.map((g) => g.weight))].sort((a, b) => a - b);
   const seen = new Set<string>();
   const blocks: TrackRow[] = [];
   for (const w of weights) {
     const groupsAtWeight = def.groups.filter((g) => g.weight === w);
-    const matched = allTracks.filter((t) => !seen.has(t.path) && groupsAtWeight.some((g) => matchesGroup(t, g)));
+    const matched = allTracks.filter((t) => !seen.has(t.path) && groupsAtWeight.some((g) => matchesGroup(t, g, lyrics)));
     matched.forEach((t) => seen.add(t.path));
     blocks.push(...sortTracks(matched, def.sortField, def.sortDir));
   }

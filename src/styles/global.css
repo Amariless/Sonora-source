@@ -4900,9 +4900,9 @@ body.burn-in-shift .app-shell {
 .lyrics-sync__lyrics {
   position: relative;
   width: 100%;
-  max-width: 780px;
+  max-width: min(1000px, 62vw);
   height: 46vh;
-  max-height: 440px;
+  max-height: 560px;
   overflow: hidden;
   mask-image: linear-gradient(to bottom, transparent, black 15%, black 85%, transparent);
 }
@@ -4915,7 +4915,8 @@ body.burn-in-shift .app-shell {
   transition: transform 0.35s var(--ease-standard);
 }
 .lyrics-sync__line {
-  font-size: 19px;
+  /* En pantallas grandes/anchas (ultrawide) la letra crece un poco en vez de quedar como una tira chica. */
+  font-size: clamp(19px, 2.3vh, 30px);
   font-weight: 600;
   color: var(--color-text-secondary);
   line-height: 1.4;
@@ -4953,20 +4954,48 @@ body.burn-in-shift .app-shell {
    lyrics-sync-editor.ts). Mismo tamaño de letra que un renglón activo,
    para que no "salte" al entrar/salir de edición. */
 .lyrics-sync__line-edit {
-  /* El renglón activo/seleccionado se agranda 1,4x (transform): el ancho de la caja se calcula ya con
-     ese aumento (42vw x 1,4 = 59 % de la ventana) para que nunca se salga, en ninguna escala. */
-  width: min(42vw, 440px);
+  /* Misma tipografía y ancho que el renglón (hereda todo), así editar no lo agranda ni obliga a desplazarse:
+     el texto se parte en líneas igual que en la vista normal y la caja crece con su contenido. */
+  display: block;
+  width: 100%;
   box-sizing: border-box;
-  font-family: inherit;
-  font-size: 27px;
-  font-weight: 600;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  font: inherit;
+  line-height: inherit;
   text-align: center;
   color: var(--color-text-primary);
+  background: transparent;
+  caret-color: var(--color-accent);
+}
+.lyrics-sync__line-edit::selection {
+  background: color-mix(in srgb, var(--color-accent) 40%, transparent);
+}
+.lyrics-sync__pending-empty .lyrics-sync__line-edit {
+  width: min(60%, 420px);
+  border-bottom: 1.5px solid var(--color-accent);
+  padding: 2px 4px;
+}
+.lyrics-sync__line.is-editing {
+  display: block;
+  width: 70%;
+  max-width: none;
   background: var(--color-surface);
-  border: 1.5px solid var(--color-accent);
-  border-radius: var(--radius-sm);
-  padding: 2px 10px;
-  outline: none;
+  box-shadow: 0 0 0 1.5px var(--color-accent);
+}
+/* Los renglones se seleccionan como bloques (Ctrl+A, Mayús+flechas): el texto en sí no se marca con el mouse. */
+.lyrics-sync__line {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lyrics-sync__line.is-editing,
+.lyrics-sync__line.is-editing * {
+  user-select: text;
+  -webkit-user-select: text;
 }
 .lyrics-sync__line--gap {
   display: flex;
@@ -5117,7 +5146,11 @@ body.burn-in-shift .app-shell {
   bottom: 0;
   height: 90px;
 }
+/* El lienzo mide solo lo que se ve del visor y se queda pegado a la izquierda mientras la onda se desplaza
+   (la onda se dibuja ahí a resolución real, ver drawWave en lyrics-sync-editor.ts). */
 .lyrics-sync__waveform {
+  position: sticky;
+  left: 0;
   width: 100%;
   height: 100%;
   display: block;
@@ -5219,7 +5252,8 @@ body.burn-in-shift .app-shell {
   width: 2px;
   background: var(--color-text-primary);
   pointer-events: none;
-  transform: translateX(-1px);
+  left: 0;
+  will-change: transform;
 }
 .lyrics-sync__markers {
   position: absolute;
@@ -5359,6 +5393,49 @@ body.burn-in-shift .app-shell {
 }
 .lyrics-sync__done {
   margin-left: 6px;
+}
+
+/* Flechas chicas en las esquinas de abajo: canción anterior / siguiente de la cola. */
+.lyrics-sync__nav {
+  position: absolute;
+  bottom: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  transition: background var(--duration-fast), color var(--duration-fast), opacity var(--duration-fast);
+}
+.lyrics-sync__nav--prev {
+  left: 14px;
+}
+.lyrics-sync__nav--next {
+  right: 14px;
+}
+.lyrics-sync__nav:hover:not(:disabled) {
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+}
+.lyrics-sync__nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.lyrics-sync__shift {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.lyrics-sync__shift-label {
+  min-width: 52px;
+  text-align: center;
+  font-size: 11px;
+}
+.lyrics-sync__shift-label.is-offset {
+  color: var(--color-accent);
 }
 
 .lyrics-sync__rebind-popover {

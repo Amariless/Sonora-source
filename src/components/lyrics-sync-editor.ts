@@ -38,6 +38,7 @@ import {
 } from "../lib/lyrics-sync-config";
 import { getLyricsSyncViewConfig, setLyricsSyncViewConfig, type WaveDisplayMode } from "../lib/lyrics-sync-view-config";
 import { showUnsavedChangesConfirm } from "../lib/unsaved-changes-dialog";
+import { invalidateLyricsCache, loadLyricsForTrack } from "../lib/lyrics-loader";
 
 interface CommittedLine {
   text: string; // "" = tramo melódico (puntos)
@@ -110,7 +111,21 @@ function parseInitialText(initialText: string): { committed: CommittedLine[]; pe
   return { committed, pendingChunks, allTextLines };
 }
 
-export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: string; onDone: (text: string) => void; onCancel: () => void }) {
+export interface LyricsSyncEditorOptions {
+  track: TrackRow;
+  initialText: string;
+  onDone: (text: string) => void;
+  onCancel: () => void;
+  /** Antes de pasar a otra canción con las flechas de las esquinas (solo la primera vez): quien abrió el
+   * editor decide si se puede (p. ej. "Editar canción" cierra su diálogo). `false` cancela el cambio. */
+  onNavigate?: () => boolean | Promise<boolean>;
+  /** Qué estaba sonando antes de la primera apertura, para devolverlo al salir (se hereda al cambiar de canción). */
+  inherit?: { track: TrackRow | null; position: number };
+  /** Guarda la letra directo en el .lrc al "Guardar y volver" (canciones a las que se llegó con las flechas). */
+  saveToDisk?: boolean;
+}
+
+export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   const { track, initialText, onDone, onCancel } = opts;
 
   // Punto (hallazgo de auditoría): ninguno de los dos editores de pantalla
@@ -133,6 +148,15 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   const initialResultText = resultText();
   let splitAt: number | null = null; // índice de palabra (inclusive) elegido a mano en el trozo actual
   let selectedIdx: number | null = null; // renglón/instrumental ya marcado, seleccionado con un clic (punto 3)
+  // Selección múltiple (Ctrl+A, Mayús+flechas, Mayús/Ctrl+clic): `selectedIdx` es el renglón "en foco" y
+  // `selectedSet` todos los seleccionados; `selAnchor` es desde donde se extiende con Mayús.
+  const selectedSet = new Set<number>();
+  let selAnchor: number | null = null;
+  function clearSelection() {
+    selectedIdx = null;
+    selectedSet.clear();
+    selAnchor = null;
+  }
   let lastActiveIdx: number | null = null; // último índice "activo" calculado — evita re-renderizar la letra en cada tick si no cambió
   // Punto (pedido del usuario): "al hacer clic en una línea, permite
   // también editarla para cambiarle el texto" — índice del renglón que se
@@ -157,6 +181,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
 
   const overlay = document.createElement("div");
   overlay.className = "lyrics-sync";
+  overlay.tabIndex = -1;
   overlay.innerHTML = `
     <div class="lyrics-sync__header">
       <div class="lyrics-sync__title" data-tauri-drag-region>
@@ -174,8 +199,13 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     </div>
 
     <div class="lyrics-sync__wave-toolbar">
-      <span class="lyrics-sync__wave-hint">Rueda del mouse sobre la onda: zoom · botón central: arrastrar</span>
+      <span class="lyrics-sync__wave-hint">Rueda sobre la onda: zoom · Mayús+rueda o botón central: mover · Alt+arrastrar un marcador: mueve todos</span>
       <div class="lyrics-sync__wave-controls">
+        <div class="lyrics-sync__shift" title="Mueve TODOS los marcadores (o solo los seleccionados) un poquito: clic = 50 ms, Mayús+clic = 10 ms. También Alt + ← / →">
+          <button type="button" class="lyrics-sync__wave-type-btn" id="lsync-shift-left" aria-label="Adelantar los marcadores">${icon("chevronLeft", 14)}</button>
+          <span class="lyrics-sync__shift-label mono" id="lsync-shift-label">0 ms</span>
+          <button type="button" class="lyrics-sync__wave-type-btn" id="lsync-shift-right" aria-label="Retrasar los marcadores">${icon("chevronRight", 14)}</button>
+        </div>
         <!-- Punto (pedido del usuario): "los botones de pico y realzar
              detalle parecen opuestos" — un solo botón que cicla entre 3
              estados (ver renderWaveDisplayModeBtn) en vez de 2 booleanos
@@ -237,6 +267,9 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
       </div>
     </div>
 
+    <button type="button" class="lyrics-sync__nav lyrics-sync__nav--prev" id="lsync-nav-prev" aria-label="Canción anterior de la cola">${icon("chevronLeft", 18)}</button>
+    <button type="button" class="lyrics-sync__nav lyrics-sync__nav--next" id="lsync-nav-next" aria-label="Canción siguiente de la cola">${icon("chevronRight", 18)}</button>
+
     <div class="lyrics-sync__rebind-popover hidden" id="lsync-rebind-popover"></div>
   `;
   document.body.appendChild(overlay);
@@ -254,6 +287,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   const volIconBtn = overlay.querySelector<HTMLButtonElement>("#lsync-vol-icon-btn")!;
   const waveTypeBtn = overlay.querySelector<HTMLButtonElement>("#lsync-wave-type")!;
   const waveDisplayModeBtn = overlay.querySelector<HTMLButtonElement>("#lsync-wave-display-mode")!;
+  const shiftLabel = overlay.querySelector<HTMLSpanElement>("#lsync-shift-label")!;
   const playheadEl = overlay.querySelector<HTMLDivElement>("#lsync-playhead")!;
   const markersEl = overlay.querySelector<HTMLDivElement>("#lsync-markers")!;
   const timeEl = overlay.querySelector<HTMLSpanElement>("#lsync-time")!;
@@ -318,8 +352,8 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   // sincronizador chico anterior): reproduce de verdad con el motor de
   // audio, sin tocar el store global, y devuelve todo tal cual al salir. ──
   const previousState = store.get();
-  const previousTrack = previousState.currentTrack;
-  const previousPosition = getInterpolatedPositionSecs();
+  const previousTrack = opts.inherit ? opts.inherit.track : previousState.currentTrack;
+  const previousPosition = opts.inherit ? opts.inherit.position : getInterpolatedPositionSecs();
   let previewLoaded = false;
 
   // La promesa de carga queda guardada: si se cierra el editor mientras
@@ -350,139 +384,198 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     return Math.max(2, Math.min(h - 4, peak * waveAmpScale * (h - 4)));
   }
 
-  // Punto (aclaración del usuario): el reescalado con `waveAmpScale` (arriba)
-  // multiplica TODO por igual — no ayuda cuando una canción está tan
-  // comprimida en volumen que casi todos los picos ya están pegados cerca
-  // de 1.0 entre sí (ninguna escala lineal separa valores que ya están
-  // todos juntos). Con "Realzar detalle" activo, se vuelve a repartir el
-  // rango 0..1 usando SOLO el mínimo/máximo de lo que entra en el visor
-  // ahora mismo (según zoom/scroll) — como un contraste automático de foto,
-  // así diferencias reales pero chicas dentro de ese tramo se vuelven
-  // visibles. Se recalcula en cada dibujo porque cambia con el scroll.
-  //
-  // Bug real (reporte del usuario): "parece solo aumentar un poquito el
-  // tamaño de las ondas más pequeñas, no aumentar el contraste" — un
-  // reescalado lineal nomás (estirar el mínimo/máximo local a 0..1) casi
-  // no se nota cuando ese rango local YA es ancho de por sí (p. ej. sin
-  // hacer zoom, el mínimo/máximo de TODA la canción suele acercarse bastante
-  // al 0..1 global) — el estiramiento resulta chico. Encima de estirar, se
-  // aplica una curva gamma (< 1, como levantar sombras en una foto) que
-  // empuja los valores medios/bajos hacia arriba — ESO es lo que hace que
-  // la diferencia entre "algo de señal" y "casi nada" se note de verdad,
-  // no solo el estiramiento lineal.
-  function effectivePeaks(): number[] {
-    const series = activeSeries();
-    if (waveDisplayMode !== "contrast") return series;
-    const total = canvas.clientWidth || 1;
-    const barCount = series.length;
-    if (barCount === 0) return series;
-    const startIdx = Math.max(0, Math.floor((waveOuter.scrollLeft / total) * barCount));
-    const endIdx = Math.min(barCount, Math.ceil(((waveOuter.scrollLeft + waveOuter.clientWidth) / total) * barCount) + 1);
+  // Medidas en caché (leerlas del DOM en cada cuadro forzaría un recálculo de maquetado): ancho del visor
+  // y ancho total de la onda (= visor × zoom). Se actualizan al cambiar el zoom o el tamaño de la ventana.
+  let viewW = 1;
+  let contentW = 1;
+  function measure() {
+    viewW = waveOuter.clientWidth || 1;
+    contentW = waveContent.clientWidth || 1;
+  }
+
+  // Punto (pedido del usuario): "el contraste del color en la onda"/"realzar detalle" — se reparte de nuevo
+  // el rango 0..1 con el mínimo/máximo de lo que se ve AHORA (según zoom/scroll) y una curva gamma que
+  // sube lo bajo/medio; como cambia con el scroll se recalcula en cada dibujo, pero solo sobre lo visible.
+  const CONTRAST_GAMMA = 0.5;
+  function contrastRange(series: number[], from: number, to: number): { lo: number; hi: number } | null {
+    if (waveDisplayMode !== "contrast") return null;
     let lo = Infinity;
     let hi = -Infinity;
-    for (let i = startIdx; i < endIdx; i++) {
-      if (series[i] < lo) lo = series[i];
-      if (series[i] > hi) hi = series[i];
+    for (let i = Math.max(0, from); i < Math.min(series.length, to); i++) {
+      if (series[i]! < lo) lo = series[i]!;
+      if (series[i]! > hi) hi = series[i]!;
     }
-    // Rango vacío (silencio real): no hay nada que estirar ahí.
-    if (!isFinite(lo) || !isFinite(hi) || hi - lo < 0.004) return series;
-    const GAMMA = 0.5; // raíz cuadrada — empuja fuerte hacia arriba lo bajo/medio
-    return series.map((p) => Math.pow(Math.max(0, Math.min(1, (p - lo) / (hi - lo))), GAMMA));
+    if (!isFinite(lo) || !isFinite(hi) || hi - lo < 0.004) return null; // silencio real: nada que estirar
+    return { lo, hi };
+  }
+  function shapePeak(p: number, r: { lo: number; hi: number } | null): number {
+    return r ? Math.pow(Math.max(0, Math.min(1, (p - r.lo) / (r.hi - r.lo))), CONTRAST_GAMMA) : p;
   }
 
-  function drawWaveBars(w: number, h: number, playedColor: string, unplayedColor: string, displayPeaks: number[]) {
-    const barCount = displayPeaks.length;
-    const gap = 1;
-    const barWidth = Math.max(1, w / barCount - gap);
-    const playedUpTo = (currentPosSecs / duration) * barCount;
-    for (let i = 0; i < barCount; i++) {
-      const x = i * (w / barCount);
-      const barH = ampHeight(displayPeaks[i], h);
-      const y = (h - barH) / 2;
-      ctx.fillStyle = i < playedUpTo ? playedColor : unplayedColor;
-      ctx.fillRect(x, y, barWidth, barH);
+  // Colores leídos del tema (se refrescan cada tanto: getComputedStyle en cada cuadro es caro).
+  let colorMemo = { at: -1e9, played: "#e8a33d", unplayed: "#888" };
+  function waveColors() {
+    const now = performance.now();
+    if (now - colorMemo.at > 400) {
+      const cs = getComputedStyle(document.documentElement);
+      colorMemo = {
+        at: now,
+        played: cs.getPropertyValue("--color-accent").trim() || "#e8a33d",
+        unplayed: cs.getPropertyValue("--color-text-secondary").trim() || "#888",
+      };
     }
+    return colorMemo;
   }
 
-  // Punto (pedido del usuario): tipo de onda alternativo — mismos picos,
-  // pero como un contorno continuo relleno ("montaña") en vez de barras
-  // sueltas, para leer mejor la forma general cuando las barras quedan
-  // muy parejas entre sí.
-  function drawWaveLine(w: number, h: number, playedColor: string, unplayedColor: string, displayPeaks: number[]) {
-    const barCount = displayPeaks.length;
-    if (barCount === 0) return;
-    type Pt = { x: number; yTop: number; yBottom: number };
-    const points: Pt[] = [];
-    for (let i = 0; i < barCount; i++) {
-      const x = (i + 0.5) * (w / barCount);
-      const amp = ampHeight(displayPeaks[i], h);
-      points.push({ x, yTop: (h - amp) / 2, yBottom: (h + amp) / 2 });
-    }
-    points.unshift({ x: 0, yTop: points[0].yTop, yBottom: points[0].yBottom });
-    points.push({ x: w, yTop: points[points.length - 1].yTop, yBottom: points[points.length - 1].yBottom });
-
-    function interpolateAt(x: number): Pt {
-      for (let i = 0; i < points.length - 1; i++) {
-        const a = points[i]!;
-        const b = points[i + 1]!;
-        if (x >= a.x && x <= b.x) {
-          const t = b.x === a.x ? 0 : (x - a.x) / (b.x - a.x);
-          return { x, yTop: a.yTop + (b.yTop - a.yTop) * t, yBottom: a.yBottom + (b.yBottom - a.yBottom) * t };
-        }
-      }
-      return points[points.length - 1]!;
-    }
-
-    function fillPolygon(pts: Pt[], color: string) {
-      if (pts.length < 2) return;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(pts[0]!.x, pts[0]!.yTop);
-      for (const p of pts) ctx.lineTo(p.x, p.yTop);
-      for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i]!.x, pts[i]!.yBottom);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    const boundaryX = Math.max(0, Math.min(w, (currentPosSecs / duration) * w));
-    const boundary = interpolateAt(boundaryX);
-    fillPolygon([...points.filter((p) => p.x <= boundaryX), boundary], playedColor);
-    fillPolygon([boundary, ...points.filter((p) => p.x > boundaryX)], unplayedColor);
-  }
-
+  // La onda se dibuja SOLO en lo que se ve (un lienzo del ancho del visor, pegado a la izquierda con
+  // `position: sticky`), a resolución real de pantalla y con las barras alineadas a píxeles enteros.
+  // Antes era un lienzo del ancho de toda la onda (hasta 30 visores) limitado a 8192 px y estirado por CSS:
+  // con mucho zoom se veía borroso, y el color de "ya sonado" saltaba por barras enteras en vez de seguir
+  // exactamente al cabezal. Ahora el corte de color cae en el píxel exacto de la posición actual.
+  let lastDrawKey = "";
+  let lastDrawSeries: number[] | null = null;
   function drawWave() {
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
-    if (w === 0 || h === 0) return;
+    const hCss = canvas.parentElement?.clientHeight || 0;
+    if (viewW <= 1 || hCss === 0) return;
     const dpr = window.devicePixelRatio || 1;
-    // Con zoom la onda mide hasta 30 veces el visor: un lienzo de ese tamaño real pasaba el límite del
-    // navegador (queda en blanco) y reservarlo en cada paso de la rueda trababa la pantalla. El ancho del
-    // bitmap tiene tope y se estira (las barras ya son anchas a ese zoom).
-    const bw = Math.min(Math.round(w * dpr), 8192);
-    const bh = Math.round(h * dpr);
+    const bw = Math.round(viewW * dpr);
+    const bh = Math.round(hCss * dpr);
     if (canvas.width !== bw || canvas.height !== bh) {
       canvas.width = bw;
       canvas.height = bh;
+      canvas.style.width = `${viewW}px`;
     }
+    const series = activeSeries();
+    const n = series.length;
+    const { played, unplayed } = waveColors();
+    const x0 = waveOuter.scrollLeft;
+    const posX = (currentPosSecs / duration) * contentW - x0;
+    const boundary = Math.round(posX * dpr); // px de dispositivo, relativo al lienzo
+    // Si nada de lo que se ve cambió desde el último dibujo (el scroll y el avance suelen pedir el mismo
+    // cuadro dos veces), no se repite.
+    const key = `${x0}|${boundary}|${bw}|${bh}|${contentW}|${waveMode}|${waveDisplayMode}|${waveAmpScale}|${played}|${unplayed}`;
+    if (key === lastDrawKey && series === lastDrawSeries) return;
+    lastDrawKey = key;
+    lastDrawSeries = series;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(bw / w, 0, 0, bh / h, 0, 0);
-    const playedColor = getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim() || "#e8a33d";
-    const unplayedColor = getComputedStyle(document.documentElement).getPropertyValue("--color-text-secondary").trim() || "#888";
-    const displayPeaks = effectivePeaks();
-    if (waveMode === "line") drawWaveLine(w, h, playedColor, unplayedColor, displayPeaks);
-    else drawWaveBars(w, h, playedColor, unplayedColor, displayPeaks);
+    ctx.clearRect(0, 0, bw, bh);
+    if (n === 0) return;
+    const dataPitch = contentW / n; // px CSS que ocupa cada dato
+    const midY = bh / 2;
+
+    if (waveMode === "line") {
+      // Contorno continuo: un punto cada ~2 px CSS (agrupando datos si hay de sobra).
+      const g = Math.max(1, Math.ceil(2 / dataPitch));
+      const pitch = dataPitch * g;
+      const k0 = Math.max(0, Math.floor(x0 / pitch) - 1);
+      const k1 = Math.min(Math.ceil(n / g), Math.ceil((x0 + viewW) / pitch) + 1);
+      const range = contrastRange(series, k0 * g, k1 * g);
+      const xs: number[] = [];
+      const hs: number[] = [];
+      for (let k = k0; k < k1; k++) {
+        let m = 0;
+        for (let i = k * g; i < Math.min(n, (k + 1) * g); i++) if (series[i]! > m) m = series[i]!;
+        xs.push(((k + 0.5) * pitch - x0) * dpr);
+        hs.push((ampHeight(shapePeak(m, range), hCss) * dpr) / 2);
+      }
+      if (xs.length < 2) return;
+      const fill = (color: string) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(xs[0]!, midY - hs[0]!);
+        for (let i = 1; i < xs.length; i++) ctx.lineTo(xs[i]!, midY - hs[i]!);
+        for (let i = xs.length - 1; i >= 0; i--) ctx.lineTo(xs[i]!, midY + hs[i]!);
+        ctx.closePath();
+        ctx.fill();
+      };
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(boundary, 0, bw - boundary, bh);
+      ctx.clip();
+      fill(unplayed);
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, boundary), bh);
+      ctx.clip();
+      fill(played);
+      ctx.restore();
+      return;
+    }
+
+    // Barras: una cada ≥ 3 px CSS; con poco zoom cada barra agrupa varios datos (se toma el máximo).
+    const g = Math.max(1, Math.ceil(3 / dataPitch));
+    const pitch = dataPitch * g;
+    const k0 = Math.max(0, Math.floor(x0 / pitch) - 1);
+    const k1 = Math.min(Math.ceil(n / g), Math.ceil((x0 + viewW) / pitch) + 1);
+    const range = contrastRange(series, k0 * g, k1 * g);
+    const gap = pitch * dpr >= 4 ? Math.max(1, Math.round(dpr)) : 0;
+    for (let k = k0; k < k1; k++) {
+      let m = 0;
+      for (let i = k * g; i < Math.min(n, (k + 1) * g); i++) if (series[i]! > m) m = series[i]!;
+      const xa = Math.round((k * pitch - x0) * dpr);
+      let xb = Math.round(((k + 1) * pitch - x0) * dpr) - gap;
+      if (xb <= xa) xb = xa + 1;
+      const barH = Math.max(2, Math.round(ampHeight(shapePeak(m, range), hCss) * dpr));
+      const y = Math.round(midY - barH / 2);
+      if (xb <= boundary) {
+        ctx.fillStyle = played;
+        ctx.fillRect(xa, y, xb - xa, barH);
+      } else if (xa >= boundary) {
+        ctx.fillStyle = unplayed;
+        ctx.fillRect(xa, y, xb - xa, barH);
+      } else {
+        ctx.fillStyle = played;
+        ctx.fillRect(xa, y, boundary - xa, barH);
+        ctx.fillStyle = unplayed;
+        ctx.fillRect(boundary, y, xb - boundary, barH);
+      }
+    }
   }
+  // Varios motivos de redibujo en el mismo cuadro (scroll, zoom, avance) se juntan en uno.
+  let drawQueued = false;
+  function requestDraw() {
+    if (drawQueued) return;
+    drawQueued = true;
+    requestAnimationFrame(() => {
+      drawQueued = false;
+      drawWave();
+    });
+  }
+  // Más datos por segundo que antes: con mucho zoom cada barra sigue siendo de ~12-25 ms. Hasta que lleguen
+  // se dibuja una forma plana.
   api
-    .getWaveformPeaks(track.path, WAVE_RESOLUTION)
+    .getWaveformPeaks(track.path, Math.max(2000, Math.min(40000, Math.round(duration * 90))))
     .then((data) => {
       peaks = data.peaks;
       rms = data.rms;
       drawWave();
     })
     .catch(() => {});
+  measure();
   drawWave();
-  window.addEventListener("resize", drawWave);
+  // Las letras quedan centradas en la ventana, no en el hueco entre la cabecera y la onda (que por la pila de
+  // controles de abajo queda más arriba del centro de la pantalla): se bajan lo que haga falta sin salirse
+  // de su zona. Con ventanas bajas casi no hay margen y se queda como antes.
+  function layoutLyricsShift() {
+    const header = overlay.querySelector<HTMLElement>(".lyrics-sync__header");
+    const body = overlay.querySelector<HTMLElement>(".lyrics-sync__body");
+    if (!header || !body) return;
+    const bodyH = body.clientHeight;
+    const stackH = overlay.clientHeight - header.offsetHeight - bodyH;
+    const ideal = (stackH - header.offsetHeight) / 2;
+    const room = (bodyH - lyricsViewportEl.clientHeight) / 2 - 8;
+    lyricsViewportEl.style.transform = `translateY(${Math.round(Math.max(0, Math.min(ideal, room)))}px)`;
+  }
+  const onWindowResize = () => {
+    measure();
+    layoutLyricsShift();
+    repositionMarkers();
+    drawWave();
+  };
+  window.addEventListener("resize", onWindowResize);
+  const ro = new ResizeObserver(() => onWindowResize());
+  ro.observe(waveOuter);
 
   // Punto (pedido del usuario): "los botones de pico y realzar detalle
   // parecen opuestos, haz que sean un botón que vaya cambiando entre los 3
@@ -591,13 +684,9 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     drawWave();
   });
 
-  // El "realzar detalle" (uno de los 3 estados de arriba) depende de qué
-  // esté visible ahora mismo — hace falta recalcularlo al recorrer la onda
-  // (scrollbar nativa o arrastre con el botón central), no solo al hacer
-  // zoom.
-  waveOuter.addEventListener("scroll", () => {
-    if (waveDisplayMode === "contrast") drawWave();
-  });
+  // La onda se dibuja sobre un lienzo pegado al visor (`sticky`): cualquier cambio de scroll, venga de la
+  // rueda, de la barra o del seguimiento automático, hay que reflejarlo en el dibujo en ese mismo cuadro.
+  waveOuter.addEventListener("scroll", () => drawWave());
 
   // Punto (pedido del usuario): "hacer zoom en la barra con el scroll para
   // poder hacer cambios más finos" — la rueda sola hace zoom anclado al
@@ -617,13 +706,6 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     } else {
       const outerRect = waveOuter.getBoundingClientRect();
       const outerWidth = outerRect.width || 1;
-      // El punto bajo el cursor (o el centro, si el zoom no vino de la
-      // rueda) se acota al ancho del visor — todo lo de abajo asume que
-      // cae adentro de esos límites. Punto (pedido del usuario): mientras
-      // la canción está sonando, este anclaje al cursor queda pisado de
-      // una por `centerViewOnPlayhead()` (llamado desde `updatePlayhead()`
-      // más abajo) — ese es el que de verdad sigue el cabezal, de forma
-      // continua, no solo en el instante de este zoom puntual.
       const cursorInOuter = Math.max(0, Math.min(outerWidth, (anchorClientX ?? outerRect.left + outerWidth / 2) - outerRect.left));
       const contentWidthBefore = waveContent.clientWidth || 1;
       const pct = Math.max(0, Math.min(1, (waveOuter.scrollLeft + cursorInOuter) / contentWidthBefore));
@@ -636,6 +718,10 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
       // de la onda.
       waveOuter.scrollLeft = Math.max(0, Math.min(maxScrollLeft, pct * contentWidthAfter - cursorInOuter));
     }
+    measure();
+    // Mientras suena, el seguimiento vuelve a centrar el cabezal; que lo haga con suavidad desde donde
+    // quedó el zoom, no de un salto.
+    armFollowEase();
     drawWave();
     updatePlayhead(false);
     repositionMarkers();
@@ -673,7 +759,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   );
 
   function xForMs(ms: number): number {
-    return Math.max(0, Math.min(1, ms / 1000 / duration)) * waveContent.clientWidth;
+    return Math.max(0, Math.min(1, ms / 1000 / duration)) * contentW;
   }
 
   // Mismo bug que el cabezal (ver el comentario grande en updatePlayhead):
@@ -681,10 +767,40 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   // final del todo desbordaba 6px del borde derecho — suficiente para
   // disparar la scrollbar de más incluso sin zoom.
   function markerXForMs(ms: number): number {
-    return Math.min(xForMs(ms), waveContent.clientWidth - 6);
+    return Math.min(xForMs(ms), contentW - 6);
   }
 
-  function updatePlayhead(redraw = true) {
+  // ── Posición de reproducción ──────────────────────────────────────────
+  // El motor se consulta cada 100 ms, pero la onda y el cabezal se mueven cada cuadro: entre consulta y
+  // consulta la posición se calcula con el reloj (`base`), y cada respuesta del motor la reajusta. Con
+  // mucho zoom (cientos de píxeles por segundo) avanzar a saltos de 100 ms se veía muy entrecortado.
+  let base = { pos: 0, t: performance.now() };
+  function setPos(secs: number) {
+    currentPosSecs = Math.max(0, Math.min(duration, secs));
+    base = { pos: currentPosSecs, t: performance.now() };
+  }
+  let loopId = 0;
+  let lastFrameAt = 0;
+  function tick(now: number) {
+    loopId = requestAnimationFrame(tick);
+    const dt = Math.min(0.1, Math.max(0, (now - lastFrameAt) / 1000));
+    lastFrameAt = now;
+    if (paused || !previewLoaded) return;
+    if (!isScrubbing) currentPosSecs = Math.min(duration, base.pos + (performance.now() - base.t) / 1000);
+    updatePlayhead(true, dt);
+  }
+  function startLoop() {
+    if (loopId) return;
+    lastFrameAt = performance.now();
+    loopId = requestAnimationFrame(tick);
+  }
+  function stopLoop() {
+    cancelAnimationFrame(loopId);
+    loopId = 0;
+  }
+
+  let lastTimeLabel = "";
+  function updatePlayhead(redraw = true, dt = 0) {
     // Bug real (reporte del usuario): "llegar al final del todo saca una
     // barra de scroll abajo de la onda" — el cabezal tiene 2px de ancho
     // centrados con `transform: translateX(-1px)` (ver global.css); al
@@ -694,36 +810,56 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     // `.lyrics-sync__waveform-outer`) dibuje una scrollbar por ese solo
     // pixel de desborde, incluso sin zoom. Restarle 1px al tope evita que
     // llegue a salirse nunca.
-    playheadEl.style.left = `${Math.min(xForMs(currentPosSecs * 1000), waveContent.clientWidth - 1)}px`;
-    timeEl.textContent = `${formatClock(currentPosSecs)} / ${formatClock(duration)}`;
+    const label = `${formatClock(currentPosSecs)} / ${formatClock(duration)}`;
+    if (label !== lastTimeLabel) {
+      lastTimeLabel = label;
+      timeEl.textContent = label;
+    }
+    // Primero el seguimiento (mueve el scroll) y después el dibujo y el cabezal, ya con el scroll final.
+    centerViewOnPlayhead(dt);
+    playheadEl.style.transform = `translateX(${Math.min(xForMs(currentPosSecs * 1000), contentW - 1) - 1}px)`;
     if (redraw) drawWave();
     const activeIdx = activeCommittedIndex();
-    // Reconstruir la letra entera en cada tick de reproducción (cada
-    // 100ms) sería tirar trabajo — solo hace falta cuando la línea activa
-    // cambió de verdad (se cruzó un marcador), no en cada avance chico de
-    // la posición.
+    // Reconstruir la letra entera en cada tick de reproducción sería tirar
+    // trabajo — solo hace falta cuando la línea activa cambió de verdad (se
+    // cruzó un marcador), no en cada avance chico de la posición.
     if (activeIdx !== lastActiveIdx) renderLyrics();
-    updateCurrentMarkerHighlight(activeIdx);
-    centerViewOnPlayhead();
+    if (activeIdx !== lastHighlightIdx) {
+      lastHighlightIdx = activeIdx;
+      updateCurrentMarkerHighlight(activeIdx);
+    }
   }
+  let lastHighlightIdx = -2;
 
-  // Punto (pedido del usuario, repescado — "todavía no pasa el scroll
-  // automático al tener zoom"): el ajuste anterior solo recentraba en el
-  // INSTANTE de hacer zoom — mientras la canción seguía sonando después de
-  // eso, el cabezal se iba solo de la vista sin que nada lo siguiera hasta
-  // el próximo tic de la rueda. Esto corre en CADA `updatePlayhead()` (o
-  // sea, en cada tic del sondeo de reproducción, ~10 veces por segundo
-  // mientras suena) — así el scroll sigue al cabezal de forma continua, no
-  // solo al momento exacto de zoomear. Sin zoom (zoom<=1) no hay nada que
-  // recorrer. Se salta mientras el usuario arrastra la vista a mano con el
-  // botón central (`isPanningView`) para no pelearle el gesto.
-  function centerViewOnPlayhead() {
-    if (zoom <= 1 || paused || isPanningView) return;
-    const outerWidth = waveOuter.clientWidth || 1;
-    const contentWidth = waveContent.clientWidth || 1;
-    const maxScrollLeft = Math.max(0, contentWidth - outerWidth);
-    const target = xForMs(currentPosSecs * 1000) - outerWidth / 2;
-    waveOuter.scrollLeft = Math.max(0, Math.min(maxScrollLeft, target));
+  // Punto (pedido del usuario, repescado — "todavía no pasa el scroll automático al tener zoom"): mientras
+  // suena, la vista sigue al cabezal y lo mantiene en el centro. `followOffset` es la distancia (en px)
+  // entre donde está la vista y donde debería estar: se va apagando sola, así que tras un clic, un
+  // arrastre o un cambio de zoom la vista se acomoda con suavidad en vez de dar un tirón (antes cada
+  // clic en la onda la jalaba de golpe al nuevo centro, y arrastrando se iba "corriendo" detrás del mouse).
+  // Se salta mientras se arrastra la vista a mano, un marcador o la posición (`holdView`).
+  let followOffset = 0;
+  let draggingMarker = false;
+  function holdView(): boolean {
+    return isPanningView || isScrubbing || draggingMarker;
+  }
+  function viewTarget(): number {
+    return xForMs(currentPosSecs * 1000) - viewW / 2;
+  }
+  function armFollowEase() {
+    if (zoom <= 1 || paused) {
+      followOffset = 0;
+      return;
+    }
+    followOffset = waveOuter.scrollLeft - viewTarget();
+  }
+  function centerViewOnPlayhead(dt: number) {
+    if (zoom <= 1 || paused || holdView()) return;
+    const maxScrollLeft = Math.max(0, contentW - viewW);
+    if (followOffset !== 0) {
+      followOffset *= Math.exp(-dt / 0.3);
+      if (Math.abs(followOffset) < 0.5) followOffset = 0;
+    }
+    waveOuter.scrollLeft = Math.max(0, Math.min(maxScrollLeft, viewTarget() + followOffset));
   }
 
   // Punto (pedido del usuario): poder mover la posición de reproducción
@@ -733,30 +869,36 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   // arrastre de un marcador — esos ya cortan la propagación en su propio
   // handler, esto es nomás una red extra por si el pointerdown empieza
   // justo en el borde de uno.
-  // Bug real (hallazgo de auditoría): arrastrar con el mouse dispara un
-  // "pointermove" por cada pixel — llamar updatePlayhead() (que redibuja la
-  // onda entera) directo ahí adentro es tirar trabajo. Se agrupa con un
-  // flag "dirty" + requestAnimationFrame: la posición (`currentPosSecs`) se
-  // actualiza de una para que todo lo demás quede consistente, pero el
-  // redibujado real se hace como mucho una vez por cuadro.
-  let seekRedrawScheduled = false;
-  function scheduleSeekRedraw() {
-    if (seekRedrawScheduled) return;
-    seekRedrawScheduled = true;
-    requestAnimationFrame(() => {
-      seekRedrawScheduled = false;
-      updatePlayhead();
-    });
+  // Mientras se arrastra, los saltos al motor se agrupan: se manda uno a la vez y, al terminar, el más
+  // reciente (un seek por cada píxel del mouse saturaba al decodificador y el audio llegaba tarde).
+  let seekInFlight = false;
+  let seekQueued: number | null = null;
+  async function sendSeek(target: number) {
+    if (seekInFlight) {
+      seekQueued = target;
+      return;
+    }
+    seekInFlight = true;
+    try {
+      await ensurePreviewLoaded();
+      await api.seekTo(target);
+    } finally {
+      seekInFlight = false;
+    }
+    if (seekQueued !== null) {
+      const next = seekQueued;
+      seekQueued = null;
+      void sendSeek(next);
+    }
   }
-  async function seekFromClientX(clientX: number) {
+  function seekFromClientX(clientX: number) {
     const rect = waveContent.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const target = pct * duration;
-    selectedIdx = null;
-    currentPosSecs = target;
-    scheduleSeekRedraw();
-    await ensurePreviewLoaded();
-    await api.seekTo(target);
+    dropSelection();
+    setPos(target);
+    updatePlayhead(true);
+    void sendSeek(target);
   }
   // Punto (pedido del usuario): "permite también arrastrarse por la onda
   // cuando está en zoom dejando hundida la rueda del ratón" — botón central
@@ -772,9 +914,6 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
       const startX = e.clientX;
       const startScrollLeft = waveOuter.scrollLeft;
       waveContent.setPointerCapture(e.pointerId);
-      // Mientras se arrastra la vista a mano, `centerViewOnPlayhead` no debe
-      // pelearle el gesto (ver más arriba) — se recupera el seguimiento
-      // automático recién al soltar.
       isPanningView = true;
       const onMove = (ev: PointerEvent) => {
         waveOuter.scrollLeft = startScrollLeft - (ev.clientX - startX);
@@ -791,12 +930,35 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest(".lyrics-sync__marker")) return;
     isScrubbing = true;
-    void seekFromClientX(e.clientX);
-    const onMove = (ev: PointerEvent) => void seekFromClientX(ev.clientX);
+    let lastClientX = e.clientX;
+    seekFromClientX(e.clientX);
+    // Cerca de los bordes del visor la vista se desplaza sola (con zoom), para poder llegar más lejos
+    // sin soltar el mouse.
+    let edgeRaf = 0;
+    const edgeScroll = () => {
+      const rect = waveOuter.getBoundingClientRect();
+      const margin = 48;
+      let speed = 0;
+      if (lastClientX < rect.left + margin) speed = -(rect.left + margin - lastClientX) / 3;
+      else if (lastClientX > rect.right - margin) speed = (lastClientX - (rect.right - margin)) / 3;
+      if (speed !== 0 && zoom > 1) {
+        waveOuter.scrollLeft += speed;
+        seekFromClientX(lastClientX);
+      }
+      edgeRaf = requestAnimationFrame(edgeScroll);
+    };
+    edgeRaf = requestAnimationFrame(edgeScroll);
+    const onMove = (ev: PointerEvent) => {
+      lastClientX = ev.clientX;
+      seekFromClientX(ev.clientX);
+    };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      cancelAnimationFrame(edgeRaf);
       isScrubbing = false;
+      setPos(currentPosSecs);
+      armFollowEase();
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -847,6 +1009,13 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
         const downX = e.clientX;
         let moved = false;
         let snapshotPushed = false;
+        // Con Alt (o arrastrando uno de varios renglones seleccionados) el gesto mueve a TODOS los
+        // marcadores juntos (o a los seleccionados): sirve cuando la sincronía está bien pero corrida.
+        const moveGroup = e.altKey || (selectedSet.size > 1 && selectedSet.has(i));
+        const groupIdx = moveGroup ? (selectedSet.size > 1 && selectedSet.has(i) && !e.altKey ? [...selectedSet] : committed.map((_, k) => k)) : [i];
+        const startMsAll = groupIdx.map((k) => committed[k]!.startMs);
+        const grabMs = committed[i]!.startMs;
+        draggingMarker = true;
         // Bug real (hallazgo de auditoría): renderLyrics() reconstruye TODA
         // la lista de renglones (innerHTML + re-wiring de listeners) — con
         // esto adentro de onMove se disparaba una vez por cada pixel de
@@ -866,6 +1035,17 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
           const rect = waveContent.getBoundingClientRect();
           const pct = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
           const newMs = pct * duration * 1000;
+          if (groupIdx.length > 1) {
+            // Todo el grupo se mueve rígido; el desplazamiento se acota para que ninguno se salga de la canción.
+            const minStart = Math.min(...startMsAll);
+            const maxStart = Math.max(...startMsAll);
+            const delta = Math.max(-minStart, Math.min(duration * 1000 - maxStart, newMs - grabMs));
+            groupIdx.forEach((k, n) => {
+              committed[k]!.startMs = startMsAll[n]! + delta;
+            });
+            repositionMarkers();
+            return;
+          }
           const floorMs = i > 0 ? committed[i - 1].startMs + 10 : 0;
           const ceilMs = i < committed.length - 1 ? committed[i + 1].startMs - 10 : duration * 1000;
           committed[i].startMs = Math.max(floorMs, Math.min(ceilMs, newMs));
@@ -874,6 +1054,8 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
         const onUp = () => {
           marker.removeEventListener("pointermove", onMove);
           marker.removeEventListener("pointerup", onUp);
+          draggingMarker = false;
+          armFollowEase();
           if (!moved) void selectRow(i);
           else renderLyrics();
         };
@@ -882,7 +1064,8 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
       });
       markersEl.appendChild(marker);
     });
-    updateCurrentMarkerHighlight(activeCommittedIndex());
+    lastHighlightIdx = activeCommittedIndex();
+    updateCurrentMarkerHighlight(lastHighlightIdx);
   }
 
   // Último renglón ya marcado cuya marca de tiempo quedó en o antes de la
@@ -927,7 +1110,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     lastActiveIdx = activeIdx;
 
     const rows = committed.map((l, i) => {
-      const selectedCls = i === selectedIdx ? " is-selected-row" : "";
+      const selectedCls = selectedSet.has(i) ? " is-selected-row" : "";
       const activeCls = i === activeIdx ? " is-active" : "";
       // Punto (pedido del usuario): "son solo unos puntos rebotando
       // sincronizados, hazla mucho más interesante" — mismo criterio
@@ -987,17 +1170,80 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
       el.addEventListener("click", (e) => {
         e.stopPropagation();
         const idx = Number(el.dataset.committedIdx);
-        if (idx === activeCommittedIndex()) startEditingLine(idx);
+        // Mayús+clic: selecciona el tramo desde el último renglón tocado; Ctrl+clic: suma o quita uno.
+        if (e.shiftKey && selAnchor !== null) {
+          selectRange(selAnchor, idx);
+          return;
+        }
+        if (e.ctrlKey || e.metaKey) {
+          toggleSelected(idx);
+          return;
+        }
+        if (idx === activeCommittedIndex() && selectedSet.size <= 1) startEditingLine(idx);
         else void selectRow(idx);
       });
     });
 
-    const centerIdx = activeIdx >= 0 ? activeIdx : committed.length > 0 ? 0 : rows.length - 1;
+    centerLyrics(rows.length);
+  }
+
+  // Centra el carril de letras en el renglón activo (o en el que se está seleccionando con Mayús+flechas).
+  function centerLyrics(rowCount = lyricsTrackEl.children.length) {
+    const activeIdx = activeCommittedIndex();
+    const focusIdx = selectedSet.size > 1 && selectedIdx !== null ? selectedIdx : activeIdx;
+    const centerIdx = focusIdx >= 0 ? focusIdx : committed.length > 0 ? 0 : rowCount - 1;
     const activeRow = lyricsTrackEl.children[centerIdx] as HTMLElement | undefined;
-    const centerOffset = activeRow
-      ? activeRow.offsetTop + activeRow.offsetHeight / 2 - lyricsViewportEl.clientHeight / 2
-      : 0;
+    const centerOffset = activeRow ? activeRow.offsetTop + activeRow.offsetHeight / 2 - lyricsViewportEl.clientHeight / 2 : 0;
     lyricsTrackEl.style.transform = `translateY(${-centerOffset}px)`;
+  }
+
+  function selectRange(a: number, b: number) {
+    selectedSet.clear();
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) selectedSet.add(i);
+    selectedIdx = b;
+    renderLyrics();
+  }
+  function toggleSelected(idx: number) {
+    if (selectedSet.has(idx)) selectedSet.delete(idx);
+    else selectedSet.add(idx);
+    selectedIdx = selectedSet.has(idx) ? idx : ([...selectedSet].pop() ?? null);
+    selAnchor = idx;
+    renderLyrics();
+  }
+  function selectAllRows() {
+    if (committed.length === 0) return;
+    selectedSet.clear();
+    committed.forEach((_, i) => selectedSet.add(i));
+    selectedIdx = committed.length - 1;
+    selAnchor = 0;
+    renderLyrics();
+  }
+  // Mayús+↑/↓: extiende la selección un renglón; si no había ninguna, parte del renglón activo.
+  function extendSelection(delta: number) {
+    const n = committed.length;
+    if (n === 0) return;
+    if (selectedIdx === null) {
+      const start = Math.max(0, activeCommittedIndex());
+      selectedIdx = start;
+      selAnchor = start;
+      selectedSet.add(start);
+    }
+    const next = Math.max(0, Math.min(n - 1, selectedIdx + delta));
+    selectRange(selAnchor ?? next, next);
+  }
+  // ↑/↓ sin Mayús: pasa al renglón de arriba/abajo y salta a su marcador.
+  function moveSelection(delta: number) {
+    const n = committed.length;
+    if (n === 0) return;
+    const from = selectedIdx ?? activeCommittedIndex();
+    const next = Math.max(0, Math.min(n - 1, (from < 0 ? (delta > 0 ? -1 : n) : from) + delta));
+    void selectRow(next);
+  }
+
+  // Tras editar, el foco vuelve al editor (no a la caja que se cerró ni a un botón): así las teclas de
+  // sincronizar siguen andando y la barra espaciadora no "aprieta" un botón.
+  function focusStage() {
+    overlay.focus({ preventScroll: true });
   }
 
   function escapeHtml(s: string): string {
@@ -1006,13 +1252,16 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
 
   async function selectRow(idx: number) {
     selectedIdx = idx;
+    selectedSet.clear();
+    selectedSet.add(idx);
+    selAnchor = idx;
     const line = committed[idx];
     if (!line) return;
-    currentPosSecs = line.startMs / 1000;
+    setPos(line.startMs / 1000);
+    armFollowEase();
     updatePlayhead();
     renderLyrics();
-    await ensurePreviewLoaded();
-    await api.seekTo(currentPosSecs);
+    void sendSeek(currentPosSecs);
   }
 
   // ── Deshacer (pedido del usuario: "ctrl+z para cancelar las últimas
@@ -1041,25 +1290,93 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     committed.push(...snap.committed);
     pendingChunks.length = 0;
     pendingChunks.push(...snap.pendingChunks);
-    selectedIdx = null;
+    clearSelection();
     splitAt = null;
     editingIdx = null;
     renderLyrics();
     renderMarkers();
   }
 
-  function deleteRow(idx: number) {
-    const line = committed[idx];
-    if (!line) return;
+  function deleteRows(indices: number[]) {
+    const valid = [...new Set(indices)].filter((i) => committed[i]).sort((a, b) => a - b);
+    if (valid.length === 0) return;
     pushUndoSnapshot();
-    committed.splice(idx, 1);
     // El texto de un renglón borrado (no de un instrumental, que no tiene
     // texto) vuelve al principio de lo pendiente — así no se pierde, queda
     // ahí para volver a marcarlo cuando corresponda.
-    if (line.text !== "") pendingChunks.unshift(line.text.split(/\s+/));
-    selectedIdx = null;
+    const texts = valid.map((i) => committed[i]!.text).filter((t) => t !== "");
+    for (const i of [...valid].reverse()) committed.splice(i, 1);
+    pendingChunks.unshift(...texts.map((t) => t.split(/\s+/)));
+    clearSelection();
     renderLyrics();
     renderMarkers();
+  }
+
+  // Marca de tiempo de un renglón nuevo: a la mitad entre el renglón dado y el siguiente (o, si es el último,
+  // unos segundos después, sin pasarse de la canción); o entre el anterior y él, para uno agregado arriba.
+  function newStartMsAfter(idx: number): number {
+    const cur = committed[idx]!.startMs;
+    const next = committed[idx + 1]?.startMs;
+    const gap = (next ?? duration * 1000) - cur;
+    const half = next !== undefined ? gap / 2 : Math.min(gap / 2, 3000);
+    return Math.round(cur + Math.max(1, half));
+  }
+  function newStartMsBefore(idx: number): number {
+    const prev = committed[idx - 1]?.startMs ?? 0;
+    return Math.round(prev + Math.max(1, (committed[idx]!.startMs - prev) / 2));
+  }
+  // Ctrl+Enter fuera de la edición: agrega un renglón en blanco debajo del dado y lo deja listo para escribir.
+  function addLineAfter(idx: number) {
+    if (committed.length === 0) return;
+    const at = Math.max(0, Math.min(idx, committed.length - 1));
+    pushUndoSnapshot();
+    const depth = undoStack.length;
+    committed.splice(at + 1, 0, { text: "", startMs: newStartMsAfter(at) });
+    clearSelection();
+    renderLyrics();
+    renderMarkers();
+    startEditingLine(at + 1, { fresh: true, undoDepth: depth });
+  }
+
+  // ── Corrimiento de los marcadores ("todo está bien pero un poquito desfasado") ──
+  // Mueve todos los marcadores (o solo los seleccionados, si hay más de uno) a la vez, sin cruzarse con
+  // los vecinos ni salirse de la canción. Alt+←/→ (Mayús: más fino), los botones ◀ ▶ de la barra de la
+  // onda, o Alt+arrastrar un marcador.
+  const SHIFT_STEP_MS = 50;
+  const SHIFT_FINE_MS = 10;
+  let shiftTotalMs = 0;
+  let lastShiftAt = 0;
+  function renderShiftLabel() {
+    shiftLabel.textContent = `${shiftTotalMs > 0 ? "+" : ""}${shiftTotalMs} ms`;
+    shiftLabel.classList.toggle("is-offset", shiftTotalMs !== 0);
+  }
+  function shiftMarkers(deltaMs: number) {
+    if (committed.length === 0) return;
+    const idxs = selectedSet.size > 1 ? [...selectedSet].filter((i) => committed[i]).sort((a, b) => a - b) : committed.map((_, i) => i);
+    const inSet = new Set(idxs);
+    let d = deltaMs;
+    for (const i of idxs) {
+      const cur = committed[i]!.startMs;
+      if (!inSet.has(i - 1)) {
+        const prev = committed[i - 1]?.startMs;
+        d = Math.max(d, (prev === undefined ? 0 : prev + 1) - cur);
+      }
+      if (!inSet.has(i + 1)) {
+        const next = committed[i + 1]?.startMs;
+        d = Math.min(d, (next === undefined ? duration * 1000 : next - 1) - cur);
+      }
+    }
+    d = Math.round(d);
+    if (d === 0) return;
+    const now = performance.now();
+    if (now - lastShiftAt > 900) pushUndoSnapshot(); // una pulsación tras otra cuentan como un solo paso de "deshacer"
+    lastShiftAt = now;
+    for (const i of idxs) committed[i]!.startMs += d;
+    if (idxs.length === committed.length) shiftTotalMs += d;
+    renderShiftLabel();
+    repositionMarkers();
+    updatePlayhead();
+    renderLyrics();
   }
 
   // Añade un renglón al final de toda la letra: se escribe en la fila de abajo y queda como
@@ -1102,130 +1419,157 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     input.addEventListener("blur", () => finish(true));
   }
 
-  // Punto (pedido del usuario): "al hacer clic en una línea, permite
-  // también editarla para cambiarle el texto" — doble clic (ver el
-  // wiring en renderLyrics) reemplaza el renglón por un <input> in-place;
-  // Enter parte la línea en dos (ver splitLine más abajo), Supr/Backspace
-  // con la caja vacía borra el renglón entero (ver más abajo), perder el
-  // foco guarda, Escape cancela sin tocar nada. Punto (pedido del
-  // usuario): "no puedo abrir los renglones vacíos (instrumentales) para
-  // añadirles texto" — antes esto se negaba a editar un tramo instrumental
-  // (texto vacío) a propósito; ahora se puede, así se puede escribir texto
-  // y convertirlo en un renglón normal.
-  function startEditingLine(idx: number) {
+  // Edición de un renglón (clic en el renglón ya activo, o Enter con uno seleccionado): el texto se edita
+  // ahí mismo, con la MISMA tipografía y ancho que el renglón (un <textarea> que se ajusta a su contenido
+  // y parte las líneas como lo hace la vista normal), así que el renglón no cambia de tamaño ni obliga a
+  // desplazarse. Teclas:
+  //   Enter            → termina la edición (y se puede seguir sincronizando)
+  //   Ctrl+Enter       → agrega un renglón nuevo (con lo que queda a la derecha del cursor)
+  //   Esc              → cancela
+  //   Supr/Retroceso con la caja vacía → borra el renglón
+  //   ↑ al principio / ↓ al final → pasa a editar el renglón de arriba/abajo
+  // Un instrumental (texto vacío) también se puede abrir para escribirle texto.
+  function startEditingLine(idx: number, opts: { fresh?: boolean; caret?: "start" | "end" | "all"; undoDepth?: number } = {}) {
     const line = committed[idx];
     if (!line) return;
     const rowEl = lyricsTrackEl.querySelector<HTMLElement>(`[data-committed-idx="${idx}"]`);
     if (!rowEl) return;
     editingIdx = idx;
-    // Bug real (reporte del usuario): "al seleccionar un renglón, este
-    // termina con 2 cuadros de selección" — `rowEl` conserva la clase
-    // `is-selected-row` (el contorno punteado) del último renderLyrics(),
-    // y el <input> de acá abajo trae SU PROPIO borde sólido — quedaban los
-    // dos superpuestos. Con edición activa, el borde del input ya alcanza
-    // como indicador; el punteado de selección sobra.
+    // `rowEl` conserva la clase `is-selected-row` (el contorno punteado) del último renderLyrics(); con la
+    // edición activa el propio recuadro de edición alcanza como indicador.
     rowEl.classList.remove("is-selected-row");
+    rowEl.classList.add("is-editing");
     rowEl.innerHTML = "";
-    const input = document.createElement("input");
-    input.type = "text";
+    const input = document.createElement("textarea");
     input.className = "lyrics-sync__line-edit";
-    input.autocomplete = "off";
+    input.rows = 1;
     input.spellcheck = false;
     input.value = line.text;
     rowEl.appendChild(input);
+    const fit = () => {
+      input.style.height = "auto";
+      input.style.height = `${input.scrollHeight}px`;
+      centerLyrics();
+    };
+    fit();
     input.focus();
-    input.select();
+    if (opts.caret === "start") input.setSelectionRange(0, 0);
+    else if (opts.caret === "end") input.setSelectionRange(input.value.length, input.value.length);
+    else input.select();
+
+    // Arrastrar el texto seleccionado soltándolo en la misma caja copiaba el renglón sobre sí mismo, y hacía
+    // difícil quitar la selección con el mouse (un clic dentro de lo seleccionado empieza un arrastre).
+    input.addEventListener("dragstart", (e) => e.preventDefault());
+    input.addEventListener("drop", (e) => e.preventDefault());
+    input.addEventListener("input", () => {
+      if (input.value.includes("\n")) input.value = input.value.replace(/\s*\n+\s*/g, " ");
+      fit();
+    });
 
     let finished = false;
     function finish(save: boolean) {
       if (finished) return; // blur dispara DESPUÉS de Enter/Escape si esos ya sacaron el foco — no terminar dos veces
       finished = true;
-      if (save) {
-        const val = input.value.trim();
-        if (val && val !== line!.text) {
-          pushUndoSnapshot();
-          line!.text = val;
-        }
+      const val = input.value.replace(/\s+/g, " ").trim();
+      if (opts.fresh && val === "") {
+        // Un renglón recién agregado que se deja vacío no se queda como "instrumental": se descarta.
+        const at = committed.indexOf(line!);
+        if (at !== -1) committed.splice(at, 1);
+        if (opts.undoDepth !== undefined && undoStack.length === opts.undoDepth) undoStack.pop();
+      } else if (save && val !== line!.text && (val !== "" || line!.text === "")) {
+        pushUndoSnapshot();
+        line!.text = val;
       }
       editingIdx = null;
+      clearSelection();
       renderLyrics();
+      renderMarkers();
+      focusStage();
     }
 
-    // Punto (pedido del usuario): "poder dar enter al final o en algún
-    // punto de la línea para crear una nueva línea, ajustando las demás,
-    // creando la línea vacía (si fue al final) o con el texto que tenía
-    // adelante (si fue en algún punto antes)" — parte el texto en la
-    // posición del cursor: lo de antes se queda en ESTE renglón, lo de
-    // después pasa a un renglón NUEVO recién insertado justo debajo (el
-    // resto del arreglo se corre solo al usar `splice`). El nuevo renglón
-    // queda editándose de una, con el cursor al principio — así, escribir y
-    // apretar Enter repetidas veces parte varias líneas seguidas, como en
-    // un editor de texto común.
-    function splitLine() {
-      finished = true; // evita que el blur de más abajo (al mover el foco al renglón nuevo) vuelva a "terminar" esto
-      pushUndoSnapshot();
-      const caret = input.selectionStart ?? input.value.length;
-      const before = input.value.slice(0, caret).trim();
-      const after = input.value.slice(caret).trim();
-      line!.text = before;
+    // Marca de tiempo de un renglón nuevo: a la mitad entre este y el siguiente (o, al final, unos
+    // segundos después, sin pasarse de la canción).
+    const startMsAfter = () => newStartMsAfter(idx);
+    const startMsBefore = () => newStartMsBefore(idx);
 
-      // Sin marcador más adelante (es la última línea ya marcada) no se inventa uno: lo que
-      // quedó después del cursor pasa a ser texto pendiente, para marcarlo cuando suene. Con
-      // un marcador adelante, el nuevo va justo en la mitad entre ambos.
-      if (!committed[idx + 1]) {
-        if (after) pendingChunks.unshift(after.split(/\s+/));
-        editingIdx = null;
+    // Ctrl+Enter: agrega un renglón, estés donde estés — al final, a mitad del texto (lo que queda a la
+    // derecha del cursor pasa al renglón nuevo) o al principio (queda un renglón en blanco arriba).
+    function splitLine() {
+      finished = true; // evita que el blur (al mover el foco al renglón nuevo) vuelva a "terminar" esto
+      pushUndoSnapshot();
+      const depth = undoStack.length;
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? start;
+      const before = input.value.slice(0, start).replace(/\s+/g, " ").trim();
+      const after = input.value.slice(end).replace(/\s+/g, " ").trim();
+      editingIdx = null;
+      clearSelection();
+      if (before === "" && after !== "") {
+        line!.text = after;
+        committed.splice(idx, 0, { text: "", startMs: startMsBefore() });
         renderLyrics();
         renderMarkers();
-        if (!after && pendingChunks.length === 0) startAddingPending();
+        startEditingLine(idx, { fresh: true, caret: "start", undoDepth: depth });
         return;
       }
-      const nextMs = committed[idx + 1].startMs;
-      const gapMs = Math.max(2, nextMs - line!.startMs);
-      const newMs = Math.min(nextMs - 1, line!.startMs + Math.round(gapMs / 2));
-      committed.splice(idx + 1, 0, { text: after, startMs: Math.max(line!.startMs + 1, newMs) });
-
-      editingIdx = null;
+      if (before !== "" || line!.text !== "") line!.text = before;
+      committed.splice(idx + 1, 0, { text: after, startMs: startMsAfter() });
       renderLyrics();
       renderMarkers();
-      startEditingLine(idx + 1);
-      // El nuevo renglón arranca con el cursor al principio (ahí es donde
-      // se cortó) — `startEditingLine` de por sí selecciona todo el texto,
-      // que acá no corresponde.
-      const newInput = lyricsTrackEl.querySelector<HTMLInputElement>(`[data-committed-idx="${idx + 1}"] input`);
-      newInput?.setSelectionRange(0, 0);
+      startEditingLine(idx + 1, { fresh: after === "", caret: "start", undoDepth: depth });
     }
 
-    // stopPropagation: mientras se edita, ninguna tecla de acción (Z/X/
-    // Espacio/flechas/etc.) debe dispararse — ver también el guard de
-    // `editingIdx` al principio de keyHandler, esto es la primera línea
-    // de defensa (más directa, no depende de que keyHandler se escriba
-    // bien para siempre).
-    // Punto (pedido del usuario): "no puedo... eliminarlos (haciendo delete
-    // o suprimir cuando no hay ningún texto)" — mismo criterio que la
-    // "vista simple" de Editar canción (track-context-menu.ts): Supr o
-    // Backspace con la caja vacía borra el renglón ENTERO (marcador
-    // incluido), no solo deja de escribir.
     function deleteWhileEditing() {
       finished = true;
-      pushUndoSnapshot();
-      committed.splice(idx, 1);
-      selectedIdx = null;
+      if (opts.fresh && opts.undoDepth !== undefined && undoStack.length === opts.undoDepth) undoStack.pop();
+      else pushUndoSnapshot();
+      const at = committed.indexOf(line!);
+      if (at !== -1) committed.splice(at, 1);
+      clearSelection();
       editingIdx = null;
       renderLyrics();
       renderMarkers();
+      focusStage();
     }
+
+    function moveEdit(delta: number) {
+      const target = idx + delta;
+      if (!committed[target]) return;
+      const targetLine = committed[target]!;
+      finish(true);
+      // `finish` descarta un renglón nuevo vacío, así que el índice de destino puede haberse corrido.
+      const at = committed.indexOf(targetLine);
+      if (at !== -1) startEditingLine(at, { caret: delta > 0 ? "start" : "end" });
+    }
+
+    // stopPropagation: mientras se edita, ninguna tecla de acción (Z/X/Espacio/flechas/etc.) debe
+    // dispararse — ver también el guard de `editingIdx` al principio de keyHandler.
     input.addEventListener("keydown", (e) => {
       e.stopPropagation();
-      if (e.key === "Enter") {
+      if (e.isComposing) return;
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         splitLine();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        finish(true);
       } else if (e.key === "Escape") {
         e.preventDefault();
         finish(false);
       } else if ((e.key === "Delete" || e.key === "Backspace") && input.value === "") {
         e.preventDefault();
         deleteWhileEditing();
+      } else if (e.key === "ArrowUp" && input.selectionStart === 0 && input.selectionEnd === 0 && idx > 0) {
+        e.preventDefault();
+        moveEdit(-1);
+      } else if (
+        e.key === "ArrowDown" &&
+        input.selectionStart === input.value.length &&
+        input.selectionEnd === input.value.length &&
+        idx < committed.length - 1
+      ) {
+        e.preventDefault();
+        moveEdit(1);
       }
     });
     input.addEventListener("blur", () => finish(true));
@@ -1243,13 +1587,20 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   }
 
   // ── Las 5 acciones con tecla ──────────────────────────────────────
-  async function doSeek(deltaSecs: number) {
-    selectedIdx = null;
-    await ensurePreviewLoaded();
+  // Al saltar de lugar se suelta la selección de renglones (y se repinta solo si había alguna).
+  function dropSelection() {
+    if (selectedSet.size === 0 && selectedIdx === null) return;
+    const had = selectedSet.size > 0;
+    clearSelection();
+    if (had) renderLyrics();
+  }
+  function doSeek(deltaSecs: number) {
+    dropSelection();
     const target = Math.max(0, Math.min(duration, currentPosSecs + deltaSecs));
-    await api.seekTo(target);
-    currentPosSecs = target;
+    setPos(target);
+    armFollowEase();
     updatePlayhead();
+    void sendSeek(target);
   }
 
   // Punto (pedido del usuario): la animación de los puntos de instrumental
@@ -1270,12 +1621,30 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   }
 
   async function togglePause() {
-    await ensurePreviewLoaded();
+    if (!previewLoaded) await ensurePreviewLoaded();
     paused = !paused;
-    await api.setPaused(paused);
+    // La interfaz responde de una; el motor se avisa enseguida (no hay nada más que esperar antes).
     pauseBtn.innerHTML = icon(paused ? "play" : "pause", 18) + `<span class="lyrics-sync__btn-key" data-key-for="pause"></span>`;
     renderKeyLabels();
     updatePlayingClass();
+    if (paused) {
+      stopLoop();
+      followOffset = 0;
+    } else {
+      setPos(currentPosSecs);
+      armFollowEase();
+      startLoop();
+    }
+    await api.setPaused(paused);
+    if (paused) {
+      // Al pausar, la posición que se muestra es la real del motor.
+      try {
+        setPos(await api.getPositionSecs());
+      } catch {
+        /* se queda con la última calculada */
+      }
+      updatePlayhead();
+    }
   }
 
   // Bug real (reporte del usuario): "no me deja ponerlos atrás de otros, si
@@ -1423,7 +1792,7 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     committed.length = 0;
     pendingChunks.length = 0;
     pendingChunks.push(...initial.allTextLines.map((line) => line.split(/\s+/)));
-    selectedIdx = null;
+    clearSelection();
     splitAt = null;
     renderLyrics();
     renderMarkers();
@@ -1468,6 +1837,9 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     else showResetConfirm();
   });
 
+  overlay.querySelector("#lsync-shift-left")!.addEventListener("click", (e) => shiftMarkers(-((e as MouseEvent).shiftKey ? SHIFT_FINE_MS : SHIFT_STEP_MS)));
+  overlay.querySelector("#lsync-shift-right")!.addEventListener("click", (e) => shiftMarkers((e as MouseEvent).shiftKey ? SHIFT_FINE_MS : SHIFT_STEP_MS));
+
   // ── Teclas configurables ──────────────────────────────────────────
   function renderKeyLabels() {
     const keys = getLyricsSyncKeys();
@@ -1492,47 +1864,76 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     // popover/el campo — ver openRebindCapture y rebindBtn más abajo, donde
     // se saca/pone la clase "hidden".
     if (!rebindPopover.classList.contains("hidden")) return;
-    // El <input> de edición de texto (ver startEditingLine) maneja su
-    // propio Enter/Escape y corta la propagación — este chequeo es la
-    // segunda línea de defensa: mientras se edita, NADA de acá abajo debe
-    // dispararse (si no, escribir "z"/"x"/espacio marcaría cosas o
-    // pausaría, y Escape cerraría el editor entero en vez de cancelar
-    // solo el texto).
+    // El cuadro de edición de texto (ver startEditingLine) maneja su propio
+    // Enter/Escape y corta la propagación — este chequeo es la segunda línea
+    // de defensa: mientras se edita, NADA de acá abajo debe dispararse (si
+    // no, escribir "z"/"x"/espacio marcaría cosas o pausaría, y Escape
+    // cerraría el editor entero en vez de cancelar solo el texto).
     if (editingIdx !== null) return;
-    // Punto (pedido del usuario): "quiero poder usar ctrl+z para cancelar
-    // las últimas acciones... sin que active un nuevo renglón" — bug real:
-    // "z" (sin más) es la tecla configurada por defecto para una de las 5
-    // acciones (línea/instrumental/etc., ver getLyricsSyncKeys) — sin este
-    // chequeo ANTES del `findSyncAction` de más abajo, Ctrl+Z terminaba
-    // marcando un renglón nuevo de paso, además de (o en vez de) deshacer.
-    // Se resuelve ANTES de llegar a esa lógica, sin importar qué tecla
-    // esté configurada para qué acción.
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    // Punto (pedido del usuario): "quiero poder usar ctrl+z para cancelar las últimas acciones... sin que
+    // active un nuevo renglón" — "z" (sin más) es la tecla por defecto de una de las acciones, así que
+    // Ctrl+Z se resuelve ANTES de buscar la acción, sin importar qué tecla esté configurada para qué.
+    if (mod && key === "z") {
       e.preventDefault();
       undo();
       return;
     }
+    const isTextField = document.activeElement instanceof HTMLInputElement && document.activeElement.type !== "range";
+    // Ctrl+A: selecciona todos los renglones ya marcados.
+    if (mod && key === "a" && !isTextField) {
+      e.preventDefault();
+      selectAllRows();
+      return;
+    }
     if (e.key === "Escape") {
+      // Con renglones seleccionados, Esc primero suelta la selección; recién sin selección cierra el editor.
+      if (selectedSet.size > 0) {
+        clearSelection();
+        renderLyrics();
+        return;
+      }
       requestClose();
       return;
     }
-    // Punto (pedido del usuario): Del/Supr borra un marcador — el que se
-    // haya seleccionado con un clic si hay uno, si no el que esté activo
-    // según la posición de reproducción ("el marcador en el que estoy").
-    // Bug real (reporte del usuario): antes exigía SIEMPRE haber hecho clic
-    // primero (sin eso nunca borraba nada) y además el guardia de "no
-    // tocar si hay un campo de texto enfocado" bloqueaba de más — el
-    // slider de alto de onda es un <input> y quedarse con el foco ahí
-    // (después de arrastrarlo) alcanzaba para que Del dejara de funcionar
-    // en cualquier lado.
+    // Punto (pedido del usuario): Del/Supr borra un marcador — el que se haya seleccionado con un clic (o
+    // todos los seleccionados), si no el que esté activo según la posición de reproducción.
+    // Bug real (reporte del usuario): el guardia de "no tocar si hay un campo de texto enfocado"
+    // bloqueaba de más — el slider de alto de onda es un <input> y quedarse con el foco ahí alcanzaba
+    // para que Del dejara de funcionar en cualquier lado.
     if (e.key === "Delete" || e.key === "Del") {
-      const isTextInput = document.activeElement instanceof HTMLInputElement && document.activeElement.type !== "range";
-      if (!isTextInput) {
-        const idx = selectedIdx ?? activeCommittedIndex();
-        if (idx >= 0) {
+      if (!isTextField) {
+        const targets = selectedSet.size > 0 ? [...selectedSet] : [activeCommittedIndex()].filter((i) => i >= 0);
+        if (targets.length > 0) {
           e.preventDefault();
-          deleteRow(idx);
+          deleteRows(targets);
         }
+      }
+      return;
+    }
+    // Alt+←/→: mueve todos los marcadores (o los seleccionados) un poco; con Mayús, más fino.
+    if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      shiftMarkers((e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? SHIFT_FINE_MS : SHIFT_STEP_MS));
+      return;
+    }
+    if (!isTextField && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      const delta = e.key === "ArrowDown" ? 1 : -1;
+      if (e.shiftKey) extendSelection(delta);
+      else moveSelection(delta);
+      return;
+    }
+    // Enter: edita el renglón seleccionado (o el activo). Ctrl+Enter: agrega un renglón debajo y lo edita.
+    if (e.key === "Enter" && !isTextField && !(e.target instanceof HTMLButtonElement)) {
+      const from = selectedIdx ?? activeCommittedIndex();
+      if (mod) {
+        e.preventDefault();
+        addLineAfter(from);
+      } else if (from >= 0) {
+        e.preventDefault();
+        startEditingLine(from, { caret: "end" });
       }
       return;
     }
@@ -1628,11 +2029,21 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   const poll = window.setInterval(async () => {
     if (!previewLoaded || paused || isScrubbing) return;
     try {
-      currentPosSecs = await api.getPositionSecs();
-      updatePlayhead();
-      if (currentPosSecs >= duration - 0.05) {
+      const t0 = performance.now();
+      const p = await api.getPositionSecs();
+      const mid = (t0 + performance.now()) / 2;
+      if (paused || isScrubbing) return;
+      // El motor cuenta la posición por bloques de audio: cada respuesta se mezcla de a poco con el reloj
+      // (si la diferencia es grande, por un salto de verdad, se toma de una).
+      const predicted = base.pos + (mid - base.t) / 1000;
+      const err = p - predicted;
+      base = Math.abs(err) > 0.25 ? { pos: p, t: mid } : { pos: base.pos + err * 0.2, t: base.t };
+      if (p >= duration - 0.05) {
         paused = true;
+        stopLoop();
         await api.setPaused(true);
+        setPos(p);
+        updatePlayhead();
         pauseBtn.innerHTML = icon("play", 18) + `<span class="lyrics-sync__btn-key" data-key-for="pause"></span>`;
         renderKeyLabels();
         updatePlayingClass();
@@ -1643,14 +2054,16 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
   }, 100);
 
   // ── Cierre / guardado ──────────────────────────────────────────────
-  async function restorePreviousPlayback() {
+  async function restorePreviousPlayback(restore = true) {
     window.clearInterval(poll);
     window.removeEventListener("keydown", keyHandler);
-    window.removeEventListener("resize", drawWave);
+    window.removeEventListener("resize", onWindowResize);
+    ro.disconnect();
+    stopLoop();
     cancelRebindCapture(); // por si se cierra el editor a mitad de "Apretá una tecla..."
     melodyDots.stop();
     if (previewLoading) await previewLoading;
-    if (!previewLoaded) return;
+    if (!previewLoaded || !restore) return;
     // Punto (pedido del usuario): "que se quede en pausa al salir" — antes
     // volvía a como estaba ANTES de entrar (sonando, si sonaba). Ahora
     // vuelve a la canción/posición de antes, pero siempre en pausa —
@@ -1681,18 +2094,99 @@ export function openLyricsSyncEditor(opts: { track: TrackRow; initialText: strin
     return [...lines, ...leftover].join("\n");
   }
 
+  // Marca de tiempo de un .lrc real: [mm:ss.xx]
+  function lrcStamp(ms: number): string {
+    const t = Math.max(0, Math.round(ms));
+    const mm = String(Math.floor(t / 60000)).padStart(2, "0");
+    const ss = String(Math.floor((t % 60000) / 1000)).padStart(2, "0");
+    const cs = String(Math.floor((t % 1000) / 10)).padStart(2, "0");
+    return `[${mm}:${ss}.${cs}]`;
+  }
+  async function saveLyricsToDisk() {
+    if (committed.length === 0) return;
+    const lrc = committed
+      .slice()
+      .sort((a, b) => a.startMs - b.startMs)
+      .map((l) => `${lrcStamp(l.startMs)}${l.text}`)
+      .join("\n");
+    await api.saveLocalLyrics(track.path, lrc);
+    invalidateLyricsCache(track.path);
+  }
+
   let closing = false;
   async function closeEditor(save: boolean) {
     // Doble clic en "Guardar y volver" (o Escape + clic) no debe correr el
     // cierre dos veces.
     if (closing) return;
     closing = true;
+    if (save && opts.saveToDisk) await saveLyricsToDisk().catch((err) => alert(`No se pudo guardar la letra: ${err}`));
     await restorePreviousPlayback();
     overlay.remove();
     previouslyFocusedEl?.focus();
     if (save) onDone(resultText());
     else onCancel();
   }
+
+  // ── Flechas de las esquinas: pasar a la canción anterior/siguiente de la cola ──
+  // Para ir terminando canciones una tras otra sin salir: guarda esta (si hay cambios, pregunta) y abre el
+  // sincronizador de la vecina, que se guarda directo en su .lrc.
+  const navPrev = overlay.querySelector<HTMLButtonElement>("#lsync-nav-prev")!;
+  const navNext = overlay.querySelector<HTMLButtonElement>("#lsync-nav-next")!;
+  function queueNeighbor(dir: -1 | 1): TrackRow | null {
+    const { queue, queueIndex } = store.get();
+    const at = queue[queueIndex]?.path === track.path ? queueIndex : queue.findIndex((t) => t.path === track.path);
+    return at < 0 ? null : (queue[at + dir] ?? null);
+  }
+  function renderNav() {
+    for (const [btn, dir] of [[navPrev, -1], [navNext, 1]] as const) {
+      const other = queueNeighbor(dir);
+      btn.disabled = !other;
+      btn.title = other ? `${dir < 0 ? "Anterior" : "Siguiente"} en la cola: ${other.title ?? other.path}` : dir < 0 ? "No hay canción anterior en la cola" : "No hay canción siguiente en la cola";
+    }
+  }
+  renderNav();
+  let navigated = false;
+  async function navigate(dir: -1 | 1) {
+    const target = queueNeighbor(dir);
+    if (!target || closing || editingIdx !== null) return;
+    const go = async (save: boolean) => {
+      if (!navigated && opts.onNavigate) {
+        const ok = await opts.onNavigate();
+        if (!ok) return;
+      }
+      closing = true;
+      if (save) await saveLyricsToDisk().catch((err) => alert(`No se pudo guardar la letra: ${err}`));
+      // La letra de la otra canción, tal como la vería "Editar canción".
+      const found = (await loadLyricsForTrack(target).catch(() => null))?.lyrics;
+      const text = found && found.lines.length > 0 ? found.lines.map((l) => `${formatTimestamp(l.start_ms)}  ${l.text}`).join("\n") : "";
+      // Se suelta todo esto SIN devolver la reproducción de antes: la ventana siguiente la hereda y la
+      // devuelve al salir del todo.
+      await restorePreviousPlayback(false);
+      overlay.remove();
+      openLyricsSyncEditor({
+        track: target,
+        initialText: text,
+        onDone: () => {},
+        onCancel: () => {},
+        inherit: { track: previousTrack, position: previousPosition },
+        saveToDisk: true,
+      });
+    };
+    if (hasUnsavedChanges()) {
+      showUnsavedChangesConfirm({
+        title: "¿Guardar antes de pasar a otra canción?",
+        body: "Marcaste o corregiste líneas de esta canción que todavía no se guardaron.",
+        saveLabel: "Guardar y pasar",
+        discardLabel: "Pasar sin guardar",
+        onSaveAndExit: () => go(true),
+        onDiscardAndExit: () => void go(false),
+      });
+    } else {
+      await go(false);
+    }
+  }
+  navPrev.addEventListener("click", () => void navigate(-1));
+  navNext.addEventListener("click", () => void navigate(1));
 
   // Punto (pedido del usuario): "al hacer cambios y darle a la X, pregunte
   // si quiere salir sin guardar, guardar y salir o cancelar" — se compara
