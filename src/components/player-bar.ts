@@ -1533,7 +1533,9 @@ export function createPlayerBar(): HTMLElement {
       return;
     }
     if (event.payload === "play-pause") playBtn.click();
-    else if (event.payload === "next") nextBtn.click();
+    else if (event.payload === "stop") {
+      if (store.get().isPlaying) playBtn.click();
+    } else if (event.payload === "next") nextBtn.click();
     else if (event.payload === "prev") prevBtn.click();
     // Punto 120: clics en los botones opcionales (aleatorio/repetir) de la
     // vista previa de la barra de tareas llegan por el mismo canal.
@@ -1868,7 +1870,7 @@ export function createPlayerBar(): HTMLElement {
     if (!current) return;
     e.preventDefault();
     e.stopPropagation();
-    showTrackContextMenu(e.clientX, e.clientY, { track: current });
+    showTrackContextMenu(e.clientX, e.clientY, { track: current, settingsSection: "player-bar" });
   });
 
   return el;

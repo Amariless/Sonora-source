@@ -661,7 +661,7 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <label class="switch"><input type="checkbox" id="repeat-button-mode" /><span></span></label>
       </div>
-      <div class="panel" style="margin-bottom:16px;">
+      <div class="panel" id="settings-player-bar" style="margin-bottom:16px;">
         <h2>Orden de los botones de transporte</h2>
         <div id="button-order-list" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
@@ -944,6 +944,21 @@ export function renderSettingsPage(container: HTMLElement) {
         p.classList.add("view-enter");
       });
     });
+  });
+
+  // Abrir Configuración directo en una parte (menú de la barra de reproducción → "Configuración").
+  void listen<string>("settings-goto", (event) => {
+    if (event.payload !== "player-bar") return;
+    container.querySelector<HTMLButtonElement>('.tab[data-tab="playback"]')?.click();
+    const target = container.querySelector<HTMLElement>("#settings-player-bar");
+    if (!target) return;
+    window.setTimeout(() => {
+      target.scrollIntoView({ block: "start" });
+      target.animate(
+        [{ boxShadow: "0 0 0 2px var(--color-accent)" }, { boxShadow: "0 0 0 2px transparent" }],
+        { duration: 1400, easing: "ease-out" }
+      );
+    }, 60);
   });
 
   // Calentar las pestañas: la primera vez que se muestra una, el navegador calcula estilos y

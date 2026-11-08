@@ -127,6 +127,8 @@ export interface TrackContextMenuOptions {
   /// Si la fila viene de una playlist, permite ofrecer "Quitar de la lista"
   /// (a diferencia de "Eliminar", que borra el archivo del disco).
   playlistContext?: { path: string; siblingPath?: string };
+  /** Si viene, el menú agrega "Configuración" y abre esa parte de Configuración (la barra de reproducción: `player-bar`). */
+  settingsSection?: string;
   onChanged?: () => void; // refrescar la tabla después de editar/quitar/eliminar
 }
 
@@ -150,7 +152,7 @@ async function saveToAllPaths(parsed: unknown, paths: string[]) {
 
 export function showTrackContextMenu(x: number, y: number, opts: TrackContextMenuOptions) {
   closeMenu();
-  const { track, playlistContext, onChanged } = opts;
+  const { track, playlistContext, onChanged, settingsSection } = opts;
 
   const menu = document.createElement("div");
   menu.className = "ctx-menu";
@@ -332,6 +334,7 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
   });
 
   item("pencil", "Editar", () => showEditModal(track, onChanged));
+  if (settingsSection) item("settings", "Configuración", () => void api.openSettingsWindow(settingsSection));
 
   if (playlistContext) {
     item("x", "Quitar (de la lista)", async () => {

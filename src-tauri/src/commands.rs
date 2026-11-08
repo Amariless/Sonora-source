@@ -834,7 +834,7 @@ pub fn settings_window_ready() {
 
 /// Muestra Configuración (creándola si hace falta) y le da foco.
 #[tauri::command]
-pub async fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
+pub async fn open_settings_window(app: tauri::AppHandle, section: Option<String>) -> Result<(), String> {
     let window = ensure_settings_window(&app).await?;
     // Espera a que la página esté lista (máx. 8 s; si no avisa, se muestra igual).
     for _ in 0..400 {
@@ -849,6 +849,10 @@ pub async fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
     let _ = window.unminimize();
     window.show().map_err(|e| e.to_string())?;
     let _ = window.emit("settings-shown", ());
+    // Abrir directo en una parte de Configuración (p. ej. "player-bar").
+    if let Some(section) = section {
+        let _ = window.emit("settings-goto", section);
+    }
     window.set_focus().map_err(|e| e.to_string())
 }
 
@@ -868,7 +872,7 @@ pub fn open_unwrapped(app: tauri::AppHandle, year: Option<i32>) -> Result<(), St
 /// Para quien no puede esperar (el menú de la bandeja corre en el hilo principal).
 pub fn open_settings_window_detached(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
-        if let Err(e) = open_settings_window(app).await {
+        if let Err(e) = open_settings_window(app, None).await {
             eprintln!("[sonora] No se pudo abrir Configuración: {e}");
         }
     });
@@ -2219,4 +2223,15 @@ pub fn list_visualizer_preset_files(state: State<'_, AppState>) -> Result<Vec<Vi
         }
     }
     Ok(out)
+}
+
+/// La interfaz cuenta qué suena (pista, letra, modos, volumen) para que otros programas lo vean por MPRIS
+/// (D-Bus) y por `$XDG_RUNTIME_DIR/sonora/now-playing.json`. Solo Linux; en otros sistemas no hace nada.
+#[tauri::command]
+#[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
+pub fn set_external_media_info(info: serde_json::Value) {
+    #[cfg(target_os = "linux")]
+    if let Ok(info) = serde_json::from_value::<crate::mpris::ExternalInfo>(info) {
+        crate::mpris::set_info(info);
+    }
 }

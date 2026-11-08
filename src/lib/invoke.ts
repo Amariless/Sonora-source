@@ -214,7 +214,7 @@ export const api = {
   // superposiciones).
   cutTrack: (path: string, startSecs: number, endSecs: number, overwrite: boolean, removed: [number, number][] = []) =>
     invoke<string>("cut_track", { path, startSecs, endSecs, overwrite, removed }),
-  openSettingsWindow: () => invoke<void>("open_settings_window"),
+  openSettingsWindow: (section?: string) => invoke<void>("open_settings_window", { section: section ?? null }),
   /** Crea Configuración (oculta) por adelantado, para que abrirla después sea instantáneo. */
   prepareSettingsWindow: () => invoke<void>("prepare_settings_window"),
   settingsWindowReady: () => invoke<void>("settings_window_ready"),
@@ -345,6 +345,7 @@ export const api = {
     invoke<SyncedLyrics | null>("fetch_lyrics", { artist, title, album, durationSecs }),
   getLyricsStatuses: (paths: string[]) => invoke<Record<string, string>>("get_lyrics_statuses", { paths }),
   getLocalLyrics: (audioPath: string) => invoke<SyncedLyrics | null>("get_local_lyrics", { audioPath }),
+  setExternalMediaInfo: (info: Record<string, unknown>) => invoke<void>("set_external_media_info", { info }),
   saveLocalLyrics: (audioPath: string, lrcText: string) => invoke<void>("save_local_lyrics", { audioPath, lrcText }),
   readUserLanguages: () => invoke<{ file: string; text: string }[]>("read_user_languages"),
   writeUserLanguage: (file: string, text: string) => invoke<string>("write_user_language", { file, text }),

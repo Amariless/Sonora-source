@@ -7027,6 +7027,16 @@ html.closing.boot-transparent,
 html.closing.boot-transparent body {
   background: transparent !important;
 }
+/* Esquinas redondeadas (solo Linux, donde la ventana es transparente) mientras la ventana NO
+   ocupa toda la pantalla. El recorte va en el `body` y así alcanza también a las capas fijas
+   (modo cine, bienvenida, visores). `html` lleva un degradado transparente: sin imagen de fondo
+   propia, WebKit pintaría el fondo del `body` en toda la ventana y las esquinas no se verían. */
+html.boot-transparent:not(.booting) {
+  background-image: linear-gradient(transparent, transparent);
+}
+html.boot-transparent:not(.booting):not(.closing) body:not(.is-window-filled) {
+  clip-path: inset(0px round var(--window-radius, 10px));
+}
 /* ---------- Cambio de vista y modo cine ---------- */
 @keyframes cinema-drop {
   from { opacity: 0; transform: translateY(-14px); }

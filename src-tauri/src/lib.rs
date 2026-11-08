@@ -8,8 +8,8 @@ pub mod open_files;
 pub mod lyrics;
 // Equivalente Linux de smtc.rs (Windows) — ver el comentario grande al
 // principio de mpris.rs para el porqué.
-#[cfg(target_os = "linux")]
 pub mod logging;
+#[cfg(target_os = "linux")]
 pub mod mpris;
 // Parche Linux: entero Win32 puro (HWND, WM_NCCALCSIZE, DWM...), sin
 // sentido/sin compilar fuera de Windows — en Linux, `native_fullscreen_*`
@@ -194,7 +194,10 @@ pub fn run() {
 
 
             #[cfg(target_os = "linux")]
-            mpris::start(app.handle().clone());
+            {
+                mpris::start(app.handle().clone());
+                mpris::start_export(app.handle().clone());
+            }
 
             // --- Teclas multimedia globales (punto 37) ---
             // Funcionan aunque la app no tenga foco (son atajos globales de
@@ -465,6 +468,7 @@ pub fn run() {
             updater::update_check,
             updater::update_install,
             commands::save_local_lyrics,
+            commands::set_external_media_info,
             commands::import_theme_skin,
             commands::get_builtin_themes,
             commands::fetch_lyrics,

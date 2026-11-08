@@ -37,6 +37,7 @@ import { setupMouseNavTracker } from "./lib/mouse-nav-tracker";
 import { initCoverColor, followCoverColor } from "./lib/cover-color";
 import { installScrollbarHoverFix } from "./lib/scrollbar-hover-fix";
 import { installStickyHeaderGuard } from "./lib/sticky-header-guard";
+import { installExternalMedia } from "./lib/external-media";
 import { snapshotView, armViewEnter, playViewEnter, discardSnapshot } from "./lib/view-transition";
 import { markAppShown, firstContentReady, appShown } from "./lib/boot";
 import { speedFactor } from "./lib/motion";
@@ -420,6 +421,7 @@ async function bootstrap() {
   const settingsNavSlot = app.querySelector<HTMLDivElement>("#settings-nav-item")!;
   const mainView = app.querySelector<HTMLDivElement>("#main-view")!;
   app.querySelector(".app-shell")!.appendChild(createPlayerBar());
+  installExternalMedia();
 
   // Recordar canción, cola y segundo exacto entre cierres — por defecto
   // arranca pausada justo donde se dejó, no reproduciendo sola de golpe
@@ -1172,7 +1174,8 @@ function revealApp() {
   const px = Math.max(0, (w - 520) / 2);
   const py = Math.max(0, (h - 300) / 2);
   const from = `inset(${py}px ${px}px ${py}px ${px}px round 14px)`;
-  const to = "inset(0px 0px 0px 0px round 0px)";
+  const filled = document.body.classList.contains("is-window-filled");
+  const to = `inset(0px 0px 0px 0px round ${filled ? 0 : 10}px)`;
   const easing = "cubic-bezier(0.2, 0.7, 0.1, 1)";
   const duration = 820 * k;
   // Un solo objeto que crece: la interfaz y el panel de carga se recortan al

@@ -19,7 +19,7 @@ export async function playCloseAnimation(): Promise<() => void> {
     const py = Math.max(0, (window.innerHeight - 300) / 2);
     anim = shell.animate(
       [
-        { clipPath: "inset(0px 0px 0px 0px round 0px)", transform: "scale(1)", opacity: 1 },
+        { clipPath: `inset(0px 0px 0px 0px round ${document.body.classList.contains("is-window-filled") ? 0 : 10}px)`, transform: "scale(1)", opacity: 1 },
         { clipPath: `inset(${py}px ${px}px ${py}px ${px}px round 14px)`, transform: "scale(0.92)", opacity: 0 },
       ],
       { duration: 230 * k, easing: "cubic-bezier(0.5, 0, 0.8, 0.4)", fill: "forwards" }
