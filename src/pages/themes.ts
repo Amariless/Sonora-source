@@ -410,8 +410,10 @@ function renderThemeGrid(
           btn.textContent = stripParenthetical(v.name).match(/(Oscuro|Claro)$/)?.[0] ?? "Variante";
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
+            // Cambiar de variante ES elegir ese tema (antes solo cambiaba la tarjeta y no contaba como cambio).
             activeVariant = v;
-            paint();
+            onSelect(v);
+            onChanged();
           });
           switchEl.appendChild(btn);
         });

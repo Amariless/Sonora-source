@@ -806,7 +806,11 @@ async fn ensure_settings_window(app: &tauri::AppHandle) -> Result<tauri::Webview
         .visible(false)
         .decorations(false)
         .always_on_top(true)
-        .skip_taskbar(true)
+        .skip_taskbar(true);
+    // Linux: transparente para que se vean las esquinas redondeadas (igual que la ventana principal).
+    #[cfg(target_os = "linux")]
+    let window = window.transparent(true);
+    let window = window
         .build()
         .map_err(|e| e.to_string())?;
     // Cerrarla con la X la oculta nomás (se reabre al instante, sin reconstruirla).
@@ -1049,6 +1053,19 @@ pub fn set_volume(state: State<'_, AppState>, volume: f32) -> Result<(), String>
         handle.set_volume(volume);
     }
     Ok(())
+}
+
+/// Qué hacer cuando cambia el dispositivo de salida (`pause` / `follow` / `ignore`), copiado de las
+/// preferencias de la interfaz. Rust lo necesita para PAUSAR en el acto al desconectarse el dispositivo
+/// que sonaba, sin esperar el viaje de ida y vuelta a la interfaz (en ese rato el servidor de sonido ya
+/// movió el audio a los parlantes y se alcanzaba a oír).
+pub static DEVICE_PREFS: Mutex<(String, String, bool)> = Mutex::new((String::new(), String::new(), false));
+
+#[tauri::command]
+pub fn set_device_behavior(on_connect: String, on_disconnect: String, manual_device: bool) {
+    if let Ok(mut p) = DEVICE_PREFS.lock() {
+        *p = (on_connect, on_disconnect, manual_device);
+    }
 }
 
 #[tauri::command]

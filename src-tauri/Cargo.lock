@@ -4461,6 +4461,7 @@ dependencies = [
  "hound",
  "id3",
  "image",
+ "libc",
  "lofty",
  "log",
  "mpris-server",

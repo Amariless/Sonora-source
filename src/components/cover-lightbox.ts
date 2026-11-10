@@ -9,14 +9,16 @@ let closing = false;
 // Animación WAAPI de UNA sola propiedad (`transform`): la hace el compositor con la capa ya dibujada a su tamaño
 // final (no se vuelve a pintar en el camino). Antes eran dos animaciones (translate + scale con un rebote) sobre una
 // imagen con una sombra enorme: la sombra tan difusa dejaba bandas/rayas negras al agrandarse y el rebote se sentía a tirones.
-const EASE_OPEN = "cubic-bezier(0.22, 0.9, 0.28, 1)";
-const EASE_CLOSE = "cubic-bezier(0.4, 0, 0.6, 1)";
+// Curva repartida: la anterior (0.22, 0.9, 0.28, 1) hacía el 17 % del recorrido en el PRIMER cuadro y el 90 % en 150 ms
+// (un salto) y dejaba el resto arrastrándose 250 ms. Esta mueve como máximo ~9 % por cuadro.
+const EASE_OPEN = "cubic-bezier(0.32, 0.08, 0.24, 1)";
+const EASE_CLOSE = "cubic-bezier(0.4, 0, 0.2, 1)";
 
 function fadeEl(el: Element, from: number, to: number, ms: number, delay = 0, easing = "ease-out") {
   return el.animate([{ opacity: from }, { opacity: to }], { duration: ms, delay, easing, fill: "both" });
 }
 function flight(img: HTMLElement, dx: number, dy: number, s: number, opening: boolean, k: number) {
-  const ms = (opening ? 400 : 280) * k;
+  const ms = (opening ? 480 : 340) * k;
   const away = `translate(${dx}px, ${dy}px) scale(${s})`;
   return img.animate(opening ? [{ transform: away }, { transform: "none" }] : [{ transform: "none" }, { transform: away }], {
     duration: ms,
@@ -104,7 +106,11 @@ export function openCoverLightbox(coverSrc: string, source?: HTMLElement | null)
   // imagen sale ya nítida y no hay que cambiarla a mitad del viaje. Si tarda, vuela con la que ya se ve en pantalla.
   const big = new Image();
   big.src = coverLargeSrc(coverSrc);
-  const bigReady = Promise.race([big.decode().then(() => true, () => false), new Promise<boolean>((r) => window.setTimeout(() => r(false), 160))]);
+  // Si la imagen que ya está en pantalla es grande (panel lateral) no hace falta esperar nada.
+  const alreadyBig = ((sourceEl as HTMLImageElement | null)?.naturalWidth ?? 0) >= 700;
+  const bigReady = alreadyBig
+    ? Promise.resolve(false)
+    : Promise.race([big.decode().then(() => true, () => false), new Promise<boolean>((r) => window.setTimeout(() => r(false), 90))]);
   const fly = async () => {
     if (!openEl || closing) return;
     if (await bigReady) img.src = big.src;
@@ -118,7 +124,7 @@ export function openCoverLightbox(coverSrc: string, source?: HTMLElement | null)
     }
     // La grande llegó tarde: se cambia al terminar el vuelo.
     void bigReady.then((ok) => {
-      if (!ok) void big.decode().then(() => openEl && !closing && img.isConnected && (img.src = big.src), () => {});
+      if (!ok && !alreadyBig) void big.decode().then(() => openEl && !closing && img.isConnected && (img.src = big.src), () => {});
     });
   };
   // La imagen ya suele estar en caché; si no, se espera a que tenga tamaño.

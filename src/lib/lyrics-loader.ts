@@ -29,19 +29,44 @@ function isBlankOrEllipsisLine(text: string): boolean {
   return /^[.\-–—*~♪\s]*$/.test(text);
 }
 
+/// Letras por segundo con que se canta ESTA canción: mediana de los renglones que tienen al siguiente cerca
+/// (los que tienen un hueco largo detrás no sirven: no se sabe cuándo terminaron de cantarse).
+function typicalCharsPerSec(lines: LyricLine[]): number {
+  const rates: number[] = [];
+  lines.forEach((l, i) => {
+    const next = lines[i + 1];
+    if (!next) return;
+    const dt = next.start_ms - l.start_ms;
+    const len = l.text.trim().length;
+    if (dt > 500 && dt < INSTRUMENTAL_GAP_MS && len > 8) rates.push(len / (dt / 1000));
+  });
+  if (rates.length < 3) return 12;
+  rates.sort((a, b) => a - b);
+  return rates[rates.length >> 1]!;
+}
+
+/// Mínimo de tiempo que debe quedar para que valga la pena mostrar los puntos de instrumental.
+const MIN_GAP_SHOWN_MS = 3000;
+
 export function buildLyricsDisplayLines(lines: LyricLine[], durationSecs?: number): LyricsDisplayLine[] {
   const raw: LyricsDisplayLine[] = [];
   const trackEndMs = durationSecs ? durationSecs * 1000 : undefined;
+  const cps = typicalCharsPerSec(lines);
   if (lines.length > 0 && lines[0].start_ms > INSTRUMENTAL_GAP_MS) {
     raw.push({ kind: "gap", startMs: 0 });
   }
   lines.forEach((line, i) => {
-    raw.push(isBlankOrEllipsisLine(line.text) ? { kind: "gap", startMs: line.start_ms } : { kind: "line", line, startMs: line.start_ms });
+    const blank = isBlankOrEllipsisLine(line.text);
+    raw.push(blank ? { kind: "gap", startMs: line.start_ms } : { kind: "line", line, startMs: line.start_ms });
     const nextStart = lines[i + 1]?.start_ms ?? trackEndMs;
-    if (nextStart !== undefined && nextStart - line.start_ms > INSTRUMENTAL_GAP_MS) {
-      // A mitad de camino del tramo: ni aparece mientras se termina de
-      // cantar la línea anterior, ni tarda toda la espera en mostrarse.
-      raw.push({ kind: "gap", startMs: line.start_ms + (nextStart - line.start_ms) / 2 });
+    if (!blank && nextStart !== undefined && nextStart - line.start_ms > INSTRUMENTAL_GAP_MS) {
+      // El .lrc solo dice cuándo EMPIEZA cada renglón, no cuándo termina de cantarse. Los puntos no pueden
+      // aparecer antes de que la frase termine (cortaba "All the noise and information…" por la mitad): se
+      // esperan al punto medio del tramo o a la duración estimada del renglón (según el ritmo de la canción),
+      // lo que llegue DESPUÉS. Si ya queda poco tiempo, no se muestran: es mejor no marcar nada que cortar la frase.
+      const estimatedEnd = line.start_ms + (line.text.trim().length / cps) * 1000 * 1.15;
+      const gapStart = Math.max(line.start_ms + (nextStart - line.start_ms) / 2, estimatedEnd);
+      if (nextStart - gapStart >= MIN_GAP_SHOWN_MS) raw.push({ kind: "gap", startMs: gapStart });
     }
   });
   // Varios renglones vacíos/"..." seguidos (o uno de esos pegado al hueco

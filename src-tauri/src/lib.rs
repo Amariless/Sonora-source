@@ -275,6 +275,22 @@ pub fn run() {
                 // la ventana entre "Windows ya cambió el default" y "la app
                 // se entera" se sentía larga en la práctica.
                 audio::device_manager::spawn_watcher(std::time::Duration::from_millis(400), move |event| {
+                    // Desconexión con "Pausar" elegido: se pausa YA, aquí mismo (ver `DEVICE_PREFS`).
+                    if matches!(event.kind, audio::device_manager::DeviceChangeKind::Disconnected) {
+                        let pause = commands::DEVICE_PREFS
+                            .lock()
+                            .map(|p| p.1 == "pause" && !p.2)
+                            .unwrap_or(false);
+                        if pause {
+                            let state = app_handle_for_devices.state::<commands::AppState>();
+                            let guard = state.playback.lock();
+                            if let Ok(pb) = guard {
+                                if let Some(h) = pb.as_ref() {
+                                    h.set_paused(true);
+                                }
+                            }
+                        }
+                    }
                     let _ = app_handle_for_devices.emit("output-device-changed", event);
                 });
             }
@@ -469,6 +485,7 @@ pub fn run() {
             updater::update_install,
             commands::save_local_lyrics,
             commands::set_external_media_info,
+            commands::set_device_behavior,
             commands::import_theme_skin,
             commands::get_builtin_themes,
             commands::fetch_lyrics,

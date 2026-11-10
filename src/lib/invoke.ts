@@ -345,6 +345,8 @@ export const api = {
     invoke<SyncedLyrics | null>("fetch_lyrics", { artist, title, album, durationSecs }),
   getLyricsStatuses: (paths: string[]) => invoke<Record<string, string>>("get_lyrics_statuses", { paths }),
   getLocalLyrics: (audioPath: string) => invoke<SyncedLyrics | null>("get_local_lyrics", { audioPath }),
+  setDeviceBehavior: (onConnect: string, onDisconnect: string, manualDevice: boolean) =>
+    invoke<void>("set_device_behavior", { onConnect, onDisconnect, manualDevice }),
   setExternalMediaInfo: (info: Record<string, unknown>) => invoke<void>("set_external_media_info", { info }),
   saveLocalLyrics: (audioPath: string, lrcText: string) => invoke<void>("save_local_lyrics", { audioPath, lrcText }),
   readUserLanguages: () => invoke<{ file: string; text: string }[]>("read_user_languages"),

@@ -22,6 +22,10 @@ export function applyTheme(theme: Theme, persist: boolean = true) {
   root.setProperty("--color-text-secondary", theme.colors.text_secondary);
   root.setProperty("--color-accent", theme.colors.accent);
   root.setProperty("--color-accent-secondary", theme.colors.accent_secondary);
+  // Los resplandores salen del acento (antes eran un naranja fijo en theme.css y, con un acento propio, seguían
+  // naranjas en sombras y halos).
+  root.setProperty("--color-accent-glow", `color-mix(in srgb, ${theme.colors.accent} 35%, transparent)`);
+  root.setProperty("--color-accent-secondary-glow", `color-mix(in srgb, ${theme.colors.accent_secondary} 35%, transparent)`);
   root.setProperty("--color-border", theme.colors.border);
   root.setProperty("--color-titlebar-bg", theme.extra["titlebar_bg"] ?? theme.colors.surface);
   // Punto 14 (ronda C): igual que titlebar_bg, pero para la barra de

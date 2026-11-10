@@ -321,7 +321,7 @@
  "Por defecto sigue el dispositivo del sistema. También podés fijar uno.": "By default it follows the system device. You can also pin one.",
  "Predeterminado del sistema": "System default",
  "Al conectar un dispositivo": "When a device is connected",
- "Seguir reproduciendo ahí": "Keep playing there",
+ "Reproducir ahí": "Play there",
  "Al desconectarse el dispositivo que suena": "When the playing device is disconnected",
  "Pausar": "Pause",
  "No aplica con un dispositivo fijado.": "Doesn't apply with a pinned device.",

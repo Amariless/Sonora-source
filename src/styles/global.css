@@ -6927,6 +6927,7 @@ body.compact-mode .now-playing-mini__album {
   inherits: false;
   initial-value: transparent;
 }
+.side-panel,
 .side-panel__info,
 .cinema,
 body.cover-color-app {
@@ -6938,6 +6939,14 @@ body.cover-color-app {
 }
 /* "Toda la app": el acento sigue a la portada. */
 body.cover-color-app.has-cover-color {
+  --color-accent: var(--cover-now);
+  --color-accent-glow: var(--cover-color-glow);
+}
+/* "Solo panel lateral y modo cine": dentro de esas dos zonas el acento ES el color de la portada (pestañas,
+   letra que suena, botones, barras…), igual que en "toda la app" pero sin salir de ellas. Antes solo había un
+   tinte muy tenue y casi no se notaba. */
+body.cover-color-on.has-cover-color .side-panel,
+body.cover-color-on.has-cover-color .cinema {
   --color-accent: var(--cover-now);
   --color-accent-glow: var(--cover-color-glow);
 }
@@ -7031,11 +7040,29 @@ html.closing.boot-transparent body {
    ocupa toda la pantalla. El recorte va en el `body` y así alcanza también a las capas fijas
    (modo cine, bienvenida, visores). `html` lleva un degradado transparente: sin imagen de fondo
    propia, WebKit pintaría el fondo del `body` en toda la ventana y las esquinas no se verían. */
-html.boot-transparent:not(.booting) {
+html.win-round:not(.booting) {
   background-image: linear-gradient(transparent, transparent);
 }
-html.boot-transparent:not(.booting):not(.closing) body:not(.is-window-filled) {
+html.win-round:not(.booting):not(.closing) body:not(.is-window-filled) {
   clip-path: inset(0px round var(--window-radius, 10px));
+}
+/* Borde finísimo alrededor de toda la ventana (principal y Configuración): que no se confunda con ningún fondo.
+   Un anillo de 1 px (píxel real, `--hairline`) con el color del texto muy diluido, encima de todo. */
+html { --window-radius: 0px; }
+html.win-round { --window-radius: 10px; }
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  border-radius: var(--window-radius);
+  box-shadow: inset 0 0 0 var(--hairline, 1px) color-mix(in srgb, var(--color-text-primary) 11%, transparent);
+}
+body.is-window-filled::after,
+html.booting body::after,
+html.closing body::after {
+  display: none;
 }
 /* ---------- Cambio de vista y modo cine ---------- */
 @keyframes cinema-drop {

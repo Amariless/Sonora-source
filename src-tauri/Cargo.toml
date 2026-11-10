@@ -152,6 +152,8 @@ windows = { version = "0.61", features = [
 mpris-server = { version = "0.10", features = ["tokio"] }
 # Scroll suave / por saltos: se cambia en vivo en el WebKitGTK de cada ventana.
 webkit2gtk = "2.0"
+# `pactl subscribe` (vigilancia de dispositivos de audio) debe morir con la app.
+libc = "0.2"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

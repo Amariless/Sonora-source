@@ -2064,7 +2064,7 @@ export function renderSettingsPage(container: HTMLElement) {
   container.querySelector<HTMLDivElement>("#output-device-select-slot")!.appendChild(outputDeviceSelect.el);
   const onDeviceConnectSelect = createStyledSelect({
     options: [
-      { value: "follow", label: "Seguir reproduciendo ahí" },
+      { value: "follow", label: "Reproducir ahí" },
       { value: "ignore", label: "No hacer nada" },
     ],
     value: "follow",

@@ -38,6 +38,7 @@ import { initCoverColor, followCoverColor } from "./lib/cover-color";
 import { installScrollbarHoverFix } from "./lib/scrollbar-hover-fix";
 import { installStickyHeaderGuard } from "./lib/sticky-header-guard";
 import { installExternalMedia } from "./lib/external-media";
+import { installDeviceBehaviorSync } from "./lib/device-behavior";
 import { snapshotView, armViewEnter, playViewEnter, discardSnapshot } from "./lib/view-transition";
 import { markAppShown, firstContentReady, appShown } from "./lib/boot";
 import { speedFactor } from "./lib/motion";
@@ -207,7 +208,7 @@ async function bootstrapSettingsWindow() {
   // app, y el evento "storage" avisa a las OTRAS ventanas cuando cambia
   // (nunca a la que hizo el cambio, por eso no hace falta filtrar acá).
   window.addEventListener("storage", (e) => {
-    if (e.key === "sonora:lastThemeId" || e.key === "sonora:importedThemes") applyActiveTheme();
+    if (e.key === "sonora:lastThemeId" || e.key === "sonora:importedThemes" || e.key === "sonora:themeRecolorActive") applyActiveTheme();
   });
 }
 
@@ -422,6 +423,7 @@ async function bootstrap() {
   const mainView = app.querySelector<HTMLDivElement>("#main-view")!;
   app.querySelector(".app-shell")!.appendChild(createPlayerBar());
   installExternalMedia();
+  installDeviceBehaviorSync();
 
   // Recordar canción, cola y segundo exacto entre cierres — por defecto
   // arranca pausada justo donde se dejó, no reproduciendo sola de golpe
@@ -961,7 +963,8 @@ async function bootstrap() {
     if (e.key.startsWith("sonora:appearance:")) {
       applyActiveTheme();
       window.dispatchEvent(new CustomEvent("sonora:appearance-var-changed", { detail: e.key.replace("sonora:appearance:", "") }));
-    } else if (e.key === "sonora:lastThemeId" || e.key === "sonora:importedThemes") {
+    } else if (e.key === "sonora:lastThemeId" || e.key === "sonora:importedThemes" || e.key === "sonora:themeRecolorActive") {
+      // (el recolor solo cambia el acento: con el mismo tema elegido no llegaba ningún otro aviso)
       applyActiveTheme();
     } else if (e.key === "sonora:miniPlayerThemeId") {
       // Punto J (skins): si están cambiando el skin propio del

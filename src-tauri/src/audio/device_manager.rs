@@ -269,6 +269,18 @@ pub fn spawn_watcher(
     poll_interval: Duration,
     mut on_device_changed: impl FnMut(DeviceChangeEvent) + Send + 'static,
 ) -> DeviceWatcherHandle {
+    // Linux: el servidor de sonido (PipeWire/PulseAudio) avisa al instante de cada cambio. Con cpal
+    // el "predeterminado" siempre se llama igual ("default" de ALSA): nunca se notaba ningún cambio.
+    #[cfg(target_os = "linux")]
+    {
+        match pulse::spawn(on_device_changed) {
+            Ok(handle) => return handle,
+            Err((returned, why)) => {
+                log::warn!("Sin vigilancia por pactl ({why}); se vigila por sondeo");
+                on_device_changed = returned;
+            }
+        }
+    }
     let running = Arc::new(AtomicBool::new(true));
     let running_thread = running.clone();
 
@@ -325,6 +337,190 @@ pub fn spawn_watcher(
         .expect("no se pudo lanzar el hilo de monitoreo de dispositivo de audio");
 
     DeviceWatcherHandle { running }
+}
+
+/// Vigilancia de dispositivos con `pactl subscribe` (PipeWire con pipewire-pulse, o PulseAudio).
+#[cfg(target_os = "linux")]
+mod pulse {
+    use super::{DeviceChangeEvent, DeviceChangeKind, DeviceWatcherHandle};
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{mpsc, Arc};
+    use std::thread;
+    use std::time::Duration;
+
+    struct Snapshot {
+        default: String,
+        /// (nombre interno, descripción legible)
+        sinks: Vec<(String, String)>,
+    }
+
+    fn pactl(args: &[&str]) -> Option<String> {
+        let out = Command::new("pactl").args(args).env("LC_ALL", "C").stderr(Stdio::null()).output().ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        Some(String::from_utf8_lossy(&out.stdout).to_string())
+    }
+
+    fn snapshot() -> Option<Snapshot> {
+        let default = pactl(&["get-default-sink"])?.trim().to_string();
+        let json: serde_json::Value = serde_json::from_str(&pactl(&["--format=json", "list", "sinks"])?).ok()?;
+        let sinks = json
+            .as_array()?
+            .iter()
+            .filter_map(|s| {
+                let name = s.get("name")?.as_str()?.to_string();
+                let desc = s.get("description").and_then(|d| d.as_str()).unwrap_or(&name).to_string();
+                Some((name, desc))
+            })
+            .collect();
+        Some(Snapshot { default, sinks })
+    }
+
+    impl Snapshot {
+        fn label(&self, name: &str) -> String {
+            self.sinks.iter().find(|(n, _)| n == name).map(|(_, d)| d.clone()).unwrap_or_default()
+        }
+    }
+
+    /// Mismo aparato aunque cambie el perfil (los auriculares Bluetooth pasan de `….1` a otro nombre al usar el
+    /// micrófono): se compara por la dirección del aparato, no por el nombre completo del sink.
+    fn same_device(a: &str, b: &str) -> bool {
+        let key = |n: &str| -> String {
+            if n.starts_with("bluez_") {
+                n.split('.').nth(1).unwrap_or(n).to_string()
+            } else {
+                n.to_string()
+            }
+        };
+        key(a) == key(b)
+    }
+
+    /// Decide qué pasó entre dos fotos. Se separa para poder probarlo.
+    pub(super) fn classify(old: &(String, Vec<String>), new_default: &str, new_sinks: &[String]) -> Option<DeviceChangeKind> {
+        let (old_default, old_sinks) = old;
+        let gone = !old_default.is_empty() && !new_sinks.iter().any(|n| same_device(n, old_default));
+        if !gone && new_default == old_default {
+            return None;
+        }
+        Some(if gone {
+            DeviceChangeKind::Disconnected
+        } else if same_device(new_default, old_default) || old_sinks.iter().any(|n| same_device(n, new_default)) {
+            DeviceChangeKind::Changed
+        } else {
+            DeviceChangeKind::Connected
+        })
+    }
+
+    pub fn spawn<F: FnMut(DeviceChangeEvent) + Send + 'static>(mut cb: F) -> Result<DeviceWatcherHandle, (F, String)> {
+        let first = match snapshot() {
+            Some(s) => s,
+            None => return Err((cb, "pactl no responde".into())),
+        };
+        let mut cmd = Command::new("pactl");
+        cmd.arg("subscribe").env("LC_ALL", "C").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+        {
+            use std::os::unix::process::CommandExt;
+            // Si la app se cierra, `pactl subscribe` se cierra con ella (si no, quedaba huérfano).
+            unsafe {
+                cmd.pre_exec(|| {
+                    libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+                    Ok(())
+                });
+            }
+        }
+        let mut child = match cmd.spawn() {
+            Ok(c) => c,
+            Err(e) => return Err((cb, e.to_string())),
+        };
+        let stdout = child.stdout.take().expect("stdout de pactl");
+        let running = Arc::new(AtomicBool::new(true));
+        let running_thread = running.clone();
+        let (tx, rx) = mpsc::channel::<()>();
+        thread::Builder::new()
+            .name("sonora-pactl-reader".into())
+            .spawn(move || {
+                for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                    // "sink #N" (no "sink-input") y cambios del servidor (cambia el predeterminado).
+                    if (line.contains(" on sink #") || line.contains(" on server")) && tx.send(()).is_err() {
+                        break;
+                    }
+                }
+            })
+            .expect("hilo lector de pactl");
+        thread::Builder::new()
+            .name("sonora-device-watcher".into())
+            .spawn(move || {
+                let mut last = first;
+                let mut dirty = false;
+                let mut evaluate = |last: &mut Snapshot, cb: &mut F| {
+                    let Some(now) = snapshot() else { return };
+                    let old = (last.default.clone(), last.sinks.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>());
+                    let names: Vec<String> = now.sinks.iter().map(|(n, _)| n.clone()).collect();
+                    if let Some(kind) = classify(&old, &now.default, &names) {
+                        cb(DeviceChangeEvent { name: now.label(&now.default), kind });
+                    }
+                    *last = now;
+                };
+                while running_thread.load(Ordering::SeqCst) {
+                    match rx.recv_timeout(Duration::from_millis(300)) {
+                        Ok(()) => {
+                            evaluate(&mut last, &mut cb);
+                            dirty = true;
+                        }
+                        Err(mpsc::RecvTimeoutError::Timeout) => {
+                            if dirty {
+                                evaluate(&mut last, &mut cb);
+                                dirty = false;
+                            }
+                        }
+                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                    }
+                }
+                let _ = child.kill();
+            })
+            .expect("hilo vigilante de dispositivos");
+        Ok(DeviceWatcherHandle { running })
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        fn v(a: &[&str]) -> Vec<String> {
+            a.iter().map(|s| s.to_string()).collect()
+        }
+        #[test]
+        fn auriculares_que_se_van_son_desconexion() {
+            let old = ("bt".to_string(), v(&["bt", "usb"]));
+            assert!(matches!(classify(&old, "usb", &v(&["usb"])), Some(DeviceChangeKind::Disconnected)));
+        }
+        #[test]
+        fn dispositivo_nuevo_como_predeterminado_es_conexion() {
+            let old = ("usb".to_string(), v(&["usb"]));
+            assert!(matches!(classify(&old, "bt", &v(&["usb", "bt"])), Some(DeviceChangeKind::Connected)));
+        }
+        #[test]
+        fn cambio_a_mano_y_sin_cambio() {
+            let old = ("usb".to_string(), v(&["usb", "bt"]));
+            assert!(matches!(classify(&old, "bt", &v(&["usb", "bt"])), Some(DeviceChangeKind::Changed)));
+            assert!(classify(&old, "usb", &v(&["usb", "bt"])).is_none());
+        }
+        #[test]
+        fn cambio_de_perfil_bluetooth_no_es_desconexion() {
+            let old = ("bluez_output.AA_BB.1".to_string(), v(&["bluez_output.AA_BB.1", "usb"]));
+            assert!(matches!(
+                classify(&old, "bluez_output.AA_BB.2", &v(&["bluez_output.AA_BB.2", "usb"])),
+                Some(DeviceChangeKind::Changed)
+            ));
+        }
+        #[test]
+        fn se_va_el_ultimo_dispositivo() {
+            let old = ("bt".to_string(), v(&["bt"]));
+            assert!(matches!(classify(&old, "", &[]), Some(DeviceChangeKind::Disconnected)));
+        }
+    }
 }
 
 #[cfg(all(test, not(windows)))]

@@ -1714,6 +1714,10 @@ export function createPlayerBar(): HTMLElement {
   // dispositivo predeterminado UNA vez al arrancar la reproducción — si el
   // predeterminado del sistema cambia mientras suena algo, el audio sigue
   // saliendo por el dispositivo viejo hasta que se reabre el stream. ---
+  let pausedByDevice = false;
+  store.subscribe(() => {
+    if (store.get().isPlaying) pausedByDevice = false;
+  });
   listen<{ name: string; kind: "connected" | "disconnected" | "changed" }>("output-device-changed", async (event) => {
     const { name: newDeviceName, kind } = event.payload;
     // Punto M-1: "Auto EQ" (Configuración → Ecualizador) — si el nombre del
@@ -1756,7 +1760,11 @@ export function createPlayerBar(): HTMLElement {
         : localStorage.getItem("sonora:onDeviceConnect") ?? "follow";
     if (behavior === "ignore") return;
     const s = store.get();
-    if (!s.isPlaying || !s.currentTrack) return;
+    if (!s.currentTrack) return;
+    // Quedó en pausa por haberse ido el dispositivo: al conectar uno (y con "Reproducir ahí") se retoma
+    // en el nuevo. Una pausa hecha a mano no se toca.
+    const resumeAfterPause = !s.isPlaying && pausedByDevice && kind !== "disconnected" && behavior === "follow";
+    if (!s.isPlaying && !resumeAfterPause) return;
 
     // "Pausar" solo existe como opción para cuando el dispositivo que
     // estaba sonando desapareció de verdad (auriculares que se sacan/
@@ -1766,6 +1774,7 @@ export function createPlayerBar(): HTMLElement {
     if (behavior === "pause" && kind === "disconnected") {
       await api.setPaused(true);
       store.set({ isPlaying: false });
+      pausedByDevice = true;
       return;
     }
 
@@ -1799,6 +1808,10 @@ export function createPlayerBar(): HTMLElement {
         // blanco del lado de Rust — sin esto, el perfil quedaba resetado
         // justo después de reconectar un dispositivo.
         void reapplyPersistedEq();
+        if (resumeAfterPause) {
+          pausedByDevice = false;
+          store.set({ isPlaying: true });
+        }
         return true;
       } catch (err) {
         console.error("Sonora: no se pudo reabrir el stream en el nuevo dispositivo de salida:", err);

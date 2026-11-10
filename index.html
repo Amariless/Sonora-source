@@ -85,6 +85,8 @@
       // La ventana principal arranca con la capa de arranque (no la de Configuración).
       // En Linux la ventana es transparente (ver tauri.linux.conf.json): ahí la
       // carga se anima entera en esta página.
+      // Esquinas redondeadas + borde (Linux: ventanas transparentes), también en Configuración.
+      if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) document.documentElement.classList.add("win-round");
       if (!location.search.includes("view=settings")) {
         document.documentElement.classList.add("booting");
         if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) document.documentElement.classList.add("boot-transparent");
