@@ -1,3 +1,4 @@
+import { currentLanguage } from "../../lib/i18n";
 import { animate } from "motion";
 import { speedFactor } from "../../lib/motion";
 import { escapeHtml } from "../../lib/escape-html";
@@ -141,7 +142,7 @@ export function countUp(
   to: number,
   o: { seconds?: number; delay?: number; format?: (n: number) => string; onTick?: (frac: number) => void } = {}
 ) {
-  const format = o.format ?? ((n: number) => Math.round(n).toLocaleString("es-AR"));
+  const format = o.format ?? ((n: number) => Math.round(n).toLocaleString(currentLanguage() === "es" ? "es-AR" : currentLanguage()));
   if (isStatic()) {
     el.textContent = format(to);
     return;

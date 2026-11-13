@@ -4,6 +4,7 @@ import type { TrackRow, UnwrappedReport } from "./invoke";
 import { coverImageSrc } from "./cover-src";
 import type { Derived } from "../components/unwrapped/derived";
 import { S } from "../components/unwrapped/strings";
+import { currentLanguage, t as tt } from "./i18n";
 
 // Exportar el resumen del Unwrapped. Imágenes (PNG para historias y cuadrada) y
 // PDF se dibujan en un <canvas>; Markdown, CSV, JSON y texto salen directo de los
@@ -14,8 +15,9 @@ export type ExportKind = "story" | "square" | "pdf" | "md" | "csv" | "json" | "c
 
 const title = (t: TrackRow) => t.title ?? t.path.split(/[\\/]/).pop() ?? "";
 const period = (r: UnwrappedReport) => (r.year === null ? S.allTime : String(r.year));
-const fileBase = (r: UnwrappedReport) => `Sonora-Unwrapped-${r.year ?? "todo"}`;
-const num = (n: number) => Math.round(n).toLocaleString("es-AR");
+const x = (key: string, p?: Record<string, string | number>) => tt(`uw.x.${key}`, p);
+const fileBase = (r: UnwrappedReport) => `Sonora-Unwrapped-${r.year ?? x("fileAll")}`;
+const num = (n: number) => Math.round(n).toLocaleString(currentLanguage() === "es" ? "es-AR" : currentLanguage());
 
 // --- texto ---------------------------------------------------------------------------
 function summaryLines(r: UnwrappedReport, d: Derived): string[] {
@@ -23,41 +25,41 @@ function summaryLines(r: UnwrappedReport, d: Derived): string[] {
   const lines = [
     `Sonora Unwrapped · ${period(r)}`,
     "",
-    `${num(r.total_listening_secs / 60)} minutos · ${num(r.total_plays)} reproducciones · ${num(r.distinct_tracks)} canciones distintas · ${num(r.active_days)} días con música`,
+    `${num(r.total_listening_secs / 60)} ${S.minutes} · ${num(r.total_plays)} ${S.plays} · ${num(r.distinct_tracks)} ${S.distinctTracks} · ${num(r.active_days)} ${S.activeDays}`,
     "",
-    `Tu forma de escuchar: ${d.persona.name}`,
-    `Tu aura musical: ${d.aura.name} (${d.aura.words.join(", ")})`,
-    `Tu hora: ${peak}:00 h`,
+    `${x("persona")}: ${d.persona.name}`,
+    `${x("aura")}: ${d.aura.name} (${d.aura.words.join(", ")})`,
+    `${x("hour")}: ${x("hourAt", { h: peak })}`,
   ];
-  if (d.cities.length) lines.push(`Tus ciudades musicales: ${d.cities.map((c) => c.city.name).join(", ")}`);
-  lines.push("", "Canciones:");
+  if (d.cities.length) lines.push(`${x("cities")}: ${d.cities.map((c) => c.city.name).join(", ")}`);
+  lines.push("", `${x("songs")}:`);
   r.top_tracks.slice(0, 5).forEach((t, i) => lines.push(`  ${i + 1}. ${title(t)} — ${t.artist ?? "?"} (${t.play_count}×)`));
-  lines.push("", "Artistas:");
+  lines.push("", `${x("artists")}:`);
   r.top_artists.slice(0, 5).forEach((a, i) => lines.push(`  ${i + 1}. ${a.name} (${a.plays}×)`));
-  if (r.top_genres.length) lines.push("", `Género: ${r.top_genres[0].name}`);
-  lines.push("", "Hecho en Sonora");
+  if (r.top_genres.length) lines.push("", `${x("genre")}: ${r.top_genres[0].name}`);
+  lines.push("", S.summaryBy);
   return lines;
 }
 
 function markdown(r: UnwrappedReport, d: Derived): string {
   const out: string[] = [`# Sonora Unwrapped · ${period(r)}`, ""];
-  out.push(`**${num(r.total_listening_secs / 60)}** minutos · **${num(r.total_plays)}** reproducciones · **${num(r.distinct_tracks)}** canciones distintas · **${num(r.active_days)}** días con música`, "");
-  out.push(`- **Forma de escuchar:** ${d.persona.name} — ${d.persona.text}`);
-  out.push(`- **Aura musical:** ${d.aura.name} (${d.aura.words.join(", ")})`);
-  out.push(`- **Hora favorita:** ${d.peakHour}:00 h`);
-  if (r.longest_streak_days > 1) out.push(`- **Racha más larga:** ${r.longest_streak_days} días seguidos`);
-  if (d.cities.length) out.push(`- **Ciudades musicales:** ${d.cities.map((c) => `${c.city.name} (${c.city.country})`).join(", ")}`);
-  out.push("", "## Rasgos", "");
+  out.push(`**${num(r.total_listening_secs / 60)}** ${S.minutes} · **${num(r.total_plays)}** ${S.plays} · **${num(r.distinct_tracks)}** ${S.distinctTracks} · **${num(r.active_days)}** ${S.activeDays}`, "");
+  out.push(`- **${x("persona")}:** ${d.persona.name} — ${d.persona.text}`);
+  out.push(`- **${x("aura")}:** ${d.aura.name} (${d.aura.words.join(", ")})`);
+  out.push(`- **${x("hour")}:** ${x("hourAt", { h: d.peakHour })}`);
+  if (r.longest_streak_days > 1) out.push(`- **${x("streak")}:** ${x("streakDays", { count: r.longest_streak_days })}`);
+  if (d.cities.length) out.push(`- **${x("cities")}:** ${d.cities.map((c) => `${c.city.name} (${c.city.country})`).join(", ")}`);
+  out.push("", `## ${x("traits")}`, "");
   d.traits.forEach((v, i) => out.push(`- ${S.traits[i]}: ${Math.round(v)}/100`));
-  out.push("", "## Canciones", "");
+  out.push("", `## ${x("songs")}`, "");
   r.top_tracks.forEach((t, i) => out.push(`${i + 1}. **${title(t)}** — ${t.artist ?? "?"} · ${t.play_count}×`));
-  out.push("", "## Artistas", "");
+  out.push("", `## ${x("artists")}`, "");
   r.top_artists.forEach((a, i) => out.push(`${i + 1}. **${a.name}** · ${a.plays}×`));
-  out.push("", "## Álbumes", "");
+  out.push("", `## ${x("albums")}`, "");
   r.top_albums.forEach((a, i) => out.push(`${i + 1}. **${a.album}**${a.artist ? ` — ${a.artist}` : ""} · ${a.plays}×`));
-  out.push("", "## Géneros", "");
+  out.push("", `## ${x("genres")}`, "");
   r.top_genres.forEach((g, i) => out.push(`${i + 1}. ${g.name} · ${g.plays}×`));
-  out.push("", "---", "*Hecho en Sonora*", "");
+  out.push("", "---", `*${S.summaryBy}*`, "");
   return out.join("\n");
 }
 
@@ -66,14 +68,16 @@ const csvCell = (v: string | number | null | undefined) => {
   return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 function csv(r: UnwrappedReport): string {
-  const rows: (string | number | null)[][] = [["tipo", "posicion", "nombre", "artista", "reproducciones"]];
-  r.top_tracks.forEach((t, i) => rows.push(["cancion", i + 1, title(t), t.artist, t.play_count]));
-  r.top_artists.forEach((a, i) => rows.push(["artista", i + 1, a.name, "", a.plays]));
-  r.top_albums.forEach((a, i) => rows.push(["album", i + 1, a.album, a.artist, a.plays]));
-  r.top_genres.forEach((g, i) => rows.push(["genero", i + 1, g.name, "", g.plays]));
-  r.plays_by_hour.forEach((n, h) => rows.push(["hora", h, `${h}:00`, "", n]));
-  r.plays_by_weekday.forEach((n, w) => rows.push(["dia_semana", w + 1, S.weekdays[w], "", n]));
-  r.plays_by_month.forEach((n, m) => rows.push(["mes", m + 1, S.months[m], "", n]));
+  const [hType, hPos, hName, hArtist, hPlays] = x("csvHeaders").split("|");
+  const [kSong, kArtist, kAlbum, kGenre, kHour, kWeekday, kMonth] = x("csvTypes").split("|");
+  const rows: (string | number | null)[][] = [[hType, hPos, hName, hArtist, hPlays]];
+  r.top_tracks.forEach((t, i) => rows.push([kSong, i + 1, title(t), t.artist, t.play_count]));
+  r.top_artists.forEach((a, i) => rows.push([kArtist, i + 1, a.name, "", a.plays]));
+  r.top_albums.forEach((a, i) => rows.push([kAlbum, i + 1, a.album, a.artist, a.plays]));
+  r.top_genres.forEach((g, i) => rows.push([kGenre, i + 1, g.name, "", g.plays]));
+  r.plays_by_hour.forEach((n, h) => rows.push([kHour, h, `${h}:00`, "", n]));
+  r.plays_by_weekday.forEach((n, w) => rows.push([kWeekday, w + 1, S.weekdays[w], "", n]));
+  r.plays_by_month.forEach((n, m) => rows.push([kMonth, m + 1, S.months[m], "", n]));
   // El BOM al principio hace que Excel entienda los acentos.
   return "﻿" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
@@ -348,14 +352,14 @@ function pdfWithJpeg(jpeg: Uint8Array, wPx: number, hPx: number): Uint8Array {
 }
 
 // --- guardar -------------------------------------------------------------------------------------
-const FILTERS: Record<Exclude<ExportKind, "copy">, { name: string; ext: string }> = {
-  story: { name: "Imagen PNG", ext: "png" },
-  square: { name: "Imagen PNG", ext: "png" },
-  pdf: { name: "Documento PDF", ext: "pdf" },
+const filters = (): Record<Exclude<ExportKind, "copy">, { name: string; ext: string }> => ({
+  story: { name: x("filterPng"), ext: "png" },
+  square: { name: x("filterPng"), ext: "png" },
+  pdf: { name: x("filterPdf"), ext: "pdf" },
   md: { name: "Markdown", ext: "md" },
-  csv: { name: "Hoja de cálculo CSV", ext: "csv" },
+  csv: { name: x("filterCsv"), ext: "csv" },
   json: { name: "JSON", ext: "json" },
-};
+});
 
 /** El contenido de un archivo exportado (texto o bytes), sin guardarlo. */
 export async function buildExport(kind: Exclude<ExportKind, "copy">, r: UnwrappedReport, d: Derived): Promise<string | Uint8Array> {
@@ -374,8 +378,8 @@ export async function exportSummary(kind: ExportKind, r: UnwrappedReport, d: Der
     await navigator.clipboard.writeText(summaryLines(r, d).join("\n"));
     return "clipboard";
   }
-  const f = FILTERS[kind];
-  const suffix = kind === "story" ? "-historia" : kind === "square" ? "-cuadrada" : "";
+  const f = filters()[kind];
+  const suffix = kind === "story" ? `-${x("fileStory")}` : kind === "square" ? `-${x("fileSquare")}` : "";
   const path = await save({ defaultPath: `${fileBase(r)}${suffix}.${f.ext}`, filters: [{ name: f.name, extensions: [f.ext] }] });
   if (!path) return null;
   const content = await buildExport(kind, r, d);
