@@ -198,6 +198,9 @@ export interface WaveformData {
   rms: number[];
 }
 
+/** "Sin tope" para `listTracks`: la biblioteca muestra TODAS las canciones (antes pedía solo 200). */
+export const ALL_TRACKS = 1_000_000;
+
 export const api = {
   scanLibrary: (roots: string[], forceFullReread = false, minFileSizeKb = getMinFileSizeKb()) =>
     invoke<void>("scan_library", { roots, forceFullReread, minFileSizeKb }),

@@ -1,6 +1,6 @@
 import { appShown, markFirstContent } from "../lib/boot";
 import { speedFactor, staggerIn, slideIn, visibleCount } from "../lib/motion";
-import { api, type TrackRow } from "../lib/invoke";
+import { api, ALL_TRACKS, type TrackRow } from "../lib/invoke";
 import { escapeHtml } from "../lib/escape-html";
 import { store, playFromQueue } from "../lib/store";
 import { icon } from "../lib/icons";
@@ -269,7 +269,7 @@ export function createTrackTable(
   // defecto lo necesita.
   viewKey: string,
   fetchTracks: (search: string) => Promise<TrackRow[]> = (search) =>
-    api.listTracks(search, 200, 0, viewSortToBackendString(getViewSort(viewKey, defaultLibrarySort()))),
+    api.listTracks(search, ALL_TRACKS, 0, viewSortToBackendString(getViewSort(viewKey, defaultLibrarySort()))),
   playlistContext?: { path: string; siblingPath?: string; playlistId?: string },
   // Punto 2 (ronda H, continuación): antes el orden de columnas era un
   // único ajuste global (`getColumnOrder()`, leído directo acá) — ahora
@@ -828,8 +828,10 @@ export function createTrackTable(
     }
 
     const pump = () => {
-      // Si mientras tanto llegó otro dibujado, esta tanda ya no sirve.
-      if (myGeneration !== renderGeneration || tbody.parentNode !== table) return;
+      // Si mientras tanto otro dibujado REEMPLAZÓ esta tabla, esta tanda ya no sirve. OJO: no mirar
+      // `renderGeneration`: un refresco que no cambia nada (misma firma) sube la generación y sale
+      // sin tocar la tabla; cortar las tandas por eso dejaba la biblioteca en las primeras ~50 filas.
+      if (tbody.parentNode !== table) return;
       const end = Math.min(tracks.length, next + BATCH);
       for (; next < end; next++) buildRow(tracks[next], next);
       if (next < tracks.length) window.setTimeout(pump, 24);

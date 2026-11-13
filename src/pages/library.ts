@@ -1,6 +1,6 @@
 import { coverThumbSrc } from "../lib/cover-src";
 import { escapeHtml } from "../lib/escape-html";
-import { api, type TrackRow } from "../lib/invoke";
+import { api, ALL_TRACKS, type TrackRow } from "../lib/invoke";
 import { createTrackTable, loadVisibleColumns, getColumnOrder, type VisibleColumns } from "../components/track-table";
 import { createCoverGrid } from "../components/cover-grid";
 import { getLibraryViewMode } from "../lib/library-view-config";
@@ -315,7 +315,7 @@ async function renderFlatView(container: HTMLElement): Promise<() => void> {
   const viewKey = "library";
   let filters = getViewFilters(viewKey);
   const fetchTracks = async (search: string) => {
-    const base = await api.listTracks(search, 200, 0, viewSortToBackendString(getViewSort(viewKey, defaultLibrarySort())));
+    const base = await api.listTracks(search, ALL_TRACKS, 0, viewSortToBackendString(getViewSort(viewKey, defaultLibrarySort())));
     return base.filter((t) => matchesViewFilters(t, filters));
   };
   const isGridView = getLibraryViewMode() === "grid";
