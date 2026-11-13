@@ -2,6 +2,7 @@ import { appliedZoom, syncBootZoom, transitionUiScale } from "./lib/ui-scale-app
 import { openUnwrapped } from "./components/unwrapped";
 import { initI18n, onLanguageChange } from "./lib/i18n";
 import { maybeShowUnwrappedInvite } from "./lib/unwrapped-invite";
+import { maybeShowWhatsNew } from "./lib/whats-new";
 import { api, type TrackRow } from "./lib/invoke";
 import { escapeHtml } from "./lib/escape-html";
 import { listen } from "@tauri-apps/api/event";
@@ -1145,6 +1146,8 @@ async function signalAppReady() {
   revealApp();
   // Aviso de fin de año ("tu Unwrapped está listo"): un rato después de abrir, sin pisar la entrada.
   window.setTimeout(() => void maybeShowUnwrappedInvite(), 3500);
+  // Novedades de la versión (solo la primera vez que se abre una versión nueva).
+  window.setTimeout(() => void maybeShowWhatsNew(), 2500);
 }
 
 /**

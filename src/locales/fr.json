@@ -738,5 +738,12 @@
  "cinema.tipBlacklisted": "Dans la liste noire",
  "cinema.tipHide": "Masquer (clic droit)",
  "Portada junto al título": "Pochette à côté du titre",
- "Muestra una portada pequeña al lado del título de cada canción de la lista. Usa miniaturas livianas.": "Affiche une petite pochette à côté du titre de chaque morceau dans la liste. Utilise des miniatures légères."
+ "Muestra una portada pequeña al lado del título de cada canción de la lista. Usa miniaturas livianas.": "Affiche une petite pochette à côté du titre de chaque morceau dans la liste. Utilise des miniatures légères.",
+ "whatsnew.title": "Nouveautés de la version {version}",
+ "whatsnew.ok": "Compris",
+ "whatsnew.v011.devices": "Quand vous débranchez votre casque (ou toute sortie audio), la musique se met en pause aussitôt, et en le rebranchant elle peut reprendre dessus.",
+ "whatsnew.v011.languages": "Sonora est désormais aussi disponible en portugais, français, italien et allemand (Paramètres → Langue).",
+ "whatsnew.v011.lyrics": "Paroles plus fiables : les lignes à moitié faites ne se perdent plus à l'enregistrement et les points d'instrumental ne coupent plus les longues phrases.",
+ "whatsnew.v011.look": "Une bordure très fine autour des fenêtres, la couleur d'accent propre à chaque thème dans toute l'appli et un zoom de pochette plus fluide.",
+ "whatsnew.v011.external": "Sous Linux, d'autres programmes peuvent désormais voir et contrôler la lecture (titre, pochette, paroles, volume, aléatoire et répétition)."
 }

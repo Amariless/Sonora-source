@@ -738,5 +738,12 @@
  "cinema.tipBlacklisted": "In the blacklist",
  "cinema.tipHide": "Hide (right-click)",
  "Portada junto al título": "Cover next to the title",
- "Muestra una portada pequeña al lado del título de cada canción de la lista. Usa miniaturas livianas.": "Shows a small cover next to each song's title in the list. Uses lightweight thumbnails."
+ "Muestra una portada pequeña al lado del título de cada canción de la lista. Usa miniaturas livianas.": "Shows a small cover next to each song's title in the list. Uses lightweight thumbnails.",
+ "whatsnew.title": "What's new in version {version}",
+ "whatsnew.ok": "Got it",
+ "whatsnew.v011.devices": "When you unplug your headphones (or any audio output) the music pauses instantly, and when you plug them in it can pick up playing there.",
+ "whatsnew.v011.languages": "Sonora is now also available in Portuguese, French, Italian and German (Settings → Language).",
+ "whatsnew.v011.lyrics": "More reliable lyrics: half-finished lines are no longer lost when saving, and instrumental dots no longer cut long phrases in half.",
+ "whatsnew.v011.look": "A very thin border around the windows, each theme's own accent colour across the whole app, and a smoother cover zoom.",
+ "whatsnew.v011.external": "On Linux, other programs can now see and control playback (title, cover, lyrics, volume, shuffle and repeat)."
 }

@@ -738,5 +738,12 @@
  "cinema.tipBlacklisted": "Na lista de bloqueio",
  "cinema.tipHide": "Ocultar (clique direito)",
  "Portada junto al título": "Capa ao lado do título",
- "Muestra una portada pequeña al lado del título de cada canción de la lista. Usa miniaturas livianas.": "Mostra uma capa pequena ao lado do título de cada música na lista. Usa miniaturas leves."
+ "Muestra una portada pequeña al lado del título de cada canción de la lista. Usa miniaturas livianas.": "Mostra uma capa pequena ao lado do título de cada música na lista. Usa miniaturas leves.",
+ "whatsnew.title": "Novidades da versão {version}",
+ "whatsnew.ok": "Entendi",
+ "whatsnew.v011.devices": "Ao desconectar os fones (ou qualquer saída de áudio) a música pausa na hora, e ao conectá-los ela pode continuar tocando ali.",
+ "whatsnew.v011.languages": "O Sonora agora também está em português, francês, italiano e alemão (Configurações → Idioma).",
+ "whatsnew.v011.lyrics": "Letras mais confiáveis: linhas pela metade não se perdem ao salvar e os pontos de instrumental não cortam mais frases longas.",
+ "whatsnew.v011.look": "Uma borda finíssima ao redor das janelas, cor de destaque própria de cada tema em todo o app e um zoom de capa mais fluido.",
+ "whatsnew.v011.external": "No Linux, outros programas já podem ver e controlar a reprodução (título, capa, letra, volume, aleatório e repetir)."
 }

@@ -738,5 +738,12 @@
  "cinema.tipBlacklisted": "Nella lista nera",
  "cinema.tipHide": "Nascondi (clic destro)",
  "Portada junto al título": "Copertina accanto al titolo",
- "Muestra una portada pequeña al lado del título de cada canción de la lista. Usa miniaturas livianas.": "Mostra una piccola copertina accanto al titolo di ogni brano nell'elenco. Usa miniature leggere."
+ "Muestra una portada pequeña al lado del título de cada canción de la lista. Usa miniaturas livianas.": "Mostra una piccola copertina accanto al titolo di ogni brano nell'elenco. Usa miniature leggere.",
+ "whatsnew.title": "Novità della versione {version}",
+ "whatsnew.ok": "Ho capito",
+ "whatsnew.v011.devices": "Quando scolleghi le cuffie (o qualsiasi uscita audio) la musica va in pausa subito, e quando le ricolleghi può riprendere da lì.",
+ "whatsnew.v011.languages": "Sonora ora è disponibile anche in portoghese, francese, italiano e tedesco (Impostazioni → Lingua).",
+ "whatsnew.v011.lyrics": "Testi più affidabili: le righe a metà non si perdono più al salvataggio e i puntini dello strumentale non spezzano più le frasi lunghe.",
+ "whatsnew.v011.look": "Un bordo sottilissimo attorno alle finestre, il colore d'accento di ogni tema in tutta l'app e uno zoom della copertina più fluido.",
+ "whatsnew.v011.external": "Su Linux, altri programmi possono ora vedere e controllare la riproduzione (titolo, copertina, testo, volume, casuale e ripeti)."
 }

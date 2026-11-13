@@ -7918,3 +7918,13 @@ body.is-panel-resizing .grouped-browser__scroll {
 @media (max-height: 680px) {
   .welcome__icon { display: none; }
 }
+
+/* Novedades de la versión (lib/whats-new.ts) */
+.whats-new__list {
+  margin: 0 0 16px;
+  padding-left: 18px;
+  max-width: 420px;
+}
+.whats-new__list li + li {
+  margin-top: 8px;
+}

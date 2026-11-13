@@ -226,5 +226,12 @@
  "cinema.tipBgNone": "Fondo negro, sin portada",
  "cinema.tipBroken": "Falló al cargarse",
  "cinema.tipBlacklisted": "En la lista negra",
- "cinema.tipHide": "Ocultar (clic derecho)"
+ "cinema.tipHide": "Ocultar (clic derecho)",
+ "whatsnew.title": "Novedades de la versión {version}",
+ "whatsnew.ok": "Entendido",
+ "whatsnew.v011.devices": "Al desconectar los audífonos (o cualquier salida de audio) la música se pausa al instante, y al conectarlos puede seguir sonando ahí.",
+ "whatsnew.v011.languages": "Sonora ahora también está en portugués, francés, italiano y alemán (Configuración → Idioma).",
+ "whatsnew.v011.lyrics": "Letras más fiables: los renglones a medias no se pierden al guardar y los puntos de instrumental ya no cortan frases largas.",
+ "whatsnew.v011.look": "Un borde finísimo alrededor de las ventanas, color de acento propio de cada tema en toda la app y un zoom de portada más fluido.",
+ "whatsnew.v011.external": "En Linux, otros programas ya pueden ver y controlar la reproducción (título, portada, letra, volumen, aleatorio y repetir)."
 }

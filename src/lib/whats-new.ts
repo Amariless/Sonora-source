@@ -1,0 +1,104 @@
+import { getVersion } from "@tauri-apps/api/app";
+import { t } from "./i18n";
+
+// "Novedades": un aviso corto la primera vez que se abre una versión nueva.
+//
+// - Recuerda la última versión vista (`sonora:lastSeenVersion`).
+// - La primera vez que corre (instalación nueva, o la primera build que trae
+//   esto) solo anota la versión, sin mostrar nada.
+// - Solo muestra algo si la versión instalada tiene novedades escritas en
+//   `NOTES`; las claves de texto están en `src/locales/*.json` (`whatsnew.*`).
+//
+// Para probarlo: `localStorage["sonora:lastSeenVersion"] = "0.0.1"`, `localStorage["sonora:debugVersion"] = "0.1.1"` y reabrir.
+
+const KEY = "sonora:lastSeenVersion";
+
+/** Novedades por versión: claves de texto (una por renglón). Agregar la versión nueva al sacar cada release. */
+const NOTES: Record<string, string[]> = {
+  "0.1.1": [
+    "whatsnew.v011.devices",
+    "whatsnew.v011.languages",
+    "whatsnew.v011.lyrics",
+    "whatsnew.v011.look",
+    "whatsnew.v011.external",
+  ],
+};
+
+function read(): string | null {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+function read2(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function write(v: string) {
+  try {
+    localStorage.setItem(KEY, v);
+  } catch {
+    /* sin almacenamiento: el aviso puede repetirse, no pasa nada grave */
+  }
+}
+
+function show(version: string, keys: string[]): Promise<void> {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "confirm-overlay";
+    overlay.style.zIndex = "2100";
+    overlay.innerHTML = `
+      <div class="confirm-dialog" role="dialog" aria-modal="true">
+        <div class="confirm-dialog__title"></div>
+        <ul class="confirm-dialog__body whats-new__list"></ul>
+        <div class="confirm-dialog__actions"><button class="btn-secondary" id="whats-new-ok" style="background:var(--color-accent); color:var(--color-bg);"></button></div>
+      </div>`;
+    overlay.querySelector(".confirm-dialog__title")!.textContent = t("whatsnew.title", { version });
+    const list = overlay.querySelector(".whats-new__list")!;
+    for (const k of keys) {
+      const li = document.createElement("li");
+      li.textContent = t(k);
+      list.appendChild(li);
+    }
+    const ok = overlay.querySelector<HTMLButtonElement>("#whats-new-ok")!;
+    ok.textContent = t("whatsnew.ok");
+    const close = () => {
+      overlay.remove();
+      document.removeEventListener("keydown", onKey, true);
+      resolve();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "Enter") {
+        e.stopImmediatePropagation();
+        close();
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+    overlay.addEventListener("click", (e) => e.target === overlay && close());
+    ok.addEventListener("click", close);
+    document.body.appendChild(overlay);
+    ok.focus();
+  });
+}
+
+export async function maybeShowWhatsNew(): Promise<void> {
+  let version: string;
+  try {
+    version = read2("sonora:debugVersion") ?? (await getVersion());
+  } catch {
+    return;
+  }
+  const seen = read();
+  if (seen === version) return;
+  write(version);
+  if (seen === null) return; // primera vez: solo se anota
+  const keys = NOTES[version];
+  if (!keys?.length) return;
+  // No pisar la bienvenida ni el modo cine / Unwrapped.
+  if (document.querySelector(".welcome, .cinema, .uw")) return;
+  await show(version, keys);
+}
