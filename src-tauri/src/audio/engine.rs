@@ -461,7 +461,7 @@ fn run_audio_thread(
 
     let channels = config.channels as usize;
     eq.lock().unwrap().set_channels(channels);
-    let (mut producer, mut consumer) = RingBuffer::<f32>::new(RING_CAPACITY_SAMPLES);
+    let (mut producer, consumer) = RingBuffer::<f32>::new(RING_CAPACITY_SAMPLES);
 
     // --- Hilo hijo de decodificación (productor) ---
     // Punto 125 (evaluar remuestrador): solo se construye si de verdad hace

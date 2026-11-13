@@ -443,8 +443,13 @@ mod pulse {
             .name("sonora-pactl-reader".into())
             .spawn(move || {
                 for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                    // "sink #N" (no "sink-input") y cambios del servidor (cambia el predeterminado).
-                    if (line.contains(" on sink #") || line.contains(" on server")) && tx.send(()).is_err() {
+                    // Solo lo que puede cambiar QUÉ dispositivos hay o cuál es el predeterminado: sinks que
+                    // aparecen/desaparecen y cambios del servidor. Los "change" de un sink (volumen, estado
+                    // sonando/inactivo) ocurren todo el rato y no importan.
+                    let relevant = line.contains(" on server")
+                        || line.contains("'new' on sink #")
+                        || line.contains("'remove' on sink #");
+                    if relevant && tx.send(()).is_err() {
                         break;
                     }
                 }
@@ -455,7 +460,7 @@ mod pulse {
             .spawn(move || {
                 let mut last = first;
                 let mut dirty = false;
-                let mut evaluate = |last: &mut Snapshot, cb: &mut F| {
+                let evaluate = |last: &mut Snapshot, cb: &mut F| {
                     let Some(now) = snapshot() else { return };
                     let old = (last.default.clone(), last.sinks.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>());
                     let names: Vec<String> = now.sinks.iter().map(|(n, _)| n.clone()).collect();
