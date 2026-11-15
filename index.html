@@ -80,6 +80,12 @@
       @keyframes boot-fade-in { to { opacity: 1; } }
       @keyframes boot-scan { from { transform: translateX(-46px); } to { transform: translateX(140px); } }
       @keyframes boot-glow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+      /* Linux: la animación NO empieza hasta que el programa terminó de cargar (main.ts llama __bootGo).
+         Cargar y armar la interfaz bloquea el hilo principal ~150 ms (estilos, maquetado y pintado de
+         la interfaz recién armada) y, con la animación en marcha, las ondas se congelaban a mitad de
+         camino. Así ese bloqueo cae antes del primer cuadro, cuando aún no hay nada que se vea. */
+      html.boot-transparent:not(.boot-go) #boot-overlay *,
+      html.boot-transparent:not(.boot-go) #boot-overlay *::after { animation-play-state: paused !important; }
     </style>
     <script>
       // La ventana principal arranca con la capa de arranque (no la de Configuración).
@@ -200,9 +206,14 @@
         // Las ondas corren en un hilo aparte: cargar y armar la interfaz bloquea el hilo principal
         // ~1 s y, dibujadas ahí, se veían a tirones. Si el navegador no puede (sin OffscreenCanvas o
         // sin Worker), se dibujan en el hilo principal como siempre.
-        var worker = null, raf = 0, stopped = false;
+        var started = false, stopped = false, raf = 0, worker = null, t0 = 0;
+        function init() {
+        if (started) return; started = true;
+        // El reloj de la animación empieza ahora (main.ts espera MIN_BOOT_MS desde __bootT0).
+        if (full) { window.__bootT0 = performance.now(); root.classList.add("boot-go"); }
+        t0 = window.__bootT0 || performance.now();
+
         window.__bootDts = []; window.__bootWorkerDts = [];
-        var t0 = window.__bootT0 || performance.now();
         try {
           if (typeof Worker === "function" && typeof OffscreenCanvas === "function" && c.transferControlToOffscreen) {
             var src =
@@ -264,18 +275,18 @@
         if (scan) setTimeout(function () {
           if (!window.__bootLoaded) scan.classList.add("boot-scan-loop");
         }, Math.max(0, 2650 - (performance.now() - (window.__bootT0 || 0))));
+        }
+        window.__bootGo = init;
+        // Linux espera a que cargue el programa; si algo fallara, arranca igual a los 5 s.
+        if (full) setTimeout(init, 5000); else init();
       })();
     </script>
     <script type="module">
       // En Linux la carga se anima dentro de esta página. Cargar y armar la interfaz bloquea el hilo
-      // ~1 s: si empezara a la vez, las ondas del principio irían a ~25 cuadros/s y saltarían de la
-      // línea a la animación completa. Por eso el programa se carga cuando la entrada ya terminó
-      // (cabe dentro de la espera mínima de MIN_BOOT_MS); con "abrir rápido" no se espera.
-      var rootEl = document.documentElement;
-      var fast = false;
-      try { fast = localStorage.getItem("sonora:fastOpen") === "true"; } catch (e) {}
-      var wait = rootEl.classList.contains("boot-transparent") && !fast
-        ? Math.max(0, 1650 - (performance.now() - (window.__bootT0 || 0))) : 0;
+      // ~150 ms (estilos y maquetado de lo recién armado), y con la animación en marcha las ondas se
+      // congelaban a mitad de camino. Por eso el programa se carga YA, con la animación quieta, y
+      // recién cuando termina main.ts llama a __bootGo y la animación arranca (ver más arriba).
+      var wait = 0;
       var noLoad = false;
       try { noLoad = localStorage.getItem("sonora:debugBootNoLoad") === "1"; } catch (e) {}
       if (!noLoad) setTimeout(function () { import("/src/main.ts"); }, wait);

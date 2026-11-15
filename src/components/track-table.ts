@@ -812,7 +812,7 @@ export function createTrackTable(
     // (por ejemplo "Ver por") armar todas juntas congelaba el clic.
     // Alcanza para llenar la pantalla (en pantallas altas, más de 50 filas se ven de entrada).
     const FIRST_BATCH = Math.max(50, Math.ceil(window.innerHeight / 28) + 8);
-    const BATCH = 80;
+    const BATCH = 30;
     let next = 0;
     for (; next < Math.min(FIRST_BATCH, tracks.length); next++) buildRow(tracks[next], next);
 

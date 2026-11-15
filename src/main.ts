@@ -1117,6 +1117,8 @@ async function signalAppReady() {
     /* sin fuentes no se espera más */
   }
   void api.startupLog("fuentes y primera vista listas").catch(() => {});
+  // Ya cargó y armó todo (lo que bloquea el hilo): ahora sí arranca la animación de la pantalla de carga.
+  (window as unknown as { __bootGo?: () => void }).__bootGo?.();
   // La barra de la pantalla de carga da una sola vuelta si ya está todo listo (ver index.html).
   (window as unknown as { __bootLoaded?: boolean }).__bootLoaded = true;
   // Una ventana oculta no dibuja cuadros de animación: esperar uno sin tope
