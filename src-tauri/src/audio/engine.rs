@@ -91,19 +91,19 @@ impl PlaybackHandle {
     }
 
     pub fn set_eq_profile(&self, profile: &EqProfile) {
-        self.eq.lock().unwrap().set_profile(profile);
+        self.eq.lock().unwrap_or_else(|e| e.into_inner()).set_profile(profile);
     }
 
     pub fn set_eq_bypass(&self, bypass: bool) {
-        self.eq.lock().unwrap().set_bypass(bypass);
+        self.eq.lock().unwrap_or_else(|e| e.into_inner()).set_bypass(bypass);
     }
 
     pub fn set_normalization_enabled(&self, enabled: bool) {
-        self.eq.lock().unwrap().set_normalization_enabled(enabled);
+        self.eq.lock().unwrap_or_else(|e| e.into_inner()).set_normalization_enabled(enabled);
     }
 
     pub fn set_normalization_gain_db(&self, gain_db: f32) {
-        self.eq.lock().unwrap().set_normalization_gain_db(gain_db);
+        self.eq.lock().unwrap_or_else(|e| e.into_inner()).set_normalization_gain_db(gain_db);
     }
 
     pub fn position_secs(&self) -> f64 {
@@ -457,10 +457,10 @@ fn run_audio_thread(
 
     // Ahora que conocemos el sample rate real de salida, actualizamos el
     // motor de EQ compartido (hasta ahora tenía un valor placeholder).
-    eq.lock().unwrap().set_sample_rate(output_rate as f32);
+    eq.lock().unwrap_or_else(|e| e.into_inner()).set_sample_rate(output_rate as f32);
 
     let channels = config.channels as usize;
-    eq.lock().unwrap().set_channels(channels);
+    eq.lock().unwrap_or_else(|e| e.into_inner()).set_channels(channels);
     let (mut producer, consumer) = RingBuffer::<f32>::new(RING_CAPACITY_SAMPLES);
 
     // --- Hilo hijo de decodificación (productor) ---
@@ -794,7 +794,7 @@ fn run_audio_thread_exclusive(
             if decode_stop_flag.load(Ordering::SeqCst) {
                 break;
             }
-            if let Some(target_secs) = seek_request.lock().unwrap().take() {
+            if let Some(target_secs) = seek_request.lock().unwrap_or_else(|e| e.into_inner()).take() {
                 pending_seek_epoch = Some(seek_epoch_decode.load(Ordering::SeqCst));
                 if let Err(e) = source.seek(target_secs) {
                     log::error!("Error haciendo seek: {e}");
@@ -810,7 +810,7 @@ fn run_audio_thread_exclusive(
                 Ok(Some(block)) => {
                     let mut idx = 0;
                     while idx < block.len() {
-                        if seek_request.lock().unwrap().is_some() {
+                        if seek_request.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
                             break;
                         }
                         match producer.push(block[idx]) {

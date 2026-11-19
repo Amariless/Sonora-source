@@ -3,11 +3,53 @@ pub mod scanner;
 use rusqlite::Connection;
 use std::path::Path;
 
+/// Abre la base de la biblioteca. Si el archivo está dañado (corte de luz, disco lleno, una
+/// copia a medias), la app NO puede quedar sin arrancar: se aparta el archivo dañado como
+/// `library.dañada-<fecha>.sqlite3` (por si se quiere rescatar algo) y se empieza con una base
+/// nueva; la biblioteca se vuelve a escanear sola. Se pierden solo lo escaneado, el historial de
+/// reproducciones y las playlists inteligentes guardadas en la base — no las canciones.
 pub fn open(db_path: &Path) -> anyhow::Result<Connection> {
+    match open_checked(db_path) {
+        Ok(conn) => Ok(conn),
+        Err(first) if db_path.exists() => {
+            log::error!("La base de la biblioteca no se pudo abrir ({first:#}); se aparta y se crea una nueva.");
+            quarantine(db_path);
+            open_checked(db_path)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+fn open_checked(db_path: &Path) -> anyhow::Result<Connection> {
     let conn = Connection::open(db_path)?;
+    // Un solo hilo escribe a la vez, pero por si un escaneo y una consulta se cruzan: esperar un
+    // poco en vez de fallar con "database is locked".
+    conn.busy_timeout(std::time::Duration::from_secs(5))?;
+    // Una base dañada a veces abre bien y falla recién al leer; `quick_check` lo detecta al arrancar.
+    let verdict: String = conn.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
+    if verdict != "ok" {
+        anyhow::bail!("la verificación de la base dijo: {verdict}");
+    }
     conn.execute_batch(include_str!("schema.sql"))?;
     migrate(&conn)?;
     Ok(conn)
+}
+
+/// Aparta la base (y sus archivos -wal / -shm) con un nombre que no pisa nada.
+fn quarantine(db_path: &Path) {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let dir = db_path.parent().unwrap_or_else(|| Path::new("."));
+    let target = dir.join(format!("library.dañada-{stamp}.sqlite3"));
+    if std::fs::rename(db_path, &target).is_err() {
+        // Si no se puede mover (permisos, otro programa lo tiene abierto), al menos borrarlo para poder arrancar.
+        let _ = std::fs::remove_file(db_path);
+    }
+    for ext in ["sqlite3-wal", "sqlite3-shm"] {
+        let _ = std::fs::remove_file(db_path.with_extension(ext));
+    }
 }
 
 /// `CREATE TABLE IF NOT EXISTS` en schema.sql no hace nada si la tabla ya
@@ -25,4 +67,40 @@ fn migrate(conn: &Connection) -> anyhow::Result<()> {
         conn.execute("ALTER TABLE tracks ADD COLUMN embedded_rating INTEGER", [])?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn una_base_dañada_se_aparta_y_la_app_arranca_con_una_nueva() {
+        let dir = std::env::temp_dir().join(format!("sonora-db-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("library.sqlite3");
+        std::fs::write(&path, b"esto no es una base de datos de sqlite, es basura".repeat(50)).unwrap();
+        let conn = open(&path).expect("debe abrir con una base nueva");
+        let n: i64 = conn.query_row("SELECT COUNT(*) FROM tracks", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0);
+        let apartados = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().contains("dañada")).count();
+        assert_eq!(apartados, 1, "el archivo dañado queda guardado aparte");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn una_base_sana_se_abre_dos_veces_sin_perder_nada() {
+        let dir = std::env::temp_dir().join(format!("sonora-db-ok-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("library.sqlite3");
+        {
+            let c = open(&path).unwrap();
+            c.execute("INSERT INTO tracks (path, file_mtime, file_size, date_added_at) VALUES ('/a.mp3', 1, 1, 1)", []).unwrap();
+        }
+        let c = open(&path).unwrap();
+        let n: i64 = c.query_row("SELECT COUNT(*) FROM tracks", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1);
+        drop(c);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

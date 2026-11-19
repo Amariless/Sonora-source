@@ -1,0 +1,50 @@
+name: CI
+
+# Revisión rápida en cada subida a main: tipos del frontend, compilación y
+# pruebas de Rust en Linux y Windows. Así un error que solo aparece en Windows
+# se ve antes de sacar una versión, no cuando falla el release.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Dependencias del sistema (Linux)
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+            patchelf libasound2-dev libssl-dev libgtk-3-dev libxdo-dev
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: Pruebas de Rust
+        working-directory: src-tauri
+        run: cargo test --lib

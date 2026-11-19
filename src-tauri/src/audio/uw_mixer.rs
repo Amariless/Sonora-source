@@ -210,7 +210,7 @@ where
 /// Abre la salida (si ya estaba abierta devuelve su frecuencia). `device`: nombre elegido en
 /// Configuración, o `None` para el predeterminado del sistema.
 pub fn open(device: Option<String>, app: tauri::AppHandle) -> Result<u32, String> {
-    let mut guard = slot().lock().map_err(|_| "mezclador bloqueado".to_string())?;
+    let mut guard = slot().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(h) = guard.as_ref() {
         return Ok(h.rate);
     }
@@ -291,7 +291,7 @@ pub fn close() {
 }
 
 pub fn send(cmd: Cmd) -> Result<(), String> {
-    let guard = slot().lock().map_err(|_| "mezclador bloqueado".to_string())?;
+    let guard = slot().lock().unwrap_or_else(|e| e.into_inner());
     match guard.as_ref() {
         Some(h) => h.tx.send(cmd).map_err(|_| "la salida se cerró".to_string()),
         None => Err("la salida de audio no está abierta".into()),

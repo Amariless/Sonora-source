@@ -117,7 +117,7 @@ mod win {
             },
         ))?;
 
-        *SMTC.lock().unwrap() = Some(smtc);
+        *SMTC.lock().unwrap_or_else(|e| e.into_inner()) = Some(smtc);
         Ok(())
     }
 
@@ -158,7 +158,7 @@ mod win {
             None => None,
         };
 
-        let guard = SMTC.lock().unwrap();
+        let guard = SMTC.lock().unwrap_or_else(|e| e.into_inner());
         let Some(smtc) = guard.as_ref() else { return Ok(()) };
 
         let updater = smtc.DisplayUpdater()?;
@@ -184,7 +184,7 @@ mod win {
     }
 
     pub fn set_playing(playing: bool) -> anyhow::Result<()> {
-        let guard = SMTC.lock().unwrap();
+        let guard = SMTC.lock().unwrap_or_else(|e| e.into_inner());
         let Some(smtc) = guard.as_ref() else { return Ok(()) };
         smtc.SetPlaybackStatus(if playing {
             MediaPlaybackStatus::Playing
@@ -195,7 +195,7 @@ mod win {
     }
 
     pub fn update_timeline(position_secs: f64, duration_secs: f64) -> anyhow::Result<()> {
-        let guard = SMTC.lock().unwrap();
+        let guard = SMTC.lock().unwrap_or_else(|e| e.into_inner());
         let Some(smtc) = guard.as_ref() else { return Ok(()) };
 
         let to_timespan = |secs: f64| windows::Foundation::TimeSpan {

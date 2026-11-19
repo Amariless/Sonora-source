@@ -79,7 +79,7 @@ fn snapshot() -> (u64, ExternalInfo) {
 /// Estado real del motor: (suena, pausado, hay pista, posición en segundos).
 fn engine_state(app: &AppHandle) -> (PlaybackStatus, f64) {
     let state = app.state::<AppState>();
-    let playback = state.playback.lock().unwrap();
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     match playback.as_ref() {
         None => (PlaybackStatus::Stopped, 0.0),
         Some(h) if h.is_paused.load(std::sync::atomic::Ordering::Relaxed) => (PlaybackStatus::Paused, h.position_secs()),

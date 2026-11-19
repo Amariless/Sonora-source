@@ -17,6 +17,18 @@ import {
   withActiveRecolor,
 } from "../lib/theme-recolor-store";
 
+/** Los temas importados viven en localStorage; si ese texto se dañó, la página no puede romperse: se ignora. */
+function parseImportedThemes(raw: string | null): any[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+
 const TOKEN_LABELS: Record<string, string> = {
   accent: "Acento primario",
   accent_secondary: "Acento secundario",
@@ -396,7 +408,7 @@ function renderThemeGrid(
         // como nuevo tema" desde el personalizador de colores) — todos
         // viven en el mismo array de localStorage, se identifican por id.
         const importedRaw = localStorage.getItem("sonora:importedThemes");
-        const imported: Theme[] = importedRaw ? JSON.parse(importedRaw) : [];
+        const imported: Theme[] = parseImportedThemes(importedRaw);
         const stillThere = imported.filter((t) => t.id !== activeVariant.id);
         localStorage.setItem("sonora:importedThemes", JSON.stringify(stillThere));
         onChanged();
@@ -531,7 +543,7 @@ export function renderThemesPage(container: HTMLElement) {
       const theme = await api.importThemeSkin(selected as string);
 
       const importedRaw = localStorage.getItem("sonora:importedThemes");
-      const imported: Theme[] = importedRaw ? JSON.parse(importedRaw) : [];
+      const imported: Theme[] = parseImportedThemes(importedRaw);
       imported.push(theme);
       localStorage.setItem("sonora:importedThemes", JSON.stringify(imported));
 

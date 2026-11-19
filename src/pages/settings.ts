@@ -165,6 +165,18 @@ import {
 import { getCoverColorMode, setCoverColorMode, DEFAULT_COVER_COLOR_MODE, type CoverColorMode } from "../lib/cover-color";
 import { createStyledSelect, type StyledSelectOption } from "../lib/styled-select";
 
+/** Los temas importados viven en localStorage; si ese texto se dañó, la página no puede romperse: se ignora. */
+function parseImportedThemes(raw: string | null): any[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+
 
 function getStoredRoots(): string[] {
   try {
@@ -2560,7 +2572,7 @@ export function renderSettingsPage(container: HTMLElement) {
     const lastThemeId = localStorage.getItem("sonora:lastThemeId");
     const builtin = await api.getBuiltinThemes();
     const importedRaw = localStorage.getItem("sonora:importedThemes");
-    const imported = importedRaw ? JSON.parse(importedRaw) : [];
+    const imported = parseImportedThemes(importedRaw);
     const activeTheme = [...builtin, ...imported].find((t: { id: string }) => t.id === lastThemeId) ?? builtin[0];
     const lock = isFontLocked(activeTheme);
     fontSelect.setDisabled(lock.locked);

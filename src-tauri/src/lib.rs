@@ -496,6 +496,7 @@ pub fn run() {
             commands::set_custom_icon,
             commands::app_ready,
             commands::startup_log,
+            commands::log_frontend,
             commands::smtc_update_metadata,
             commands::smtc_set_playing,
             commands::smtc_update_timeline,

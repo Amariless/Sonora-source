@@ -120,7 +120,7 @@ pub fn list_tracks(
     offset: i64,
     default_sort: Option<String>,
 ) -> Result<Vec<TrackRow>, String> {
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     // Hallazgo de auditoría (menor): no es una inyección SQL (el término va
     // bindeado como parámetro) — es que '%' y '_' escritos por el usuario
     // se interpretaban como comodines de LIKE en vez de caracteres
@@ -191,7 +191,7 @@ pub fn list_tracks(
 /// mientras sonaba, sin tener que releer toda la lista.
 #[tauri::command]
 pub fn get_track_by_path(state: State<'_, AppState>, path: String) -> Result<Option<TrackRow>, String> {
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn
         .prepare(
             "SELECT id, path, title, artist, album, year, genre, duration_secs,
@@ -232,7 +232,7 @@ pub fn get_track_by_path(state: State<'_, AppState>, path: String) -> Result<Opt
 /// y un futuro "Sonora Unwrapped" (punto 26).
 #[tauri::command]
 pub fn get_top_tracks(state: State<'_, AppState>, limit: i64) -> Result<Vec<TrackRow>, String> {
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn
         .prepare(
             "SELECT id, path, title, artist, album, year, genre, duration_secs,
@@ -278,7 +278,7 @@ pub fn get_top_tracks(state: State<'_, AppState>, limit: i64) -> Result<Vec<Trac
 /// revisitar en vez de quedar enterradas en el resto de la biblioteca.
 #[tauri::command]
 pub fn get_forgotten_favorites(state: State<'_, AppState>, limit: i64) -> Result<Vec<TrackRow>, String> {
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn
         .prepare(
             "SELECT id, path, title, artist, album, year, genre, duration_secs,
@@ -330,7 +330,7 @@ pub struct UnwrappedYear {
 /// cuentan en la hora local del usuario.
 #[tauri::command]
 pub fn get_unwrapped_years(state: State<'_, AppState>) -> Result<Vec<UnwrappedYear>, String> {
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn
         .prepare(
             "SELECT CAST(strftime('%Y', played_at, 'unixepoch', 'localtime') AS INTEGER) AS y, COUNT(*)
@@ -456,7 +456,7 @@ fn local_new_year(year: i32) -> Option<i64> {
 #[tauri::command]
 pub fn get_unwrapped_report(state: State<'_, AppState>, year: Option<i32>) -> Result<UnwrappedReport, String> {
     use chrono::TimeZone;
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     let (start, end) = match year {
         Some(y) => (
             local_new_year(y).ok_or("año fuera de rango")?,
@@ -675,7 +675,7 @@ pub fn play_track(
 ) -> Result<(), String> {
     let my_epoch = state.play_epoch.fetch_add(1, Ordering::SeqCst) + 1;
 
-    if let Some(old) = state.playback.lock().map_err(|e| e.to_string())?.take() {
+    if let Some(old) = state.playback.lock().unwrap_or_else(|e| e.into_inner()).take() {
         old.stop();
     }
     let handle =
@@ -691,7 +691,7 @@ pub fn play_track(
         return Ok(());
     }
 
-    if let Some(prev) = state.playback.lock().map_err(|e| e.to_string())?.replace(handle) {
+    if let Some(prev) = state.playback.lock().unwrap_or_else(|e| e.into_inner()).replace(handle) {
         prev.stop();
     }
 
@@ -724,7 +724,7 @@ pub fn play_track(
 /// `PlaybackHandle::bit_perfect_active` en engine.rs).
 #[tauri::command]
 pub fn is_bit_perfect_active(state: State<'_, AppState>) -> Result<bool, String> {
-    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     Ok(playback.as_ref().map(|h| h.bit_perfect_active).unwrap_or(false))
 }
 
@@ -753,7 +753,7 @@ pub fn reopen_output_stream(state: State<'_, AppState>, path: String, volume: f3
     // ahí en ese momento, no necesariamente lo que había al principio, por
     // si otro cambio de dispositivo se cruzó mientras tanto).
     let handle = engine::play_file(PathBuf::from(path), volume).map_err(|e| e.to_string())?;
-    if let Some(prev) = state.playback.lock().map_err(|e| e.to_string())?.replace(handle) {
+    if let Some(prev) = state.playback.lock().unwrap_or_else(|e| e.into_inner()).replace(handle) {
         prev.stop();
     }
     Ok(())
@@ -937,7 +937,7 @@ fn refresh_track_row_after_cut(state: &State<'_, AppState>, old_path: &str, new_
         .flatten()
         .map(|p| p.to_string_lossy().to_string());
 
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     conn.execute(
         "UPDATE tracks SET
             path = ?1, title = ?2, artist = ?3, album = ?4, album_artist = ?5,
@@ -987,7 +987,7 @@ pub fn crossfade_to(
     output_device: Option<String>,
 ) -> Result<(), String> {
     let old_volume_arc = {
-        let playback = state.playback.lock().map_err(|e| e.to_string())?;
+        let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
         playback.as_ref().map(|h| h.volume.clone())
     };
 
@@ -1001,7 +1001,7 @@ pub fn crossfade_to(
     let new_volume_arc = new_handle.volume.clone();
 
     let old_handle = {
-        let mut playback = state.playback.lock().map_err(|e| e.to_string())?;
+        let mut playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
         playback.replace(new_handle)
     };
 
@@ -1048,7 +1048,7 @@ pub fn crossfade_to(
 
 #[tauri::command]
 pub fn set_volume(state: State<'_, AppState>, volume: f32) -> Result<(), String> {
-    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(handle) = playback.as_ref() {
         handle.set_volume(volume);
     }
@@ -1070,7 +1070,7 @@ pub fn set_device_behavior(on_connect: String, on_disconnect: String, manual_dev
 
 #[tauri::command]
 pub fn set_paused(state: State<'_, AppState>, paused: bool) -> Result<(), String> {
-    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(handle) = playback.as_ref() {
         handle.set_paused(paused);
     }
@@ -1086,7 +1086,7 @@ pub fn set_paused(state: State<'_, AppState>, paused: bool) -> Result<(), String
 /// porque ya era la canción sonando).
 #[tauri::command]
 pub fn stop_playback(state: State<'_, AppState>) -> Result<(), String> {
-    if let Some(handle) = state.playback.lock().map_err(|e| e.to_string())?.take() {
+    if let Some(handle) = state.playback.lock().unwrap_or_else(|e| e.into_inner()).take() {
         handle.stop();
     }
     Ok(())
@@ -1094,7 +1094,7 @@ pub fn stop_playback(state: State<'_, AppState>) -> Result<(), String> {
 
 #[tauri::command]
 pub fn get_position_secs(state: State<'_, AppState>) -> Result<f64, String> {
-    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     Ok(playback.as_ref().map(|h| h.position_secs()).unwrap_or(0.0))
 }
 
@@ -1103,7 +1103,7 @@ pub fn get_position_secs(state: State<'_, AppState>) -> Result<f64, String> {
 /// silencio. El frontend la sondea a cada frame (ver cinema.ts).
 #[tauri::command]
 pub fn get_visualizer_samples(state: State<'_, AppState>) -> Result<Vec<f32>, String> {
-    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     Ok(playback
         .as_ref()
         .and_then(|h| h.visualizer_samples.try_lock().ok().map(|s| s.clone()))
@@ -1112,7 +1112,7 @@ pub fn get_visualizer_samples(state: State<'_, AppState>) -> Result<Vec<f32>, St
 
 #[tauri::command]
 pub fn seek_to(state: State<'_, AppState>, position_secs: f64) -> Result<(), String> {
-    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(handle) = playback.as_ref() {
         handle.seek_to(position_secs);
     }
@@ -1121,7 +1121,7 @@ pub fn seek_to(state: State<'_, AppState>, position_secs: f64) -> Result<(), Str
 
 #[tauri::command]
 pub fn is_track_ended(state: State<'_, AppState>) -> Result<bool, String> {
-    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     Ok(playback
         .as_ref()
         .map(|h| h.ended.load(std::sync::atomic::Ordering::SeqCst))
@@ -1140,7 +1140,7 @@ pub fn get_eq_band_explanations() -> Vec<(f32, &'static str)> {
 
 #[tauri::command]
 pub fn apply_eq_profile(state: State<'_, AppState>, profile: eq::EqProfile) -> Result<(), String> {
-    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(handle) = playback.as_ref() {
         handle.set_eq_profile(&profile);
     }
@@ -1149,7 +1149,7 @@ pub fn apply_eq_profile(state: State<'_, AppState>, profile: eq::EqProfile) -> R
 
 #[tauri::command]
 pub fn set_eq_bypass(state: State<'_, AppState>, bypass: bool) -> Result<(), String> {
-    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(handle) = playback.as_ref() {
         handle.set_eq_bypass(bypass);
     }
@@ -1158,7 +1158,7 @@ pub fn set_eq_bypass(state: State<'_, AppState>, bypass: bool) -> Result<(), Str
 
 #[tauri::command]
 pub fn set_volume_normalization(state: State<'_, AppState>, enabled: bool) -> Result<(), String> {
-    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(handle) = playback.as_ref() {
         handle.set_normalization_enabled(enabled);
     }
@@ -1167,7 +1167,7 @@ pub fn set_volume_normalization(state: State<'_, AppState>, enabled: bool) -> Re
 
 #[tauri::command]
 pub fn set_volume_normalization_gain(state: State<'_, AppState>, gain_db: f32) -> Result<(), String> {
-    let playback = state.playback.lock().map_err(|e| e.to_string())?;
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(handle) = playback.as_ref() {
         handle.set_normalization_gain_db(gain_db);
     }
@@ -1201,7 +1201,7 @@ pub async fn lookup_artist_origins(
     let mut slots: Vec<Option<Option<origins::ArtistOrigin>>> = Vec::with_capacity(artists.len());
     let mut tag_places: Vec<Option<String>> = vec![None; artists.len()];
     {
-        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
         for (i, artist) in artists.iter().enumerate() {
             let known = origins::cached(&conn, artist);
             if known.is_none() && allow_network {
@@ -1268,7 +1268,7 @@ pub async fn lookup_artist_origins(
             match result {
                 Ok(origin) => {
                     {
-                        let conn = state.db.lock().map_err(|e| e.to_string())?;
+                        let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
                         origins::store(&conn, &artist, origin.as_ref());
                     }
                     slots[i] = Some(origin);
@@ -1435,7 +1435,7 @@ pub fn update_track_metadata(
         .unwrap_or(0);
     let size = fs_meta.len() as i64;
 
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     conn.execute(
         "UPDATE tracks SET
             title = COALESCE(?1, title),
@@ -1478,7 +1478,7 @@ pub fn rename_track_file(
     }
 
     let new_path_str = new_path.to_string_lossy().to_string();
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
 
     std::fs::rename(&old, &new_path).map_err(|e| format!("No se pudo renombrar: {e}"))?;
     if let Err(e) = conn.execute(
@@ -1505,7 +1505,7 @@ pub fn rename_track_file(
 
 #[tauri::command]
 pub fn delete_track_file(state: State<'_, AppState>, path: String) -> Result<(), String> {
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     // Defensa en profundidad: solo se borran archivos que son canciones de
     // la biblioteca (nunca una ruta cualquiera que llegue desde la interfaz).
     let is_library_track: bool = conn
@@ -1787,7 +1787,7 @@ pub async fn sync_all_lyrics(app: tauri::AppHandle, state: State<'_, AppState>, 
     }
     LYRICS_SYNC_CANCEL.store(false, Ordering::SeqCst);
     let rows: Vec<(String, Option<String>, Option<String>, Option<String>, Option<f64>)> = {
-        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn
             .prepare("SELECT path, artist, title, album, duration_secs FROM tracks")
             .map_err(|e| e.to_string())?;
@@ -1903,6 +1903,18 @@ pub fn show_main_and_close_splash(app: &tauri::AppHandle) {
     }
     if let Some(splash) = app.get_webview_window("splash") {
         let _ = splash.destroy();
+    }
+}
+
+/// Errores de la interfaz (JavaScript) que nadie atrapó: quedan en `sonora.log` junto a los de Rust,
+/// para poder ver qué falló en un equipo que no es éste. Se recorta el texto para no llenar el archivo.
+#[tauri::command]
+pub fn log_frontend(level: String, message: String) {
+    let msg: String = message.chars().take(1500).collect();
+    if level == "error" {
+        log::error!("[interfaz] {msg}");
+    } else {
+        log::warn!("[interfaz] {msg}");
     }
 }
 

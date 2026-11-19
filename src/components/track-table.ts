@@ -827,16 +827,46 @@ export function createTrackTable(
       staggerIn(rows, visibleCount(rows), { y: 8, step: 0.016 });
     }
 
+    // Con decenas de miles de canciones, armar TODAS las filas (cientos de miles de elementos) deja la
+    // app inutilizable (cada cambio de ancho vuelve a maquetar todo). Se arman hasta RENDER_CAP y, al
+    // acercarse al final, se suman RENDER_STEP más (un centinela al pie avisa). Las bibliotecas
+    // normales (< RENDER_CAP canciones) no notan nada.
+    const RENDER_CAP = 3000;
+    const RENDER_STEP = 2000;
+    let limit = Math.min(tracks.length, RENDER_CAP);
+    const watchEnd = () => {
+      if (limit >= tracks.length || tbody.parentNode !== table) return;
+      const sentinel = document.createElement("tr");
+      sentinel.className = "track-row-more";
+      const cell = document.createElement("td");
+      cell.colSpan = order.length + 1;
+      cell.style.cssText = "height:56px; padding:0; border:0;";
+      sentinel.appendChild(cell);
+      tbody.appendChild(sentinel);
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          io.disconnect();
+          sentinel.remove();
+          if (tbody.parentNode !== table) return;
+          limit = Math.min(tracks.length, limit + RENDER_STEP);
+          pump();
+        },
+        { rootMargin: "1600px 0px" }
+      );
+      io.observe(sentinel);
+    };
     const pump = () => {
       // Si mientras tanto otro dibujado REEMPLAZÓ esta tabla, esta tanda ya no sirve. OJO: no mirar
       // `renderGeneration`: un refresco que no cambia nada (misma firma) sube la generación y sale
       // sin tocar la tabla; cortar las tandas por eso dejaba la biblioteca en las primeras ~50 filas.
       if (tbody.parentNode !== table) return;
-      const end = Math.min(tracks.length, next + BATCH);
+      const end = Math.min(limit, next + BATCH);
       for (; next < end; next++) buildRow(tracks[next], next);
-      if (next < tracks.length) window.setTimeout(pump, 24);
+      if (next < limit) window.setTimeout(pump, 24);
+      else watchEnd();
     };
-    if (next < tracks.length) {
+    if (next < limit) {
       // En el arranque, las tandas de filas de más abajo esperan a que termine la animación de apertura:
       // construirlas mientras se anima la pantalla de carga/apertura bajaba los cuadros a ~30/s.
       if (wasFirstReveal) void appShown.then(() => window.setTimeout(pump, 1000 * speedFactor() + 100));

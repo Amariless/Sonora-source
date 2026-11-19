@@ -76,7 +76,7 @@ impl ScreensaverBlock {
 
     #[cfg(windows)]
     pub fn set_enabled(&self, enabled: bool) {
-        let mut guard = self.stop_tx.lock().unwrap();
+        let mut guard = self.stop_tx.lock().unwrap_or_else(|e| e.into_inner());
         win::set_enabled(&mut guard, enabled);
     }
 

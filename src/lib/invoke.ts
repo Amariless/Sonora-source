@@ -368,6 +368,7 @@ export const api = {
   // Responde `true` si la carga se animó dentro de la propia ventana (Linux).
   appReady: (fast: boolean) => invoke<boolean>("app_ready", { fast }),
   startupLog: (stage: string) => invoke<void>("startup_log", { stage }),
+  logFrontend: (level: "error" | "warn", message: string) => invoke<void>("log_frontend", { level, message }),
   quitApp: () => invoke<void>("quit_app"),
   setCustomIcon: (sourcePath: string | null) => invoke<string>("set_custom_icon", { sourcePath }),
 };

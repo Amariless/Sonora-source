@@ -3,6 +3,7 @@ import { openUnwrapped } from "./components/unwrapped";
 import { initI18n, onLanguageChange } from "./lib/i18n";
 import { maybeShowUnwrappedInvite } from "./lib/unwrapped-invite";
 import { maybeShowWhatsNew } from "./lib/whats-new";
+import { installErrorReporter } from "./lib/error-reporter";
 import { api, type TrackRow } from "./lib/invoke";
 import { escapeHtml } from "./lib/escape-html";
 import { listen } from "@tauri-apps/api/event";
@@ -1203,6 +1204,7 @@ function revealApp() {
   window.setTimeout(finish, 1800 * k + 400);
 }
 
+installErrorReporter();
 installSmoothScroll();
 bootstrap()
   .catch((err) => console.error("Error al iniciar:", err))
