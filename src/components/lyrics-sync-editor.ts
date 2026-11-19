@@ -20,6 +20,7 @@
 //   un bloque pegado sin separar). Cada vez que se marca un salto de línea
 //   se consume el trozo pendiente actual entero — salvo que el usuario haya
 //   hecho clic en una palabra puntual para indicar dónde cortar.
+import { setExternalControlCapture } from "../lib/unwrapped-state";
 import { api, type TrackRow } from "../lib/invoke";
 import { store, getInterpolatedPositionSecs, setKnownPosition } from "../lib/store";
 import { icon } from "../lib/icons";
@@ -1414,29 +1415,57 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     shiftLabel.textContent = `${shiftTotalMs > 0 ? "+" : ""}${shiftTotalMs} ms`;
     shiftLabel.classList.toggle("is-offset", shiftTotalMs !== 0);
   }
+  // Un marcador que llega a una pared (el borde de la canción o un vecino que no se mueve) se queda quieto, pero
+  // el resto sigue avanzando. Para que al volver atrás no se muevan "antes de tiempo", se recuerda de dónde
+  // partió cada uno y cuánto se pidió desplazar en total (`offset`): la posición real de cada marcador es
+  // `partida + offset` recortada por sus paredes. Mientras nada más toque los marcadores, la sesión sigue.
+  let shiftSession: { idxs: number[]; base: number[]; offset: number; last: number[] } | null = null;
+  const SHIFT_GAP_MS = 1;
   function shiftMarkers(deltaMs: number) {
     if (committed.length === 0) return;
     const idxs = selectedSet.size > 1 ? [...selectedSet].filter((i) => committed[i]).sort((a, b) => a - b) : committed.map((_, i) => i);
+    const ses = shiftSession;
+    const sameSession =
+      ses !== null &&
+      ses.idxs.length === idxs.length &&
+      ses.idxs.every((v, n) => v === idxs[n]) &&
+      ses.idxs.every((v, n) => committed[v]?.startMs === ses.last[n]);
+    if (!sameSession) shiftSession = { idxs, base: idxs.map((i) => committed[i]!.startMs), offset: 0, last: idxs.map((i) => committed[i]!.startMs) };
+    const sess = shiftSession!;
+    const nextOffset = sess.offset + deltaMs;
     const inSet = new Set(idxs);
-    let d = deltaMs;
-    for (const i of idxs) {
-      const cur = committed[i]!.startMs;
-      if (!inSet.has(i - 1)) {
-        const prev = committed[i - 1]?.startMs;
-        d = Math.max(d, (prev === undefined ? 0 : prev + 1) - cur);
+    const endMs = duration * 1000;
+    const target = new Array<number>(idxs.length);
+    // Tramos de renglones consecutivos: cada uno tiene como paredes el vecino de afuera (o el borde de la canción).
+    let n = 0;
+    while (n < idxs.length) {
+      let m = n;
+      while (m + 1 < idxs.length && idxs[m + 1] === idxs[m]! + 1) m++;
+      const first = idxs[n]!;
+      const last = idxs[m]!;
+      const prev = !inSet.has(first - 1) ? committed[first - 1]?.startMs : undefined;
+      const next = !inSet.has(last + 1) ? committed[last + 1]?.startMs : undefined;
+      const lo = prev === undefined ? 0 : prev + SHIFT_GAP_MS;
+      const hi = next === undefined ? endMs : next - SHIFT_GAP_MS;
+      for (let j = n; j <= m; j++) {
+        const minAt = lo + (j - n) * SHIFT_GAP_MS;
+        const maxAt = hi - (m - j) * SHIFT_GAP_MS;
+        target[j] = Math.round(Math.max(minAt, Math.min(maxAt, sess.base[j]! + nextOffset)));
       }
-      if (!inSet.has(i + 1)) {
-        const next = committed[i + 1]?.startMs;
-        d = Math.min(d, (next === undefined ? duration * 1000 : next - 1) - cur);
-      }
+      n = m + 1;
     }
-    d = Math.round(d);
-    if (d === 0) return;
+    sess.offset = nextOffset;
+    const changed = idxs.some((i, k) => committed[i]!.startMs !== target[k]);
+    if (idxs.length === committed.length) shiftTotalMs += deltaMs;
+    if (!changed) {
+      renderShiftLabel();
+      return;
+    }
     const now = performance.now();
     if (now - lastShiftAt > 900) pushUndoSnapshot(); // una pulsación tras otra cuentan como un solo paso de "deshacer"
     lastShiftAt = now;
-    for (const i of idxs) committed[i]!.startMs += d;
-    if (idxs.length === committed.length) shiftTotalMs += d;
+    idxs.forEach((i, k) => (committed[i]!.startMs = target[k]!));
+    sess.last = [...target];
     renderShiftLabel();
     repositionMarkers();
     updatePlayhead();
@@ -2019,6 +2048,13 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     ACTIONS[action]();
   }
   window.addEventListener("keydown", keyHandler);
+  // Teclas multimedia del teclado, audífonos y bandeja: mandan sobre ESTE reproductor, no sobre el de fondo.
+  setExternalControlCapture((action) => {
+    if (editingIdx !== null) return;
+    if (action === "play-pause") ACTIONS.pause();
+    else if (action === "next") ACTIONS.forward();
+    else ACTIONS.back();
+  });
 
   // ── "Cambiar estos botones" — popover simple, un renglón por acción,
   // clic en la tecla actual y apretar la nueva la reasigna. ──
@@ -2133,6 +2169,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   async function restorePreviousPlayback(restore = true) {
     window.clearInterval(poll);
     window.removeEventListener("keydown", keyHandler);
+    setExternalControlCapture(null);
     window.removeEventListener("resize", onWindowResize);
     ro.disconnect();
     stopLoop();

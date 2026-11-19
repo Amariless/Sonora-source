@@ -6,6 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, type TrackRow } from "./invoke";
 import { store, setShuffleEnabled, setKnownPosition, getInterpolatedPositionSecs } from "./store";
 import { loadLyricsForTrack } from "./lyrics-loader";
+import { isExternalControlCaptured } from "./unwrapped-state";
 
 interface ExternalCommand {
   kind: "shuffle" | "repeat" | "volume" | "seek" | "position";
@@ -101,6 +102,9 @@ export function installExternalMedia() {
 
   void listen<ExternalCommand>("external-media", (event) => {
     const { kind, value } = event.payload;
+    // Con el sincronizador de letras abierto (tiene su propia reproducción) saltar/mover la posición del
+    // reproductor de fondo no tiene sentido.
+    if (isExternalControlCaptured() && (kind === "seek" || kind === "position")) return;
     if (kind === "shuffle") setShuffleEnabled(value === true);
     else if (kind === "repeat" && (value === "off" || value === "all" || value === "one")) store.set({ repeatMode: value });
     else if (kind === "volume" && typeof value === "number") {

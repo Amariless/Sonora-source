@@ -102,6 +102,63 @@ fn file_url(path: &str) -> String {
     format!("file://{}", percent_encode_path(path))
 }
 
+// ── Copia de la letra para otros programas ──
+//
+// Programas como el shell Caelestia no leen `xesam:asText`: buscan un `Artista - Título.lrc` en su propia carpeta de
+// letras (por defecto `<Música>/Lyrics`). Las letras de Sonora viven junto a cada canción, así que ahí no se
+// encontraban nunca. Se deja una copia en esa carpeta ANTES de publicar la canción por MPRIS (el programa busca a los
+// ~50 ms de ver el cambio de pista).
+
+fn music_dir() -> Option<std::path::PathBuf> {
+    let home = std::path::PathBuf::from(std::env::var_os("HOME")?);
+    if let Ok(text) = std::fs::read_to_string(home.join(".config/user-dirs.dirs")) {
+        for line in text.lines() {
+            if let Some(v) = line.trim().strip_prefix("XDG_MUSIC_DIR=") {
+                let v = v.trim().trim_matches('"').replace("$HOME", &home.to_string_lossy());
+                if !v.is_empty() {
+                    return Some(std::path::PathBuf::from(v));
+                }
+            }
+        }
+    }
+    Some(home.join("Music"))
+}
+
+fn shared_lrc_path(info: &ExternalInfo) -> Option<std::path::PathBuf> {
+    let title = info.title.as_deref()?.trim();
+    if title.is_empty() {
+        return None;
+    }
+    let artist = info.artist.as_deref().unwrap_or("").trim();
+    let clean = |s: &str| s.replace(['/', '\0'], "_");
+    Some(music_dir()?.join("Lyrics").join(format!("{} - {}.lrc", clean(artist), clean(title))))
+}
+
+fn write_shared_lrc(info: &ExternalInfo, lrc: &str) {
+    if lrc.trim().is_empty() {
+        return;
+    }
+    let Some(dest) = shared_lrc_path(info) else { return };
+    if std::fs::read_to_string(&dest).map(|old| old == lrc).unwrap_or(false) {
+        return;
+    }
+    if let Some(dir) = dest.parent() {
+        if std::fs::create_dir_all(dir).is_err() {
+            return;
+        }
+    }
+    let _ = crate::fsutil::atomic_write(&dest, lrc.to_string());
+}
+
+/// Al cambiar de pista: si tiene un `.lrc` real junto al archivo, se copia ya (sin esperar a la interfaz).
+fn share_local_lrc(info: &ExternalInfo) {
+    let Some(path) = info.path.as_deref() else { return };
+    let Some(lrc_path) = crate::lyrics::find_local_lrc(std::path::Path::new(path)) else { return };
+    if let Ok(raw) = std::fs::read_to_string(lrc_path) {
+        write_shared_lrc(info, &raw);
+    }
+}
+
 fn build_metadata(info: &ExternalInfo) -> Metadata {
     if !info.has_track {
         return Metadata::new();
@@ -323,6 +380,7 @@ async fn run(app_handle: AppHandle) {
 async fn status_loop(player: &Player, app_handle: &AppHandle) {
     let mut last_status: Option<PlaybackStatus> = None;
     let mut last_version = u64::MAX;
+    let mut last_shared_path: Option<String> = None;
     let mut last_pos = 0.0_f64;
     let mut last_tick = std::time::Instant::now();
     loop {
@@ -334,6 +392,16 @@ async fn status_loop(player: &Player, app_handle: &AppHandle) {
         let (version, info) = snapshot();
         if version != last_version {
             last_version = version;
+            if info.has_track {
+                if last_shared_path.as_deref() != info.path.as_deref() {
+                    last_shared_path = info.path.clone();
+                    share_local_lrc(&info);
+                }
+                if !info.lyrics_synced.is_empty() {
+                    let lrc: String = info.lyrics_synced.iter().map(|l| format!("{}{}\n", lrc_stamp(l.time_ms), l.text)).collect();
+                    write_shared_lrc(&info, &lrc);
+                }
+            }
             let _ = player.set_metadata(build_metadata(&info)).await;
             let _ = player.set_shuffle(info.shuffle).await;
             let _ = player.set_loop_status(loop_status_of(&info.repeat)).await;

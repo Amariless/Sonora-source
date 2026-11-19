@@ -7,24 +7,40 @@ let sourceEl: HTMLElement | null = null;
 let closing = false;
 
 // Animación WAAPI de UNA sola propiedad (`transform`): la hace el compositor con la capa ya dibujada a su tamaño
-// final (no se vuelve a pintar en el camino). Antes eran dos animaciones (translate + scale con un rebote) sobre una
-// imagen con una sombra enorme: la sombra tan difusa dejaba bandas/rayas negras al agrandarse y el rebote se sentía a tirones.
-// Curva repartida: la anterior (0.22, 0.9, 0.28, 1) hacía el 17 % del recorrido en el PRIMER cuadro y el 90 % en 150 ms
-// (un salto) y dejaba el resto arrastrándose 250 ms. Esta mueve como máximo ~9 % por cuadro.
-const EASE_OPEN = "cubic-bezier(0.32, 0.08, 0.24, 1)";
-const EASE_CLOSE = "cubic-bezier(0.4, 0, 0.2, 1)";
+// final (no se vuelve a pintar en el camino). El vuelo se calcula como un resorte (con un asentamiento de ~3 %
+// pasado el destino) y se entrega como una lista de cuadros clave con easing lineal: así el movimiento no depende de
+// qué tan bien soporte el navegador `linear()` ni de una curva Bézier (que concentraba el recorrido en pocos cuadros).
+// Antes: la imagen grande se veía ya en su lugar final unos instantes ANTES de que empezara el vuelo (mientras se
+// esperaba la decodificación) y luego saltaba a la miniatura: ese era el tirón. Ahora nace invisible y el vuelo
+// arranca con ella ya decodificada (sin cambiar de imagen a mitad de camino).
+const STEPS = 56;
+
+/** Progreso 0→1 de un resorte subamortiguado (pasa un poco de 1 y asienta). */
+function springAt(t: number, zeta = 0.74, omega = 13.5): number {
+  if (t >= 1) return 1;
+  const wd = omega * Math.sqrt(1 - zeta * zeta);
+  const e = Math.exp(-zeta * omega * t);
+  const p = 1 - e * (Math.cos(wd * t) + ((zeta * omega) / wd) * Math.sin(wd * t));
+  // Se normaliza para que en t=1 valga exactamente 1 (el resorte aún no terminó de asentar).
+  const end = 1 - Math.exp(-zeta * omega) * (Math.cos(wd) + ((zeta * omega) / wd) * Math.sin(wd));
+  return p + (1 - end) * t * t;
+}
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 function fadeEl(el: Element, from: number, to: number, ms: number, delay = 0, easing = "ease-out") {
   return el.animate([{ opacity: from }, { opacity: to }], { duration: ms, delay, easing, fill: "both" });
 }
 function flight(img: HTMLElement, dx: number, dy: number, s: number, opening: boolean, k: number) {
-  const ms = (opening ? 480 : 340) * k;
-  const away = `translate(${dx}px, ${dy}px) scale(${s})`;
-  return img.animate(opening ? [{ transform: away }, { transform: "none" }] : [{ transform: "none" }, { transform: away }], {
-    duration: ms,
-    easing: opening ? EASE_OPEN : EASE_CLOSE,
-    fill: "both",
-  });
+  const ms = (opening ? 520 : 340) * k;
+  const frames: Keyframe[] = [];
+  for (let i = 0; i <= STEPS; i++) {
+    const t = i / STEPS;
+    // p = cuánto falta recorrer hacia el destino (1 = en la miniatura, 0 = en el centro).
+    const prog = opening ? springAt(t) : easeInOut(t);
+    const away = opening ? 1 - prog : prog;
+    frames.push({ transform: `translate3d(${dx * away}px, ${dy * away}px, 0) scale(${1 + (s - 1) * away})` });
+  }
+  return img.animate(frames, { duration: ms, easing: "linear", fill: "both" });
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -65,6 +81,7 @@ function close() {
   if (backdrop) fadeEl(backdrop, 1, 0, 300 * k);
   if (closeBtn) fadeEl(closeBtn, 1, 0, 150 * k);
   img.style.transformOrigin = "0 0";
+  img.style.opacity = "1";
   const done = flip
     ? flight(img, flip.dx, flip.dy, flip.s, false, k)
     : img.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.94)" }], { duration: 220 * k, easing: "ease-out", fill: "both" });
@@ -83,7 +100,7 @@ export function openCoverLightbox(coverSrc: string, source?: HTMLElement | null)
   openEl.innerHTML = `
     <div class="cover-lightbox__backdrop"></div>
     <button class="cover-lightbox__close" title="Cerrar (Esc)">${icon("x", 18)}</button>
-    <img class="cover-lightbox__img" src="${coverSrc}" alt="" />
+    <img class="cover-lightbox__img" src="${coverSrc}" alt="" style="opacity:0" />
   `;
   openEl.addEventListener("click", (e) => {
     // Cerrar al hacer clic en cualquier lado que no sea la imagen misma.
@@ -98,7 +115,10 @@ export function openCoverLightbox(coverSrc: string, source?: HTMLElement | null)
   const k = speedFactor();
   const img = openEl.querySelector<HTMLImageElement>(".cover-lightbox__img")!;
   sourceEl = source && source.isConnected ? source : null;
-  if (k === 0) return;
+  if (k === 0) {
+    img.style.opacity = "1";
+    return;
+  }
   fadeEl(openEl.querySelector(".cover-lightbox__backdrop")!, 0, 1, 360 * k);
   fadeEl(openEl.querySelector(".cover-lightbox__close")!, 0, 1, 250 * k, 220 * k);
   img.style.transformOrigin = "0 0";
@@ -110,7 +130,7 @@ export function openCoverLightbox(coverSrc: string, source?: HTMLElement | null)
   const alreadyBig = ((sourceEl as HTMLImageElement | null)?.naturalWidth ?? 0) >= 700;
   const bigReady = alreadyBig
     ? Promise.resolve(false)
-    : Promise.race([big.decode().then(() => true, () => false), new Promise<boolean>((r) => window.setTimeout(() => r(false), 90))]);
+    : Promise.race([big.decode().then(() => true, () => false), new Promise<boolean>((r) => window.setTimeout(() => r(false), 220))]);
   const fly = async () => {
     if (!openEl || closing) return;
     if (await bigReady) img.src = big.src;
@@ -118,9 +138,11 @@ export function openCoverLightbox(coverSrc: string, source?: HTMLElement | null)
     const flip = sourceEl ? flipTo(img, sourceEl) : null;
     if (flip && sourceEl) {
       sourceEl.style.visibility = "hidden";
+      img.style.opacity = "1";
       void flight(img, flip.dx, flip.dy, flip.s, true, k).finished.then(() => img.getAnimations().forEach((a) => a.cancel()), () => {});
     } else {
-      img.animate([{ opacity: 0, transform: "scale(0.94)" }, { opacity: 1, transform: "none" }], { duration: 300 * k, easing: EASE_OPEN });
+      img.style.removeProperty("opacity");
+      img.animate([{ opacity: 0, transform: "scale(0.94)" }, { opacity: 1, transform: "none" }], { duration: 300 * k, easing: "cubic-bezier(0.32, 0.08, 0.24, 1)" });
     }
     // La grande llegó tarde: se cambia al terminar el vuelo.
     void bigReady.then((ok) => {

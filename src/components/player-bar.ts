@@ -36,7 +36,7 @@ import { getShortcutMap, comboFromEvent, isTypingTarget, type ShortcutActionId }
 import { getBluetoothGestures, type SmtcButtonId } from "../lib/bluetooth-gestures-config";
 import { toggleAppFullscreen } from "../lib/fullscreen";
 import { openCoverLightbox } from "./cover-lightbox";
-import { isUnwrappedOpen, routeExternalControl } from "../lib/unwrapped-state";
+import { isExternalControlCaptured, routeExternalControl } from "../lib/unwrapped-state";
 import { showTrackContextMenu } from "./track-context-menu";
 import { getRating, setRating } from "../lib/ratings";
 import { getCurrentTheme, findAssetImage } from "../lib/theme-engine";
@@ -1528,7 +1528,7 @@ export function createPlayerBar(): HTMLElement {
 
   // --- Teclas multimedia globales (punto 37) ---
   listen<string>("media-key", (event) => {
-    if (isUnwrappedOpen()) {
+    if (isExternalControlCaptured()) {
       if (event.payload === "play-pause" || event.payload === "next" || event.payload === "prev") routeExternalControl(event.payload);
       return;
     }
@@ -1681,7 +1681,7 @@ export function createPlayerBar(): HTMLElement {
   listen<string>("smtc-button", (event) => {
     const button = event.payload as SmtcButtonId;
     const action = getBluetoothGestures()[button];
-    if (isUnwrappedOpen()) {
+    if (isExternalControlCaptured()) {
       if (action === "playPause") routeExternalControl("play-pause");
       else if (action === "next" || action === "prev") routeExternalControl(action);
       return;
@@ -1700,7 +1700,7 @@ export function createPlayerBar(): HTMLElement {
   // Extra 2: KDE Connect (u otro control remoto que lea SMTC en Windows)
   // pidió saltar a una posición puntual de la barra de progreso.
   listen<number>("smtc-seek", async (event) => {
-    if (isUnwrappedOpen()) return;
+    if (isExternalControlCaptured()) return;
     const track = store.get().currentTrack;
     if (!track) return;
     const newPos = Math.min(Math.max(0, event.payload), track.duration_secs);

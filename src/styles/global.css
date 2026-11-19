@@ -4918,7 +4918,29 @@ body.burn-in-shift .app-shell {
   height: 46vh;
   max-height: 560px;
   overflow: hidden;
-  mask-image: linear-gradient(to bottom, transparent, black 15%, black 85%, transparent);
+  /* Degradado largo y suave (curva de easing por tramos) en ambos extremos: con uno lineal y corto la letra
+     se veía cortada de golpe al llegar al borde en vez de terminar de desvanecerse. */
+  --edge-fade: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.04) 4%,
+    rgba(0, 0, 0, 0.14) 8%,
+    rgba(0, 0, 0, 0.32) 13%,
+    rgba(0, 0, 0, 0.55) 19%,
+    rgba(0, 0, 0, 0.78) 25%,
+    rgba(0, 0, 0, 0.93) 31%,
+    #000 37%,
+    #000 63%,
+    rgba(0, 0, 0, 0.93) 69%,
+    rgba(0, 0, 0, 0.78) 75%,
+    rgba(0, 0, 0, 0.55) 81%,
+    rgba(0, 0, 0, 0.32) 87%,
+    rgba(0, 0, 0, 0.14) 92%,
+    rgba(0, 0, 0, 0.04) 96%,
+    transparent 100%
+  );
+  -webkit-mask-image: var(--edge-fade);
+  mask-image: var(--edge-fade);
 }
 .lyrics-sync__lyrics-track {
   display: flex;
@@ -5249,6 +5271,7 @@ body.burn-in-shift .app-shell {
 }
 .lyrics-sync__wave-scale input[type="range"] {
   width: 90px;
+  background: color-mix(in srgb, var(--color-text-primary) 26%, transparent);
 }
 /* Punto (pedido del usuario): "haz que el slider de volumen sea vertical".
    Bug real (reporte del usuario): un <input type=range> con
@@ -5267,6 +5290,9 @@ body.burn-in-shift .app-shell {
 }
 .lyrics-sync__volume .volume-popover__track {
   flex: 1;
+  width: 5px;
+  /* La barra se veía sin fondo: el color de borde casi no se distingue del fondo del editor. */
+  background: color-mix(in srgb, var(--color-text-primary) 26%, transparent);
 }
 .lyrics-sync__playhead {
   position: absolute;
