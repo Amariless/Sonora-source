@@ -734,25 +734,26 @@ pub fn is_bit_perfect_active(state: State<'_, AppState>) -> Result<bool, String>
 /// defecto del sistema cambia a mitad de una canción (auriculares
 /// conectados/desconectados) y el frontend decide "seguir" reproduciendo
 /// en el nuevo default en vez de quedarse pegado al viejo.
-#[tauri::command]
-pub fn reopen_output_stream(state: State<'_, AppState>, path: String, volume: f32) -> Result<(), String> {
-    // Punto 1 (novena ronda): antes esto paraba el stream VIEJO antes de
-    // siquiera intentar abrir el nuevo — si abrir el dispositivo recién
-    // conectado fallaba (típico durante los primeros milisegundos de un
-    // Bluetooth negociando su perfil A2DP), la app se quedaba sin audio
-    // del todo en vez de seguir sonando por el dispositivo anterior. Ahora
-    // se abre el nuevo PRIMERO; solo si eso funciona se suelta el viejo.
-    //
-    // Bug real (mismo mecanismo que el reporte del usuario sobre saltar de
-    // canción rápido, ver `play_track` más arriba): `engine::play_file` es
-    // una apertura de dispositivo real (I/O, no instantánea) — mantener
-    // `state.playback` tomado mientras tanto colgaba cualquier otro
-    // comando de reproducción que necesitara ese mismo mutex durante todo
-    // ese tiempo. Ahora se abre sin el mutex tomado; solo se toma un
-    // instante al final para guardar el handle nuevo (parando lo que haya
-    // ahí en ese momento, no necesariamente lo que había al principio, por
-    // si otro cambio de dispositivo se cruzó mientras tanto).
-    let handle = engine::play_file(PathBuf::from(path), volume).map_err(|e| e.to_string())?;
+#[tauri::command(async)]
+pub fn reopen_output_stream(
+    state: State<'_, AppState>,
+    path: String,
+    volume: f32,
+    output_device: Option<String>,
+    bit_perfect: bool,
+) -> Result<(), String> {
+    // Se abre PRIMERO el nuevo y solo si funciona se suelta el viejo: un Bluetooth recién conectado puede
+    // tardar en estar listo, y así mientras tanto no se pierde lo que suena. El candado no se mantiene tomado
+    // durante la apertura (puede tardar segundos). Nace en pausa: la interfaz primero lo lleva a la posición
+    // y después lo suelta, para que no se oiga un instante del principio de la canción.
+    let epoch = state.play_epoch.load(Ordering::SeqCst);
+    let handle = engine::play_file_on_device(PathBuf::from(path), volume, output_device, bit_perfect, true)
+        .map_err(|e| e.to_string())?;
+    if state.play_epoch.load(Ordering::SeqCst) != epoch {
+        // Mientras tanto se cambió de canción: esta apertura ya no sirve.
+        handle.stop();
+        return Ok(());
+    }
     if let Some(prev) = state.playback.lock().unwrap_or_else(|e| e.into_inner()).replace(handle) {
         prev.stop();
     }
@@ -1125,6 +1126,16 @@ pub fn is_track_ended(state: State<'_, AppState>) -> Result<bool, String> {
     Ok(playback
         .as_ref()
         .map(|h| h.ended.load(std::sync::atomic::Ordering::SeqCst))
+        .unwrap_or(false))
+}
+
+/// La salida de audio de la canción actual dejó de funcionar y hay que volver a abrirla.
+#[tauri::command]
+pub fn is_output_lost(state: State<'_, AppState>) -> Result<bool, String> {
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
+    Ok(playback
+        .as_ref()
+        .map(|h| h.output_lost.load(std::sync::atomic::Ordering::SeqCst))
         .unwrap_or(false))
 }
 

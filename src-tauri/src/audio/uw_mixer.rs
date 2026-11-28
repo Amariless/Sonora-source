@@ -202,7 +202,11 @@ where
                 }
             }
         },
-        |e| log::warn!("Unwrapped (audio): {e}"),
+        |e| {
+            log::warn!("Unwrapped (audio): {e}");
+            // Si el dispositivo desaparece, ALSA llama aquí sin parar hasta que se cierra la salida.
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        },
         None,
     )
 }

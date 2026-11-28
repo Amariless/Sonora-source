@@ -207,7 +207,14 @@ export const api = {
   onScanProgress: (cb: (p: ScanProgressEvent) => void) =>
     listen<ScanProgressEvent>("scan-progress", (e) => cb(e.payload)),
   getTrackByPath: (path: string) => invoke<TrackRow | null>("get_track_by_path", { path }),
-  reopenOutputStream: (path: string, volume: number) => invoke<void>("reopen_output_stream", { path, volume }),
+  // El stream nuevo nace en pausa (ver `reopenOutput` en player-bar.ts).
+  reopenOutputStream: (path: string, volume: number) =>
+    invoke<void>("reopen_output_stream", {
+      path,
+      volume,
+      outputDevice: getOutputDevice(),
+      bitPerfect: getBitPerfectEnabled(),
+    }),
   // `numPeaks` opcional (default 200 del lado de Rust) — el sincronizador
   // de letra pide más resolución (ver lyrics-sync-editor.ts).
   getWaveformPeaks: (path: string, numPeaks?: number) =>
@@ -284,6 +291,7 @@ export const api = {
     }>("update_check"),
   updateInstall: () => invoke<void>("update_install"),
   isTrackEnded: () => invoke<boolean>("is_track_ended"),
+  isOutputLost: () => invoke<boolean>("is_output_lost"),
 
   // Punto 126 (reporte del usuario): carpeta para sumar visualizadores
   // propios (ya convertidos al formato de Butterchurn) a mano.

@@ -1475,6 +1475,7 @@ export function createPlayerBar(): HTMLElement {
     // disparo de crossfade más abajo, que si se cumplía arrancaba la
     // reproducción de la próxima canción sin que nadie lo pidiera.
     if (!s.currentTrack || !s.isPlaying) return;
+    if (await recoverLostOutput()) return;
     if (!anySeekDragging()) {
       try {
         // Punto #22: medimos el viaje de ida y vuelta del IPC y asumimos
@@ -1772,9 +1773,7 @@ export function createPlayerBar(): HTMLElement {
     // sentido pausar justo cuando el usuario más querría que siguiera
     // sonando, ahora en el dispositivo nuevo).
     if (behavior === "pause" && kind === "disconnected") {
-      await api.setPaused(true);
-      store.set({ isPlaying: false });
-      pausedByDevice = true;
+      await pauseForDevice();
       return;
     }
 
@@ -1784,47 +1783,79 @@ export function createPlayerBar(): HTMLElement {
     // y volver a abrir el dispositivo de salida), pero sigue sonando en vez
     // de quedar pegado al dispositivo que ya no es el activo.
     const resumeAt = getInterpolatedPositionSecs();
-    // Punto 7 (ronda C): un Bluetooth recién conectado puede tardar bastante
-    // más de un segundo en terminar de negociar su perfil A2DP — con un
-    // único reintento a los 800ms, un auricular lento seguía fallando las
-    // dos veces y la canción quedaba pegada al dispositivo viejo hasta que,
-    // de pura casualidad, pasaba tiempo suficiente (cambiar de canción,
-    // que dispara su propio play_file desde cero) para que ya estuviera
-    // listo.
-    // Bug real (reporte del usuario): con la ventana de ~6s de antes,
-    // algunos auriculares seguían sin estar listos a tiempo — la canción
-    // quedaba pegada al dispositivo viejo hasta el próximo cambio de
-    // canción (que arranca de cero, sin límite de reintentos). El camino de
-    // "reabrir" y el de "canción nueva" abren el dispositivo exactamente
-    // igual del lado de Rust (misma resolución de "cuál es el default
-    // real"), así que no es una rama de código distinta — es pura
-    // negociación A2DP lenta. Ventana bastante más generosa, ~19s en total.
-    async function tryReopen(): Promise<boolean> {
-      try {
-        await api.reopenOutputStream(s.currentTrack!.path, s.volume);
-        await api.seekTo(resumeAt);
-        setKnownPosition(resumeAt);
-        // Punto (ronda H): reabrir el stream también arma un EqEngine en
-        // blanco del lado de Rust — sin esto, el perfil quedaba resetado
-        // justo después de reconectar un dispositivo.
-        void reapplyPersistedEq();
-        if (resumeAfterPause) {
-          pausedByDevice = false;
-          store.set({ isPlaying: true });
-        }
-        return true;
-      } catch (err) {
-        console.error("Sonora: no se pudo reabrir el stream en el nuevo dispositivo de salida:", err);
-        return false;
-      }
-    }
-    const RETRY_DELAYS_MS = [500, 800, 1200, 1800, 2500, 3000, 3000, 3000, 3000];
-    for (const delayMs of RETRY_DELAYS_MS) {
-      if (await tryReopen()) return;
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
-    }
-    await tryReopen();
+    await reopenOutput(resumeAt, resumeAfterPause);
   });
+
+  // --- Reabrir la salida de audio sin perder la posición ---
+  // Un Bluetooth recién conectado puede tardar bastante en estar listo (negocia su perfil A2DP), así que se
+  // reintenta durante unos 19 s.
+  const RETRY_DELAYS_MS = [500, 800, 1200, 1800, 2500, 3000, 3000, 3000, 3000];
+  let reopening = false;
+  let lostOutputHandled = false;
+
+  async function reopenOutput(resumeAt: number, resume = false) {
+    const path = store.get().currentTrack?.path;
+    if (!path || reopening) return;
+    reopening = true;
+    try {
+      for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+        // Si mientras tanto se cambió de canción, esa ya abrió su propia salida.
+        if (store.get().currentTrack?.path !== path) return;
+        try {
+          await api.reopenOutputStream(path, store.get().volume);
+          if (store.get().currentTrack?.path !== path) return;
+          await api.seekTo(resumeAt);
+          setKnownPosition(resumeAt);
+          // Un stream nuevo arma el ecualizador en blanco del lado de Rust.
+          void reapplyPersistedEq();
+          if (resume) {
+            pausedByDevice = false;
+            store.set({ isPlaying: true });
+          }
+          // Se respeta lo que diga el botón AHORA (se pudo pausar durante los reintentos).
+          await api.setPaused(!store.get().isPlaying);
+          return;
+        } catch (err) {
+          if (attempt === 0) console.error("Sonora: no se pudo reabrir la salida de audio:", err);
+          if (attempt < RETRY_DELAYS_MS.length) await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+        }
+      }
+      // No hubo forma: si la salida actual está muerta, queda en pausa (play vuelve a intentarlo).
+      if (await api.isOutputLost()) await pauseForDevice();
+    } finally {
+      reopening = false;
+    }
+  }
+
+  async function pauseForDevice() {
+    // Ya se respetó la preferencia: el próximo "reproducir" tiene que volver a abrir la salida, no pausar otra vez.
+    lostOutputHandled = true;
+    await api.setPaused(true);
+    store.set({ isPlaying: false });
+    pausedByDevice = true;
+  }
+
+  // La salida puede morir sin que cambie ningún dispositivo (suspender el equipo, reinicio del servidor de
+  // sonido, un USB que se saca). La primera vez se respeta "al desconectar"; si después se le da a
+  // reproducir, se vuelve a abrir. Devuelve true mientras no haya salida (el resto del sondeo no aplica).
+  async function recoverLostOutput(): Promise<boolean> {
+    const lost = await api.isOutputLost().catch(() => false);
+    if (!lost) {
+      lostOutputHandled = false;
+      return false;
+    }
+    if (reopening || isSwitchingTrack) return true;
+    const pauseFirst = (localStorage.getItem("sonora:onDeviceDisconnect") ?? "pause") === "pause";
+    if (pauseFirst && !lostOutputHandled) {
+      lostOutputHandled = true;
+      await pauseForDevice();
+      return true;
+    }
+    lostOutputHandled = true;
+    // Sin esperar: los reintentos duran varios segundos y el sondeo sigue.
+    void reopenOutput(getInterpolatedPositionSecs());
+    return true;
+  }
 
   // El bucle de cuadros solo corre mientras suena algo: en pausa no hay nada
   // que pintar y un bucle a 60 Hz mantenía despierto al navegador sin motivo.

@@ -437,6 +437,7 @@ pub fn run() {
             commands::get_visualizer_samples,
             commands::seek_to,
             commands::is_track_ended,
+            commands::is_output_lost,
             commands::get_eq_genre_presets,
             commands::get_eq_band_explanations,
             commands::apply_eq_profile,

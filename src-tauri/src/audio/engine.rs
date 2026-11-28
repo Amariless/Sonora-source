@@ -26,7 +26,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const RING_CAPACITY_SAMPLES: usize = 1024 * 8; // ~90ms @ 48kHz estéreo — chico a propósito
 // para que un seek "se sienta" casi instantáneo (el buffer viejo se vacía
@@ -63,6 +63,9 @@ pub struct PlaybackHandle {
     pub output_sample_rate: u32,
     channels: u16,
     pub ended: Arc<AtomicBool>,
+    /// La salida de audio dejó de funcionar (se desconectó el dispositivo, el equipo volvió de suspensión,
+    /// el servidor de sonido se reinició…): el stream ya está cerrado y hay que abrirlo de nuevo.
+    pub output_lost: Arc<AtomicBool>,
     /// Ventana de los últimos samples reales que sonaron (mono, post-EQ),
     /// para que el visualizador del frontend pueda reaccionar al audio de
     /// verdad en vez de a silencio. Se sobreescribe en cada callback de
@@ -194,6 +197,7 @@ pub fn play_file_on_device(
     let seek_request: Arc<Mutex<Option<f64>>> = Arc::new(Mutex::new(None));
     let seek_epoch = Arc::new(AtomicU64::new(0));
     let ended = Arc::new(AtomicBool::new(false));
+    let output_lost = Arc::new(AtomicBool::new(false));
     let visualizer_samples: Arc<Mutex<Vec<f32>>> = Arc::new(Mutex::new(Vec::new()));
 
     let (setup_tx, setup_rx) = mpsc::channel::<SetupResult>();
@@ -207,6 +211,7 @@ pub fn play_file_on_device(
         let seek_request = seek_request.clone();
         let seek_epoch = seek_epoch.clone();
         let ended = ended.clone();
+        let output_lost = output_lost.clone();
         let visualizer_samples = visualizer_samples.clone();
 
         thread::Builder::new()
@@ -224,6 +229,7 @@ pub fn play_file_on_device(
                     seek_request,
                     seek_epoch,
                     ended,
+                    output_lost,
                     visualizer_samples,
                     setup_tx,
                 );
@@ -239,6 +245,7 @@ pub fn play_file_on_device(
             output_sample_rate: output_rate,
             channels,
             ended,
+            output_lost,
             visualizer_samples,
             bit_perfect_active,
             stop_flag,
@@ -302,6 +309,7 @@ fn run_audio_thread(
     seek_request: Arc<Mutex<Option<f64>>>,
     seek_epoch: Arc<AtomicU64>,
     ended: Arc<AtomicBool>,
+    output_lost: Arc<AtomicBool>,
     visualizer_samples: Arc<Mutex<Vec<f32>>>,
     setup_tx: mpsc::Sender<SetupResult>,
 ) {
@@ -336,6 +344,7 @@ fn run_audio_thread(
                         seek_request,
                         seek_epoch,
                         ended,
+                        output_lost,
                         visualizer_samples,
                         setup_tx,
                     );
@@ -481,11 +490,6 @@ fn run_audio_thread(
     } else {
         None
     };
-    // Clon aparte para el `err_fn` de cpal, más abajo — `ended` en sí se
-    // mueve entero adentro del hilo de decodificación (hallazgo: los
-    // errores del stream de salida nunca llegaban al frontend porque nada
-    // marcaba `ended` cuando cpal reportaba un error real).
-    let ended_cb = ended.clone();
     let decode_stop_flag = stop_flag.clone();
     // Hallazgo (auditoría, carrera de seek): se necesita una copia propia de
     // `seek_epoch` para el hilo de decodificación — ver el comentario grande
@@ -628,7 +632,8 @@ fn run_audio_thread(
         let position_cb = position_samples_played.clone();
         let visualizer_samples_cb = visualizer_samples.clone();
         let seek_epoch_cb = seek_epoch.clone();
-        let ended_cb = ended_cb.clone();
+        let lost_cb = output_lost.clone();
+        let mut watch = StreamErrorWatch::new(Instant::now());
         let mut last_seen_seek_epoch = seek_epoch_cb.load(Ordering::SeqCst);
         device.build_output_stream(
             cfg,
@@ -681,12 +686,23 @@ fn run_audio_thread(
                 }
             },
             move |err| {
-                log::error!("Error en el stream de audio: {err}");
-                // Hallazgo (auditoría): antes solo se logueaba — el frontend
-                // nunca se enteraba de que la reproducción se cortó por un error
-                // real del dispositivo (no un fin de canción normal), porque
-                // nada marcaba `ended`.
-                ended_cb.store(true, Ordering::SeqCst);
+                // OJO: en ALSA, cuando el dispositivo desaparece, cpal llama aquí sin parar (miles de veces
+                // por segundo) y no se detiene solo. Registrar cada llamada llegó a escribir 18 GB en seis
+                // minutos. Se anota una vez, se avisa al hilo de audio para que cierre el stream y, mientras
+                // lo hace, se frena este hilo.
+                if lost_cb.load(Ordering::SeqCst) {
+                    thread::sleep(Duration::from_millis(20));
+                    return;
+                }
+                if watch.first() {
+                    log::error!("Error en el stream de audio: {err}");
+                }
+                // En Windows (WASAPI) cpal abandona el stream al primer error.
+                let fatal = cfg!(windows) || matches!(err, cpal::StreamError::DeviceNotAvailable);
+                if watch.report(fatal, Instant::now()) {
+                    log::error!("La salida de audio dejó de responder ({err}); se cierra para abrirla de nuevo");
+                    lost_cb.store(true, Ordering::SeqCst);
+                }
             },
             None,
         )
@@ -740,12 +756,13 @@ fn run_audio_thread(
         bit_perfect_active: false,
     });
 
-    // Mantener el stream (y este hilo) vivo hasta que se pida detener.
-    while !stop_flag.load(Ordering::SeqCst) {
+    // Mantener el stream (y este hilo) vivo hasta que se pida detener o la salida se pierda.
+    while !stop_flag.load(Ordering::SeqCst) && !output_lost.load(Ordering::SeqCst) {
         thread::sleep(Duration::from_millis(50));
     }
 
     drop(stream); // deja de sonar acá, al final del hilo, nunca "viajó" a otro thread
+    stop_flag.store(true, Ordering::SeqCst); // el hilo de decodificación también termina
     if let Ok(handle) = decode_thread {
         let _ = handle.join();
     }
@@ -773,15 +790,13 @@ fn run_audio_thread_exclusive(
     seek_request: Arc<Mutex<Option<f64>>>,
     seek_epoch: Arc<AtomicU64>,
     ended: Arc<AtomicBool>,
+    output_lost: Arc<AtomicBool>,
     visualizer_samples: Arc<Mutex<Vec<f32>>>,
     setup_tx: mpsc::Sender<SetupResult>,
 ) {
     let channels = exclusive.channels as usize;
     let (mut producer, mut consumer) = RingBuffer::<f32>::new(RING_CAPACITY_SAMPLES);
 
-    // Clon aparte para el error real de `wait_and_fill` más abajo — `ended`
-    // en sí se mueve entero adentro del hilo de decodificación.
-    let ended_stream = ended.clone();
     let decode_stop_flag = stop_flag.clone();
     // Ver el comentario grande en el hilo de decodificación del camino
     // compartido (`run_audio_thread`) sobre por qué hace falta esta copia
@@ -890,20 +905,51 @@ fn run_audio_thread_exclusive(
 
         if let Err(e) = result {
             log::error!("Error en el stream exclusivo: {e}");
-            // Hallazgo (auditoría): igual que en el camino compartido, sin
-            // esto el frontend nunca se enteraba de que la reproducción se
-            // cortó por un error real (no un fin de canción normal).
-            ended_stream.store(true, Ordering::SeqCst);
+            // Igual que en el camino compartido: la interfaz se entera y vuelve a abrir la salida.
+            output_lost.store(true, Ordering::SeqCst);
             break;
         }
     }
 
     drop(exclusive);
+    stop_flag.store(true, Ordering::SeqCst);
     if let Ok(handle) = decode_thread {
         let _ = handle.join();
     }
 }
 
+
+/// Decide cuándo los errores de la salida de audio significan que la salida se perdió: uno grave, o varios
+/// seguidos en poco tiempo (un hipo suelto no obliga a reabrir nada).
+struct StreamErrorWatch {
+    window: Instant,
+    count: u32,
+    logged: bool,
+}
+
+impl StreamErrorWatch {
+    const LIMIT: u32 = 5;
+    const WINDOW: Duration = Duration::from_secs(2);
+
+    fn new(now: Instant) -> Self {
+        StreamErrorWatch { window: now, count: 0, logged: false }
+    }
+
+    /// true solo la primera vez dentro de la ventana actual (para no repetir el mensaje).
+    fn first(&mut self) -> bool {
+        !std::mem::replace(&mut self.logged, true)
+    }
+
+    fn report(&mut self, fatal: bool, now: Instant) -> bool {
+        if now.duration_since(self.window) > Self::WINDOW {
+            self.window = now;
+            self.count = 0;
+            self.logged = false;
+        }
+        self.count += 1;
+        fatal || self.count >= Self::LIMIT
+    }
+}
 
 /// Cuántas muestras mono (las últimas) se le entregan al visualizador por
 /// pedido: el análisis de butterchurn usa justo una ventana de 1024.
@@ -929,7 +975,25 @@ fn push_visualizer_mono(buf: &mut Vec<f32>, data: &[f32], channels: usize, gain:
 
 #[cfg(test)]
 mod tests {
-    use super::{push_visualizer_mono, remap_channels, VISUALIZER_WINDOW};
+    use super::{push_visualizer_mono, remap_channels, StreamErrorWatch, VISUALIZER_WINDOW};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn un_error_suelto_no_cierra_la_salida_pero_una_rafaga_si() {
+        let t = Instant::now();
+        let mut w = StreamErrorWatch::new(t);
+        assert!(w.first());
+        assert!(!w.report(false, t));
+        assert!(!w.first());
+        // Errores muy separados no se acumulan.
+        for i in 1..20u64 {
+            assert!(!w.report(false, t + Duration::from_secs(i * 3)));
+        }
+        let later = t + Duration::from_secs(100);
+        let lost: Vec<bool> = (0..5).map(|_| w.report(false, later)).collect();
+        assert_eq!(lost, [false, false, false, false, true]);
+        assert!(StreamErrorWatch::new(t).report(true, t));
+    }
 
     #[test]
     fn visualizer_buffer_is_mono_window_without_volume() {
