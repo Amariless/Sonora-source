@@ -4,6 +4,8 @@
 const SCROLLERS = ".main-view,.grouped-browser__scroll,.grouped-browser__list,.styled-select__list,.cinema__preset-list,.side-panel__lyrics,.settings-window-view,.edit-track-dialog,.lyrics-sync__lyrics";
 
 export function installScrollbarHoverFix() {
+  // Solo Linux: en Windows el navegador interno sí se entera, y recrear las barras sobraría.
+  if (!/linux/i.test(navigator.userAgent)) return;
   document.documentElement.addEventListener("mouseleave", (e) => {
     if (e.buttons !== 0) return; // arrastrando una barra: no se toca
     document.querySelectorAll<HTMLElement>(SCROLLERS).forEach((el) => {

@@ -2,6 +2,7 @@ pub mod audio;
 pub mod commands;
 pub mod db;
 pub mod app_icon;
+pub mod external_info;
 pub mod fsutil;
 pub mod library;
 pub mod open_files;
@@ -194,10 +195,9 @@ pub fn run() {
 
 
             #[cfg(target_os = "linux")]
-            {
-                mpris::start(app.handle().clone());
-                mpris::start_export(app.handle().clone());
-            }
+            mpris::start(app.handle().clone());
+            // "Lo que suena" en un archivo, para widgets y scripts (Windows y Linux).
+            external_info::start_export(app.handle().clone());
 
             // --- Teclas multimedia globales (punto 37) ---
             // Funcionan aunque la app no tenga foco (son atajos globales de
@@ -517,6 +517,11 @@ pub fn run() {
             commands::open_visualizer_presets_folder,
             commands::list_visualizer_preset_files,
         ])
-        .run(tauri::generate_context!())
-        .expect("error corriendo la aplicación Sonora");
+        .build(tauri::generate_context!())
+        .expect("error corriendo la aplicación Sonora")
+        .run(|_app, event| {
+            if let tauri::RunEvent::Exit = event {
+                external_info::export_closed();
+            }
+        });
 }

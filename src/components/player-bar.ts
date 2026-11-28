@@ -973,10 +973,15 @@ export function createPlayerBar(): HTMLElement {
   // pintado al menos una vez.
   requestAnimationFrame(applySeekBarStyle);
 
+  // Salida de audio perdida ya atendida (ver `recoverLostOutput`).
+  let lostOutputHandled = false;
+
   playBtn.addEventListener("click", async () => {
     const s = store.get();
     if (!s.currentTrack) return;
     const nextPaused = s.isPlaying;
+    // Si la salida murió estando en pausa, este "reproducir" la vuelve a abrir (sin pausar de nuevo).
+    if (!nextPaused) lostOutputHandled = await api.isOutputLost().catch(() => false);
     await api.setPaused(nextPaused);
     store.set({ isPlaying: !nextPaused });
     // Punto (tema Traza, rediseño visual): en vez de una animación de
@@ -1791,7 +1796,6 @@ export function createPlayerBar(): HTMLElement {
   // reintenta durante unos 19 s.
   const RETRY_DELAYS_MS = [500, 800, 1200, 1800, 2500, 3000, 3000, 3000, 3000];
   let reopening = false;
-  let lostOutputHandled = false;
 
   async function reopenOutput(resumeAt: number, resume = false) {
     const path = store.get().currentTrack?.path;

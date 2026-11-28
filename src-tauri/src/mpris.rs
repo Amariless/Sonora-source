@@ -19,73 +19,10 @@
 //! sigue andando igual (y sí sirve en sesiones X11 puras), MPRIS suma
 //! cobertura para Wayland.
 
-use std::sync::{Mutex, OnceLock};
-
 use mpris_server::{LoopStatus, Metadata, PlaybackStatus, Player, Time, TrackId};
-use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
-use crate::commands::AppState;
-
-/// Una línea de letra sincronizada, para los programas externos.
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SyncedLine {
-    pub time_ms: u32,
-    pub text: String,
-}
-
-/// Lo que la interfaz le cuenta a Rust de lo que suena (la pista, la letra y los modos) para exponerlo
-/// a otros programas: MPRIS (D-Bus) y el archivo `now-playing.json`. La posición y si suena o está en
-/// pausa se leen directo del motor de audio.
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ExternalInfo {
-    pub has_track: bool,
-    pub path: Option<String>,
-    pub title: Option<String>,
-    pub artist: Option<String>,
-    pub album: Option<String>,
-    pub album_artist: Option<String>,
-    pub genre: Option<String>,
-    pub year: Option<i32>,
-    pub duration_secs: f64,
-    pub cover_path: Option<String>,
-    pub shuffle: bool,
-    /// "off" | "all" | "one"
-    pub repeat: String,
-    pub volume: f64,
-    pub lyrics_plain: Option<String>,
-    pub lyrics_synced: Vec<SyncedLine>,
-}
-
-static INFO: OnceLock<Mutex<(u64, ExternalInfo)>> = OnceLock::new();
-
-fn info_cell() -> &'static Mutex<(u64, ExternalInfo)> {
-    INFO.get_or_init(|| Mutex::new((0, ExternalInfo { repeat: "off".into(), ..Default::default() })))
-}
-
-pub fn set_info(info: ExternalInfo) {
-    if let Ok(mut g) = info_cell().lock() {
-        g.0 += 1;
-        g.1 = info;
-    }
-}
-
-fn snapshot() -> (u64, ExternalInfo) {
-    info_cell().lock().map(|g| g.clone()).unwrap_or_default()
-}
-
-/// Estado real del motor: (suena, pausado, hay pista, posición en segundos).
-fn engine_state(app: &AppHandle) -> (PlaybackStatus, f64) {
-    let state = app.state::<AppState>();
-    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
-    match playback.as_ref() {
-        None => (PlaybackStatus::Stopped, 0.0),
-        Some(h) if h.is_paused.load(std::sync::atomic::Ordering::Relaxed) => (PlaybackStatus::Paused, h.position_secs()),
-        Some(h) => (PlaybackStatus::Playing, h.position_secs()),
-    }
-}
+use crate::external_info::{engine_state, lrc_text, snapshot, ExternalInfo, Status};
 
 fn percent_encode_path(path: &str) -> String {
     let mut out = String::with_capacity(path.len() + 8);
@@ -205,42 +142,6 @@ fn loop_status_of(repeat: &str) -> LoopStatus {
         "all" => LoopStatus::Playlist,
         _ => LoopStatus::None,
     }
-}
-
-// ── now-playing.json: lo mismo para quien no hable D-Bus (scripts, widgets, waybar, eww...) ──
-
-fn export_dir() -> std::path::PathBuf {
-    std::env::var_os("XDG_RUNTIME_DIR")
-        .map(std::path::PathBuf::from)
-        .filter(|p| p.is_dir())
-        .unwrap_or_else(std::env::temp_dir)
-        .join("sonora")
-}
-
-fn lrc_stamp(ms: u32) -> String {
-    format!("[{:02}:{:02}.{:02}]", ms / 60_000, (ms % 60_000) / 1000, (ms % 1000) / 10)
-}
-
-fn write_export(info: &ExternalInfo, status: PlaybackStatus) {
-    let dir = export_dir();
-    if std::fs::create_dir_all(&dir).is_err() {
-        return;
-    }
-    let status_str = match status {
-        PlaybackStatus::Playing => "Playing",
-        PlaybackStatus::Paused => "Paused",
-        PlaybackStatus::Stopped => "Stopped",
-    };
-    let lrc: String = info.lyrics_synced.iter().map(|l| format!("{}{}\n", lrc_stamp(l.time_ms), l.text)).collect();
-    let json = serde_json::json!({
-        "status": status_str,
-        "title": info.title, "artist": info.artist, "album": info.album, "albumArtist": info.album_artist,
-        "genre": info.genre, "year": info.year, "path": info.path, "coverPath": info.cover_path,
-        "durationSecs": info.duration_secs, "shuffle": info.shuffle, "repeat": info.repeat, "volume": info.volume,
-        "lyrics": { "plain": info.lyrics_plain, "synced": info.lyrics_synced, "lrc": if lrc.is_empty() { None } else { Some(lrc.clone()) } },
-    });
-    let _ = crate::fsutil::atomic_write(&dir.join("now-playing.json"), serde_json::to_string_pretty(&json).unwrap_or_default());
-    let _ = crate::fsutil::atomic_write(&dir.join("lyrics.lrc"), lrc);
 }
 
 pub fn start(app_handle: AppHandle) {
@@ -384,7 +285,12 @@ async fn status_loop(player: &Player, app_handle: &AppHandle) {
     let mut last_pos = 0.0_f64;
     let mut last_tick = std::time::Instant::now();
     loop {
-        let (status, pos) = engine_state(app_handle);
+        let (state, pos) = engine_state(app_handle);
+        let status = match state {
+            Status::Playing => PlaybackStatus::Playing,
+            Status::Paused => PlaybackStatus::Paused,
+            Status::Stopped => PlaybackStatus::Stopped,
+        };
         if last_status != Some(status) {
             let _ = player.set_playback_status(status).await;
             last_status = Some(status);
@@ -398,8 +304,7 @@ async fn status_loop(player: &Player, app_handle: &AppHandle) {
                     share_local_lrc(&info);
                 }
                 if !info.lyrics_synced.is_empty() {
-                    let lrc: String = info.lyrics_synced.iter().map(|l| format!("{}{}\n", lrc_stamp(l.time_ms), l.text)).collect();
-                    write_shared_lrc(&info, &lrc);
+                    write_shared_lrc(&info, &lrc_text(&info.lyrics_synced));
                 }
             }
             let _ = player.set_metadata(build_metadata(&info)).await;
@@ -417,22 +322,4 @@ async fn status_loop(player: &Player, app_handle: &AppHandle) {
         player.set_position(Time::from_micros((pos * 1_000_000.0) as i64));
         tokio::time::sleep(std::time::Duration::from_millis(250)).await;
     }
-}
-
-/// Escribe `now-playing.json` y `lyrics.lrc` (en `$XDG_RUNTIME_DIR/sonora/`) cuando cambia algo.
-pub fn start_export(app_handle: AppHandle) {
-    let _ = std::thread::Builder::new().name("sonora-nowplaying".into()).spawn(move || {
-        let mut last_version = u64::MAX;
-        let mut last_status = None;
-        loop {
-            let (status, _) = engine_state(&app_handle);
-            let (version, info) = snapshot();
-            if version != last_version || last_status != Some(status) {
-                last_version = version;
-                last_status = Some(status);
-                write_export(&info, status);
-            }
-            std::thread::sleep(std::time::Duration::from_millis(300));
-        }
-    });
 }

@@ -1,7 +1,8 @@
-// Puente con otros programas del escritorio (Linux): le cuenta a Rust qué suena (pista, portada, letra,
-// aleatorio/repetir, volumen) para que salga por MPRIS (D-Bus) y por `$XDG_RUNTIME_DIR/sonora/now-playing.json`, y
-// aplica lo que esos programas piden (aleatorio, repetir, volumen, saltar a un punto). Estas órdenes se aplican
-// directo al estado, NO a través de los botones de la barra: funcionan igual aunque el botón esté oculto.
+// Puente con otros programas del escritorio: le cuenta a Rust qué suena (pista, portada, letra, aleatorio/repetir,
+// volumen) para que salga por MPRIS (Linux), por los controles multimedia (Windows) y por el archivo
+// `now-playing.json`, y aplica lo que esos programas piden (aleatorio, repetir, volumen, saltar a un punto). Estas
+// órdenes se aplican directo al estado, NO a través de los botones de la barra: funcionan igual aunque el botón esté
+// oculto.
 import { listen } from "@tauri-apps/api/event";
 import { api, type TrackRow } from "./invoke";
 import { store, setShuffleEnabled, setKnownPosition, getInterpolatedPositionSecs } from "./store";
@@ -18,11 +19,7 @@ interface LyricsInfo {
   synced: { timeMs: number; text: string }[];
 }
 
-const isLinux = /linux/i.test(navigator.userAgent);
-
 export function installExternalMedia() {
-  if (!isLinux) return;
-
   let lyrics: LyricsInfo = { plain: null, synced: [] };
   let lyricsFor: string | null = null;
   let timer: number | undefined;

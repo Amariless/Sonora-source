@@ -28,6 +28,7 @@ mod win {
     use windows::core::HSTRING;
     use windows::Foundation::TypedEventHandler;
     use windows::Media::{
+        AutoRepeatModeChangeRequestedEventArgs, MediaPlaybackAutoRepeatMode, ShuffleEnabledChangeRequestedEventArgs,
         MediaPlaybackStatus, MediaPlaybackType, PlaybackPositionChangeRequestedEventArgs,
         SystemMediaTransportControls, SystemMediaTransportControlsButton,
         SystemMediaTransportControlsButtonPressedEventArgs, SystemMediaTransportControlsTimelineProperties,
@@ -117,6 +118,34 @@ mod win {
             },
         ))?;
 
+        // Aleatorio y repetir pedidos desde fuera (KDE Connect, widgets de medios): se avisan igual que en
+        // Linux (evento "external-media") y la interfaz los aplica aunque el botón esté oculto.
+        let app_for_shuffle = app_handle.clone();
+        smtc.ShuffleEnabledChangeRequested(&TypedEventHandler::new(
+            move |_sender, args: windows::core::Ref<'_, ShuffleEnabledChangeRequestedEventArgs>| {
+                let Some(args) = args.as_ref() else { return Ok(()) };
+                let on = args.RequestedShuffleEnabled()?;
+                let _ = app_for_shuffle.emit("external-media", serde_json::json!({ "kind": "shuffle", "value": on }));
+                Ok(())
+            },
+        ))?;
+        let app_for_repeat = app_handle.clone();
+        smtc.AutoRepeatModeChangeRequested(&TypedEventHandler::new(
+            move |_sender, args: windows::core::Ref<'_, AutoRepeatModeChangeRequestedEventArgs>| {
+                let Some(args) = args.as_ref() else { return Ok(()) };
+                let mode = args.RequestedAutoRepeatMode()?;
+                let value = if mode == MediaPlaybackAutoRepeatMode::Track {
+                    "one"
+                } else if mode == MediaPlaybackAutoRepeatMode::List {
+                    "all"
+                } else {
+                    "off"
+                };
+                let _ = app_for_repeat.emit("external-media", serde_json::json!({ "kind": "repeat", "value": value }));
+                Ok(())
+            },
+        ))?;
+
         *SMTC.lock().unwrap_or_else(|e| e.into_inner()) = Some(smtc);
         Ok(())
     }
@@ -183,6 +212,30 @@ mod win {
         Ok(())
     }
 
+    /// Lo que no viaja con título/artista/portada: artista del álbum, género, aleatorio y repetir.
+    pub fn apply_info(info: &crate::external_info::ExternalInfo) -> anyhow::Result<()> {
+        let guard = SMTC.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(smtc) = guard.as_ref() else { return Ok(()) };
+        smtc.SetShuffleEnabled(info.shuffle)?;
+        smtc.SetAutoRepeatMode(match info.repeat.as_str() {
+            "one" => MediaPlaybackAutoRepeatMode::Track,
+            "all" => MediaPlaybackAutoRepeatMode::List,
+            _ => MediaPlaybackAutoRepeatMode::None,
+        })?;
+        if info.has_track {
+            let updater = smtc.DisplayUpdater()?;
+            let music = updater.MusicProperties()?;
+            music.SetAlbumArtist(&HSTRING::from(info.album_artist.as_deref().unwrap_or("")))?;
+            let genres = music.Genres()?;
+            genres.Clear()?;
+            if let Some(genre) = info.genre.as_deref().filter(|g| !g.is_empty()) {
+                genres.Append(&HSTRING::from(genre))?;
+            }
+            updater.Update()?;
+        }
+        Ok(())
+    }
+
     pub fn set_playing(playing: bool) -> anyhow::Result<()> {
         let guard = SMTC.lock().unwrap_or_else(|e| e.into_inner());
         let Some(smtc) = guard.as_ref() else { return Ok(()) };
@@ -218,6 +271,9 @@ pub use win::*;
 // --- No-op en plataformas que no son Windows (Linux/macOS) ---
 #[cfg(not(windows))]
 pub mod noop {
+    pub fn apply_info(_info: &crate::external_info::ExternalInfo) -> anyhow::Result<()> {
+        Ok(())
+    }
     pub fn set_playing(_playing: bool) -> anyhow::Result<()> {
         Ok(())
     }

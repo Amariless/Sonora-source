@@ -2265,13 +2265,13 @@ pub fn list_visualizer_preset_files(state: State<'_, AppState>) -> Result<Vec<Vi
     Ok(out)
 }
 
-/// La interfaz cuenta qué suena (pista, letra, modos, volumen) para que otros programas lo vean por MPRIS
-/// (D-Bus) y por `$XDG_RUNTIME_DIR/sonora/now-playing.json`. Solo Linux; en otros sistemas no hace nada.
+/// La interfaz cuenta qué suena (pista, letra, modos, volumen) para que otros programas lo vean: MPRIS en
+/// Linux, los controles multimedia en Windows y el archivo `now-playing.json` en los dos.
 #[tauri::command]
-#[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
 pub fn set_external_media_info(info: serde_json::Value) {
-    #[cfg(target_os = "linux")]
-    if let Ok(info) = serde_json::from_value::<crate::mpris::ExternalInfo>(info) {
-        crate::mpris::set_info(info);
+    let Ok(info) = serde_json::from_value::<crate::external_info::ExternalInfo>(info) else { return };
+    if let Err(e) = crate::smtc::apply_info(&info) {
+        log::warn!("No se pudieron actualizar los controles multimedia: {e}");
     }
+    crate::external_info::set_info(info);
 }
