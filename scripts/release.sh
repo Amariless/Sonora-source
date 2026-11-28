@@ -33,9 +33,16 @@ def sub_file(path, pattern, repl):
 sub_file("package.json", r'^(\s*"version":\s*)"[^"]+"', rf'\1"{v}"')
 sub_file("src-tauri/tauri.conf.json", r'^(\s*"version":\s*)"[^"]+"', rf'\1"{v}"')
 sub_file("src-tauri/Cargo.toml", r'^version = "[^"]+"', f'version = "{v}"')
+sub_file("src-tauri/Cargo.lock", r'(name = "sonora"\nversion = )"[^"]+"', rf'\1"{v}"')
+# package-lock.json repite la versión dos veces (la raíz y el paquete "").
+lock = open("package-lock.json", encoding="utf-8").read()
+lock, n = re.subn(r'("name": "sonora",\n\s*"version": )"[^"]+"', rf'\1"{v}"', lock)
+if n != 2:
+    sys.exit("No pude actualizar la versión en package-lock.json")
+open("package-lock.json", "w", encoding="utf-8").write(lock)
 PY
 
-git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
+git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
 git commit -m "Versión $VERSION"
 git tag "v$VERSION"
 git push origin HEAD "v$VERSION"
