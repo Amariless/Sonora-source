@@ -189,7 +189,7 @@ pub fn list_tracks(
 /// Trae una sola fila actualizada por ruta — se usa después de reescanear
 /// para refrescar la canción actual en pantalla si sus tags cambiaron
 /// mientras sonaba, sin tener que releer toda la lista.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_track_by_path(state: State<'_, AppState>, path: String) -> Result<Option<TrackRow>, String> {
     let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn
@@ -230,7 +230,7 @@ pub fn get_track_by_path(state: State<'_, AppState>, path: String) -> Result<Opt
 
 /// Top de canciones más escuchadas — base para auto-playlists inteligentes
 /// y un futuro "Sonora Unwrapped" (punto 26).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_top_tracks(state: State<'_, AppState>, limit: i64) -> Result<Vec<TrackRow>, String> {
     let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn
@@ -276,7 +276,7 @@ pub fn get_top_tracks(state: State<'_, AppState>, limit: i64) -> Result<Vec<Trac
 /// Auto-playlist "Redescubrimientos": canciones que de verdad gustaron
 /// (play_count alto) pero hace tiempo que no suenan — candidatas a
 /// revisitar en vez de quedar enterradas en el resto de la biblioteca.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_forgotten_favorites(state: State<'_, AppState>, limit: i64) -> Result<Vec<TrackRow>, String> {
     let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn
@@ -328,7 +328,7 @@ pub struct UnwrappedYear {
 /// Años con reproducciones registradas en `play_history`, más el año en curso
 /// (aunque todavía no tenga ninguna), del más reciente al más viejo. Los años se
 /// cuentan en la hora local del usuario.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_unwrapped_years(state: State<'_, AppState>) -> Result<Vec<UnwrappedYear>, String> {
     let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn
@@ -453,7 +453,7 @@ fn local_new_year(year: i32) -> Option<i64> {
 /// `play_history` (una fila por reproducción, con fecha): con `year` puesto se
 /// recorta a ese año calendario local; con `None`, todo lo registrado. Un
 /// período sin reproducciones devuelve ceros (la interfaz lo muestra vacío).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_unwrapped_report(state: State<'_, AppState>, year: Option<i32>) -> Result<UnwrappedReport, String> {
     use chrono::TimeZone;
     let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
@@ -804,6 +804,7 @@ async fn ensure_settings_window(app: &tauri::AppHandle) -> Result<tauri::Webview
         .title("Configuración de Sonora")
         .inner_size(860.0, 820.0)
         .min_inner_size(560.0, 480.0)
+        .center()
         .visible(false)
         .decorations(false)
         .always_on_top(true)
@@ -979,7 +980,7 @@ fn refresh_track_row_after_cut(state: &State<'_, AppState>, old_path: &str, new_
 /// vez de solo poder cambiar de canción de un salto. Al terminar el fade,
 /// la canción vieja se detiene (su `Stream` de cpal se dropea en su propio
 /// hilo, como el resto del motor).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn crossfade_to(
     state: State<'_, AppState>,
     path: String,
@@ -987,6 +988,8 @@ pub fn crossfade_to(
     target_volume: f32,
     output_device: Option<String>,
 ) -> Result<(), String> {
+    // Igual que `play_track`: si mientras se abre la canción nueva se pide otra, esta ya no sirve.
+    let my_play = state.play_epoch.fetch_add(1, Ordering::SeqCst) + 1;
     let old_volume_arc = {
         let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
         playback.as_ref().map(|h| h.volume.clone())
@@ -1000,6 +1003,10 @@ pub fn crossfade_to(
         // "bit-perfecto" durante el instante del cruce.
         engine::play_file_on_device(PathBuf::from(path), 0.0, output_device, false, false).map_err(|e| e.to_string())?;
     let new_volume_arc = new_handle.volume.clone();
+    if state.play_epoch.load(Ordering::SeqCst) != my_play {
+        new_handle.stop();
+        return Ok(());
+    }
 
     let old_handle = {
         let mut playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
@@ -1102,13 +1109,17 @@ pub fn get_position_secs(state: State<'_, AppState>) -> Result<f64, String> {
 /// Ventana de audio real (post-EQ) que suena en este momento, para que el
 /// visualizador del frontend reaccione a la música de verdad en vez de a
 /// silencio. El frontend la sondea a cada frame (ver cinema.ts).
+///
+/// Viaja en binario (f32 seguidos): hasta 60 veces por segundo, escribirla y leerla como texto era trabajo
+/// de más en el hilo de la ventana, sobre todo en Windows.
 #[tauri::command]
-pub fn get_visualizer_samples(state: State<'_, AppState>) -> Result<Vec<f32>, String> {
+pub fn get_visualizer_samples(state: State<'_, AppState>) -> tauri::ipc::Response {
     let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
-    Ok(playback
+    let bytes = playback
         .as_ref()
-        .and_then(|h| h.visualizer_samples.try_lock().ok().map(|s| s.clone()))
-        .unwrap_or_default())
+        .and_then(|h| h.visualizer_samples.try_lock().ok().map(|s| s.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()))
+        .unwrap_or_default();
+    tauri::ipc::Response::new(bytes)
 }
 
 #[tauri::command]
@@ -1389,12 +1400,12 @@ pub fn set_smooth_scrolling(app: tauri::AppHandle, enabled: bool) {
     let _ = (app, enabled);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_output_devices() -> Vec<device_manager::OutputDevice> {
     device_manager::user_output_devices()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_headphone_eq_profiles(state: State<'_, AppState>) -> Vec<eq::EqProfile> {
     let dir = state.data_dir.join("eq_profiles").join("headphones");
     device_profiles::load_all_profiles(&dir)
@@ -1404,7 +1415,7 @@ pub fn get_headphone_eq_profiles(state: State<'_, AppState>) -> Vec<eq::EqProfil
 /// conectados/desconectados), el frontend llama esto con el nombre nuevo
 /// para ver si coincide con algún perfil AutoEq guardado — si hay match, el
 /// frontend se encarga de aplicarlo (`apply_eq_profile`).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn match_eq_profile_for_device(state: State<'_, AppState>, device_name: String) -> Option<eq::EqProfile> {
     let dir = state.data_dir.join("eq_profiles").join("headphones");
     let profiles = device_profiles::load_all_profiles(&dir);
@@ -1544,7 +1555,7 @@ pub fn delete_track_file(state: State<'_, AppState>, path: String) -> Result<(),
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn load_playlist_file(path: String) -> Result<playlist::Playlist, String> {
     playlist::load(&PathBuf::from(path)).map_err(|e| e.to_string())
 }
@@ -1628,7 +1639,7 @@ pub fn get_user_playlists_dir(state: State<'_, AppState>) -> Result<String, Stri
     Ok(dir.to_string_lossy().into_owned())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn import_theme_skin(state: State<'_, AppState>, path: String) -> Result<themes::Theme, String> {
     let src = PathBuf::from(&path);
     let theme_name = src.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
@@ -1909,6 +1920,15 @@ pub fn show_main_and_close_splash(app: &tauri::AppHandle) {
     }
     log_startup("la interfaz está lista: se muestra la ventana");
     if let Some(main) = app.get_webview_window("main") {
+        // Con ventanita de carga (Windows), la app aparece centrada donde estaba ella y no en la esquina que
+        // le toque. En pantallas chicas se ajusta para que quepa entera.
+        if app.get_webview_window("splash").is_some() && !main.is_maximized().unwrap_or(false) {
+            if let (Ok(size), Ok(Some(monitor))) = (main.inner_size(), main.current_monitor()) {
+                let area = monitor.work_area();
+                let center = (area.position.x + area.size.width as i32 / 2, area.position.y + area.size.height as i32 / 2);
+                place_window(&main, center, (size.width, size.height));
+            }
+        }
         let _ = main.show();
         let _ = main.set_focus();
     }
@@ -1965,6 +1985,49 @@ pub async fn app_ready(app: tauri::AppHandle, fast: Option<bool>) -> bool {
     false
 }
 
+/// Dónde poner (y de qué tamaño) una ventana para que quede centrada en `center` sin salirse del área
+/// de trabajo `area` (x, y, ancho, alto). Todo en píxeles reales.
+fn fit_window(center: (i32, i32), size: (u32, u32), area: (i32, i32, u32, u32)) -> ((i32, i32), (u32, u32)) {
+    let w = size.0.min(area.2);
+    let h = size.1.min(area.3);
+    let clamp = |c: i32, len: u32, start: i32, room: u32| (c - len as i32 / 2).clamp(start, start + (room - len) as i32);
+    ((clamp(center.0, w, area.0, area.2), clamp(center.1, h, area.1, area.3)), (w, h))
+}
+
+/// Cambia el tamaño interior (px reales) de `window` dejándola centrada en `center`, dentro de la pantalla.
+fn place_window(window: &tauri::WebviewWindow, center: (i32, i32), size: (u32, u32)) {
+    let Ok(Some(monitor)) = window.current_monitor() else {
+        let _ = window.set_size(tauri::PhysicalSize::new(size.0, size.1));
+        return;
+    };
+    let area = monitor.work_area();
+    let area = (area.position.x, area.position.y, area.size.width, area.size.height);
+    // El borde invisible de la ventana (sombra) cuenta para la posición, no para el tamaño pedido.
+    let extra = match (window.outer_size(), window.inner_size()) {
+        (Ok(o), Ok(i)) => (o.width.saturating_sub(i.width), o.height.saturating_sub(i.height)),
+        _ => (0, 0),
+    };
+    let (pos, fitted) = fit_window(center, (size.0 + extra.0, size.1 + extra.1), area);
+    let _ = window.set_size(tauri::PhysicalSize::new(fitted.0.saturating_sub(extra.0), fitted.1.saturating_sub(extra.1)));
+    let _ = window.set_position(tauri::PhysicalPosition::new(pos.0, pos.1));
+}
+
+/// Redimensiona sin que la ventana "salte": el centro se queda donde estaba (antes crecía desde la esquina).
+fn resize_around_center(window: &tauri::WebviewWindow, width: f64, height: f64) -> Result<(), String> {
+    if window.is_maximized().unwrap_or(false) || window.is_fullscreen().unwrap_or(false) {
+        return window.set_size(tauri::LogicalSize::new(width, height)).map_err(|e| e.to_string());
+    }
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let size = ((width * scale).round() as u32, (height * scale).round() as u32);
+    match (window.outer_position(), window.outer_size()) {
+        (Ok(pos), Ok(old)) => {
+            place_window(window, (pos.x + old.width as i32 / 2, pos.y + old.height as i32 / 2), size);
+            Ok(())
+        }
+        _ => window.set_size(tauri::PhysicalSize::new(size.0, size.1)).map_err(|e| e.to_string()),
+    }
+}
+
 /// Escala de la interfaz: zoom de página de esta ventana (el navegador mide TODO en px de interfaz:
 /// mouse, rectángulos, ventana) y, si se pasa, el tamaño de la ventana en el mismo paso. Un solo
 /// comando para que cada cuadro de la animación de cambio de escala quede sincronizado.
@@ -1973,7 +2036,7 @@ pub fn set_ui_scale(window: tauri::WebviewWindow, factor: f64, width: Option<f64
     let factor = factor.clamp(0.5, 3.0);
     window.set_zoom(factor).map_err(|e| e.to_string())?;
     if let (Some(w), Some(h)) = (width, height) {
-        window.set_size(tauri::LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
+        resize_around_center(&window, w, h)?;
     }
     // La escala de la ventana principal se recuerda en un archivo para aplicarla ANTES de que se
     // dibuje la pantalla de carga (ver `apply_saved_ui_scale`): si se aplicara desde la interfaz, la
@@ -2040,18 +2103,26 @@ pub fn set_custom_icon(app: tauri::AppHandle, state: State<'_, AppState>, source
 // verdad en Windows — en el resto son no-ops (ver smtc.rs).
 
 #[tauri::command]
-pub fn smtc_update_metadata(title: String, artist: String, album: String, cover_path: Option<String>) -> Result<(), String> {
-    crate::smtc::update_metadata(&title, &artist, &album, cover_path.as_deref()).map_err(|e| e.to_string())
+pub fn smtc_update_metadata(title: String, artist: String, album: String, cover_path: Option<String>) {
+    media_job(move || {
+        if let Err(e) = crate::smtc::update_metadata(&title, &artist, &album, cover_path.as_deref()) {
+            log::warn!("No se pudo actualizar la canción en los controles multimedia: {e}");
+        }
+    });
 }
 
 #[tauri::command]
-pub fn smtc_set_playing(playing: bool) -> Result<(), String> {
-    crate::smtc::set_playing(playing).map_err(|e| e.to_string())
+pub fn smtc_set_playing(playing: bool) {
+    media_job(move || {
+        let _ = crate::smtc::set_playing(playing);
+    });
 }
 
 #[tauri::command]
-pub fn smtc_update_timeline(position_secs: f64, duration_secs: f64) -> Result<(), String> {
-    crate::smtc::update_timeline(position_secs, duration_secs).map_err(|e| e.to_string())
+pub fn smtc_update_timeline(position_secs: f64, duration_secs: f64) {
+    media_job(move || {
+        let _ = crate::smtc::update_timeline(position_secs, duration_secs);
+    });
 }
 
 
@@ -2243,7 +2314,7 @@ pub fn open_visualizer_presets_folder(app: tauri::AppHandle, state: State<'_, Ap
 // MilkDrop necesitarían un conversor aparte, que no es lo que hay acá). Se
 // devuelve el texto sin parsear: un JSON suelto inválido no tiene que
 // tirar abajo el comando entero, alcanza con que el frontend lo descarte.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_visualizer_preset_files(state: State<'_, AppState>) -> Result<Vec<VisualizerPresetFile>, String> {
     let dir = state.data_dir.join("visualizer_presets");
     let mut out = Vec::new();
@@ -2265,13 +2336,48 @@ pub fn list_visualizer_preset_files(state: State<'_, AppState>) -> Result<Vec<Vi
     Ok(out)
 }
 
+/// Un solo hilo para lo que va a los controles multimedia de Windows: leer la portada puede tardar (disco,
+/// antivirus) y en el hilo de la ventana la dejaba trabada en cada cambio de canción. Al ser uno solo, los
+/// avisos llegan en el mismo orden en que salieron.
+fn media_job(job: impl FnOnce() + Send + 'static) {
+    type Job = Box<dyn FnOnce() + Send>;
+    static QUEUE: std::sync::OnceLock<Mutex<std::sync::mpsc::Sender<Job>>> = std::sync::OnceLock::new();
+    let queue = QUEUE.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<Job>();
+        std::thread::spawn(move || rx.into_iter().for_each(|job| job()));
+        Mutex::new(tx)
+    });
+    let _ = queue.lock().unwrap_or_else(|e| e.into_inner()).send(Box::new(job));
+}
+
 /// La interfaz cuenta qué suena (pista, letra, modos, volumen) para que otros programas lo vean: MPRIS en
 /// Linux, los controles multimedia en Windows y el archivo `now-playing.json` en los dos.
 #[tauri::command]
 pub fn set_external_media_info(info: serde_json::Value) {
     let Ok(info) = serde_json::from_value::<crate::external_info::ExternalInfo>(info) else { return };
-    if let Err(e) = crate::smtc::apply_info(&info) {
-        log::warn!("No se pudieron actualizar los controles multimedia: {e}");
-    }
+    let for_controls = info.clone();
+    media_job(move || {
+        if let Err(e) = crate::smtc::apply_info(&for_controls) {
+            log::warn!("No se pudieron actualizar los controles multimedia: {e}");
+        }
+    });
     crate::external_info::set_info(info);
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::fit_window;
+
+    #[test]
+    fn la_ventana_queda_centrada_y_dentro_de_la_pantalla() {
+        let area = (0, 0, 1920, 1040);
+        // Cabe: centrada donde se pide.
+        assert_eq!(fit_window((960, 520), (1280, 800), area), ((320, 120), (1280, 800)));
+        // Pegada a un borde: no se sale.
+        assert_eq!(fit_window((100, 1000), (1280, 800), area), ((0, 240), (1280, 800)));
+        // Más grande que la pantalla (escala 150 % en un equipo chico): se ajusta.
+        assert_eq!(fit_window((640, 360), (1920, 1200), (0, 0, 1280, 752)), ((0, 0), (1280, 752)));
+        // Segundo monitor a la izquierda (coordenadas negativas).
+        assert_eq!(fit_window((-960, 520), (1280, 800), (-1920, 0, 1920, 1040)), ((-1600, 120), (1280, 800)));
+    }
 }

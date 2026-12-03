@@ -50,6 +50,7 @@ const listeners = new Set<(code: string) => void>();
 /** Zonas donde la traducción por texto está permitida (todo lo demás es contenido del usuario). */
 const SCOPES = [
   ".settings-window-view",
+  ".settings-window__titlebar-label",
   ".welcome",
   ".titlebar",
   ".sidebar",
@@ -73,6 +74,8 @@ const SKIP =
 /** Zonas que solo traducen atributos (title, placeholder…): su texto visible es contenido del usuario. */
 const ATTRS_ONLY = ".player-bar";
 const ATTRS = ["title", "placeholder", "aria-label", "alt"] as const;
+/** Avisos de la app ("nada sonando", "sin letra") que viven donde lo demás es contenido del usuario: sí se traducen. */
+const NOTICES = ".now-playing-mini.is-empty, .side-panel__info.is-empty, .side-panel__empty, .cinema__lyrics-solo.is-notice";
 
 // --- t() -------------------------------------------------------------------------------------
 
@@ -235,7 +238,7 @@ const pendingNodes = new Set<Node>();
 let flushTimer = 0;
 let everTranslated = false;
 
-const inScope = (el: Element | null): boolean => !!el && !!el.closest(SCOPES) && !el.closest(SKIP);
+const inScope = (el: Element | null): boolean => !!el && (!!el.closest(NOTICES) || (!!el.closest(SCOPES) && !el.closest(SKIP)));
 /** Los campos de texto no se tocan (lo que se escribe es del usuario), pero su `placeholder` y `title` sí. */
 const SKIP_ATTRS = SKIP.replace("input, textarea, ", "");
 const inScopeAttrs = (el: Element | null): boolean => !!el && !!el.closest(SCOPES) && !el.closest(SKIP_ATTRS);
@@ -277,7 +280,7 @@ const translating = () => code !== BASE_LANG || userFiles.has(BASE_LANG);
 
 function translateText(node: Text) {
   const parent = node.parentElement;
-  if (!inScope(parent) || parent!.closest(ATTRS_ONLY)) return;
+  if (!inScope(parent) || (parent!.closest(ATTRS_ONLY) && !parent!.closest(NOTICES))) return;
   const raw = node.data;
   const trimmed = raw.trim();
   if (!trimmed) return;
@@ -364,7 +367,7 @@ function refreshScopes() {
   }
   if (translating()) everTranslated = true;
   // También al volver al español: se restauran los textos originales.
-  document.querySelectorAll(SCOPES).forEach(translateTree);
+  document.querySelectorAll(`${SCOPES},${NOTICES}`).forEach(translateTree);
   if (!translating()) {
     observer = null; // de vuelta en español: nada que vigilar
     return;

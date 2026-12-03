@@ -116,7 +116,7 @@ export function createPlayerBar(): HTMLElement {
   const showSeekDial = getShowSeekDial();
 
   el.innerHTML = `
-    <div class="now-playing-mini">
+    <div class="now-playing-mini is-empty">
       <span class="now-playing-mini__cover-wrap"><img class="now-playing-mini__cover" id="np-cover" alt="" /></span>
       <div class="now-playing-mini__text">
         <div class="now-playing-mini__title" id="np-title">Nada reproduciéndose</div>
@@ -843,6 +843,7 @@ export function createPlayerBar(): HTMLElement {
       npArtist.textContent = track.artist ?? "";
       npCover.src = coverThumbSrc(track, 200);
       npCover.style.visibility = track.cover_cache_path ? "visible" : "hidden";
+      npTitle.closest(".now-playing-mini")?.classList.remove("is-empty");
       // Punto (temas Surco/Traza, rediseño visual): esta clase no hace nada
       // en la mayoría de los temas — Surco la usa para arrancar/pausar el
       // giro de la carátula (ver global.css), igual que ya hace el modo
@@ -872,6 +873,7 @@ export function createPlayerBar(): HTMLElement {
     } else {
       lastRenderedTrackPath = null;
       npTitle.textContent = "Nada reproduciéndose";
+      npTitle.closest(".now-playing-mini")?.classList.add("is-empty");
       npArtist.textContent = "";
       npExtra.textContent = "";
       npRating.style.display = "none";

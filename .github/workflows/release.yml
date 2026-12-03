@@ -13,9 +13,12 @@ name: Release
 #                                       "Contents: read & write" sobre
 #                                       Amariless/sonora-releases. El GITHUB_TOKEN
 #                                       normal no puede escribir en otro repo.
-#                                       Sin este secret igual compila y deja los
-#                                       instaladores como artefactos (un día, si
-#                                       queda espacio en la cuenta).
+#                                       Sin este secret igual compila, pero no
+#                                       publica nada.
+#
+# Aquí NO se suben "artefactos" (actions/upload-artifact): ocupan el espacio de
+# toda la cuenta durante meses (llegaron a 416 MB y hicieron fallar una
+# publicación). Los instaladores quedan solo en el repo público.
 
 on:
   push:
@@ -42,6 +45,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
+          # Una caché guardada desde una etiqueta no la puede reutilizar nadie: solo se guarda desde main.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Dependencias del sistema (Linux)
         if: matrix.os == 'ubuntu-22.04'
@@ -59,8 +64,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri build
 
-      # Los instaladores pasan al trabajo de publicación por la caché de la corrida: el espacio de
-      # "artefactos" es de toda la cuenta y, lleno, hacía fallar la publicación con todo ya compilado.
+      # Los instaladores pasan al trabajo de publicación por una caché propia de la corrida, que se
+      # borra en cuanto están publicados.
       - name: Reunir los instaladores
         shell: bash
         run: |
@@ -78,17 +83,12 @@ jobs:
           key: release-${{ github.run_id }}-${{ runner.os }}
           enableCrossOsArchive: true
 
-      # Copia descargable por si la publicación fallara. Si no hay espacio, no pasa nada.
-      - uses: actions/upload-artifact@v4
-        continue-on-error: true
-        with:
-          name: sonora-${{ runner.os }}
-          retention-days: 1
-          path: release-files
-
   publish:
     needs: build
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      actions: write # para borrar las cachés de los instaladores
     env:
       RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
     steps:
@@ -115,3 +115,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: python3 scripts/publish-release.py --repo Amariless/sonora-releases --dir release-files
+      # Solo si se publicó bien (si falla, "Re-run failed jobs" todavía las encuentra).
+      - name: Borrar los instaladores guardados en la caché
+        if: env.RELEASES_TOKEN != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for sistema in Windows Linux; do
+            gh cache delete "release-${{ github.run_id }}-$sistema" --repo "${{ github.repository }}"
+          done

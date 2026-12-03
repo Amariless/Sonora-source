@@ -72,6 +72,18 @@ export function installPendingTracking() {
     if (this === localStorage && staged.has(key)) return staged.get(key) ?? null;
     return get.call(this, key);
   };
+  // Si la app cambia un ajuste por su cuenta (el asistente de bienvenida, la barra, el panel…), lo suyo es
+  // lo más reciente: se suelta lo que hubiera aquí sin aplicar para esa clave. En captura, para que quien
+  // escuche el mismo aviso ya lea el valor nuevo.
+  window.addEventListener(
+    "storage",
+    (e) => {
+      if (e.key === null) staged.clear();
+      else if (!staged.delete(e.key)) return;
+      emit();
+    },
+    true,
+  );
 }
 
 /** ¿Este ajuste quedó distinto a lo que ya está guardado de verdad? */

@@ -3,6 +3,7 @@ import { openUnwrapped } from "./components/unwrapped";
 import { initI18n, onLanguageChange } from "./lib/i18n";
 import { maybeShowUnwrappedInvite } from "./lib/unwrapped-invite";
 import { maybeShowWhatsNew } from "./lib/whats-new";
+import { startUpdateWatch } from "./lib/update-prompt";
 import { installErrorReporter } from "./lib/error-reporter";
 import { api, type TrackRow } from "./lib/invoke";
 import { escapeHtml } from "./lib/escape-html";
@@ -43,6 +44,7 @@ import { installExternalMedia } from "./lib/external-media";
 import { installDeviceBehaviorSync } from "./lib/device-behavior";
 import { snapshotView, armViewEnter, playViewEnter, discardSnapshot } from "./lib/view-transition";
 import { markAppShown, firstContentReady, appShown } from "./lib/boot";
+import { isSoftwareGpu } from "./lib/gpu";
 import { speedFactor } from "./lib/motion";
 import { playQuitAnimation } from "./lib/close-animation";
 
@@ -252,6 +254,10 @@ function migrateLegacySettings() {
 // el que rompe el pintado en el renderer de software. Se detecta Linux acá
 // (WebKitGTK es el único motor que corre ahí) y se desactiva el efecto
 // nomás — ver ".is-linux .track-row" en global.css.
+// Windows sin tarjeta gráfica útil (máquina virtual, escritorio remoto, sin controlador): versión liviana
+// del modo cine y de los fondos animados.
+if (isSoftwareGpu()) document.body.classList.add("is-software-render");
+
 if (navigator.userAgent.includes("Linux")) {
   document.body.classList.add("is-linux");
   // Si Rust cayó al modo seguro (todo por software, ver run() en lib.rs) el
@@ -1151,6 +1157,8 @@ async function signalAppReady() {
   window.setTimeout(() => void maybeShowUnwrappedInvite(), 3500);
   // Novedades de la versión (solo la primera vez que se abre una versión nueva).
   window.setTimeout(() => void maybeShowWhatsNew(), 2500);
+  // Aviso de versión nueva (y revisión cada pocas horas mientras esté abierta).
+  startUpdateWatch();
 }
 
 /**

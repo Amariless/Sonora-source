@@ -1,6 +1,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { escapeHtml } from "../lib/escape-html";
 import { open as openExternal } from "@tauri-apps/plugin-shell";
+import { getUpdateNotify, setUpdateNotify } from "../lib/update-prompt";
 import { getVersion } from "@tauri-apps/api/app";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -881,6 +882,13 @@ export function renderSettingsPage(container: HTMLElement) {
         <h2>Actualizaciones</h2>
         <div class="settings-desc" style="margin-bottom:6px;">
           Compara tu versión con la última publicada. Las descargas están firmadas: si el archivo no es original, no se instala.
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; padding:8px 0 12px;">
+          <div>
+            <span style="font-size:12.5px;">Avisarme cuando haya una versión nueva</span>
+            <div style="color:var(--color-text-secondary); font-size:12px; margin-top:2px;">Se revisa al abrir Sonora y cada pocas horas.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="app-update-notify" aria-label="Avisarme cuando haya una versión nueva" /><span></span></label>
         </div>
         <div id="app-update-version" style="font-size:12.5px; margin-bottom:10px;"></div>
         <div id="app-update-status" class="settings-desc" style="margin-bottom:12px;">
@@ -3085,6 +3093,10 @@ export function renderSettingsPage(container: HTMLElement) {
   const updateProgressFill = container.querySelector<HTMLDivElement>("#app-update-progress-fill")!;
 
   void getVersion().then((v) => (updateVersionEl.textContent = `Versión instalada: ${v}`));
+
+  const notifyToggle = container.querySelector<HTMLInputElement>("#app-update-notify")!;
+  notifyToggle.checked = getUpdateNotify();
+  notifyToggle.addEventListener("change", () => setUpdateNotify(notifyToggle.checked));
 
   updateOpenBtn.addEventListener("click", () => {
     void openExternal(RELEASES_PAGE_URL);

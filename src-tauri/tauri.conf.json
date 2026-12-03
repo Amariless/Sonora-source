@@ -34,7 +34,8 @@
         "minHeight": 700,
         "decorations": false,
         "transparent": false,
-        "visible": false
+        "visible": false,
+        "center": true
       }
     ],
     "security": {

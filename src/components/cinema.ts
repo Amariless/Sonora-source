@@ -15,7 +15,7 @@ import { loadLyricsForTrack, buildLyricsDisplayLines, findActiveLyricIndex, type
 import { showTrackContextMenu } from "./track-context-menu";
 import { toggleAppFullscreen, exitAppFullscreen, isAppFullscreen } from "../lib/fullscreen";
 import { coverImageSrc } from "../lib/cover-src";
-import { revealCinema } from "../lib/cinema-reveal";
+import { playCinemaEnter, playCinemaLeave, type CancelEnter } from "../lib/cinema-transition";
 import { openCoverLightbox } from "./cover-lightbox";
 import { speedFactor, cssDurationMs } from "../lib/motion";
 import { driveMelodyDots, type MelodyDotsHandle } from "../lib/melody-dots-viz";
@@ -47,7 +47,6 @@ import basePresets from "butterchurn-presets/dist/base";
 import extraPresets from "butterchurn-presets/dist/extra";
 import imagePresets from "butterchurn-presets/dist/image";
 import md1Presets from "butterchurn-presets/dist/md1";
-import { createAmbientLights } from "../lib/ambient-shader";
 import { t } from "../lib/i18n";
 import minimalPresets from "butterchurn-presets/dist/minimal";
 import nonMinimalPresets from "butterchurn-presets/dist/nonMinimal";
@@ -530,18 +529,13 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     wireTransportRow();
   }
 
-  let stopAmbient: (() => void) | null = null;
-
   function buildDom() {
     const { transportSide } = getCinemaSettings();
 
     el = document.createElement("div");
-    // `is-ambient` nace puesta: añadirla después (tras leer el layout) hacía que las
-    // luces de fondo entraran con una transición lenta y la mancha se viera negra.
-    el.className = "cinema is-ambient";
+    el.className = "cinema";
     el.innerHTML = `
       <div class="cinema__drag-region" data-tauri-drag-region></div>
-      <div class="cinema__ambient" id="cinema-ambient"></div>
       <div class="cinema__visualizer">
         <canvas id="cinema-canvas"></canvas>
         <div class="cinema__cover-stage" id="cinema-cover-stage">
@@ -589,8 +583,6 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       <div class="cinema__preset-list" id="preset-list"></div>
     `;
     document.body.appendChild(el);
-    stopAmbient?.();
-    stopAmbient = el.querySelector<HTMLElement>("#cinema-ambient") ? createAmbientLights(el.querySelector<HTMLElement>("#cinema-ambient")!) : null;
     // Hallazgo 4 (auditoría): sin esto, abrir el modo cine no movía el foco
     // a ningún lado — quedaba en el botón que lo abrió (tapado por el
     // overlay) en vez de entrar al overlay mismo. Se hace acá, no en open(),
@@ -799,34 +791,24 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     window.addEventListener("sonora:cinema-settings-changed", onCinemaSettingsChanged);
 
     void syncDragRegionForFullscreen();
-    // Lo pesado (armar WebGL, compilar el primer preset, buscar la letra,
-    // leer los presets propios del disco) espera a que termine la animación
-    // de apertura: hacerlo antes congelaba la pantalla y la transición solo
-    // se veía al final. Mientras tanto se ve el fondo negro y los controles.
-    runAfterEnter(() => {
-      if (!el) return;
-      if (!isBackgroundHidden()) {
-        ensureVisualizerEngineLoaded(canvas);
-        canvas.classList.add("is-live");
-      }
-      // Las luces de fondo se funden con el visualizador que entra (mismo
-      // tiempo) y después se quitan: una capa invisible no puede seguir pintando.
-      if (el.classList.contains("is-ambient")) {
-        const node = el;
-        node.classList.add("is-live");
-        window.setTimeout(() => {
-          stopAmbient?.();
-          stopAmbient = null;
-          node.querySelector(".cinema__ambient")?.remove();
-        }, 1900 * speedFactor());
-      }
+    // Lo pesado se reparte según la entrada (lib/cinema-transition.ts): el visualizador se arma con la ola ya
+    // en marcha, para tener su imagen cuando toque revelarla; ocultar la app de abajo, la letra y los presets
+    // del disco van cuando la ola ya tapó todo (ahí el instante que cuestan no se ve).
+    startDestination = () => {
+      if (el && !closing && !isBackgroundHidden()) ensureVisualizerEngineLoaded(canvas);
+    };
+    whenCovered = () => {
+      if (!el || closing) return;
+      // La app de abajo ya no se ve: se deja de pintar (y de recibir foco) mientras el modo cine está abierto.
+      document.body.classList.add("cinema-open");
+      setBackgroundInert(true);
       loadLyricsForCurrentTrack();
       // Punto 126 (reporte del usuario): los personalizados de la carpeta se
       // leen de disco (async) — setupVisualizer arranca sin ellos y, en
       // cuanto están listos, se refresca la lista (si el pack "custom" está
       // activo, entran a jugar recién ahí).
       void loadCustomPresets().then(refreshActivePresetKeys);
-    });
+    };
     tick();
   }
 
@@ -1620,7 +1602,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       .getVisualizerSamples()
       .then((samples) => {
         // También cuando viene vacío (pausa): el visualizador debe quedar en silencio.
-        latestPcm = new Float32Array(samples);
+        latestPcm = samples;
       })
       .catch(() => {
         /* sin reproducción activa todavía */
@@ -1900,6 +1882,20 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     return audioLevelsBuffers;
   }
 
+  // La entrada espera a que lo que se va a ver ya tenga imagen (ver `destinationReady`).
+  let destinationWaiter: (() => void) | null = null;
+  let destinationFrames = 0;
+  function destinationReady(): Promise<void> {
+    if (isBackgroundHidden()) return Promise.resolve();
+    destinationFrames = 0;
+    return new Promise((resolve) => (destinationWaiter = resolve));
+  }
+  function noteDestinationFrame() {
+    if (!destinationWaiter || ++destinationFrames < 3) return;
+    destinationWaiter();
+    destinationWaiter = null;
+  }
+
   function drawBackground() {
     if (isBackgroundHidden()) return;
     if (visualizer) {
@@ -1915,6 +1911,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       lastVisualizerRenderTime = now;
       try {
         visualizer.render({ audioLevels: currentAudioLevels() });
+        noteDestinationFrame();
         // 3 segundos sanos seguidos: la racha de fallos no era sistemática.
         if (++framesRenderedOk >= 90) {
           presetFailStreak = 0;
@@ -1926,7 +1923,10 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     } else if (lightVizCtx) {
       // Motor liviano (Canvas2D): no necesita el freno de cuadros.
       const canvas = el?.querySelector<HTMLCanvasElement>("#cinema-canvas");
-      if (canvas) drawLightVisualizer(canvas);
+      if (canvas) {
+        drawLightVisualizer(canvas);
+        noteDestinationFrame();
+      }
     }
   }
 
@@ -1995,8 +1995,13 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
 
   function renderLyricsPlaceholder(message: string) {
     const container = el?.querySelector<HTMLDivElement>("#cinema-lyrics");
-    if (container) container.innerHTML = `<div class="cinema__lyric-line">${message}</div>`;
+    if (container) container.innerHTML = soloLyricLine(message);
     fadeInLyricsContent();
+  }
+
+  /** Un renglón suelto (buscando, sin letra, o el modo sin tiempos): en el centro de la pantalla. */
+  function soloLyricLine(html: string, active = false) {
+    return `<div class="cinema__lyrics-solo${active ? "" : " is-notice"}"><div class="cinema__lyric-line${active ? " is-active" : ""}">${html}</div></div>`;
   }
 
   // Bug real (pedido del usuario: "transición suave... para las letras...
@@ -2198,7 +2203,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       );
       if (idx !== lastActiveLyricIdx) {
         lastActiveLyricIdx = idx;
-        container.innerHTML = `<div class="cinema__lyric-line is-active">${escapeHtml(currentLyrics.lines[idx]?.text ?? "")}</div>`;
+        container.innerHTML = soloLyricLine(escapeHtml(currentLyrics.lines[idx]?.text ?? ""), true);
       }
     }
   }
@@ -2302,103 +2307,40 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     });
   }
 
-  let enterTimer: number | undefined;
-  /** Ejecuta `fn` cuando termina la animación de apertura (o ya, sin animación). */
-  function runAfterEnter(fn: () => void) {
-    window.clearTimeout(enterTimer);
-    const wait = speedFactor() === 0 ? 0 : ENTER_MS * speedFactor() + 40;
-    enterTimer = window.setTimeout(() => {
-      enterTimer = undefined;
-      fn();
-      // La app de abajo ya no se ve: se deja de pintar mientras el modo cine está abierto.
-      if (el) document.body.classList.add("cinema-open");
-    }, wait);
-  }
+  // Qué hacer en cada momento de la entrada (lo arma `buildDom`).
+  let startDestination: () => void = () => {};
+  let whenCovered: () => void = () => {};
+  let cancelEnter: CancelEnter | null = null;
 
-  // Origen de la apertura/cierre: el botón de modo cine de la barra de
-  // reproducción (si se ve) o el centro de la pantalla.
-  function transitionOrigin() {
-    const btn = document.querySelector<HTMLElement>("#btn-cinema");
-    const r = btn?.getBoundingClientRect();
-    if (r && r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-  }
-  function revealRadius(o: { x: number; y: number }) {
-    return Math.hypot(Math.max(o.x, window.innerWidth - o.x), Math.max(o.y, window.innerHeight - o.y)) + 8;
-  }
-  // La app de abajo se aleja un poco al abrir (y vuelve al cerrar): da
-  // profundidad a la mancha que sale del botón.
-  function recedeApp(entering: boolean, o: { x: number; y: number }, duration: number, delay = 0) {
-    const shell = document.querySelector<HTMLElement>(".app-shell");
-    if (!shell) return;
-    const away = { transform: "scale(0.955)", opacity: 0.45 };
-    const here = { transform: "scale(1)", opacity: 1 };
-    shell.animate(entering ? [here, away] : [away, here], {
-      duration,
-      delay,
-      easing: "cubic-bezier(0.3, 0.6, 0.2, 1)",
-      fill: entering ? "none" : "backwards",
-    });
-    shell.style.transformOrigin = `${o.x}px ${o.y}px`;
-    window.setTimeout(() => shell.style.removeProperty("transform-origin"), duration + delay + 80);
-  }
+  const plainTransitions = () => document.body.classList.contains("is-software-render");
 
-  // Un pulso en el botón de modo cine: de ahí sale (o ahí se recoge) todo.
-  function pulseButton(delay: number) {
-    document.querySelector<HTMLElement>("#btn-cinema")?.animate(
-      [{ transform: "scale(1)" }, { transform: "scale(1.35)", offset: 0.4 }, { transform: "scale(1)" }],
-      { duration: 380, delay, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
-    );
-  }
-
-  // Al abrir: una mancha líquida (distinta cada vez) crece desde el botón y deja ver el modo cine REAL (con su
-  // propio fondo, portada y controles entrando) de adentro hacia afuera. Lo pesado (WebGL del visualizador)
-  // arranca cuando la mancha ya lo cubrió todo, no a mitad del camino. Sin GPU (render por software) solo se desvanece.
-  const REVEAL_IN = 600;
-  const ENTER_MS = REVEAL_IN; // cuándo arranca lo pesado (ver runAfterEnter)
-  function showEntering(node: HTMLElement, k: number) {
-    node.classList.add("is-entering");
-    window.setTimeout(() => node.classList.remove("is-entering"), 1500 * k);
-  }
   function playEnter(node: HTMLElement) {
     const k = speedFactor();
-    if (k === 0) return;
-    const plainFade = () => {
-      showEntering(node, k);
-      node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 * k, easing: "ease-out" });
-    };
-    if (document.body.classList.contains("is-software-render")) return plainFade();
-    const o = transitionOrigin();
-    showEntering(node, k);
-    const stop = revealCinema(node, {
-      direction: "in",
-      origin: o,
-      full: revealRadius(o),
-      ms: REVEAL_IN * k,
-      onDone: () => (cancelBlob = null),
+    const ready = destinationReady();
+    cancelEnter = playCinemaEnter({
+      node,
+      k,
+      plain: plainTransitions(),
+      start: () => startDestination(),
+      ready,
+      onReveal: () => {
+        if (k === 0) return;
+        node.classList.add("is-entering");
+        window.setTimeout(() => node.classList.remove("is-entering"), 1500 * k);
+      },
+      onCovered: () => whenCovered(),
+      onDone: () => {
+        cancelEnter = null;
+      },
     });
-    pulseButton(0);
-    recedeApp(true, o, REVEAL_IN * k);
-    cancelBlob = () => {
-      stop();
-      node.style.removeProperty("clip-path");
-    };
   }
 
-  // Al cerrar: la letra se deshace (se desenfoca, se abre y sube, de a poco desde las líneas lejanas a la
-  // activa), los controles se van hacia sus bordes y el modo cine se recoge de afuera hacia adentro, hasta el
-  // botón (el camino contrario al de la apertura), dejando ver la app.
-  const REVEAL_OUT = 620;
-  const LEAVE_MS = REVEAL_OUT;
+  // Al cerrar, además de la ola de vuelta (lib/cinema-transition.ts), la letra se deshace (se desenfoca, se
+  // abre y sube, de a poco desde las líneas lejanas a la activa) y los controles se van hacia sus bordes.
   function playLeave(node: HTMLElement, done: () => void) {
-    const k = speedFactor();
     node.classList.add("is-leaving");
-    cancelBlob?.();
-    cancelBlob = null;
-    if (k === 0) {
-      done();
-      return;
-    }
+    const covering = cancelEnter?.() ?? null;
+    cancelEnter = null;
     const rows = node.querySelectorAll<HTMLElement>("#cinema-lyrics-track > .cinema__lyric-line");
     const active = Math.max(0, lastActiveLyricIdx);
     rows.forEach((row, i) => {
@@ -2407,32 +2349,8 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       row.style.setProperty("--d", String(Math.max(0, 5 - dist)));
       if (dist > 7) row.style.display = "none";
     });
-    const wait = 90 * k;
-    const plainFade = () => {
-      const anim = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 * k, delay: wait, easing: "ease-in", fill: "forwards" });
-      anim.onfinish = done;
-      anim.oncancel = done;
-    };
-    if (document.body.classList.contains("is-software-render")) return plainFade();
-    const o = transitionOrigin();
-    let stop: (() => void) | null = null;
-    const startTimer = window.setTimeout(() => {
-      stop = revealCinema(node, {
-        direction: "out",
-        origin: o,
-        full: revealRadius(o),
-        ms: REVEAL_OUT * k,
-        onDone: done,
-      });
-    }, wait);
-    recedeApp(false, o, REVEAL_OUT * k, wait);
-    pulseButton(wait + LEAVE_MS * k - 160);
-    cancelBlob = () => {
-      window.clearTimeout(startTimer);
-      stop?.();
-    };
+    playCinemaLeave({ node, k: speedFactor(), plain: plainTransitions(), covering, onDone: done });
   }
-  let cancelBlob: (() => void) | null = null;
 
   let closing = false;
   let reopenAfterClose = false;
@@ -2445,7 +2363,6 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     if (el) return;
     buildDom();
     if (el) playEnter(el);
-    window.setTimeout(() => el && !closing && setBackgroundInert(true), speedFactor() === 0 ? 0 : REVEAL_IN * speedFactor());
     // Punto 121: mientras el visualizador está abierto, que Windows no
     // apague la pantalla ni dispare el protector de pantalla solo — igual
     // que hace cualquier reproductor de video en pantalla completa.
@@ -2459,8 +2376,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   function close() {
     if (!el || closing) return;
     closing = true;
-    window.clearTimeout(enterTimer);
-    enterTimer = undefined;
+    destinationWaiter = null;
     document.body.classList.remove("cinema-open");
     window.clearInterval(autoSwitchTimer);
     window.clearTimeout(autoHideTimer);
@@ -2507,8 +2423,6 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     lyricsResizeObserver?.disconnect();
     lyricsResizeObserver = null;
     leaving.remove();
-    stopAmbient?.();
-    stopAmbient = null;
     el = null;
     closing = false;
     void exitAppFullscreen();

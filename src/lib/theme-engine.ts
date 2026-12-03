@@ -76,9 +76,17 @@ async function resolveTheme(themeId: string | null): Promise<Theme | null> {
 /// Carga y aplica el tema "principal" de la app (el elegido en Temas) — se
 /// usa tanto en la ventana principal como en la de Configuración, para que
 /// las dos arranquen con el mismo look.
+///
+/// Pintar el tema activo es LEER la elección, no hacerla: solo la ventana principal anota algo, y solo
+/// cuando lo guardado no sirve (primera vez, o un tema que ya no existe). Antes se reescribía siempre, y
+/// en Configuración eso quedaba como "cambio sin aplicar" que tapaba lo elegido después en la app: la
+/// ventana se quedaba en el tema anterior (p. ej. clara con la app en oscuro).
 export async function applyActiveTheme() {
-  const theme = await resolveTheme(localStorage.getItem("sonora:lastThemeId"));
-  if (theme) applyTheme(theme);
+  const saved = localStorage.getItem("sonora:lastThemeId");
+  const theme = await resolveTheme(saved);
+  if (!theme) return;
+  const isSettings = new URLSearchParams(window.location.search).get("view") === "settings";
+  applyTheme(theme, !isSettings && theme.id !== saved);
 }
 
 /// Punto J (skins): si el usuario eligió un skin propio para el

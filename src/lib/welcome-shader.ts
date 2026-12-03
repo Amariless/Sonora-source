@@ -1,4 +1,5 @@
 import { speedFactor } from "./motion";
+import { isSoftwareGpu } from "./gpu";
 
 /**
  * Fondo animado de la bienvenida: manchas de color del tema que derivan despacio, dibujadas con un
@@ -142,11 +143,13 @@ export function createWelcomeBackground(host: HTMLElement): () => void {
   let target = { ...cur };
   let lastRead = 0;
 
+  // Sin tarjeta gráfica (máquina virtual…): menos puntos y solo se vuelve a pintar si cambia el color.
+  const soft = isSoftwareGpu();
   const resize = () => {
     const dpr = window.devicePixelRatio || 1;
     let w = Math.max(2, Math.round(host.clientWidth * dpr));
     let h = Math.max(2, Math.round(host.clientHeight * dpr));
-    const k = Math.min(1, 2200 / Math.max(w, h));
+    const k = Math.min(1, (soft ? 640 : 2200) / Math.max(w, h));
     w = Math.round(w * k);
     h = Math.round(h * k);
     if (canvas.width !== w || canvas.height !== h) {
@@ -165,7 +168,8 @@ export function createWelcomeBackground(host: HTMLElement): () => void {
   let stopped = false;
   let last = 0;
   const t0 = performance.now();
-  const still = speedFactor() === 0;
+  const still = soft || speedFactor() === 0;
+  let drawnSize = "";
   const draw = (now: number) => {
     if (now - lastRead > 160) {
       lastRead = now;
@@ -179,6 +183,12 @@ export function createWelcomeBackground(host: HTMLElement): () => void {
     cur.bg = mixTo(cur.bg, target.bg, 0.12);
     cur.a = mixTo(cur.a, target.a, 0.12);
     cur.b = mixTo(cur.b, target.b, 0.12);
+    if (soft) {
+      const gap = (["bg", "a", "b"] as const).reduce((m, n) => Math.max(m, ...cur[n].map((v, i) => Math.abs(v - target[n][i]))), 0);
+      const size = `${canvas.width}x${canvas.height}`;
+      if (gap < 0.004 && size === drawnSize) return;
+      drawnSize = size;
+    }
     gl.uniform2f(uRes, canvas.width, canvas.height);
     gl.uniform1f(uT, still ? 30 : (now - t0) / 1000 + 30);
     gl.uniform3f(uBg, cur.bg[0], cur.bg[1], cur.bg[2]);
@@ -190,12 +200,12 @@ export function createWelcomeBackground(host: HTMLElement): () => void {
     if (stopped) return;
     raf = requestAnimationFrame(loop);
     // 30 cuadros por segundo: el movimiento es muy lento y así casi no gasta GPU.
-    if (now - last < 31) return;
+    if (now - last < (soft ? 120 : 31)) return;
     last = now;
     draw(now);
   };
   draw(t0);
-  if (!still) raf = requestAnimationFrame(loop);
+  if (!still || soft) raf = requestAnimationFrame(loop);
 
   return () => {
     stopped = true;

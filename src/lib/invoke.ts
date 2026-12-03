@@ -256,7 +256,12 @@ export const api = {
   setPaused: (paused: boolean) => invoke<void>("set_paused", { paused }),
   stopPlayback: () => invoke<void>("stop_playback"),
   getPositionSecs: () => invoke<number>("get_position_secs"),
-  getVisualizerSamples: () => invoke<number[]>("get_visualizer_samples"),
+  /** Ventana de audio que suena ahora (vacía si no suena nada). Llega en binario, ver `get_visualizer_samples`. */
+  getVisualizerSamples: () =>
+    invoke<ArrayBuffer | number[]>("get_visualizer_samples").then(
+      // Si el puente cae a su modo de repuesto, los bytes llegan como lista de números.
+      (raw) => new Float32Array(raw instanceof ArrayBuffer ? raw : new Uint8Array(raw).buffer),
+    ),
   seekTo: (positionSecs: number) => invoke<void>("seek_to", { positionSecs }),
   // Extras 1/2: controles en la vista previa de la barra de tareas +
   // soporte para el modo "multimedia" de KDE Connect. Se puede llamar

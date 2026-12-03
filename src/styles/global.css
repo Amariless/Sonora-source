@@ -698,10 +698,29 @@ body.side-panel-hidden .side-panel__toggle:hover {
   padding: 16px 18px 52px;
 }
 .side-panel__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
   color: var(--color-text-secondary);
   font-size: 12.5px;
   text-align: center;
   padding: 24px 8px;
+}
+/* Sin canción: el aviso va en el centro del hueco de la portada (que se conserva, para que nada se mueva). */
+.side-panel__info.is-empty .side-panel__title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  max-width: none;
+  padding: 0 18px;
+  text-align: center;
+  text-decoration: none;
+  pointer-events: none;
 }
 /* Punto 3 (reporte del usuario): "Buscando letra…" como texto fijo se
    sentía como que la app se había colgado — un círculo girando comunica
@@ -939,6 +958,15 @@ h2 {
 }
 .now-playing-mini__text {
   min-width: 0;
+}
+/* Sin canción: sin el hueco de la portada y el aviso centrado en su sitio. */
+.now-playing-mini.is-empty {
+  justify-content: center;
+  text-align: center;
+}
+.now-playing-mini.is-empty .now-playing-mini__cover-wrap,
+.now-playing-mini.is-empty .now-playing-mini__cover {
+  display: none;
 }
 .now-playing-mini__title {
   font-weight: 600;
@@ -2672,6 +2700,13 @@ body.is-col-resizing * {
 }
 .cinema__lyrics--fade {
   opacity: 0;
+}
+.cinema__lyrics-solo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .cinema__lyrics-track {
   position: absolute;
@@ -7051,11 +7086,6 @@ body.is-booting .player-bar,
 body.is-booting .side-panel {
   opacity: 0;
 }
-/* La entrada de la interfaz es una expansión desde el panel de carga (ver
-   revealApp en main.ts); estas animaciones son solo para el modo cine. */
-@keyframes boot-fade {
-  from { opacity: 0; }
-}
 /* Cierre de la ventana (ver lib/close-animation.ts): en Linux la ventana es
    transparente y la interfaz se recoge sobre el vacío. */
 html.closing.boot-transparent,
@@ -7116,12 +7146,6 @@ html.closing body::after {
 body.cinema-open .app-shell {
   visibility: hidden;
 }
-/* El visualizador aparece suave cuando por fin está listo (sin `to`: termina
-   en la opacidad que le toque según difuminado/oculto). */
-#cinema-canvas.is-live {
-  animation: boot-fade calc(var(--duration-medium) * 5.5) ease-in-out backwards;
-}
-
 /* "Ver por" sin nada elegido */
 .grouped-browser__hint {
   display: flex;
@@ -7150,28 +7174,56 @@ body.cinema-open .app-shell {
   display: none;
 }
 
-/* ---------- Modo cine: fondo ambiental, anillo de luz, letra que entra y se deshace ---------- */
-.cinema__ambient {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
+/* ---------- Modo cine: la ola de entrada, la letra que entra y se deshace ---------- */
+/* La ola (lib/cinema-transition.ts): un disco chico que el compositor agranda desde el botón. No hay capas
+   gigantes ni nada que repintar. La parte opaca (70 %) es el mismo negro del modo cine. */
+.cinema-wave {
+  --wave-color: var(--cover-target, var(--color-accent));
+  position: fixed;
+  width: 256px;
+  height: 256px;
+  margin: -128px 0 0 -128px;
+  border-radius: 50%;
+  z-index: 999;
   pointer-events: none;
-  /* Las luces las dibuja un shader (lib/ambient-shader.ts); este es el fondo si no hay WebGL. */
-  background: #05060a;
+  background: radial-gradient(
+    closest-side,
+    #000 0 70%,
+    color-mix(in srgb, var(--wave-color) 75%, #000) 74%,
+    color-mix(in srgb, var(--wave-color) 30%, transparent) 83%,
+    transparent 100%
+  );
+  will-change: transform;
+}
+.cinema-wave-pulse {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 240px;
+  height: 240px;
+  margin: -120px 0 0 -120px;
+  border-radius: 50%;
+  z-index: 999;
+  pointer-events: none;
   opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--cover-target, var(--color-accent)) 32%, transparent), transparent);
+  animation: cinema-wave-pulse 1.5s ease-in-out infinite;
 }
-/* Mientras abre, el fondo no es negro: son esas luces a la deriva. Se quedan
-   hasta que el visualizador entra y se funden con él (misma duración). */
-.cinema.is-ambient .cinema__ambient {
-  opacity: 0.95;
-  transition: opacity calc(var(--duration-medium) * 5.5) ease-in-out;
+@keyframes cinema-wave-pulse {
+  50% { opacity: 1; }
 }
-.cinema.is-ambient.is-live .cinema__ambient {
-  opacity: 0;
+/* La carátula que viaja entre la barra y el centro (destino "portada"). */
+.cinema-flight {
+  position: fixed;
+  z-index: 1001;
+  pointer-events: none;
+  transform-origin: 0 0;
 }
-@keyframes cinema-ambient-drift {
-  0% { transform: rotate(-9deg) scale(1.25); }
-  100% { transform: rotate(9deg) scale(1.05); }
+.cinema-flight img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 @keyframes cinema-pop {
   from { opacity: 0; transform: scale(0.55); }
@@ -7943,6 +7995,99 @@ body.is-panel-resizing .grouped-browser__scroll {
 }
 @media (max-height: 680px) {
   .welcome__icon { display: none; }
+}
+
+/* Botón principal de un diálogo */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-bg);
+  font-weight: 600;
+  font-size: 13px;
+  transition: filter var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
+}
+.btn-primary:hover {
+  filter: brightness(1.08);
+}
+.btn-primary:active {
+  transform: scale(0.97);
+}
+.btn-primary:disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* Aviso de versión nueva (lib/update-prompt.ts) */
+.update-dialog {
+  width: min(440px, calc(100vw - 32px));
+}
+.update-dialog .confirm-dialog__body p {
+  margin: 0 0 8px;
+}
+.update-dialog__notes {
+  max-height: 30vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+.update-dialog__link {
+  padding: 0;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.update-dialog__progress {
+  margin-bottom: 8px;
+}
+.update-dialog__bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+.update-dialog__bar span {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+  transform-origin: left;
+  transition: transform 160ms linear;
+}
+.update-dialog__status {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.update-dialog__status.is-error {
+  color: var(--color-danger);
+}
+.update-dialog .confirm-dialog__actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.update-dialog__skip {
+  margin-right: auto;
+  padding: 9px 4px;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+}
+.update-dialog__skip:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.update-dialog button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.update-dialog [hidden] {
+  display: none;
 }
 
 /* Novedades de la versión (lib/whats-new.ts) */

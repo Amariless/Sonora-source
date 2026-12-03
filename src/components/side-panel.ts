@@ -31,7 +31,7 @@ export function createSidePanel(): HTMLElement {
       ${icon("panelRight", 14)}
     </button>
     <div class="side-panel__clip">
-      <div class="side-panel__info">
+      <div class="side-panel__info is-empty">
         <img class="side-panel__cover" id="sp-cover" alt="" />
         <div class="side-panel__title" id="sp-title">Nada reproduciéndose</div>
         <div class="side-panel__artist" id="sp-artist"></div>
@@ -218,6 +218,7 @@ export function createSidePanel(): HTMLElement {
     if (track === lastInfoTrack && fieldKey === lastInfoFieldKey) return;
     lastInfoTrack = track;
     lastInfoFieldKey = fieldKey;
+    el.querySelector(".side-panel__info")?.classList.toggle("is-empty", !track);
     if (!track) {
       title.textContent = "Nada reproduciéndose";
       artist.textContent = "";
