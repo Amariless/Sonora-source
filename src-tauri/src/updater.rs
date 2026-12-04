@@ -1,20 +1,31 @@
 //! Actualizaciones desde el repo público de instaladores
 //! (github.com/Amariless/sonora-releases). Usa el actualizador oficial de
 //! Tauri: baja `latest.json` de la última release, compara la versión
-//! publicada con la de esta app, y si hay una más nueva descarga el
-//! instalador y VERIFICA su firma contra la clave pública guardada en
-//! `tauri.conf.json` antes de ejecutarlo (un archivo alterado o de otro
-//! origen no pasa). Nada de esto mira carpetas locales de desarrollo.
+//! publicada con la de esta app, y si hay una más nueva la descarga y
+//! VERIFICA su firma contra la clave pública guardada en `tauri.conf.json`
+//! antes de tocar nada (un archivo alterado o de otro origen no pasa). Nada
+//! de esto mira carpetas locales de desarrollo.
 //!
-//! Windows: corre el instalador NSIS firmado y la app se cierra sola.
-//! Linux: reemplaza el AppImage con el que se está corriendo; si la app no
-//! se lanzó desde un AppImage (por ejemplo una copia compilada a mano) no
-//! puede reemplazarse a sí misma, y la interfaz manda a la página de
-//! descargas en vez de intentarlo.
+//! Cómo se instala según la copia:
+//! - Windows: corre el instalador NSIS firmado y la app se cierra sola.
+//! - Linux desde un AppImage: se reemplaza el AppImage.
+//! - Linux con el programa suelto en una carpeta del usuario: baja el
+//!   programa suelto publicado (`linux-x86_64-bin`), comprueba que arranca en
+//!   este equipo y lo cambia por el actual (el anterior queda al lado como
+//!   `.anterior`).
+//! - Linux instalado en carpetas del sistema (sin permiso para escribir): la
+//!   interfaz muestra un comando para copiar y pegar en una terminal.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
-use tauri_plugin_updater::UpdaterExt;
+use tauri_plugin_updater::{Update, UpdaterExt};
+
+/// Entrada de `latest.json` con el programa suelto (ver scripts/publish-release.py).
+const BIN_TARGET: &str = "linux-x86_64-bin";
+const DOWNLOADS: &str = "https://github.com/Amariless/sonora-releases/releases/latest/download";
 
 #[derive(Serialize)]
 pub struct UpdateInfo {
@@ -22,35 +33,105 @@ pub struct UpdateInfo {
     pub available: bool,
     pub new_version: Option<String>,
     pub notes: Option<String>,
-    /// `false` en Linux cuando no se corre desde un AppImage — ahí hay que
-    /// bajar el instalador a mano (ver comentario del módulo).
+    /// `true` si la app puede instalar la versión nueva ella sola.
     pub can_self_install: bool,
+    /// Cuando no puede: comando para actualizar desde una terminal (solo Linux).
+    pub command: Option<String>,
 }
 
-fn can_self_install() -> bool {
-    cfg!(windows) || std::env::var_os("APPIMAGE").is_some()
+#[derive(Debug, PartialEq)]
+enum Method {
+    /// El instalador del actualizador de Tauri (Windows, AppImage).
+    Native,
+    /// Cambiar el programa suelto que se está usando.
+    SwapBinary(PathBuf),
+    /// No se puede escribir donde está instalada.
+    Manual(String),
+}
+
+fn method() -> Method {
+    if cfg!(windows) || std::env::var_os("APPIMAGE").is_some() {
+        return Method::Native;
+    }
+    let Some(exe) = std::env::current_exe().ok().map(|p| without_deleted_mark(&p)) else {
+        return Method::Manual(manual_command(Path::new("/usr/bin/sonora"), has_apt()));
+    };
+    if cfg!(target_arch = "x86_64") && !exe.starts_with("/usr") && exe.parent().is_some_and(can_write_in) {
+        Method::SwapBinary(exe)
+    } else {
+        Method::Manual(manual_command(&exe, has_apt()))
+    }
+}
+
+/// Si el archivo se reemplazó con la app abierta, Linux lo nombra "… (deleted)".
+fn without_deleted_mark(path: &Path) -> PathBuf {
+    match path.to_str().and_then(|s| s.strip_suffix(" (deleted)")) {
+        Some(clean) => PathBuf::from(clean),
+        None => path.to_path_buf(),
+    }
+}
+
+fn can_write_in(dir: &Path) -> bool {
+    let probe = dir.join(format!(".sonora-prueba-{}", std::process::id()));
+    let ok = std::fs::OpenOptions::new().write(true).create_new(true).open(&probe).is_ok();
+    if ok {
+        let _ = std::fs::remove_file(&probe);
+    }
+    ok
+}
+
+fn has_apt() -> bool {
+    Path::new("/usr/bin/apt").exists()
+}
+
+/// Entre comillas simples, para pegarlo en cualquier terminal aunque la ruta tenga espacios.
+fn quoted(path: &Path) -> String {
+    format!("'{}'", path.to_string_lossy().replace('\'', r"'\''"))
+}
+
+fn manual_command(exe: &Path, apt: bool) -> String {
+    if apt && exe.starts_with("/usr") {
+        format!("curl -fL -o /tmp/sonora.deb {DOWNLOADS}/Sonora-Linux-amd64.deb && sudo apt install /tmp/sonora.deb")
+    } else {
+        format!(
+            "curl -fL -o /tmp/sonora-nueva {DOWNLOADS}/Sonora-Linux-x86_64 && sudo install -m 755 /tmp/sonora-nueva {}",
+            quoted(exe)
+        )
+    }
+}
+
+/// Busca la versión nueva para el programa suelto. `Ok(Ok(None))` = ya está al día;
+/// `Ok(Err(()))` = hay versión nueva pero se publicó sin programa suelto.
+async fn check_binary(app: &AppHandle) -> Result<Result<Option<Update>, ()>, String> {
+    let updater = app.updater_builder().target(BIN_TARGET).build().map_err(|e| e.to_string())?;
+    match updater.check().await {
+        Ok(update) => Ok(Ok(update)),
+        Err(tauri_plugin_updater::Error::TargetNotFound(_)) => Ok(Err(())),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+async fn check_native(app: &AppHandle) -> Result<Option<Update>, String> {
+    app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub async fn update_check(app: AppHandle) -> Result<UpdateInfo, String> {
-    let current_version = app.package_info().version.to_string();
-    let updater = app.updater().map_err(|e| e.to_string())?;
-    let update = updater.check().await.map_err(|e| e.to_string())?;
-    Ok(match update {
-        Some(u) => UpdateInfo {
-            current_version,
-            available: true,
-            new_version: Some(u.version.clone()),
-            notes: u.body.clone().filter(|b| !b.trim().is_empty()),
-            can_self_install: can_self_install(),
+    let (update, can_self_install, command) = match method() {
+        Method::Native => (check_native(&app).await?, true, None),
+        Method::SwapBinary(_) => match check_binary(&app).await? {
+            Ok(update) => (update, true, None),
+            Err(()) => (check_native(&app).await?, false, None),
         },
-        None => UpdateInfo {
-            current_version,
-            available: false,
-            new_version: None,
-            notes: None,
-            can_self_install: can_self_install(),
-        },
+        Method::Manual(command) => (check_native(&app).await?, false, Some(command)),
+    };
+    Ok(UpdateInfo {
+        current_version: app.package_info().version.to_string(),
+        available: update.is_some(),
+        new_version: update.as_ref().map(|u| u.version.clone()),
+        notes: update.and_then(|u| u.body).filter(|b| !b.trim().is_empty()),
+        can_self_install,
+        command,
     })
 }
 
@@ -60,32 +141,135 @@ struct UpdateProgress {
     total: Option<u64>,
 }
 
+fn progress_reporter(app: AppHandle) -> impl FnMut(usize, Option<u64>) {
+    let mut downloaded: u64 = 0;
+    let mut reported: u64 = 0;
+    move |chunk_len, total| {
+        downloaded += chunk_len as u64;
+        // Con avisos cada 256 KB alcanza: uno por trozo satura la interfaz.
+        if downloaded - reported >= 256 * 1024 || total == Some(downloaded) {
+            reported = downloaded;
+            let _ = app.emit("update-progress", UpdateProgress { downloaded, total });
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn update_install(app: AppHandle) -> Result<(), String> {
-    if !can_self_install() {
-        return Err("Esta copia de Sonora no se puede reemplazar sola (no se abrió desde un AppImage). Bajá el instalador desde la página de descargas.".into());
+    const UP_TO_DATE: &str = "Ya estás en la última versión.";
+    match method() {
+        Method::Native => {
+            let update = check_native(&app).await?.ok_or(UP_TO_DATE)?;
+            update
+                .download_and_install(progress_reporter(app.clone()), || {})
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+        Method::SwapBinary(exe) => {
+            let update = check_binary(&app)
+                .await?
+                .map_err(|()| "Esta versión se publicó sin el programa para Linux.")?
+                .ok_or(UP_TO_DATE)?;
+            // `download` verifica la firma: sin firma válida no devuelve nada.
+            let bytes = update.download(progress_reporter(app.clone()), || {}).await.map_err(|e| e.to_string())?;
+            tauri::async_runtime::spawn_blocking(move || swap_binary(&exe, &bytes))
+                .await
+                .map_err(|e| e.to_string())??;
+        }
+        Method::Manual(_) => {
+            return Err("Esta copia de Sonora está instalada en una carpeta del sistema: actualízala con el comando.".into());
+        }
     }
-    let updater = app.updater().map_err(|e| e.to_string())?;
-    let update = updater
-        .check()
-        .await
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "Ya estás en la última versión.".to_string())?;
-
-    let mut downloaded: u64 = 0;
-    let progress_app = app.clone();
-    update
-        .download_and_install(
-            move |chunk_len, total| {
-                downloaded += chunk_len as u64;
-                let _ = progress_app.emit("update-progress", UpdateProgress { downloaded, total });
-            },
-            || {},
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-
-    // Windows ya cerró la app al lanzar el instalador; en Linux hay que
-    // relanzar el AppImage nuevo.
+    // Windows ya cerró la app al lanzar el instalador; en Linux hay que abrir la nueva.
     app.restart();
+}
+
+/// Deja `bytes` en el lugar de `exe`, solo si arrancan en este equipo. El programa anterior queda al lado.
+fn swap_binary(exe: &Path, bytes: &[u8]) -> Result<(), String> {
+    let name = exe.file_name().ok_or("No se encontró el programa instalado.")?.to_string_lossy().into_owned();
+    let fresh = exe.with_file_name(format!("{name}.nueva"));
+    let previous = exe.with_file_name(format!("{name}.anterior"));
+    let result = (|| {
+        std::fs::write(&fresh, bytes).map_err(|e| format!("No se pudo guardar la versión nueva: {e}"))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&fresh, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+        }
+        check_it_runs(&fresh)?;
+        if exe.exists() {
+            std::fs::copy(exe, &previous).map_err(|e| format!("No se pudo guardar la versión anterior: {e}"))?;
+        }
+        // Renombrar es de un solo golpe: nunca queda un programa a medias.
+        std::fs::rename(&fresh, exe).map_err(|e| format!("No se pudo reemplazar el programa: {e}"))
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&fresh);
+    }
+    result
+}
+
+/// `--version` solo imprime y sale (ver main.rs): si faltara una biblioteca del sistema, falla aquí.
+fn check_it_runs(program: &Path) -> Result<(), String> {
+    const FAILED: &str = "La versión nueva no arranca en este equipo; se dejó la actual.";
+    let mut child = std::process::Command::new(program)
+        .arg("--version")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{FAILED} ({e})"))?;
+    let start = Instant::now();
+    while child.try_wait().map_err(|e| e.to_string())?.is_none() {
+        if start.elapsed() > Duration::from_secs(10) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(FAILED.into());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    if out.status.success() && out.stdout.starts_with(b"Sonora ") {
+        Ok(())
+    } else {
+        let why = String::from_utf8_lossy(&out.stderr);
+        Err(format!("{FAILED} {}", why.lines().next().unwrap_or("")).trim().to_string())
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sonora-upd-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn el_programa_se_cambia_solo_si_la_version_nueva_arranca() {
+        let dir = temp_dir("swap");
+        let exe = dir.join("sonora");
+        std::fs::write(&exe, "vieja").unwrap();
+
+        assert!(swap_binary(&exe, b"#!/bin/sh\nexit 1\n").is_err());
+        assert_eq!(std::fs::read_to_string(&exe).unwrap(), "vieja");
+        assert!(!dir.join("sonora.nueva").exists());
+
+        swap_binary(&exe, b"#!/bin/sh\necho 'Sonora 9.9.9'\n").unwrap();
+        assert!(std::fs::read_to_string(&exe).unwrap().contains("9.9.9"));
+        assert_eq!(std::fs::read_to_string(dir.join("sonora.anterior")).unwrap(), "vieja");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn el_comando_manual_sirve_con_rutas_con_espacios() {
+        let apt = manual_command(Path::new("/usr/bin/sonora"), true);
+        assert!(apt.contains("Sonora-Linux-amd64.deb && sudo apt install"));
+        let other = manual_command(Path::new("/opt/Mis apps/sonora"), false);
+        assert!(other.ends_with("sudo install -m 755 /tmp/sonora-nueva '/opt/Mis apps/sonora'"));
+        assert_eq!(without_deleted_mark(Path::new("/x/sonora (deleted)")), PathBuf::from("/x/sonora"));
+    }
 }

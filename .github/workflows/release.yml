@@ -77,6 +77,18 @@ jobs:
           cp "${files[@]}" "$GITHUB_WORKSPACE/release-files/"
           ls -l "$GITHUB_WORKSPACE/release-files"
 
+      # Además del AppImage y el .deb, el programa suelto firmado: así se actualizan solas las copias de
+      # Linux que no son AppImage.
+      - name: Firmar el programa suelto de Linux
+        if: matrix.os == 'ubuntu-22.04'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          cp src-tauri/target/release/sonora release-files/Sonora-Linux-x86_64
+          ./release-files/Sonora-Linux-x86_64 --version
+          npx tauri signer sign release-files/Sonora-Linux-x86_64
+
       - uses: actions/cache/save@v4
         with:
           path: release-files

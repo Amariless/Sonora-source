@@ -294,6 +294,8 @@ export const api = {
       new_version: string | null;
       notes: string | null;
       can_self_install: boolean;
+      /** Si no puede instalarse sola: comando para actualizar desde una terminal (Linux). */
+      command: string | null;
     }>("update_check"),
   updateInstall: () => invoke<void>("update_install"),
   isTrackEnded: () => invoke<boolean>("is_track_ended"),
@@ -349,6 +351,8 @@ export const api = {
   getUserPlaylistsDir: () => invoke<string>("get_user_playlists_dir"),
   trayUpdate: (playing: boolean, tooltip: string) => invoke<void>("tray_update", { playing, tooltip }),
   setCloseToTray: (enabled: boolean) => invoke<void>("set_close_to_tray", { enabled }),
+  /** Textos de la bandeja y la barra de tareas: texto en español → texto en el idioma elegido. */
+  setNativeLabels: (labels: Record<string, string>) => invoke<void>("set_native_labels", { labels }),
   takeLaunchFiles: () => invoke<string[]>("take_launch_files"),
   getTrackForFile: (path: string) => invoke<TrackRow | null>("get_track_for_file", { path }),
   getRenderMode: () => invoke<"gpu" | "software">("get_render_mode"),

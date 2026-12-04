@@ -1,6 +1,6 @@
 import { appliedZoom, syncBootZoom, transitionUiScale } from "./lib/ui-scale-apply";
 import { openUnwrapped } from "./components/unwrapped";
-import { initI18n, onLanguageChange } from "./lib/i18n";
+import { initI18n, onLanguageChange, tr } from "./lib/i18n";
 import { maybeShowUnwrappedInvite } from "./lib/unwrapped-invite";
 import { maybeShowWhatsNew } from "./lib/whats-new";
 import { startUpdateWatch } from "./lib/update-prompt";
@@ -48,6 +48,7 @@ import { markAppShown, firstContentReady, appShown } from "./lib/boot";
 import { isSoftwareGpu } from "./lib/gpu";
 import { speedFactor } from "./lib/motion";
 import { playQuitAnimation } from "./lib/close-animation";
+import type { CinemaMode } from "./components/cinema";
 
 type ViewId = string | { playlistId: string } | { by: string; value: string };
 
@@ -294,6 +295,14 @@ async function applyUiScale(animate = false) {
   await transitionUiScale(scale / 100, compact ? null : scaledNormalSize(scale), animate);
   window.dispatchEvent(new Event("sonora:ui-scale-applied"));
 }
+
+
+/** Textos de los menús que dibuja el sistema (ver tray.rs y taskbar_media.rs). */
+const NATIVE_LABELS = [
+  "Mostrar Sonora", "Reproducir / Pausar", "Reproducir", "Pausar", "Anterior", "Siguiente", "Aleatorio", "Repetir",
+  "Modo cine", "Configuración", "Salir de Sonora", "Aleatorio (prendido)", "Aleatorio (apagado)",
+  "Repetir (prendido)", "Repetir (apagado)",
+];
 
 async function bootstrap() {
   installScrollbarHoverFix();
@@ -898,6 +907,10 @@ async function bootstrap() {
   // --- Bandeja del sistema (tray.rs) ---
   // Preferencia "seguir en la bandeja al cerrar la ventana" (por defecto sí).
   void api.setCloseToTray(localStorage.getItem("sonora:closeToTray") !== "false").catch(() => {});
+  // El menú de la bandeja y los botones de la barra de tareas son del sistema: sus textos se mandan ya traducidos.
+  const sendNativeLabels = () => void api.setNativeLabels(Object.fromEntries(NATIVE_LABELS.map((s) => [s, tr(s)]))).catch(() => {});
+  sendNativeLabels();
+  onLanguageChange(sendNativeLabels);
   // Menú de la bandeja → modo cine (solo abre; si ya estaba abierto no lo cierra).
   // "Salir de Sonora" desde la bandeja: animación de salida propia y después cierra.
   void listen("quit-requested", () => {
@@ -930,7 +943,7 @@ async function bootstrap() {
     void api.trayUpdate(s.isPlaying, tooltip).catch(() => {});
   });
 
-  let cinema: { open: () => void; close: () => void } | null = null;
+  let cinema: CinemaMode | null = null;
   window.addEventListener("sonora:open-cinema", async () => {
     // Punto 3 (reporte del usuario): el mismo atajo que abre el modo cine
     // ahora también lo cierra si ya está abierto, en vez de ser solo
@@ -948,6 +961,8 @@ async function bootstrap() {
     const { createCinemaMode } = await import("./components/cinema");
     cinema ??= createCinemaMode();
   }
+  // Con el mouse ya sobre el botón, se arma el visualizador: al hacer clic no hay nada que esperar.
+  window.addEventListener("sonora:prewarm-cinema", () => void loadCinema().then(() => cinema?.prewarm()).catch(() => {}));
   // El módulo del modo cine pesa varios MB (visualizador y presets): se
   // descarga y prepara con la app ya quieta, así al abrirlo no hay espera.
   window.setTimeout(() => void loadCinema().catch(() => {}), 8000);

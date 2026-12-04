@@ -161,9 +161,22 @@ mod win {
         })
     }
 
-    fn add_buttons() -> anyhow::Result<()> {
+    /// Vuelve a mandar los botones (cambió el idioma de sus textos).
+    pub fn refresh() -> anyhow::Result<()> {
         STATE.with(|s| -> anyhow::Result<()> {
             let state_ref = s.borrow();
+            let Some(state) = state_ref.as_ref() else { return Ok(()) };
+            let buttons = build_buttons(state);
+            unsafe { state.taskbar.ThumbBarUpdateButtons(state.hwnd, &buttons)? };
+            Ok(())
+        })
+    }
+
+    fn add_buttons() -> anyhow::Result<()> {
+        STATE.with(|s| -> anyhow::Result<()> {
+            // `try_borrow`: este camino también se llega desde el procedimiento de ventana, que puede
+            // correr en medio de otra actualización; un pánico ahí cerraría la app.
+            let Ok(state_ref) = s.try_borrow() else { return Ok(()) };
             let Some(state) = state_ref.as_ref() else { return Ok(()) };
             let buttons = build_buttons(state);
             unsafe { state.taskbar.ThumbBarAddButtons(state.hwnd, &buttons)? };
@@ -208,23 +221,23 @@ mod win {
 
     fn build_buttons(state: &TaskbarState) -> [THUMBBUTTON; 5] {
         let play_pause_icon = if state.is_playing { state.icon_pause } else { state.icon_play };
-        let play_pause_tip = if state.is_playing { "Pausar" } else { "Reproducir" };
+        let play_pause_tip = crate::tray::label(if state.is_playing { "Pausar" } else { "Reproducir" });
         let shuffle_icon = if state.shuffle_active { state.icon_shuffle_on } else { state.icon_shuffle_off };
         let repeat_icon = if state.repeat_active { state.icon_repeat_on } else { state.icon_repeat_off };
         [
-            make_button(BTN_PREV, state.icon_prev, "Anterior", true),
-            make_button(BTN_PLAY_PAUSE, play_pause_icon, play_pause_tip, true),
-            make_button(BTN_NEXT, state.icon_next, "Siguiente", true),
+            make_button(BTN_PREV, state.icon_prev, &crate::tray::label("Anterior"), true),
+            make_button(BTN_PLAY_PAUSE, play_pause_icon, &play_pause_tip, true),
+            make_button(BTN_NEXT, state.icon_next, &crate::tray::label("Siguiente"), true),
             make_button(
                 BTN_SHUFFLE,
                 shuffle_icon,
-                if state.shuffle_active { "Aleatorio (prendido)" } else { "Aleatorio (apagado)" },
+                &crate::tray::label(if state.shuffle_active { "Aleatorio (prendido)" } else { "Aleatorio (apagado)" }),
                 state.shuffle_visible,
             ),
             make_button(
                 BTN_REPEAT,
                 repeat_icon,
-                if state.repeat_active { "Repetir (prendido)" } else { "Repetir (apagado)" },
+                &crate::tray::label(if state.repeat_active { "Repetir (prendido)" } else { "Repetir (apagado)" }),
                 state.repeat_visible,
             ),
         ]
@@ -258,7 +271,8 @@ mod win {
         let mut fire_action: Option<&'static str> = None;
 
         STATE.with(|s| {
-            if let Some(state) = s.borrow().as_ref() {
+            let Ok(guard) = s.try_borrow() else { return };
+            if let Some(state) = guard.as_ref() {
                 if msg == state.taskbar_created_msg {
                     needs_readd = true;
                 } else if msg == WM_COMMAND {
@@ -285,7 +299,8 @@ mod win {
         }
         if let Some(action) = fire_action {
             STATE.with(|s| {
-                if let Some(state) = s.borrow().as_ref() {
+                let Ok(guard) = s.try_borrow() else { return };
+                if let Some(state) = guard.as_ref() {
                     let _ = state.app_handle.emit("media-key", action);
                 }
             });
@@ -405,6 +420,9 @@ pub use win::*;
 // --- No-op en plataformas que no son Windows (Linux/macOS) ---
 #[cfg(not(windows))]
 pub mod noop {
+    pub fn refresh() -> anyhow::Result<()> {
+        Ok(())
+    }
     pub fn set_playing(_playing: bool) -> anyhow::Result<()> {
         Ok(())
     }

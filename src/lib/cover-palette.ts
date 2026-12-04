@@ -37,13 +37,14 @@ const BINS = 36;
 /** Cantidad mínima de píxeles "con color" (de 1024) para fiarse del matiz. */
 const MIN_COLORED_PIXELS = 6;
 
-export function dominantHsl(pixels: Uint8ClampedArray): Hsl {
+/** Reparte los píxeles con color en casilleros de matiz. */
+function hueBins(pixels: Uint8ClampedArray) {
   const weight = new Float64Array(BINS);
-  const count = new Float64Array(BINS);
   const sumR = new Float64Array(BINS);
   const sumG = new Float64Array(BINS);
   const sumB = new Float64Array(BINS);
   let colored = 0;
+  let total = 0;
   let n = 0;
   let allR = 0;
   let allG = 0;
@@ -67,40 +68,60 @@ export function dominantHsl(pixels: Uint8ClampedArray): Hsl {
     const bin = Math.min(BINS - 1, Math.floor((h / 360) * BINS));
     const w = Math.pow(chroma, 1.6) * (0.4 + 0.6 * max);
     weight[bin] += w;
-    count[bin]++;
     sumR[bin] += r * w;
     sumG[bin] += g * w;
     sumB[bin] += b * w;
+    total += w;
     colored++;
   }
-  if (n === 0) return { h: 0, s: 0, l: 0.5 };
-  if (colored >= MIN_COLORED_PIXELS) {
-    let best = 0;
-    let bestScore = -1;
-    for (let b = 0; b < BINS; b++) {
-      // Los vecinos suman a medias: un mismo color suele caer en dos casilleros.
-      const score = weight[b] + 0.5 * (weight[(b + BINS - 1) % BINS] + weight[(b + 1) % BINS]);
-      if (score > bestScore) {
-        bestScore = score;
-        best = b;
-      }
-    }
+  // Los vecinos suman a medias: un mismo color suele caer en dos casilleros.
+  const score = (b: number) => weight[b] + 0.5 * (weight[(b + BINS - 1) % BINS] + weight[(b + 1) % BINS]);
+  const mixAround = (center: number): Hsl | null => {
     let w = 0;
     let r = 0;
     let g = 0;
     let bl = 0;
-    for (const k of [best - 1, best, best + 1]) {
+    for (const k of [center - 1, center, center + 1]) {
       const bin = (k + BINS) % BINS;
       w += weight[bin];
       r += sumR[bin];
       g += sumG[bin];
       bl += sumB[bin];
     }
-    if (w > 0) return rgbToHsl(r / w, g / w, bl / w);
+    return w > 0 ? rgbToHsl(r / w, g / w, bl / w) : null;
+  };
+  return { weight, score, mixAround, colored, total, n, average: () => rgbToHsl(allR / n, allG / n, allB / n) };
+}
+
+export function dominantHsl(pixels: Uint8ClampedArray): Hsl {
+  const bins = hueBins(pixels);
+  if (bins.n === 0) return { h: 0, s: 0, l: 0.5 };
+  if (bins.colored >= MIN_COLORED_PIXELS) {
+    let best = 0;
+    for (let b = 1; b < BINS; b++) if (bins.score(b) > bins.score(best)) best = b;
+    const mixed = bins.mixAround(best);
+    if (mixed) return mixed;
   }
   // Sin color que se destaque (blanco y negro, sepia, crema…): el promedio de
   // toda la imagen. Si tampoco tiene matiz, queda un gris neutro.
-  return rgbToHsl(allR / n, allG / n, allB / n);
+  return bins.average();
+}
+
+/** Segundo color de la portada, para el acento secundario: otro matiz que esté de verdad en la imagen
+ * (a más de 50° del principal). Si la portada es de un solo color, un compañero cercano. */
+export function companionHsl(pixels: Uint8ClampedArray, main: Hsl): Hsl {
+  const bins = hueBins(pixels);
+  const mainBin = Math.floor((main.h / 360) * BINS) % BINS;
+  let best = -1;
+  for (let b = 0; b < BINS; b++) {
+    const apart = Math.min(Math.abs(b - mainBin), BINS - Math.abs(b - mainBin));
+    if (apart >= 5 && (best < 0 || bins.score(b) > bins.score(best))) best = b;
+  }
+  if (best >= 0 && bins.colored >= MIN_COLORED_PIXELS && bins.score(best) >= bins.total * 0.12) {
+    const mixed = bins.mixAround(best);
+    if (mixed) return mixed;
+  }
+  return { h: (main.h + 42) % 360, s: main.s, l: main.l };
 }
 
 /** Ajusta el color de la portada para que se lea bien sobre el tema actual. */

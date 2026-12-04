@@ -4,18 +4,9 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { api, type Theme } from "../lib/invoke";
 import { applyTheme } from "../lib/theme-engine";
 import { icon } from "../lib/icons";
-import { createColorWheel, type ColorWheelHandle } from "../components/color-wheel";
+import { openThemeEditor } from "../components/theme-editor";
 import { confirmDestructiveAction } from "../components/confirm-dialog";
-import {
-  getCustomizableTokens,
-  getActiveRecolor,
-  setActiveRecolor,
-  clearActiveRecolor,
-  getTemplates,
-  saveTemplate,
-  deleteTemplate,
-  withActiveRecolor,
-} from "../lib/theme-recolor-store";
+import { getActiveRecolor, clearActiveRecolor, withActiveRecolor } from "../lib/theme-recolor-store";
 
 /** Los temas importados viven en localStorage; si ese texto se dañó, la página no puede romperse: se ignora. */
 function parseImportedThemes(raw: string | null): any[] {
@@ -28,161 +19,6 @@ function parseImportedThemes(raw: string | null): any[] {
   }
 }
 
-
-const TOKEN_LABELS: Record<string, string> = {
-  accent: "Acento primario",
-  accent_secondary: "Acento secundario",
-  background: "Fondo",
-  surface: "Superficie",
-  surface_elevated: "Superficie elevada",
-  text_primary: "Texto principal",
-  text_secondary: "Texto secundario",
-  border: "Bordes",
-};
-
-// Punto 15 (ronda C): esto ya no crea un tema nuevo — guarda (o limpia) un
-// override de colores atado al ID del tema base, y opcionalmente lo guarda
-// también como plantilla con nombre en la misma caja (punto 17: separadas
-// por tema, no un pool global). `onApply` recibe el tema YA con el override
-// mezclado, listo para pintar — el llamador decide qué hacer con eso (igual
-// que ya hacía con cualquier otro tema elegido de la grilla).
-function openColorCustomizer(baseTheme: Theme, onApply: (theme: Theme) => void) {
-  const tokens = getCustomizableTokens(baseTheme);
-  const activeOverrides = getActiveRecolor(baseTheme.id);
-  const startColors: Record<string, string> = { ...baseTheme.colors, ...activeOverrides };
-
-  const overlay = document.createElement("div");
-  overlay.className = "confirm-overlay";
-  overlay.innerHTML = `
-    <div class="confirm-dialog color-customizer">
-      <div class="confirm-dialog__title">Personalizar "${baseTheme.name}"</div>
-      ${
-        tokens.length === 0
-          ? `<div style="color:var(--color-text-secondary); font-size:12.5px;">Este tema no tiene colores para personalizar.</div>`
-          : `<div class="color-customizer__wheels" id="customizer-wheels"></div>`
-      }
-      <div class="color-customizer__templates">
-        <div class="color-customizer__templates-label">Plantillas guardadas</div>
-        <div class="color-customizer__templates-list" id="customizer-templates-list"></div>
-        <div class="color-customizer__save-row">
-          <input id="customizer-template-name" placeholder="Nombre de la plantilla..." autocomplete="off" maxlength="40" />
-          <button class="btn-secondary" id="customizer-save-template">${icon("plus", 14)} Guardar</button>
-        </div>
-      </div>
-      <div class="confirm-dialog__actions">
-        <button class="btn-secondary" id="customizer-reset">Restablecer</button>
-        <button class="btn-secondary" id="customizer-cancel">Cancelar</button>
-        <button class="confirm-dialog__delete" id="customizer-apply" style="background:var(--color-accent); color:var(--color-bg);">Aplicar</button>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-
-  const wheels = new Map<string, ColorWheelHandle>();
-  const wheelsContainer = overlay.querySelector<HTMLDivElement>("#customizer-wheels");
-  if (wheelsContainer) {
-    for (const token of tokens) {
-      const slot = document.createElement("div");
-      slot.className = "color-customizer__slot";
-      slot.innerHTML = `<div class="color-customizer__label">${TOKEN_LABELS[token] ?? token}</div>`;
-      const wheel = createColorWheel(startColors[token] ?? "#888888", () => {});
-      slot.appendChild(wheel.el);
-      wheelsContainer.appendChild(slot);
-      wheels.set(token, wheel);
-    }
-  }
-
-  function currentSelection(): Record<string, string> {
-    const out: Record<string, string> = {};
-    wheels.forEach((wheel, token) => (out[token] = wheel.getHex()));
-    return out;
-  }
-
-  function renderTemplates() {
-    const list = overlay.querySelector<HTMLDivElement>("#customizer-templates-list")!;
-    const templates = getTemplates(baseTheme.id);
-    if (templates.length === 0) {
-      list.innerHTML = `<div class="color-customizer__templates-empty">Sin plantillas guardadas todavía.</div>`;
-      return;
-    }
-    list.innerHTML = "";
-    templates.forEach((tpl) => {
-      const row = document.createElement("div");
-      row.className = "color-customizer__template-row";
-      const swatches = Object.values(tpl.colors)
-        .map((hex) => `<span class="color-customizer__swatch" style="background:${hex};"></span>`)
-        .join("");
-      row.innerHTML = `
-        <div class="color-customizer__template-swatches">${swatches}</div>
-        <span class="color-customizer__template-name">${tpl.name}</span>
-        <button class="color-customizer__template-delete" title="Eliminar plantilla">${icon("x", 12)}</button>
-      `;
-      row.addEventListener("click", (e) => {
-        if ((e.target as HTMLElement).closest(".color-customizer__template-delete")) return;
-        wheels.forEach((wheel, token) => {
-          const hex = tpl.colors[token as keyof Theme["colors"]];
-          if (hex) wheel.setHex(hex);
-        });
-      });
-      row.querySelector(".color-customizer__template-delete")!.addEventListener("click", async (e) => {
-        e.stopPropagation();
-        const ok = await confirmDestructiveAction("¿Eliminar esta plantilla?", `Se borra <strong>${escapeHtml(tpl.name)}</strong>.`);
-        if (!ok) return;
-        deleteTemplate(baseTheme.id, tpl.id);
-        renderTemplates();
-      });
-      list.appendChild(row);
-    });
-  }
-  renderTemplates();
-
-  // Hallazgo 1 (auditoría): cada wheel deja 2 listeners globales de mouse
-  // vivos hasta que se llame a su destroy() — closeCustomizer() centraliza
-  // eso para los 4 caminos por los que se puede cerrar este diálogo (clic
-  // afuera, cancelar, restablecer, aplicar).
-  // Hallazgo 13 (auditoría): este diálogo no tenía forma de cerrarse con
-  // Escape (mismo criterio que otros overlays de la app) — listener global
-  // en vez de en el overlay porque los color-wheel dentro capturan sus
-  // propios eventos de puntero, no de teclado, así que esto no choca con
-  // ellos; se remueve en closeCustomizer() junto con el resto de la
-  // limpieza (hallazgo 1, arriba).
-  function onKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") closeCustomizer();
-  }
-  function closeCustomizer() {
-    wheels.forEach((wheel) => wheel.destroy());
-    document.removeEventListener("keydown", onKeydown);
-    overlay.remove();
-  }
-  document.addEventListener("keydown", onKeydown);
-
-  overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) closeCustomizer();
-  });
-  overlay.querySelector("#customizer-cancel")!.addEventListener("click", () => closeCustomizer());
-  overlay.querySelector("#customizer-reset")!.addEventListener("click", () => {
-    clearActiveRecolor(baseTheme.id);
-    onApply(baseTheme);
-    closeCustomizer();
-  });
-  overlay.querySelector("#customizer-apply")!.addEventListener("click", () => {
-    const colors = currentSelection();
-    setActiveRecolor(baseTheme.id, colors);
-    onApply({ ...baseTheme, colors: { ...baseTheme.colors, ...colors } });
-    closeCustomizer();
-  });
-  overlay.querySelector("#customizer-save-template")!.addEventListener("click", () => {
-    const input = overlay.querySelector<HTMLInputElement>("#customizer-template-name")!;
-    const name = input.value.trim();
-    if (!name) {
-      input.focus();
-      return;
-    }
-    saveTemplate(baseTheme.id, name, currentSelection());
-    input.value = "";
-    renderTemplates();
-  });
-}
 
 interface ThemeGroup {
   groupId: string;
@@ -385,7 +221,7 @@ function renderThemeGrid(
       const customizeBtn = card.querySelector<HTMLButtonElement>("#btn-customize");
       customizeBtn?.addEventListener("click", (e) => {
         e.stopPropagation();
-        openColorCustomizer(pristineById.get(activeVariant.id) ?? activeVariant, (recoloredTheme) => {
+        openThemeEditor(pristineById.get(activeVariant.id) ?? activeVariant, (recoloredTheme) => {
           onSelect(recoloredTheme);
           onChanged();
         });

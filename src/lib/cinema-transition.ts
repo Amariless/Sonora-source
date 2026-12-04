@@ -1,31 +1,39 @@
 /**
  * Entrada y salida del modo cine.
  *
- * Entrar son dos tiempos:
- *  1. La ola: un disco oscuro con un filo de color sale del botón y cubre la ventana. Mientras crece se arma
- *     lo pesado (el visualizador); ya tapada la ventana, se oculta la app de abajo y se carga la letra.
- *  2. El destino nace de su propia luz: en cuanto dibujó sus primeros cuadros, aparece primero lo más
- *     brillante y después las sombras. Como parte de la imagen real, se adapta sola a cada visualizador.
+ * Lo que se ve en el medio lo genera entero un shader (lib/cinema-fx.ts); aquí se decide cuándo pasa cada cosa:
+ *  1. La marea sale del botón y tapa la ventana. Mientras viaja no se arma nada, para que no pierda cuadros.
+ *  2. Ya tapada, se oculta la app de abajo, se carga la letra y arranca el visualizador (lo que traba, se
+ *     traba sin que se note).
+ *  3. En cuanto el destino dibujó sus primeros cuadros, la oscuridad se abre desde el centro y lo deja ver.
  *     Si el destino es la portada, la carátula de la barra vuela hasta el centro.
- * Salir es el camino inverso: lo oscuro se apaga primero, lo brillante al final, y la ola vuelve al botón.
+ * Salir es el camino inverso: los huecos se cierran y la marea vuelve al botón.
  *
- * Es liviana a propósito: la ola y la carátula solo cambian `transform`/`opacity` (los mueve el compositor,
- * aunque el hilo principal esté ocupado), no hay lienzos ni shaders propios ni nada que calcular por cuadro.
+ * Sin tarjeta gráfica (o sin WebGL) es un fundido.
  */
 
-const WAVE_PX = 256;
-/** Parte del disco que es opaca (ver `.cinema-wave` en global.css). */
-const WAVE_CORE = 0.7;
-const WAVE_IN = 430;
-const EMERGE = 760;
-const SINK = 240;
-const WAVE_OUT = 430;
+import { getCinemaFx } from "./cinema-fx";
+
+const COVER = 560;
+const OPEN = 760;
+const CLOSE = 360;
+const RETRACT = 520;
 /** Si el destino no avisa que ya dibujó, se muestra igual pasado este tiempo. */
 const READY_LIMIT = 1400;
+
+const easeCover = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOpen = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const easeAway = (t: number) => 1 - Math.pow(1 - t, 2.2);
 
 interface Point {
   x: number;
   y: number;
+}
+
+/** Hasta dónde iba la entrada cuando se la cortó. */
+export interface FxState {
+  cover: number;
+  open: number;
 }
 
 export interface CinemaEnterOptions {
@@ -35,10 +43,11 @@ export interface CinemaEnterOptions {
   k: number;
   /** Sin tarjeta gráfica útil: solo un fundido. */
   plain: boolean;
-  /** Empieza lo pesado. Se llama con la ola ya en marcha. */
+  /** Empieza lo pesado. */
   start: () => void;
-  /** La ventana quedó tapada: momento para lo que, a la vista, se notaría como un tirón. */
-  onCovered: () => void;
+  /** La ventana quedó tapada: momento para lo que, a la vista, se notaría como un tirón. Si devuelve una
+   * promesa, se la espera (con tope) antes de abrir. */
+  onCovered: () => Promise<unknown> | void;
   /** Se cumple cuando el destino ya dibujó sus primeros cuadros. */
   ready: Promise<void>;
   /** El destino empieza a verse (entran los controles). */
@@ -47,48 +56,14 @@ export interface CinemaEnterOptions {
   onDone: () => void;
 }
 
-/** Corta la entrada. Devuelve el tamaño de la ola si el destino todavía no se había visto (si no, `null`). */
-export type CancelEnter = () => number | null;
+/** Corta la entrada. Devuelve hasta dónde iba (o `null` si no hay nada que continuar). */
+export type CancelEnter = () => FxState | null;
 
-/** De dónde sale (y a dónde vuelve) la ola: el botón de modo cine, o el centro si no se ve. */
+/** De dónde sale (y a dónde vuelve) la marea: el botón de modo cine, o el centro si no se ve. */
 function origin(): Point {
   const r = document.querySelector<HTMLElement>("#btn-cinema")?.getBoundingClientRect();
   if (r && r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-}
-
-/** Escala con la que la parte opaca del disco llega a la esquina más lejana. */
-function fullScale(o: Point) {
-  const reach = Math.hypot(Math.max(o.x, window.innerWidth - o.x), Math.max(o.y, window.innerHeight - o.y));
-  return ((reach + 8) * 2) / (WAVE_PX * WAVE_CORE);
-}
-
-const SMALL = 0.12;
-
-function makeWave(o: Point): HTMLElement {
-  const wave = document.createElement("div");
-  wave.className = "cinema-wave";
-  wave.setAttribute("aria-hidden", "true");
-  wave.style.left = `${o.x}px`;
-  wave.style.top = `${o.y}px`;
-  document.body.appendChild(wave);
-  return wave;
-}
-
-// La app de abajo se aleja un poco al abrir (y vuelve al cerrar): da profundidad.
-function recedeApp(entering: boolean, o: Point, duration: number, delay = 0) {
-  const shell = document.querySelector<HTMLElement>(".app-shell");
-  if (!shell) return;
-  const away = { transform: "scale(0.955)", opacity: 0.45 };
-  const here = { transform: "scale(1)", opacity: 1 };
-  shell.style.transformOrigin = `${o.x}px ${o.y}px`;
-  shell.animate(entering ? [here, away] : [away, here], {
-    duration,
-    delay,
-    easing: "cubic-bezier(0.3, 0.6, 0.2, 1)",
-    fill: entering ? "none" : "backwards",
-  });
-  window.setTimeout(() => shell.style.removeProperty("transform-origin"), duration + delay + 80);
 }
 
 // Un pulso en el botón: de ahí sale (o ahí se recoge) todo.
@@ -97,6 +72,17 @@ function pulseButton(delay: number) {
     [{ transform: "scale(1)" }, { transform: "scale(1.35)", offset: 0.4 }, { transform: "scale(1)" }],
     { duration: 380, delay: Math.max(0, delay), easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
   );
+}
+
+/** El destino se acerca mientras se abre (o se aleja al cerrar). Solo `transform`: no repinta el lienzo. */
+function drift(node: HTMLElement, entering: boolean, duration: number) {
+  const near = { transform: "scale(1)" };
+  const far = { transform: "scale(1.09)" };
+  node.querySelector<HTMLElement>(".cinema__visualizer")?.animate(entering ? [far, near] : [near, far], {
+    duration,
+    easing: entering ? "cubic-bezier(0.2, 0.7, 0.2, 1)" : "ease-in",
+    fill: entering ? "none" : "forwards",
+  });
 }
 
 /** Caja de una carátula sin contar giros (el vinilo rota y su rectángulo crece). */
@@ -124,9 +110,11 @@ type LandCover = (fadeMs?: number) => void;
 /**
  * En el destino "portada": una copia de la carátula viaja entre la barra y el centro. La caja lleva el
  * recorrido y la imagen de dentro el giro y las esquinas, para salir y llegar idéntica a la que reemplaza.
- * Devuelve cómo aterrizarla, o `null` si no hay de dónde a dónde.
+ * Con `wait`, la copia aparece primero en el centro (mientras la oscuridad se cierra alrededor) y parte
+ * después: la portada no deja de verse en ningún momento. Devuelve cómo aterrizarla, o `null` si no hay de
+ * dónde a dónde.
  */
-function flyCover(node: HTMLElement, toCinema: boolean, duration: number): LandCover | null {
+function flyCover(node: HTMLElement, toCinema: boolean, duration: number, wait = 0): LandCover | null {
   if (!node.querySelector(".cinema__cover-stage.is-visible")) return null;
   const art = node.querySelector<HTMLImageElement>("#cinema-cover-art");
   const bar = document.querySelector<HTMLImageElement>("#np-cover");
@@ -134,6 +122,8 @@ function flyCover(node: HTMLElement, toCinema: boolean, duration: number): LandC
   if (!art || !bar || !src || bar.offsetWidth === 0) return null;
   // Al entrar, el vinilo espera quieto y derecho: empieza a girar cuando la copia aterriza.
   if (toCinema) art.style.animation = "none";
+  // Al salir se detiene donde está, para que la copia calce con ella.
+  else art.style.animationPlayState = "paused";
   const a = coverBox(art);
   const b = coverBox(bar);
   if (a.size === 0) return null;
@@ -148,12 +138,14 @@ function flyCover(node: HTMLElement, toCinema: boolean, duration: number): LandC
   const inBar = { transform: `rotate(${angleOf(bar)}deg)`, borderRadius: `${radiusPct(bar, b.size)}%` };
   const inCinema = { transform: `rotate(${angleOf(art)}deg)`, borderRadius: `${radiusPct(art, a.size)}%` };
   document.body.appendChild(flight);
-  const timing: KeyframeAnimationOptions = { duration, easing: "cubic-bezier(0.55, 0, 0.15, 1)", fill: "both" };
+  const timing: KeyframeAnimationOptions = { duration, delay: wait, easing: "cubic-bezier(0.55, 0, 0.15, 1)", fill: "both" };
   flight.animate(toCinema ? [{ transform: atBar }, { transform: "none" }] : [{ transform: "none" }, { transform: atBar }], timing);
   img.animate(toCinema ? [inBar, inCinema] : [inCinema, inBar], timing);
   // Al salir, la de verdad se ve algo atenuada por el velo de la letra: la copia sube de brillo, sin golpe.
-  if (!toCinema) img.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: duration * 0.4, easing: "ease-out" });
-  art.style.visibility = "hidden";
+  if (!toCinema) img.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: duration * 0.4, delay: wait, easing: "ease-out", fill: "backwards" });
+  // Con espera, la de verdad se va apagando con el resto mientras la copia aparece encima.
+  if (wait > 0) flight.animate([{ opacity: 0 }, { opacity: 1 }], { duration: wait * 0.7, easing: "ease-out" });
+  else art.style.visibility = "hidden";
   return (fadeMs = 0) => {
     art.style.removeProperty("visibility");
     art.style.removeProperty("animation");
@@ -161,27 +153,6 @@ function flyCover(node: HTMLElement, toCinema: boolean, duration: number): LandC
     const out = flight.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeMs, easing: "ease-in-out", fill: "forwards" });
     out.onfinish = out.oncancel = () => flight.remove();
   };
-}
-
-/** El destino aparece desde su propia luz: con mucho contraste y poco brillo solo asoma lo más claro. */
-function emerge(node: HTMLElement, duration: number) {
-  const easing = "cubic-bezier(0.25, 0.6, 0.3, 1)";
-  const cover = node.querySelector<HTMLElement>(".cinema__cover-stage.is-visible .cinema__cover-stage-bg");
-  cover?.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing, fill: "backwards" });
-  const canvas = node.querySelector<HTMLCanvasElement>("#cinema-canvas");
-  if (!canvas || canvas.classList.contains("is-hidden-viz")) return;
-  const frames = canvas.classList.contains("is-blurred")
-    ? [
-        { filter: "blur(24px) brightness(0)", transform: "scale(1.09)" },
-        { filter: "blur(24px) brightness(0.6)", transform: "scale(1)" },
-      ]
-    : [
-        { filter: "brightness(0) contrast(2.6)", transform: "scale(1.09)" },
-        { filter: "brightness(0.78) contrast(1.75)", transform: "scale(1.03)", offset: 0.4 },
-        { filter: "brightness(1) contrast(1)", transform: "scale(1)" },
-      ];
-  // Arranque más pausado que el del resto: así se alcanza a ver que primero asoman las luces.
-  canvas.animate(frames, { duration, easing: "cubic-bezier(0.4, 0.1, 0.4, 1)", fill: "backwards" });
 }
 
 export function playCinemaEnter(opts: CinemaEnterOptions): CancelEnter {
@@ -199,8 +170,13 @@ export function playCinemaEnter(opts: CinemaEnterOptions): CancelEnter {
   let cancelled = false;
   const timers: number[] = [];
   const later = (ms: number, fn: () => void) => timers.push(window.setTimeout(() => !cancelled && fn(), ms));
+  const stopTimers = () => {
+    cancelled = true;
+    timers.forEach((t) => window.clearTimeout(t));
+  };
 
-  if (opts.plain) {
+  const fx = opts.plain ? null : getCinemaFx();
+  if (!fx) {
     opts.onReveal();
     node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 * k, easing: "ease-out" });
     later(340 * k, () => {
@@ -209,66 +185,51 @@ export function playCinemaEnter(opts: CinemaEnterOptions): CancelEnter {
       opts.onDone();
     });
     return () => {
-      cancelled = true;
-      timers.forEach((t) => window.clearTimeout(t));
+      stopTimers();
       return null;
     };
   }
 
   const o = origin();
-  const wave = makeWave(o);
-  const full = fullScale(o);
-  // Latido en el centro por si el visualizador tarda (equipo lento): empieza solo cuando la ola ya cubrió.
-  const pulse = document.createElement("div");
-  pulse.className = "cinema-wave-pulse";
-  pulse.style.animationDelay = `${(WAVE_IN * k + 200) / 1000}s`;
-  document.body.appendChild(pulse);
   node.style.opacity = "0";
-  const grow = wave.animate([{ transform: `scale(${SMALL})` }, { transform: `scale(${full})` }], {
-    duration: WAVE_IN * k,
-    easing: "cubic-bezier(0.5, 0, 0.2, 1)",
-    fill: "forwards",
-  });
-  recedeApp(true, o, WAVE_IN * k);
+  fx.show(o, 0, 0);
+  const covered = fx.to("cover", 1, COVER * k, easeCover);
   pulseButton(0);
-  const landCover = flyCover(node, true, (WAVE_IN + 120) * k);
+  const landCover = flyCover(node, true, (COVER + 120) * k);
 
-  // Dos cuadros: la ola ya está en manos del compositor antes de ocupar el hilo principal.
-  let started = false;
-  const startOnce = () => {
-    if (started || cancelled) return;
-    started = true;
-    opts.start();
-  };
-  requestAnimationFrame(() => requestAnimationFrame(startOnce));
-  later(120, startOnce);
-
-  let revealed = false;
-  // Antes que lo de abajo: ocultar la app cuesta un instante, y aquí la tapa la ola.
-  void grow.finished.then(() => !cancelled && opts.onCovered()).catch(() => {});
-  const limit = new Promise<void>((res) => later(READY_LIMIT + WAVE_IN * k, res));
-  void Promise.all([grow.finished.catch(() => {}), Promise.race([opts.ready, limit])]).then(() => {
+  let finished = false;
+  const pause = (ms: number) => new Promise<void>((res) => later(ms, res));
+  // Dos cuadros (o su tope, si la ventana no los está dando).
+  const painted = () => new Promise<void>((res) => (requestAnimationFrame(() => requestAnimationFrame(() => res())), later(120, res)));
+  const settled = covered.then(async () => {
     if (cancelled) return;
-    revealed = true;
     node.style.removeProperty("opacity");
-    wave.remove();
-    pulse.remove();
+    const loading = opts.onCovered();
+    opts.start();
+    await Promise.race([Promise.resolve(loading), pause(300)]);
+    // Lo recién puesto (la letra) se acomoda y se pinta todavía tapado.
+    await painted();
+  });
+  const limit = pause(READY_LIMIT + COVER * k);
+  void Promise.all([settled, Promise.race([opts.ready, limit])]).then(() => {
+    if (cancelled) return;
     opts.onReveal();
-    emerge(node, EMERGE * k);
-    // La carátula aterriza un instante después de que aparezca su fondo.
-    if (landCover) later(140 * k, () => landCover(280 * k));
-    later(EMERGE * k, opts.onDone);
+    drift(node, true, (OPEN + 200) * k);
+    void fx.to("open", 1, OPEN * k, easeOpen).then(() => {
+      if (cancelled) return;
+      finished = true;
+      // La copia se queda encima hasta que todo está abierto, y recién ahí se funde con la de verdad.
+      landCover?.(280 * k);
+      fx.hide();
+      opts.onDone();
+    });
   });
 
   return () => {
-    const covering = revealed ? null : new DOMMatrix(getComputedStyle(wave).transform).a;
-    cancelled = true;
-    timers.forEach((t) => window.clearTimeout(t));
-    grow.cancel();
-    wave.remove();
-    pulse.remove();
+    const reached = finished ? null : fx.state();
+    stopTimers();
     landCover?.();
-    return covering;
+    return reached;
   };
 }
 
@@ -276,63 +237,44 @@ export interface CinemaLeaveOptions {
   node: HTMLElement;
   k: number;
   plain: boolean;
-  /** Lo que devolvió la cancelación de la entrada, si se cerró antes de ver el destino. */
-  covering: number | null;
+  /** Lo que devolvió la cancelación de la entrada, si se cerró antes de que terminara. */
+  from: FxState | null;
   onDone: () => void;
 }
 
 export function playCinemaLeave(opts: CinemaLeaveOptions): void {
-  const { node, k, covering } = opts;
+  const { node, k } = opts;
   if (k === 0) return opts.onDone();
-  if (opts.plain) {
+  const fx = opts.plain ? null : getCinemaFx();
+  if (!fx) {
     const fade = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 * k, delay: 90 * k, easing: "ease-in", fill: "forwards" });
     fade.onfinish = opts.onDone;
     fade.oncancel = opts.onDone;
     return;
   }
   const o = origin();
-  const full = fullScale(o);
+  const from = opts.from ?? { cover: 1, open: 1 };
+  fx.show(o, from.cover, from.open);
+  // Cortada antes de tapar la ventana: el modo cine todavía no se veía y la marea vuelve desde donde iba.
+  const hidden = from.cover < 0.999;
+  if (hidden) node.style.opacity = "0";
 
-  const collapse = (from: number, ms: number) => {
-    const wave = makeWave(o);
-    const shrink = wave.animate([{ transform: `scale(${from})` }, { transform: "scale(0)" }], {
-      duration: ms,
-      easing: "cubic-bezier(0.55, 0, 0.35, 1)",
-      fill: "forwards",
-    });
-    recedeApp(false, o, ms);
+  const open = !hidden && from.open > 0.001;
+  const closing = open ? Math.max(120, CLOSE * from.open) * k : 0;
+  const ms = Math.max(160, RETRACT * from.cover) * k;
+  const landCover = hidden ? null : flyCover(node, false, ms, closing);
+
+  const retract = () => {
+    node.style.opacity = "0";
     pulseButton(ms - 160);
-    const end = () => {
-      wave.remove();
+    void fx.to("cover", 0, ms, easeAway).then(() => {
+      landCover?.();
+      fx.hide();
       opts.onDone();
-    };
-    shrink.onfinish = end;
-    shrink.oncancel = end;
+    });
   };
 
-  // Se cerró antes de llegar a ver nada: la ola vuelve desde donde iba.
-  if (covering !== null) {
-    node.style.opacity = "0";
-    return collapse(covering, WAVE_OUT * 0.7 * k);
-  }
-
-  const lead = 60 * k;
-  const canvas = node.querySelector<HTMLCanvasElement>("#cinema-canvas");
-  if (canvas && !canvas.classList.contains("is-hidden-viz")) {
-    const frames = canvas.classList.contains("is-blurred")
-      ? [{ filter: "blur(24px) brightness(0.6)" }, { filter: "blur(24px) brightness(0)" }]
-      : [
-          { filter: "brightness(1) contrast(1)", transform: "scale(1)" },
-          { filter: "brightness(0.78) contrast(1.75)", transform: "scale(1.02)", offset: 0.55 },
-          { filter: "brightness(0) contrast(2.6)", transform: "scale(1.05)" },
-        ];
-    canvas.animate(frames, { duration: SINK * k, delay: lead, easing: "ease-in", fill: "forwards" });
-  }
-  window.setTimeout(() => {
-    const landCover = flyCover(node, false, WAVE_OUT * k);
-    // La ola nace cubriéndolo todo, detrás del modo cine (mismo negro), que se funde sobre ella.
-    node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130 * k, easing: "ease-out", fill: "forwards" });
-    collapse(full, WAVE_OUT * k);
-    if (landCover) window.setTimeout(() => landCover(), WAVE_OUT * k);
-  }, lead + SINK * k);
+  if (!open) return retract();
+  drift(node, false, closing);
+  void fx.to("open", 0, closing, easeOpen).then(retract);
 }

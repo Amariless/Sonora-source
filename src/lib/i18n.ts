@@ -75,7 +75,8 @@ const SKIP =
 const ATTRS_ONLY = ".player-bar";
 const ATTRS = ["title", "placeholder", "aria-label", "alt"] as const;
 /** Avisos de la app ("nada sonando", "sin letra") que viven donde lo demás es contenido del usuario: sí se traducen. */
-const NOTICES = ".now-playing-mini.is-empty, .side-panel__info.is-empty, .side-panel__empty, .cinema__lyrics-solo.is-notice";
+const NOTICES =
+  ".now-playing-mini.is-empty, .side-panel__info.is-empty, .side-panel__empty, .cinema__lyrics-solo.is-notice, .sleep-timer__menu";
 
 // --- t() -------------------------------------------------------------------------------------
 

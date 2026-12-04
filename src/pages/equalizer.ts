@@ -71,7 +71,7 @@ function drawCurve(canvas: HTMLCanvasElement, profile: EqProfile | null, bypasse
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
-  const styles = getComputedStyle(document.documentElement);
+  const styles = getComputedStyle(document.body);
   const accent = styles.getPropertyValue("--color-accent").trim() || "#e8a33d";
   const border = styles.getPropertyValue("--color-border").trim() || "#33343a";
   const textSecondary = styles.getPropertyValue("--color-text-secondary").trim() || "#9a9a9f";

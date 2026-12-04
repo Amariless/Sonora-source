@@ -211,10 +211,13 @@ export function createPlayerBar(): HTMLElement {
   const reactiveSettingsMemo = memo(getReactiveVizSettings);
   const waveformSettingsMemo = memo(getWaveformVizSettings);
   const vizColorsMemo = memo(() => {
-    const styles = getComputedStyle(document.documentElement);
+    // Desde <body>: el acento "según la canción" se pone ahí, más abajo que la raíz.
+    const styles = getComputedStyle(document.body);
     return {
       accent: styles.getPropertyValue("--color-accent-secondary").trim() || "#5ec8e0",
       track: styles.getPropertyValue("--color-border").trim() || "#33343a",
+      // Lo que falta por sonar en la onda: el color de borde casi no se distinguía del fondo.
+      wavePending: styles.getPropertyValue("--color-text-secondary").trim() || "#9a9a9f",
     };
   }, 1000);
   const waveformSizeMemo = memo(() => ({ w: seekWaveform.clientWidth, h: seekWaveform.clientHeight || 24 }));
@@ -230,6 +233,12 @@ export function createPlayerBar(): HTMLElement {
     window.addEventListener(ev, resetVizMemos, true);
   }
   window.addEventListener("resize", resetVizMemos, true);
+  // En pausa nada repinta los lienzos: hay que pedirlo cuando cambia el acento.
+  window.addEventListener("sonora:accent-changed", () => {
+    resetVizMemos();
+    drawWaveform();
+    drawReactive();
+  });
 
   function activeSeekElement(): HTMLElement {
     const style = getSeekBarStyle();
@@ -350,11 +359,12 @@ export function createPlayerBar(): HTMLElement {
     const { amplitude, gapRatio } = waveformSettingsMemo.get();
     const slot = w / barCount;
     const barWidth = Math.max(1, slot * (1 - gapRatio));
-    const { accent: accentColor, track: trackColor } = vizColorsMemo.get();
+    const { accent: accentColor, wavePending } = vizColorsMemo.get();
     // Dos pasadas (reproducido / pendiente) con un solo color y un solo relleno
     // cada una, en vez de cambiar de color y rellenar barra por barra.
     for (const played of [true, false]) {
-      waveformCtx.fillStyle = played ? accentColor : trackColor;
+      waveformCtx.fillStyle = played ? accentColor : wavePending;
+      waveformCtx.globalAlpha = played ? 1 : 0.38;
       waveformCtx.beginPath();
       for (let i = 0; i < barCount; i++) {
         if (i / barCount <= pct !== played) continue;
@@ -363,6 +373,7 @@ export function createPlayerBar(): HTMLElement {
       }
       waveformCtx.fill();
     }
+    waveformCtx.globalAlpha = 1;
   }
 
   function animateWaveformTransition(from: number[], to: number[]) {
@@ -1143,6 +1154,7 @@ export function createPlayerBar(): HTMLElement {
     cinemaBtn.blur();
     window.dispatchEvent(new CustomEvent("sonora:open-cinema"));
   });
+  cinemaBtn.addEventListener("pointerenter", () => window.dispatchEvent(new CustomEvent("sonora:prewarm-cinema")));
 
   // --- Ecualizador como panel flotante (punto 21) ---
   eqBtn.addEventListener("click", () => toggleEqPanel());

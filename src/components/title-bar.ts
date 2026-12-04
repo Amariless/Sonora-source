@@ -23,6 +23,9 @@ const ROW_GAP = 10; // gap entre now-playing-mini y el bloque de transporte
 const NOW_PLAYING_GAP = 8; // gap entre portada y texto
 const TRANSPORT_H = 76; // botones + fila de tiempo/progreso
 const MIN_HEIGHT = 160;
+// El mínimo de la ventana normal (el mismo de tauri.conf.json): en modo mini hay que quitarlo, o la
+// ventana no puede achicarse.
+const NORMAL_MIN = { width: 1040, height: 700 };
 
 function compactSizeForConfig(): { width: number; height: number } {
   const cfg = getMiniPlayerConfig();
@@ -71,6 +74,7 @@ export function createTitleBar(): HTMLElement {
   el.querySelector("#tb-settings")?.addEventListener("click", () => {
     void api.openSettingsWindow();
   });
+  el.querySelector("#tb-cinema-shortcut")?.addEventListener("pointerenter", () => window.dispatchEvent(new CustomEvent("sonora:prewarm-cinema")));
   el.querySelector("#tb-cinema-shortcut")?.addEventListener("click", () => {
     window.dispatchEvent(new CustomEvent("sonora:open-cinema"));
   });
@@ -109,6 +113,8 @@ export function createTitleBar(): HTMLElement {
     inCompactMode = true;
     document.body.classList.add("compact-mode");
     const size = compactSizeForConfig();
+    if (await appWindow.isMaximized()) await appWindow.unmaximize();
+    await appWindow.setMinSize(null);
     await appWindow.setSize(new LogicalSize(size.width * appliedZoom(), size.height * appliedZoom()));
     await appWindow.setAlwaysOnTop(true);
     await appWindow.setResizable(false);
@@ -124,6 +130,7 @@ export function createTitleBar(): HTMLElement {
     // compacto.
     const normalSize = scaledNormalSize();
     await appWindow.setSize(new LogicalSize(normalSize.width, normalSize.height));
+    await appWindow.setMinSize(new LogicalSize(NORMAL_MIN.width, NORMAL_MIN.height));
     if (!pinned) await appWindow.setAlwaysOnTop(false);
     // Deshace el skin propio del mini-reproductor, si se había aplicado.
     await reapplyMainTheme();

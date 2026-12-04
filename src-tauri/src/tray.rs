@@ -3,7 +3,9 @@
 //! un reproductor — reproducir/pausar, anterior/siguiente, modo cine,
 //! configuración y salir de verdad.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Wry};
@@ -19,16 +21,45 @@ pub fn should_close_to_tray() -> bool {
     TRAY_READY.load(Ordering::SeqCst) && CLOSE_TO_TRAY.load(Ordering::SeqCst)
 }
 
+/// Textos de los menús del sistema (bandeja y botones de la barra de tareas) en el idioma de la
+/// interfaz, indexados por su texto en español. Sin ellos se ve el español.
+static LABELS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+pub fn label(source: &str) -> String {
+    let labels = LABELS.lock().unwrap_or_else(|e| e.into_inner());
+    labels.as_ref().and_then(|m| m.get(source).cloned()).unwrap_or_else(|| source.to_string())
+}
+
 pub struct TrayState {
     tray: TrayIcon,
     play_item: MenuItem<Wry>,
+    /// Cada opción fija del menú con su texto en español.
+    items: Vec<(MenuItem<Wry>, &'static str)>,
+    /// `None` hasta que la interfaz dice si está sonando.
+    playing: Mutex<Option<bool>>,
+}
+
+impl TrayState {
+    fn paint_play_item(&self) {
+        let source = match *self.playing.lock().unwrap_or_else(|e| e.into_inner()) {
+            Some(true) => "Pausar",
+            Some(false) => "Reproducir",
+            None => "Reproducir / Pausar",
+        };
+        let _ = self.play_item.set_text(label(source));
+    }
 }
 
 pub fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        let hidden = !window.is_visible().unwrap_or(true);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        // La interfaz lo toma como "abrieron la app" (ver update-prompt.ts).
+        if hidden {
+            let _ = app.emit("main-shown", ());
+        }
     }
 }
 
@@ -120,7 +151,17 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         builder = builder.icon(icon.clone());
     }
     let tray = builder.build(app)?;
-    app.manage(TrayState { tray, play_item: play });
+    let items = vec![
+        (show, "Mostrar Sonora"),
+        (prev, "Anterior"),
+        (next, "Siguiente"),
+        (shuffle, "Aleatorio"),
+        (repeat, "Repetir"),
+        (cinema, "Modo cine"),
+        (settings, "Configuración"),
+        (quit, "Salir de Sonora"),
+    ];
+    app.manage(TrayState { tray, play_item: play, items, playing: Mutex::new(None) });
     TRAY_READY.store(true, Ordering::SeqCst);
     Ok(())
 }
@@ -130,7 +171,8 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
 pub fn tray_update(app: AppHandle, playing: bool, tooltip: String) {
     // Sin bandeja (no se pudo crear) no hay nada que actualizar.
     let Some(state) = app.try_state::<TrayState>() else { return };
-    let _ = state.play_item.set_text(if playing { "Pausar" } else { "Reproducir" });
+    *state.playing.lock().unwrap_or_else(|e| e.into_inner()) = Some(playing);
+    state.paint_play_item();
     // `set_tooltip` no existe en todas las plataformas (Linux): se ignora el error.
     let _ = state.tray.set_tooltip(Some(if tooltip.is_empty() { "Sonora".to_string() } else { tooltip }));
 }
@@ -140,6 +182,23 @@ pub fn set_icon(app: &AppHandle, icon: tauri::image::Image<'static>) {
     if let Some(state) = app.try_state::<TrayState>() {
         let _ = state.tray.set_icon(Some(icon));
     }
+}
+
+/// La interfaz manda los textos al abrir y al cambiar de idioma.
+#[tauri::command]
+pub fn set_native_labels(app: AppHandle, labels: HashMap<String, String>) {
+    *LABELS.lock().unwrap_or_else(|e| e.into_inner()) = Some(labels);
+    if let Some(state) = app.try_state::<TrayState>() {
+        for (item, source) in &state.items {
+            let _ = item.set_text(label(source));
+        }
+        state.paint_play_item();
+    }
+    let _ = app.run_on_main_thread(|| {
+        if let Err(e) = crate::taskbar_media::refresh() {
+            log::warn!("No se pudieron actualizar los botones de la barra de tareas: {e}");
+        }
+    });
 }
 
 #[tauri::command]

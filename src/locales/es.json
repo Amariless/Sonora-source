@@ -235,6 +235,12 @@
  "update.later": "Más tarde",
  "update.now": "Actualizar ahora",
  "update.download": "Ir a la descarga",
+ "update.bodyCommand": "Tienes la {current}. Esta copia está instalada en una carpeta del sistema: pega este comando en una terminal y vuelve a abrir Sonora.",
+ "update.copy": "Copiar comando",
+ "update.copied": "Copiado",
+ "update.copyByHand": "Selecciónalo y cópialo",
+ "update.commandHint": "Esta copia está instalada en una carpeta del sistema: pega este comando en una terminal.",
+ "update.manualHint": "Esta copia no puede reemplazarse sola: descarga el instalador desde la página de descargas.",
  "play.failed": "No se pudo reproducir “{name}”. {error}",
  "play.failedTitle": "No se pudo reproducir",
  "update.retry": "Intentar de nuevo",
@@ -281,5 +287,11 @@
  "uw.x.filterCsv": "Hoja de cálculo CSV",
  "uw.x.fileAll": "todo",
  "uw.x.fileStory": "historia",
- "uw.x.fileSquare": "cuadrada"
+ "uw.x.fileSquare": "cuadrada",
+ "whatsnew.v014.update": "Al abrir Sonora (también desde la bandeja) se revisa si hay una versión nueva y puedes actualizar desde el aviso.",
+ "whatsnew.v014.bar": "La barra de progreso ahora es la onda de la canción, sin el círculo; se cambia en Configuración → Apariencia.",
+ "whatsnew.v014.linux": "Linux: la app también se actualiza sola desde el aviso; si está instalada en una carpeta del sistema, te da un comando para copiar.",
+ "whatsnew.v014.cinema": "Transición nueva del modo cine, generada en vivo: una marea con los colores de la canción que se mueve con la música.",
+ "whatsnew.v014.colors": "Personalizar colores se rediseñó: muestra en vivo, código HEX y plantillas. En la bienvenida también puedes cambiar los acentos. Además, el acento puede salir de la portada de lo que está sonando.",
+ "whatsnew.v014.fixes": "Arreglos: el mini reproductor vuelve a achicar la ventana, y el temporizador y el menú de la bandeja siguen tu idioma."
 }

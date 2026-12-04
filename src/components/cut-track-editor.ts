@@ -292,8 +292,8 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
     canvas.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const playedColor = getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim() || "#e8a33d";
-    const unplayedColor = getComputedStyle(document.documentElement).getPropertyValue("--color-text-secondary").trim() || "#888";
+    const playedColor = getComputedStyle(document.body).getPropertyValue("--color-accent").trim() || "#e8a33d";
+    const unplayedColor = getComputedStyle(document.body).getPropertyValue("--color-text-secondary").trim() || "#888";
     const displayPeaks = effectivePeaks();
     if (waveMode === "line") drawWaveLine(w, h, playedColor, unplayedColor, displayPeaks);
     else drawWaveBars(w, h, playedColor, unplayedColor, displayPeaks);

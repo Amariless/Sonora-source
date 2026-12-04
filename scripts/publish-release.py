@@ -31,6 +31,8 @@ STABLE_NAMES = {
     "windows": "Sonora-Windows-Setup.exe",
     "linux-appimage": "Sonora-Linux-x86_64.AppImage",
     "linux-deb": "Sonora-Linux-amd64.deb",
+    # El programa suelto: con él se actualizan solas las copias que no son AppImage (ver updater.rs).
+    "linux-bin": "Sonora-Linux-x86_64",
 }
 
 
@@ -59,6 +61,7 @@ def main():
     exe = find_one(args.dir, "*-setup.exe")
     appimage = find_one(args.dir, "*.AppImage")
     deb = find_one(args.dir, "*.deb")
+    binary = find_one(args.dir, STABLE_NAMES["linux-bin"])
     if not exe and not appimage:
         sys.exit("No se encontró ningún instalador en " + args.dir)
 
@@ -86,6 +89,8 @@ def main():
         stage(appimage, STABLE_NAMES["linux-appimage"], "linux-x86_64")
     if deb:
         stage(deb, STABLE_NAMES["linux-deb"])
+    if binary:
+        stage(binary, STABLE_NAMES["linux-bin"], "linux-x86_64-bin")
 
     latest = {
         "version": version,

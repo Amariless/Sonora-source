@@ -2,11 +2,13 @@ import { listen } from "@tauri-apps/api/event";
 import { open as openExternal } from "@tauri-apps/plugin-shell";
 import { api } from "./invoke";
 import { t } from "./i18n";
+import { createCommandBox } from "./command-box";
 
-// Aviso de versión nueva en la ventana principal: se busca poco después de abrir y cada pocas horas
-// (la app puede quedar días abierta en la bandeja). Sin internet no se dice nada.
+// Aviso de versión nueva en la ventana principal: se busca apenas se abre Sonora (también al volver a
+// abrirla desde la bandeja, que es "abrirla" para quien la usa) y cada pocas horas mientras siga
+// abierta. Si al abrir todavía no hay red, se reintenta a los pocos segundos. Sin internet no se dice nada.
 //
-// - "Más tarde": se calla hasta la próxima vez que se abra Sonora.
+// - "Más tarde": se calla hasta la próxima vez que se abra Sonora (desde la bandeja, pasado un rato).
 // - "Omitir esta versión": no vuelve a avisar de esa; sí de la siguiente.
 // - Se apaga en Configuración → Extras → Actualizaciones (`sonora:updateNotify`).
 //
@@ -16,9 +18,14 @@ import { t } from "./i18n";
 const NOTIFY_KEY = "sonora:updateNotify";
 const SKIP_KEY = "sonora:updateSkipped";
 const RELEASES_PAGE_URL = "https://github.com/Amariless/sonora-releases/releases/latest";
-const FIRST_CHECK_MS = 6000;
+const FIRST_CHECK_MS = 2000;
 const EVERY_MS = 6 * 60 * 60 * 1000;
-const RETRY_BUSY_MS = 15000;
+const RETRY_BUSY_MS = 2000;
+/** Si la búsqueda falla (la red todavía no está lista al encender el equipo), se reintenta así. */
+const RETRY_FAILED_MS = [20_000, 60_000, 5 * 60_000];
+/** Al volver desde la bandeja: no repetir una búsqueda recién hecha, ni insistir tras un "Más tarde" reciente. */
+const REOPEN_MIN_GAP_MS = 60_000;
+const LATER_QUIET_MS = 30 * 60_000;
 /** Pantallas que no se interrumpen: se espera a que se cierren. */
 const BUSY = ".welcome, .cinema, .uw, .uw-invite, .confirm-overlay, .cut-editor, .lyrics-sync, .cover-lightbox";
 
@@ -42,9 +49,13 @@ function write(key: string, value: string) {
 export const getUpdateNotify = () => read(NOTIFY_KEY) !== "0";
 export const setUpdateNotify = (on: boolean) => write(NOTIFY_KEY, on ? "1" : "0");
 
-/** Versión que ya se dejó para "más tarde" en esta sesión. */
+/** Versión que ya se dejó para "más tarde" en esta sesión, y cuándo. */
 let postponed: string | null = null;
+let postponedAt = 0;
 let pending = false;
+let lastCheckAt = 0;
+let failures = 0;
+let retryHandle = 0;
 
 async function lookUp(): Promise<UpdateInfo | null> {
   const debug = read("sonora:debugUpdate");
@@ -58,7 +69,11 @@ async function lookUp(): Promise<UpdateInfo | null> {
 async function check() {
   if (pending || !getUpdateNotify()) return;
   pending = true;
+  lastCheckAt = Date.now();
+  window.clearTimeout(retryHandle);
   const info = await lookUp();
+  if (info) failures = 0;
+  else if (failures < RETRY_FAILED_MS.length) retryHandle = window.setTimeout(() => void check(), RETRY_FAILED_MS[failures++]);
   const version = info?.new_version;
   if (!info?.available || !version || version === postponed || version === read(SKIP_KEY)) {
     pending = false;
@@ -105,7 +120,10 @@ function show(info: UpdateInfo, version: string) {
   const bar = $(".update-dialog__bar span");
 
   $(".confirm-dialog__title").textContent = t("update.title", { version });
-  $(".update-dialog__text").textContent = t(info.can_self_install ? "update.body" : "update.bodyManual", { current: info.current_version });
+  const command = !info.can_self_install && info.command ? createCommandBox(info.command) : null;
+  const bodyKey = info.can_self_install ? "update.body" : command ? "update.bodyCommand" : "update.bodyManual";
+  $(".update-dialog__text").textContent = t(bodyKey, { current: info.current_version });
+  if (command) $(".update-dialog__text").after(command.el);
   if (info.notes) {
     const notes = $(".update-dialog__notes");
     notes.textContent = info.notes;
@@ -115,6 +133,7 @@ function show(info: UpdateInfo, version: string) {
   skip.textContent = t("update.skip");
   later.textContent = t("update.later");
   go.textContent = t(info.can_self_install ? "update.now" : "update.download");
+  go.hidden = !!command; // el botón de copiar va junto al comando
 
   let installing = false;
   const close = () => {
@@ -125,6 +144,7 @@ function show(info: UpdateInfo, version: string) {
   const postpone = () => {
     if (installing) return;
     postponed = version;
+    postponedAt = Date.now();
     close();
   };
   const say = (text: string, isError = false) => {
@@ -186,10 +206,20 @@ function show(info: UpdateInfo, version: string) {
     items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
   });
   document.body.appendChild(overlay);
-  go.focus();
+  (command ? command.el.querySelector("button")! : go).focus();
+}
+
+/** La ventana volvió a abrirse (bandeja o segundo arranque): vale como abrir la app. */
+function onReopen() {
+  const now = Date.now();
+  if (now - lastCheckAt < REOPEN_MIN_GAP_MS) return;
+  if (now - postponedAt >= LATER_QUIET_MS) postponed = null;
+  failures = 0;
+  window.setTimeout(() => void check(), 800);
 }
 
 export function startUpdateWatch() {
   window.setTimeout(() => void check(), FIRST_CHECK_MS);
   window.setInterval(() => void check(), EVERY_MS);
+  void listen("main-shown", onReopen);
 }

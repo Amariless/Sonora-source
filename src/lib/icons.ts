@@ -71,6 +71,7 @@ import chevronRight from "lucide-static/icons/chevron-right.svg?raw";
 import minimizeIcon from "lucide-static/icons/minimize.svg?raw";
 import rotateCw from "lucide-static/icons/rotate-cw.svg?raw";
 import rotateCcw from "lucide-static/icons/rotate-ccw.svg?raw";
+import pipette from "lucide-static/icons/pipette.svg?raw";
 import lock from "lucide-static/icons/lock.svg?raw";
 import listVideo from "lucide-static/icons/list-video.svg?raw";
 import scissors from "lucide-static/icons/scissors.svg?raw";
@@ -173,6 +174,7 @@ export const ICONS = {
   minimizeIcon,
   rotateCw,
   rotateCcw,
+  pipette,
   lock,
   listVideo,
   scissors,

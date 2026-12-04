@@ -108,11 +108,7 @@ pub fn run() {
         // ventana) y termina — no llega a tocar la base de datos, el audio,
         // ni ninguna otra ventana.
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            tray::show_main_window(app);
             // Un segundo arranque con archivos ("Abrir con Sonora" estando ya
             // abierta): se los pasa a la interfaz de esta instancia.
             let files = open_files::files_from_args(&argv, Some(&cwd));
@@ -476,6 +472,7 @@ pub fn run() {
             open_files::get_track_for_file,
             tray::tray_update,
             tray::set_close_to_tray,
+            tray::set_native_labels,
             commands::quit_app,
             updater::update_check,
             updater::update_install,

@@ -465,7 +465,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   function waveColors() {
     const now = performance.now();
     if (now - colorMemo.at > 400) {
-      const cs = getComputedStyle(document.documentElement);
+      const cs = getComputedStyle(document.body);
       colorMemo = {
         at: now,
         played: cs.getPropertyValue("--color-accent").trim() || "#e8a33d",

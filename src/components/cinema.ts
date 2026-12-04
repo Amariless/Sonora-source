@@ -16,6 +16,7 @@ import { showTrackContextMenu } from "./track-context-menu";
 import { toggleAppFullscreen, exitAppFullscreen, isAppFullscreen } from "../lib/fullscreen";
 import { coverImageSrc } from "../lib/cover-src";
 import { playCinemaEnter, playCinemaLeave, type CancelEnter } from "../lib/cinema-transition";
+import { getCinemaFx } from "../lib/cinema-fx";
 import { openCoverLightbox } from "./cover-lightbox";
 import { speedFactor, cssDurationMs } from "../lib/motion";
 import { driveMelodyDots, type MelodyDotsHandle } from "../lib/melody-dots-viz";
@@ -280,9 +281,19 @@ function visualizerCanvasSize(): { width: number; height: number } {
   };
 }
 
-export function createCinemaMode(): { open: () => void; close: () => void } {
+type Visualizer = ReturnType<typeof butterchurn.createVisualizer>;
+
+export interface CinemaMode {
+  open: () => void;
+  close: () => void;
+  prewarm: () => void;
+}
+
+export function createCinemaMode(): CinemaMode {
   let el: HTMLElement | null = null;
-  let visualizer: ReturnType<typeof butterchurn.createVisualizer> | null = null;
+  let visualizer: Visualizer | null = null;
+  // El lienzo y el visualizador ya creados, para la próxima apertura.
+  let kept: { canvas: HTMLCanvasElement; visualizer: Visualizer } | null = null;
   let rafId = 0;
   let lastVisualizerRenderTime = 0;
   // Tope de cuadros del visualizador según la calidad elegida (se relee solo
@@ -591,7 +602,15 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     // desde open(), por el `if (el) return;` de ahí).
     el.querySelector<HTMLButtonElement>("#close-cinema")?.focus();
 
-    const canvas = el.querySelector<HTMLCanvasElement>("#cinema-canvas")!;
+    let canvas = el.querySelector<HTMLCanvasElement>("#cinema-canvas")!;
+    if (kept && getCinemaSettings().visualizerEngine !== "light") {
+      // El mismo lienzo de antes, limpio de lo que le dejó la apertura anterior.
+      kept.canvas.getAnimations().forEach((animation) => animation.cancel());
+      kept.canvas.removeAttribute("style");
+      kept.canvas.className = "";
+      canvas.replaceWith(kept.canvas);
+      canvas = kept.canvas;
+    }
     const initialCanvasSize = visualizerCanvasSize();
     canvas.width = initialCanvasSize.width;
     canvas.height = initialCanvasSize.height;
@@ -799,15 +818,15 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     };
     whenCovered = () => {
       if (!el || closing) return;
-      // La app de abajo ya no se ve: se deja de pintar (y de recibir foco) mientras el modo cine está abierto.
-      document.body.classList.add("cinema-open");
-      setBackgroundInert(true);
-      loadLyricsForCurrentTrack();
+      // La app de abajo ya no se ve: se deja de pintar mientras el modo cine está abierto.
+      hideBackground(true);
+      const lyrics = loadLyricsForCurrentTrack();
       // Punto 126 (reporte del usuario): los personalizados de la carpeta se
       // leen de disco (async) — setupVisualizer arranca sin ellos y, en
       // cuanto están listos, se refresca la lista (si el pack "custom" está
       // activo, entran a jugar recién ahí).
       void loadCustomPresets().then(refreshActivePresetKeys);
+      return lyrics;
     };
     tick();
   }
@@ -1562,12 +1581,17 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   // para nada, así el resto de esta función corre siempre igual. Si no hay
   // WebGL, se cae al modo "fondo oculto, mostrar la portada" que ya existe
   // para cuando el usuario lo elige a mano (ver cycleVisualizerVisibility).
+  // La respuesta se recuerda: crear el contexto de prueba llegaba a trabar ~150 ms en cada apertura.
+  let webglAvailable: boolean | null = null;
   function isWebglAvailable(): boolean {
+    if (webglAvailable !== null) return webglAvailable;
     try {
       const probe = document.createElement("canvas");
-      return !!(probe.getContext("webgl2") || probe.getContext("webgl") || probe.getContext("experimental-webgl"));
+      const gl = (probe.getContext("webgl2") || probe.getContext("webgl")) as WebGLRenderingContext | null;
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      return (webglAvailable = !!gl);
     } catch {
-      return false;
+      return (webglAvailable = false);
     }
   }
 
@@ -1696,10 +1720,56 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     // más arriba).
     lightVizCtx = canvas.getContext("2d", { alpha: false });
     lightVizBars = [];
-    const styles = getComputedStyle(document.documentElement);
+    const styles = getComputedStyle(document.body);
     lightVizAccentColor = styles.getPropertyValue("--color-accent-secondary").trim() || "#5ec8e0";
     setPresetControlsVisible(false);
     startVisualizerSamplePolling();
+  }
+
+  /** Crea el visualizador completo sobre `canvas`; `null` si WebGL no anda. */
+  function createEngine(canvas: HTMLCanvasElement): Visualizer | null {
+    if (!isWebglAvailable()) return null;
+    // Bug real (investigado a fondo — WebGL "andaba" pero el
+    // visualizador seguía en negro): butterchurn arma su canvas interno
+    // de render con `OffscreenCanvas` cuando existe (`if
+    // (window.OffscreenCanvas) ...`), y en este WebKitGTK puntual
+    // `OffscreenCanvas.getContext('webgl2')` devuelve `null` SIN tirar
+    // ningún error — mientras que el mismo `webgl2` sobre un `<canvas>`
+    // común funciona perfecto (confirmado a mano, comparando los dos
+    // directamente). Butterchurn YA trae ese camino de respaldo (usa un
+    // `<canvas>` normal si `OffscreenCanvas` no existe) — alcanza con
+    // esconderlo un instante antes de construir el visualizador para
+    // que caiga solo ahí, sin tocar la librería.
+    const isLinux = document.body.classList.contains("is-linux");
+    const savedOffscreenCanvas = isLinux ? window.OffscreenCanvas : undefined;
+    if (isLinux) {
+      // @ts-expect-error truco deliberado — se restaura en el finally
+      window.OffscreenCanvas = undefined;
+    }
+    try {
+      return butterchurn.createVisualizer(null, canvas, {
+        width: canvas.width,
+        height: canvas.height,
+      });
+    } catch (err) {
+      console.error("No se pudo iniciar el visualizador (WebGL falló al usarse):", err);
+      return null;
+    } finally {
+      if (isLinux) window.OffscreenCanvas = savedOffscreenCanvas!;
+    }
+  }
+
+  /** Deja el visualizador armado antes de abrir (al acercar el mouse al botón): crearlo traba ~170 ms. */
+  function prewarm() {
+    getCinemaFx();
+    if (el || kept || isBackgroundHidden() || plainTransitions() || getCinemaSettings().visualizerEngine === "light") return;
+    const canvas = document.createElement("canvas");
+    canvas.id = "cinema-canvas";
+    const size = visualizerCanvasSize();
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const engine = createEngine(canvas);
+    if (engine) kept = { canvas, visualizer: engine };
   }
 
   function loadFullEngine(canvas: HTMLCanvasElement) {
@@ -1707,38 +1777,13 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     presetFailStreak = 0;
     presetFailedNames = [];
     hideKnownBrokenPresets();
-    const webglAvailable = isWebglAvailable();
-    if (webglAvailable) {
-      // Bug real (investigado a fondo — WebGL "andaba" pero el
-      // visualizador seguía en negro): butterchurn arma su canvas interno
-      // de render con `OffscreenCanvas` cuando existe (`if
-      // (window.OffscreenCanvas) ...`), y en este WebKitGTK puntual
-      // `OffscreenCanvas.getContext('webgl2')` devuelve `null` SIN tirar
-      // ningún error — mientras que el mismo `webgl2` sobre un `<canvas>`
-      // común funciona perfecto (confirmado a mano, comparando los dos
-      // directamente). Butterchurn YA trae ese camino de respaldo (usa un
-      // `<canvas>` normal si `OffscreenCanvas` no existe) — alcanza con
-      // esconderlo un instante antes de construir el visualizador para
-      // que caiga solo ahí, sin tocar la librería.
-      const isLinux = document.body.classList.contains("is-linux");
-      const savedOffscreenCanvas = isLinux ? window.OffscreenCanvas : undefined;
-      if (isLinux) {
-        // @ts-expect-error truco deliberado — se restaura en el finally
-        window.OffscreenCanvas = undefined;
-      }
-      try {
-        visualizer = butterchurn.createVisualizer(null, canvas, {
-          width: canvas.width,
-          height: canvas.height,
-        });
-      } catch (err) {
-        console.error("No se pudo iniciar el visualizador (WebGL falló al usarse):", err);
-        visualizer = null;
-      } finally {
-        if (isLinux) window.OffscreenCanvas = savedOffscreenCanvas!;
-      }
+    if (kept?.canvas === canvas) {
+      // Armado de una apertura anterior (o por adelantado): solo se le ajusta el tamaño.
+      visualizer = kept.visualizer;
+      visualizer.setRendererSize(canvas.width, canvas.height);
     } else {
-      visualizer = null;
+      visualizer = createEngine(canvas);
+      kept = visualizer ? { canvas, visualizer } : null;
     }
     if (!visualizer) {
       // Punto (reporte del usuario, continuación): antes esto caía
@@ -2226,6 +2271,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     // siguiente/anterior canción) también hacía ciclar el visualizador acá
     // al mismo tiempo.
     if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === "Tab") return keepFocusInside(e);
     if (e.key === "Escape") close();
     if (e.key === "ArrowRight") cyclePreset(1);
     if (e.key === "ArrowLeft") cyclePreset(-1);
@@ -2292,24 +2338,30 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     melodyDots = null;
   }
 
-  // Hallazgo 4 (auditoría): abrir el modo cine no movía el foco ni impedía
-  // que Tab/lectores de pantalla siguieran navegando el resto de la app
-  // detrás del overlay (biblioteca, barra de reproducción, etc. — todas
-  // siguen montadas debajo, el modo cine solo se agrega encima). `inert` en
-  // cada hijo directo de <body> salvo el propio overlay saca a todo lo
-  // demás del árbol de accesibilidad y del orden de tabulación mientras
-  // está abierto.
-  function setBackgroundInert(inert: boolean) {
-    Array.from(document.body.children).forEach((child) => {
-      if (child === el) return;
-      if (inert) child.setAttribute("inert", "");
-      else child.removeAttribute("inert");
-    });
+  // La app sigue montada debajo del modo cine: se la saca de los lectores de pantalla y el Tab no sale de
+  // aquí (ver `keepFocusInside`). Antes se marcaba `inert`, que obliga a recalcular el estilo de las ~1000
+  // filas y trababa la entrada y la salida.
+  // Se toca solo ese elemento: una clase en <body> obligaba a recalcular el estilo de toda la página.
+  function hideBackground(hidden: boolean) {
+    const shell = document.querySelector<HTMLElement>(".app-shell");
+    if (!shell) return;
+    // `opacity` y no `visibility`, que se hereda hasta la última fila.
+    shell.style.opacity = hidden ? "0" : "";
+    if (hidden) shell.setAttribute("aria-hidden", "true");
+    else shell.removeAttribute("aria-hidden");
+  }
+  function keepFocusInside(e: KeyboardEvent) {
+    if (!el) return;
+    const items = [...el.querySelectorAll<HTMLElement>("button, [tabindex]:not([tabindex='-1']), input")].filter((i) => i.offsetParent !== null);
+    if (!items.length) return;
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    e.preventDefault();
+    items[at < 0 ? 0 : (at + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
   }
 
   // Qué hacer en cada momento de la entrada (lo arma `buildDom`).
   let startDestination: () => void = () => {};
-  let whenCovered: () => void = () => {};
+  let whenCovered: () => Promise<void> | void = () => {};
   let cancelEnter: CancelEnter | null = null;
 
   const plainTransitions = () => document.body.classList.contains("is-software-render");
@@ -2339,7 +2391,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
   // abre y sube, de a poco desde las líneas lejanas a la activa) y los controles se van hacia sus bordes.
   function playLeave(node: HTMLElement, done: () => void) {
     node.classList.add("is-leaving");
-    const covering = cancelEnter?.() ?? null;
+    const from = cancelEnter?.() ?? null;
     cancelEnter = null;
     const rows = node.querySelectorAll<HTMLElement>("#cinema-lyrics-track > .cinema__lyric-line");
     const active = Math.max(0, lastActiveLyricIdx);
@@ -2349,7 +2401,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
       row.style.setProperty("--d", String(Math.max(0, 5 - dist)));
       if (dist > 7) row.style.display = "none";
     });
-    playCinemaLeave({ node, k: speedFactor(), plain: plainTransitions(), covering, onDone: done });
+    playCinemaLeave({ node, k: speedFactor(), plain: plainTransitions(), from, onDone: done });
   }
 
   let closing = false;
@@ -2377,7 +2429,6 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     if (!el || closing) return;
     closing = true;
     destinationWaiter = null;
-    document.body.classList.remove("cinema-open");
     window.clearInterval(autoSwitchTimer);
     window.clearTimeout(autoHideTimer);
     window.removeEventListener("keydown", onKeydown);
@@ -2389,7 +2440,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     closePresetContextMenu();
     closeAutoSwitchModeMenu();
     stopMelodyDots();
-    setBackgroundInert(false);
+    hideBackground(false);
     void api.setPreventScreensaver(false);
     const leaving = el;
     playLeave(leaving, () => finishClose(leaving));
@@ -2409,6 +2460,7 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     visualizerPollHandle = undefined;
     cinemaUnsubscribe?.();
     cinemaUnsubscribe = null;
+    if (vizGaveUp) kept = null; // falló: la próxima vez se arma de cero
     visualizer = null;
     lightVizCtx = null;
     lightVizBars = [];
@@ -2432,5 +2484,5 @@ export function createCinemaMode(): { open: () => void; close: () => void } {
     }
   }
 
-  return { open, close };
+  return { open, close, prewarm };
 }

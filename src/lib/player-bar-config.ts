@@ -111,8 +111,12 @@ export function saveExtraInfoFields(fields: ExtraInfoFields) {
 
 const SHOW_SEEK_DIAL_KEY = "sonora:showSeekDial";
 
+// Apagado de fábrica: la barra de onda ya sirve para moverse por la canción.
+export const DEFAULT_SHOW_SEEK_DIAL = false;
+
 export function getShowSeekDial(): boolean {
-  return localStorage.getItem(SHOW_SEEK_DIAL_KEY) !== "false";
+  const raw = localStorage.getItem(SHOW_SEEK_DIAL_KEY);
+  return raw === null ? DEFAULT_SHOW_SEEK_DIAL : raw === "true";
 }
 
 export function saveShowSeekDial(show: boolean) {
@@ -123,9 +127,11 @@ export function saveShowSeekDial(show: boolean) {
 const SEEK_BAR_STYLE_KEY = "sonora:seekBarStyle";
 export type SeekBarStyle = "line" | "waveform" | "reactive";
 
+export const DEFAULT_SEEK_BAR_STYLE: SeekBarStyle = "waveform";
+
 export function getSeekBarStyle(): SeekBarStyle {
   const raw = localStorage.getItem(SEEK_BAR_STYLE_KEY);
-  return raw === "waveform" || raw === "reactive" ? raw : "line";
+  return raw === "line" || raw === "waveform" || raw === "reactive" ? raw : DEFAULT_SEEK_BAR_STYLE;
 }
 
 export function saveSeekBarStyle(style: SeekBarStyle) {

@@ -14,7 +14,8 @@ import { getTaskbarExtraButtons, setTaskbarExtraButtons } from "../lib/taskbar-b
 import { getConfirmDestructiveActions, setConfirmDestructiveActions } from "../lib/confirmations-config";
 import { confirmDestructiveAction } from "../components/confirm-dialog";
 import { deferEffect, registerPendingOp } from "../lib/settings-pending";
-import { buildCurrentFile, buildTemplate, currentLanguage, listLanguages, reloadLanguages, setLanguage } from "../lib/i18n";
+import { buildCurrentFile, buildTemplate, currentLanguage, listLanguages, reloadLanguages, setLanguage, t } from "../lib/i18n";
+import { createCommandBox } from "../lib/command-box";
 import { getLyricsOnline, setLyricsOnline, getLyricsSearch, setLyricsSearch } from "../lib/lyrics-online-config";
 import {
   getRememberSession,
@@ -137,6 +138,8 @@ import {
   saveExtraInfoFields,
   getShowSeekDial,
   saveShowSeekDial,
+  DEFAULT_SHOW_SEEK_DIAL,
+  DEFAULT_SEEK_BAR_STYLE,
   getSeekBarStyle,
   saveSeekBarStyle,
   type ExtraInfoFields,
@@ -553,6 +556,70 @@ export function renderSettingsPage(container: HTMLElement) {
         <div id="cover-color-slot" style="width:100%; max-width:280px;"></div>
       </div>
 
+      <div class="settings-group-label">Barra de progreso</div>
+      <div class="panel" style="margin-bottom:16px;">
+        <h2>Estilo de la barra de progreso</h2>
+        <div class="settings-desc" style="margin-bottom:10px;">
+          Cómo se ve mientras avanza la canción.
+        </div>
+        <div id="seek-bar-style-select-slot" style="width:100%; max-width:300px;"></div>
+        <div id="reactive-viz-config-wrap" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border); display:none;">
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);" title="La cantidad de barras se calcula sola según el ancho disponible, así se ve igual sin importar el tamaño de la ventana.">Ancho de las barras</span>
+            <div id="reactive-viz-bars-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Sensibilidad</span>
+            <div id="reactive-viz-sensitivity-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Velocidad de caída</span>
+            <div id="reactive-viz-decay-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);" title="Con 30 el visualizador se ve casi igual y gasta la mitad de procesador y de tarjeta gráfica.">Cuadros por segundo</span>
+            <div id="reactive-viz-fps-slot" style="width:100%; max-width:230px;"></div>
+          </div>
+        </div>
+        <div id="waveform-viz-config-wrap" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border); display:none;">
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);" title="La cantidad de barras se calcula sola según el ancho disponible, así se ve igual sin importar el tamaño de la ventana.">Ancho de las barras</span>
+            <div id="waveform-viz-bars-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Amplitud</span>
+            <div id="waveform-viz-amplitude-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Espacio entre barras</span>
+            <div id="waveform-viz-gap-slot"></div>
+          </div>
+        </div>
+        <div id="line-viz-config-wrap" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border); display:none;">
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Tamaño de la manija (0 = oculta)</span>
+            <div id="line-viz-handle-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Resplandor</span>
+            <div id="line-viz-glow-slot"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
+            <span style="font-size:12.5px; color:var(--color-text-secondary);">Redondez de las puntas</span>
+            <div id="line-viz-radius-slot"></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div style="font-weight:600;">Círculo para mover la canción</div>
+          <div class="settings-desc" style="margin-top:4px;">
+            Dial junto a la barra de progreso para cambiar la posición.
+          </div>
+        </div>
+        <label class="switch"><input type="checkbox" id="show-seek-dial" /><span></span></label>
+      </div>
+
       <div class="settings-group-label">Fuente y ajustes finos</div>
       <div class="panel" style="margin-bottom:16px;">
         <h2>Fuente</h2>
@@ -690,68 +757,6 @@ export function renderSettingsPage(container: HTMLElement) {
         <div style="display:flex; align-items:center; justify-content:space-between; padding:6px 0;">
           <span style="font-size:12.5px;">Repetir</span>
           <label class="switch"><input type="checkbox" id="taskbar-btn-repeat" /><span></span></label>
-        </div>
-      </div>
-      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
-        <div>
-          <div style="font-weight:600;">Círculo para mover la canción</div>
-          <div class="settings-desc" style="margin-top:4px;">
-            Dial junto a la barra de progreso para cambiar la posición.
-          </div>
-        </div>
-        <label class="switch"><input type="checkbox" id="show-seek-dial" /><span></span></label>
-      </div>
-      <div class="panel" style="margin-bottom:16px;">
-        <h2>Estilo de la barra de progreso</h2>
-        <div class="settings-desc" style="margin-bottom:10px;">
-          Cómo se ve mientras avanza la canción.
-        </div>
-        <div id="seek-bar-style-select-slot" style="width:100%; max-width:300px;"></div>
-        <div id="reactive-viz-config-wrap" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border); display:none;">
-          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
-            <span style="font-size:12.5px; color:var(--color-text-secondary);" title="La cantidad de barras se calcula sola según el ancho disponible, así se ve igual sin importar el tamaño de la ventana.">Ancho de las barras</span>
-            <div id="reactive-viz-bars-slot"></div>
-          </div>
-          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
-            <span style="font-size:12.5px; color:var(--color-text-secondary);">Sensibilidad</span>
-            <div id="reactive-viz-sensitivity-slot"></div>
-          </div>
-          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
-            <span style="font-size:12.5px; color:var(--color-text-secondary);">Velocidad de caída</span>
-            <div id="reactive-viz-decay-slot"></div>
-          </div>
-          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
-            <span style="font-size:12.5px; color:var(--color-text-secondary);" title="Con 30 el visualizador se ve casi igual y gasta la mitad de procesador y de tarjeta gráfica.">Cuadros por segundo</span>
-            <div id="reactive-viz-fps-slot" style="width:100%; max-width:230px;"></div>
-          </div>
-        </div>
-        <div id="waveform-viz-config-wrap" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border); display:none;">
-          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
-            <span style="font-size:12.5px; color:var(--color-text-secondary);" title="La cantidad de barras se calcula sola según el ancho disponible, así se ve igual sin importar el tamaño de la ventana.">Ancho de las barras</span>
-            <div id="waveform-viz-bars-slot"></div>
-          </div>
-          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
-            <span style="font-size:12.5px; color:var(--color-text-secondary);">Amplitud</span>
-            <div id="waveform-viz-amplitude-slot"></div>
-          </div>
-          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
-            <span style="font-size:12.5px; color:var(--color-text-secondary);">Espacio entre barras</span>
-            <div id="waveform-viz-gap-slot"></div>
-          </div>
-        </div>
-        <div id="line-viz-config-wrap" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--color-border); display:none;">
-          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
-            <span style="font-size:12.5px; color:var(--color-text-secondary);">Tamaño de la manija (0 = oculta)</span>
-            <div id="line-viz-handle-slot"></div>
-          </div>
-          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px; margin-bottom:10px;">
-            <span style="font-size:12.5px; color:var(--color-text-secondary);">Resplandor</span>
-            <div id="line-viz-glow-slot"></div>
-          </div>
-          <div style="display:flex; align-items:center; justify-content:flex-start; gap:10px;">
-            <span style="font-size:12.5px; color:var(--color-text-secondary);">Redondez de las puntas</span>
-            <div id="line-viz-radius-slot"></div>
-          </div>
         </div>
       </div>
       <div class="panel">
@@ -2154,8 +2159,8 @@ export function renderSettingsPage(container: HTMLElement) {
   const showSeekDialToggle = container.querySelector<HTMLInputElement>("#show-seek-dial")!;
   showSeekDialToggle.checked = getShowSeekDial();
   showSeekDialToggle.addEventListener("change", () => saveShowSeekDial(showSeekDialToggle.checked));
-  registerReset("playback", () => {
-    showSeekDialToggle.checked = true;
+  registerReset("appearance", () => {
+    showSeekDialToggle.checked = DEFAULT_SHOW_SEEK_DIAL;
     showSeekDialToggle.dispatchEvent(new Event("change"));
   });
 
@@ -2170,8 +2175,8 @@ export function renderSettingsPage(container: HTMLElement) {
   syncSeekBarStyleWraps(getSeekBarStyle());
   const seekBarStyleSelect = createStyledSelect({
     options: [
-      { value: "line", label: "Línea clásica" },
       { value: "waveform", label: "Onda de la canción" },
+      { value: "line", label: "Línea clásica" },
       { value: "reactive", label: "Mini-visualizador reactivo" },
     ],
     value: getSeekBarStyle(),
@@ -2182,10 +2187,10 @@ export function renderSettingsPage(container: HTMLElement) {
     },
   });
   container.querySelector<HTMLDivElement>("#seek-bar-style-select-slot")!.appendChild(seekBarStyleSelect.el);
-  registerReset("playback", () => {
-    seekBarStyleSelect.setValue("line");
-    saveSeekBarStyle("line");
-    syncSeekBarStyleWraps("line");
+  registerReset("appearance", () => {
+    seekBarStyleSelect.setValue(DEFAULT_SEEK_BAR_STYLE);
+    saveSeekBarStyle(DEFAULT_SEEK_BAR_STYLE);
+    syncSeekBarStyleWraps(DEFAULT_SEEK_BAR_STYLE);
   });
 
   const reactiveViz = getReactiveVizSettings();
@@ -2237,7 +2242,7 @@ export function renderSettingsPage(container: HTMLElement) {
     onChange: (value) => saveReactiveVizSettings({ fps: value === "30" ? 30 : 60 }),
   });
   container.querySelector<HTMLDivElement>("#reactive-viz-fps-slot")!.appendChild(reactiveFpsSelect.el);
-  registerReset("playback", () => {
+  registerReset("appearance", () => {
     resetReactiveBars();
     resetReactiveSensitivity();
     resetReactiveDecay();
@@ -2288,7 +2293,7 @@ export function renderSettingsPage(container: HTMLElement) {
       onReady: ({ reset }) => (resetWaveformGap = reset),
     })
   );
-  registerReset("playback", () => {
+  registerReset("appearance", () => {
     resetWaveformBars();
     resetWaveformAmplitude();
     resetWaveformGap();
@@ -2333,7 +2338,7 @@ export function renderSettingsPage(container: HTMLElement) {
       onReady: ({ reset }) => (resetLineRadius = reset),
     })
   );
-  registerReset("playback", () => {
+  registerReset("appearance", () => {
     resetLineHandle();
     resetLineGlow();
     resetLineRadius();
@@ -2494,7 +2499,7 @@ export function renderSettingsPage(container: HTMLElement) {
     options: [
       { value: "off", label: "Desactivado" },
       { value: "panel", label: "Panel lateral y modo cine" },
-      { value: "app", label: "Toda la app (cambia el acento)" },
+      { value: "app", label: "Toda la app (acento según la canción)" },
     ],
     value: getCoverColorMode(),
     onChange: (value) => setCoverColorMode(value as CoverColorMode),
@@ -2504,6 +2509,10 @@ export function renderSettingsPage(container: HTMLElement) {
     setCoverColorMode(DEFAULT_COVER_COLOR_MODE);
     coverColorSelect.setValue(DEFAULT_COVER_COLOR_MODE);
   });
+  // El acento "según la canción" también se elige desde Temas y desde la bienvenida.
+  const syncCoverColorSelect = () => coverColorSelect.setValue(getCoverColorMode());
+  window.addEventListener("sonora:cover-color-mode-changed", syncCoverColorSelect);
+  window.addEventListener("storage", (e) => e.key === "sonora:coverColorMode" && syncCoverColorSelect());
 
   const fontSelect = createStyledSelect({
     options: [],
@@ -3102,8 +3111,12 @@ export function renderSettingsPage(container: HTMLElement) {
     void openExternal(RELEASES_PAGE_URL);
   });
 
+  // Debajo del estado, cuando la app no puede instalarse sola: la explicación y, si hay, el comando.
+  const updateExtra = document.createElement("div");
+  updateStatusEl.after(updateExtra);
   updateCheckBtn.addEventListener("click", async () => {
     updateCheckBtn.disabled = true;
+    updateExtra.replaceChildren();
     updateStatusEl.textContent = "Buscando actualizaciones...";
     updateRunBtn.style.display = "none";
     updateOpenBtn.style.display = "none";
@@ -3117,8 +3130,12 @@ export function renderSettingsPage(container: HTMLElement) {
         updateStatusEl.style.whiteSpace = "pre-wrap";
         if (info.can_self_install) updateRunBtn.style.display = "";
         else {
-          updateStatusEl.textContent += "\nEsta copia no puede reemplazarse sola: bajá el instalador desde la página de descargas.";
-          updateOpenBtn.style.display = "";
+          const hint = document.createElement("div");
+          hint.className = "settings-desc";
+          hint.style.marginBottom = "10px";
+          hint.textContent = t(info.command ? "update.commandHint" : "update.manualHint");
+          updateExtra.append(hint, ...(info.command ? [createCommandBox(info.command).el] : []));
+          if (!info.command) updateOpenBtn.style.display = "";
         }
       }
     } catch (e) {

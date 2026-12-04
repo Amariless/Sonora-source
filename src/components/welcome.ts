@@ -14,6 +14,10 @@ import { applyPlaylistsMode, importPlaylistsFromFolders, setPlaylistsMode } from
 import { createStyledSelect } from "../lib/styled-select";
 import { speedFactor } from "../lib/motion";
 import { createWelcomeBackground } from "../lib/welcome-shader";
+import { ACCENT_SWATCHES, createAccentSource } from "./theme-editor";
+import { getCoverColorMode, isSongAccent, setCoverColorMode, setSongAccent } from "../lib/cover-color";
+import { createColorPicker, parseHex } from "./color-picker";
+import { clearActiveRecolor, getActiveRecolor, getCustomizableTokens, setActiveRecolor, withActiveRecolor } from "../lib/theme-recolor-store";
 
 // Asistente de bienvenida: la primera vez que se abre Sonora (sin carpetas de música todavía) deja la app
 // lista en seis pantallas cortas — idioma, música, apariencia, playlists, sonido/letras y un resumen — y
@@ -21,6 +25,12 @@ import { createWelcomeBackground } from "../lib/welcome-shader";
 // Nada de esto sale a internet (salvo la búsqueda de letras, si se deja activada).
 
 const DONE_KEY = "sonora:welcomeDone";
+const RECOLOR_KEY = "sonora:themeRecolorActive";
+const ACCENTS = [
+  { token: "accent", label: "Principal" },
+  { token: "accent_secondary", label: "Secundario" },
+] as const;
+type AccentToken = (typeof ACCENTS)[number]["token"];
 const ROOTS_KEY = "sonora:libraryRoots";
 const LOCAL_FOLDER_KEY = "sonora:playlistsFolderLocal";
 const EXTERNAL_FOLDER_KEY = "sonora:playlistsFolderExternal";
@@ -60,7 +70,7 @@ export async function openWelcome() {
   const themes: Theme[] = await api.getBuiltinThemes().catch(() => []);
   const devices = await api.listOutputDevices().catch(() => []);
 
-  // Lo elegido hasta ahora. Todo se aplica al final, salvo el tema y el tamaño, que se ven al elegirlos.
+  // Lo elegido hasta ahora. Todo se aplica al final, salvo el tema, sus acentos y el tamaño, que se ven al elegirlos.
   const roots = new Set(readRoots());
   let themeId = localStorage.getItem("sonora:lastThemeId") ?? themes[0]?.id ?? "";
   let scale: UiScale = getUiScale();
@@ -71,6 +81,8 @@ export async function openWelcome() {
   let lyricsOnline = getLyricsOnline();
   let lyricsSearch = getLyricsSearch();
   const startTheme = themeId;
+  const startRecolor = localStorage.getItem(RECOLOR_KEY);
+  const startCoverMode = getCoverColorMode();
   const startScale = scale;
   let step = 0;
   let busy = false;
@@ -106,6 +118,11 @@ export async function openWelcome() {
   };
   const short = (p: string) => (p.length > 58 ? `…${p.slice(-57)}` : p);
   const themeName = (id: string) => tr(themes.find((x) => x.id === id)?.name.replace(" (por defecto)", "") ?? "");
+  /** Pinta el tema elegido con sus acentos cambiados, si los tiene. */
+  const paintTheme = (id: string) => {
+    const th = themes.find((x) => x.id === id);
+    if (th) applyTheme(withActiveRecolor(th));
+  };
 
   // --- marco: progreso, pie, transición entre pantallas -----------------------------------------
   // Las rayitas de arriba se arman una sola vez: así, al cambiar de paso, crecen y cambian de color con
@@ -256,27 +273,122 @@ export async function openWelcome() {
 
   // --- 3. apariencia ----------------------------------------------------------------------------------
   function pageLook(page: HTMLElement) {
+    page.classList.add("welcome__page--look");
     page.innerHTML = `
-      ${head("palette", "Cómo quieres verla", "Elige un tema y lo ves al instante. Puedes cambiarlo cuando quieras.")}
+      ${head("palette", "Cómo quieres verla", "Elige un tema y sus colores, y los ves al instante. Puedes cambiarlos cuando quieras.")}
       <div class="welcome__themes" role="radiogroup" aria-label="Tema"></div>
+      <div class="welcome__field welcome__field--accent"><div class="welcome__field-head"><span>Colores de acento</span></div><div class="welcome__accents"></div></div>
       <div class="welcome__field"><span>Tamaño de la interfaz</span><div class="settings-seg" id="w-scale"></div></div>`;
     const grid = page.querySelector<HTMLElement>(".welcome__themes")!;
     grid.innerHTML = themes
-      .map(
-        (th) => `<button role="radio" aria-checked="${th.id === themeId}" class="welcome__theme${th.id === themeId ? " is-on" : ""}" data-theme="${escapeHtml(th.id)}" style="--bg:${th.colors.background};--sf:${th.colors.surface};--se:${th.colors.surface_elevated};--ac:${th.colors.accent};--tx:${th.colors.text_primary};--t2:${th.colors.text_secondary};--bd:${th.colors.border}">
+      .map((base) => {
+        const th = withActiveRecolor(base);
+        return `<button role="radio" aria-checked="${th.id === themeId}" class="welcome__theme${th.id === themeId ? " is-on" : ""}" data-theme="${escapeHtml(th.id)}" style="--bg:${th.colors.background};--sf:${th.colors.surface};--se:${th.colors.surface_elevated};--ac:${th.colors.accent};--tx:${th.colors.text_primary};--t2:${th.colors.text_secondary};--bd:${th.colors.border}">
           <span class="welcome__mock"><i class="wm-side"><b></b><b></b><b></b></i><i class="wm-main"><b class="wm-h"></b><b></b><b></b><b></b></i><i class="wm-bar"><b></b></i></span>
-          <span class="welcome__theme-name">${escapeHtml(th.name.replace(" (por defecto)", ""))}</span></button>`
-      )
+          <span class="welcome__theme-name">${escapeHtml(th.name.replace(" (por defecto)", ""))}</span></button>`;
+      })
       .join("");
+
+    // Acentos del tema elegido: unas muestras listas, el original y un selector para cualquier otro (con HEX).
+    const accents = page.querySelector<HTMLElement>(".welcome__accents")!;
+    let openToken: AccentToken | null = null;
+    function setAccent(token: AccentToken, hex: string) {
+      const base = themes.find((x) => x.id === themeId);
+      if (!base) return;
+      const colors = { ...getActiveRecolor(themeId) };
+      if (hex.toUpperCase() === base.colors[token].toUpperCase()) delete colors[token];
+      else colors[token] = hex;
+      if (Object.keys(colors).length) setActiveRecolor(themeId, colors);
+      else clearActiveRecolor(themeId);
+      paintTheme(themeId);
+      grid.querySelector<HTMLElement>(`[data-theme="${themeId}"]`)?.style.setProperty("--ac", withActiveRecolor(base).colors.accent);
+      markAccents();
+    }
+    function markAccents() {
+      const base = themes.find((x) => x.id === themeId);
+      if (!base) return;
+      const now = withActiveRecolor(base).colors;
+      accents.querySelectorAll<HTMLElement>("[data-row]").forEach((row) => {
+        const token = row.dataset.row as AccentToken;
+        const value = now[token].toUpperCase();
+        let found = false;
+        row.querySelectorAll<HTMLButtonElement>("[data-hex]").forEach((b) => {
+          const on = !found && b.dataset.hex === value;
+          found ||= on;
+          b.classList.toggle("is-on", on);
+          b.setAttribute("aria-pressed", String(on));
+        });
+        const custom = row.querySelector<HTMLButtonElement>("[data-custom]")!;
+        custom.classList.toggle("is-on", !found);
+        custom.setAttribute("aria-expanded", String(openToken === token));
+        custom.style.setProperty("--wa", value);
+      });
+    }
+    page.querySelector(".welcome__field-head")!.appendChild(
+      createAccentSource(isSongAccent(), (song) => {
+        // Se ve al elegirlo, igual que el tema ("Saltar" lo devuelve a como estaba).
+        setSongAccent(song);
+        drawAccents();
+      })
+    );
+    function drawAccents() {
+      const base = themes.find((x) => x.id === themeId);
+      accents.innerHTML = "";
+      openToken = null;
+      if (!base) return;
+      if (isSongAccent()) {
+        accents.innerHTML = `<div class="welcome__song"><i aria-hidden="true"></i><p>Los acentos salen de la portada de lo que está sonando y cambian con cada canción. Se verá en cuanto pongas música.</p></div>`;
+        return;
+      }
+      const allowed = getCustomizableTokens(base);
+      for (const { token, label } of ACCENTS) {
+        if (!allowed.includes(token)) continue;
+        const original = parseHex(base.colors[token]) ?? base.colors[token];
+        const row = document.createElement("div");
+        row.className = "welcome__accent";
+        row.dataset.row = token;
+        row.innerHTML = `<em>${label}</em>
+          <button type="button" class="welcome__dot welcome__dot--theme" data-hex="${original}" style="--wa:${original}" title="El del tema" aria-label="El del tema"></button>
+          ${ACCENT_SWATCHES.filter((h) => h !== original)
+            .slice(0, 8)
+            .map((h) => `<button type="button" class="welcome__dot" data-hex="${h}" style="--wa:${h}" title="${h}" aria-label="${h}" data-no-i18n></button>`)
+            .join("")}
+          <button type="button" class="welcome__custom" data-custom aria-expanded="false"><i></i>Otro color</button>`;
+        accents.appendChild(row);
+        row.querySelectorAll<HTMLButtonElement>("[data-hex]").forEach((b) =>
+          b.addEventListener("click", () => {
+            setAccent(token, b.dataset.hex!);
+            if (openToken === token) togglePicker(token, row);
+          })
+        );
+        row.querySelector("[data-custom]")!.addEventListener("click", () => togglePicker(token, row));
+      }
+      markAccents();
+    }
+    function togglePicker(token: AccentToken, row: HTMLElement) {
+      accents.querySelector(".welcome__picker")?.remove();
+      openToken = openToken === token ? null : token;
+      if (openToken) {
+        const box = document.createElement("div");
+        box.className = "welcome__picker";
+        const base = themes.find((x) => x.id === themeId)!;
+        box.appendChild(createColorPicker(withActiveRecolor(base).colors[token], (hex) => setAccent(token, hex)).el);
+        row.after(box);
+        box.scrollIntoView({ block: "nearest" });
+      }
+      markAccents();
+    }
+    drawAccents();
+
     grid.querySelectorAll<HTMLButtonElement>("[data-theme]").forEach((b) =>
       b.addEventListener("click", () => {
         themeId = b.dataset.theme!;
-        const th = themes.find((x) => x.id === themeId);
-        if (th) applyTheme(th);
+        paintTheme(themeId);
         grid.querySelectorAll<HTMLButtonElement>(".welcome__theme").forEach((o) => {
           o.classList.toggle("is-on", o === b);
           o.setAttribute("aria-checked", String(o === b));
         });
+        drawAccents();
       })
     );
     const seg = page.querySelector<HTMLElement>("#w-scale")!;
@@ -442,11 +554,14 @@ export async function openWelcome() {
 
   function close(skipped: boolean) {
     if (skipped) {
-      // Sin elegir: el tema y el tamaño vuelven a como estaban y no se vuelve a ofrecer solo.
-      if (themeId !== startTheme) {
-        const th = themes.find((x) => x.id === startTheme);
-        if (th) applyTheme(th);
+      // Sin elegir: el tema, sus colores y el tamaño vuelven a como estaban y no se vuelve a ofrecer solo.
+      const recolored = localStorage.getItem(RECOLOR_KEY) !== startRecolor;
+      if (recolored) {
+        if (startRecolor === null) localStorage.removeItem(RECOLOR_KEY);
+        else localStorage.setItem(RECOLOR_KEY, startRecolor);
       }
+      if (recolored || themeId !== startTheme) paintTheme(startTheme);
+      if (getCoverColorMode() !== startCoverMode) setCoverColorMode(startCoverMode);
       if (scale !== startScale) {
         setUiScale(startScale);
         window.dispatchEvent(new StorageEvent("storage", { key: "sonora:uiScale" }));
@@ -474,7 +589,7 @@ export async function openWelcome() {
     } else if (e.key === "Enter" && tag !== "BUTTON" && tag !== "SUMMARY" && tag !== "INPUT") {
       e.preventDefault();
       void next();
-    } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && tag !== "INPUT" && tag !== "SELECT") {
+    } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && tag !== "INPUT" && tag !== "SELECT" && !(e.target as HTMLElement | null)?.closest?.(".cpick")) {
       e.preventDefault();
       e.stopPropagation();
       if (e.key === "ArrowRight") void next();
