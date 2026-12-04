@@ -66,12 +66,77 @@ fn migrate(conn: &Connection) -> anyhow::Result<()> {
     if !has_embedded_rating {
         conn.execute("ALTER TABLE tracks ADD COLUMN embedded_rating INTEGER", [])?;
     }
+    fill_missing_titles(conn)?;
+    Ok(())
+}
+
+/// Las canciones sin etiquetas guardadas por versiones anteriores quedaron sin título; el escaneo rápido no
+/// vuelve a leer un archivo que no cambió, así que se completan acá.
+fn fill_missing_titles(conn: &Connection) -> anyhow::Result<()> {
+    let missing: Vec<(i64, String)> = conn
+        .prepare("SELECT id, path FROM tracks WHERE title IS NULL OR TRIM(title) = ''")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .filter_map(|r| r.ok())
+        .collect();
+    for (id, path) in missing {
+        if let Some(title) = crate::library::metadata::title_from_file(Path::new(&path)) {
+            conn.execute("UPDATE tracks SET title = ?1 WHERE id = ?2", rusqlite::params![title, id])?;
+        }
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Una canción sin ninguna etiqueta tiene que entrar en la biblioteca, salir en la lista y poder buscarse.
+    #[test]
+    fn una_cancion_sin_etiquetas_aparece_en_la_biblioteca() {
+        let dir = std::env::temp_dir().join(format!("sonora-sin-etiquetas-{}", std::process::id()));
+        let music = dir.join("musica");
+        std::fs::create_dir_all(&music).unwrap();
+        // Un WAV mínimo (mono, 16 bits, 0,1 s de silencio): sin título, artista ni álbum.
+        let data = vec![0u8; 1600];
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&8000u32.to_le_bytes());
+        wav.extend_from_slice(&16000u32.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        wav.extend_from_slice(&data);
+        std::fs::write(music.join("Mi cancion.wav"), wav).unwrap();
+
+        let db = std::sync::Mutex::new(open(&dir.join("library.sqlite3")).unwrap());
+        scanner::scan_library(&db, &[music.clone()], &dir.join("covers"), false, 0, |_| {}).unwrap();
+
+        let find = |conn: &Connection, pattern: &str| -> Vec<Option<String>> {
+            conn.prepare(&format!("SELECT title FROM tracks WHERE {}", crate::commands::SEARCH_FILTER))
+                .unwrap()
+                .query_map([pattern], |r| r.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect()
+        };
+        let conn = db.lock().unwrap();
+        assert_eq!(find(&conn, "%%"), vec![Some("Mi cancion".to_string())]);
+        assert_eq!(find(&conn, "%cancion%").len(), 1);
+
+        // Una base de una versión anterior, con el título vacío: se completa al abrir.
+        conn.execute("UPDATE tracks SET title = NULL", []).unwrap();
+        assert_eq!(find(&conn, "%%").len(), 1, "sin título igual tiene que salir en la lista");
+        migrate(&conn).unwrap();
+        assert_eq!(find(&conn, "%%"), vec![Some("Mi cancion".to_string())]);
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn una_base_dañada_se_aparta_y_la_app_arranca_con_una_nueva() {

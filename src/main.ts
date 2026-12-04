@@ -32,6 +32,7 @@ import { confirmDestructiveAction } from "./components/confirm-dialog";
 import { setAppearanceVar, loadAllCustomFontFaces } from "./lib/appearance-store";
 import { store, setKnownPosition, recomputeShuffleOrderIfActive, playFromQueue } from "./lib/store";
 import { startSessionAutoSave, loadSession, getRememberSession, getAutoResumePlayback } from "./lib/session-store";
+import { loadCurrentTrack } from "./lib/resume-track";
 import { reapplyPersistedEq } from "./lib/eq-store";
 import { getBrowseCategories, getBrowseFieldDef } from "./lib/browse-categories-config";
 import { getSmartNavItems, getSmartNavDef } from "./lib/smart-nav-config";
@@ -452,14 +453,10 @@ async function bootstrap() {
     // stream (antes de que el frontend se entere), se llegaba a escuchar
     // un instante de audio real incluso con "retomar reproducción"
     // desactivado. Ahora arranca directo en el estado correcto.
-    api
-      .playTrack(track.path, store.get().volume, !autoResume)
-      .then(() => api.seekTo(savedSession.positionSecs))
-      .then(() => setKnownPosition(savedSession.positionSecs))
-      .then(() => reapplyPersistedEq())
-      .catch(() => {
-        /* el archivo pudo haberse movido o borrado desde la última vez */
-      });
+    // Si falla (archivo movido, audio que todavía no está listo) queda anotado en el registro, en pausa, y
+    // "reproducir" lo vuelve a intentar (ver resume-track.ts).
+    setKnownPosition(savedSession.positionSecs);
+    void loadCurrentTrack(savedSession.positionSecs, !autoResume).catch(() => {});
   }
 
   // Pestaña seleccionada: las clases las pone `setActiveNav` y la raya de la
@@ -1088,14 +1085,16 @@ async function bootstrap() {
   });
 
   // --- Revisar cambios en la carpeta de música (punto 17) ---
-  const libraryRoots: string[] = readLibraryRoots();
-  if (libraryRoots.length > 0) {
-    api.scanLibrary(libraryRoots); // siempre al iniciar, silencioso
-    const mode = localStorage.getItem("sonora:rescanMode") ?? "startup";
-    if (mode === "interval") {
-      const intervalSecs = Number(localStorage.getItem("sonora:rescanIntervalSecs") ?? "120");
-      setInterval(() => api.scanLibrary(libraryRoots), Math.max(10, intervalSecs) * 1000);
-    }
+  // Las carpetas se leen en cada vuelta: con la lista tomada una sola vez al abrir, una carpeta agregada
+  // después quedaba fuera y el reescaneo automático BORRABA sus canciones de la biblioteca.
+  const rescanLibrary = () => {
+    const roots = readLibraryRoots();
+    if (roots.length > 0) void api.scanLibrary(roots).catch((err) => console.error("Sonora: no se pudo escanear:", err));
+  };
+  rescanLibrary(); // siempre al iniciar, silencioso
+  if ((localStorage.getItem("sonora:rescanMode") ?? "startup") === "interval") {
+    const intervalSecs = Number(localStorage.getItem("sonora:rescanIntervalSecs") ?? "120");
+    setInterval(rescanLibrary, Math.max(10, intervalSecs) * 1000);
   }
 
   // Punto (ronda E): las playlists inteligentes se recalculan solas cada
@@ -1106,9 +1105,8 @@ async function bootstrap() {
   });
 }
 
-// La ventana principal nace oculta (ver tauri.conf.json): se muestra recién
-// con la primera pantalla ya dibujada y las fuentes cargadas, para evitar el
-// parpadeo de la carga inicial.
+// La ventana principal nace transparente y solo muestra la pantalla de carga; la
+// app se destapa recién con la primera pantalla dibujada y las fuentes cargadas.
 /** Cuánto se ve, como mínimo, la animación de carga antes de mostrar la app. */
 const MIN_BOOT_MS = 2700;
 
@@ -1144,10 +1142,10 @@ async function signalAppReady() {
   // no es "abrir rápido") y recién entonces responde: la entrada de la
   // interfaz (filas que cargan de arriba hacia abajo, paneles que se
   // deslizan) empieza a la vista, no durante la espera.
-  const singleWindow = await api.appReady(fastOpen).catch(() => false);
-  // Ventana única (Linux): la carga se anima dentro de esta misma página, así
-  // que la espera mínima para verla completa la hace la interfaz.
-  if (singleWindow && !fastOpen) {
+  await api.appReady().catch(() => {});
+  // La carga se anima dentro de esta misma página, así que la espera mínima
+  // para verla completa la hace la interfaz.
+  if (!fastOpen) {
     const t0 = (window as unknown as { __bootT0?: number }).__bootT0 ?? 0;
     const left = MIN_BOOT_MS - (performance.now() - t0);
     if (left > 0) await new Promise((r) => setTimeout(r, left));

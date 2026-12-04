@@ -4,6 +4,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { api } from "../lib/invoke";
+import { resumeCurrentTrack } from "../lib/resume-track";
 import {
   store,
   nextQueueTrack,
@@ -984,7 +985,12 @@ export function createPlayerBar(): HTMLElement {
     const nextPaused = s.isPlaying;
     // Si la salida murió estando en pausa, este "reproducir" la vuelve a abrir (sin pausar de nuevo).
     if (!nextPaused) lostOutputHandled = await api.isOutputLost().catch(() => false);
-    await api.setPaused(nextPaused);
+    const loaded = await api.setPaused(nextPaused);
+    // "Reproducir" sin nada cargado en el motor (ver resume-track.ts): se carga ahora desde donde iba.
+    if (!nextPaused && !loaded) {
+      await resumeCurrentTrack(s.positionSecs);
+      return;
+    }
     store.set({ isPlaying: !nextPaused });
     // Punto (tema Traza, rediseño visual): en vez de una animación de
     // "carga", el click emite un pulso — un anillo que se expande desde el

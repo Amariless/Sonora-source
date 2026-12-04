@@ -112,6 +112,11 @@ pub async fn scan_library(
     .map_err(|e| e.to_string())
 }
 
+/// Filtro de la búsqueda (`?1` = patrón de LIKE). Con `COALESCE`: un campo vacío es `NULL` en la base y
+/// `NULL LIKE '%%'` no es verdadero, así que sin esto las canciones sin etiquetas no salían en la biblioteca.
+pub(crate) const SEARCH_FILTER: &str = "COALESCE(title, '') LIKE ?1 ESCAPE '\\' \
+     OR COALESCE(artist, '') LIKE ?1 ESCAPE '\\' OR COALESCE(album, '') LIKE ?1 ESCAPE '\\'";
+
 #[tauri::command(async)]
 pub fn list_tracks(
     state: State<'_, AppState>,
@@ -152,7 +157,7 @@ pub fn list_tracks(
                     sample_rate, bit_depth, bitrate_kbps, cover_cache_path, play_count, file_mtime, date_added_at,
                     album_artist, last_played_at, embedded_rating
              FROM tracks
-             WHERE title LIKE ?1 ESCAPE '\\' OR artist LIKE ?1 ESCAPE '\\' OR album LIKE ?1 ESCAPE '\\'
+             WHERE {SEARCH_FILTER}
              ORDER BY {order_by}
              LIMIT ?2 OFFSET ?3"
         ))
@@ -808,10 +813,11 @@ async fn ensure_settings_window(app: &tauri::AppHandle) -> Result<tauri::Webview
         .visible(false)
         .decorations(false)
         .always_on_top(true)
-        .skip_taskbar(true);
-    // Linux: transparente para que se vean las esquinas redondeadas (igual que la ventana principal).
-    #[cfg(target_os = "linux")]
-    let window = window.transparent(true);
+        .skip_taskbar(true)
+        // Transparente y sin la sombra del sistema, igual que la ventana principal: así las esquinas
+        // redondeadas las dibuja la propia página (y en Windows desaparece el marco grueso de los lados).
+        .transparent(true)
+        .shadow(false);
     let window = window
         .build()
         .map_err(|e| e.to_string())?;
@@ -1077,12 +1083,12 @@ pub fn set_device_behavior(on_connect: String, on_disconnect: String, manual_dev
 }
 
 #[tauri::command]
-pub fn set_paused(state: State<'_, AppState>, paused: bool) -> Result<(), String> {
+pub fn set_paused(state: State<'_, AppState>, paused: bool) -> Result<bool, String> {
     let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(handle) = playback.as_ref() {
         handle.set_paused(paused);
     }
-    Ok(())
+    Ok(playback.is_some())
 }
 
 /// Corta la reproducción de una — mismo `.take()` + `.stop()` que ya hace
@@ -1884,19 +1890,6 @@ pub fn cancel_lyrics_sync() {
 static APP_READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static PROCESS_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
-static SPLASH_LOADED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-
-/// Tiempo mínimo que la pantalla de carga se queda a la vista desde que
-/// aparece, para que su animación alcance a verse completa. Es el único
-/// "relleno" del arranque: si la app tarda más en cargar, no suma nada.
-const MIN_SPLASH_MS: u64 = 2700;
-
-/// La pantalla de carga terminó de cargar (empieza a verse).
-pub fn note_splash_loaded() {
-    let _ = SPLASH_LOADED.set(std::time::Instant::now());
-    log_startup("la pantalla de carga ya se ve");
-}
-
 /// Anota el momento en que arrancó el proceso (para medir el tiempo de carga).
 pub fn mark_process_start() {
     let _ = PROCESS_START.set(std::time::Instant::now());
@@ -1911,29 +1904,17 @@ pub fn log_startup(stage: &str) {
     }
 }
 
-/// Muestra la ventana principal y cierra la pantalla de carga. La ventana
-/// principal nace oculta para que no se vea el parpadeo de la carga inicial.
-pub fn show_main_and_close_splash(app: &tauri::AppHandle) {
+/// Se asegura de que la ventana principal esté a la vista y con el foco. Nace visible y transparente: la
+/// pantalla de carga se anima dentro de ella (ver index.html).
+pub fn show_main(app: &tauri::AppHandle) {
     use std::sync::atomic::Ordering;
     if APP_READY.swap(true, Ordering::SeqCst) {
         return;
     }
-    log_startup("la interfaz está lista: se muestra la ventana");
+    log_startup("la interfaz está lista");
     if let Some(main) = app.get_webview_window("main") {
-        // Con ventanita de carga (Windows), la app aparece centrada donde estaba ella y no en la esquina que
-        // le toque. En pantallas chicas se ajusta para que quepa entera.
-        if app.get_webview_window("splash").is_some() && !main.is_maximized().unwrap_or(false) {
-            if let (Ok(size), Ok(Some(monitor))) = (main.inner_size(), main.current_monitor()) {
-                let area = monitor.work_area();
-                let center = (area.position.x + area.size.width as i32 / 2, area.position.y + area.size.height as i32 / 2);
-                place_window(&main, center, (size.width, size.height));
-            }
-        }
         let _ = main.show();
         let _ = main.set_focus();
-    }
-    if let Some(splash) = app.get_webview_window("splash") {
-        let _ = splash.destroy();
     }
 }
 
@@ -1955,34 +1936,11 @@ pub fn startup_log(stage: String) {
     log_startup(&format!("interfaz: {stage}"));
 }
 
-/// La interfaz ya dibujó la primera pantalla: se puede mostrar la app.
-///
-/// Devuelve `true` cuando no hay ventanita de carga aparte (Linux: la ventana
-/// principal es transparente y ella misma muestra la carga): en ese caso la
-/// espera mínima la hace la propia interfaz, que sabe cuándo empezó su animación.
+/// La interfaz ya dibujó la primera pantalla. La espera mínima para ver completa la animación de carga la
+/// hace la propia interfaz, que sabe cuándo empezó.
 #[tauri::command]
-pub async fn app_ready(app: tauri::AppHandle, fast: Option<bool>) -> bool {
-    if app.get_webview_window("splash").is_none() {
-        show_main_and_close_splash(&app);
-        return true;
-    }
-    // Si la pantalla de carga lleva poco a la vista, se espera lo que falta.
-    // "Abrir rápido" (Configuración) se salta esa espera. La interfaz espera
-    // la respuesta de este comando: arranca su animación de entrada recién
-    // cuando la ventana ya se muestra.
-    let wait = SPLASH_LOADED
-        .get()
-        .filter(|_| fast != Some(true))
-        .map(|t| std::time::Duration::from_millis(MIN_SPLASH_MS).saturating_sub(t.elapsed()))
-        .unwrap_or_default();
-    let _ = tauri::async_runtime::spawn_blocking(move || {
-        if !wait.is_zero() {
-            std::thread::sleep(wait);
-        }
-        show_main_and_close_splash(&app);
-    })
-    .await;
-    false
+pub fn app_ready(app: tauri::AppHandle) {
+    show_main(&app);
 }
 
 /// Dónde poner (y de qué tamaño) una ventana para que quede centrada en `center` sin salirse del área

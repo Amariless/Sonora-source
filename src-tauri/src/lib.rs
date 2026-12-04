@@ -101,11 +101,6 @@ pub fn run() {
     logging::init();
 
     tauri::Builder::default()
-        .on_page_load(|webview, payload| {
-            if webview.label() == "splash" && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                commands::note_splash_loaded();
-            }
-        })
         // Punto 3: tiene que ser el primer plugin registrado (recomendación
         // oficial del plugin) para que alcance a interceptar una segunda
         // instancia antes de que cualquier otra cosa arranque de verdad. Si
@@ -343,7 +338,7 @@ pub fn run() {
                 let app_handle_for_ready = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_secs(8));
-                    commands::show_main_and_close_splash(&app_handle_for_ready);
+                    commands::show_main(&app_handle_for_ready);
                 });
             }
             // Miniaturas de portadas: se van generando en segundo plano.

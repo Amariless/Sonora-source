@@ -14,7 +14,7 @@ use tauri::State;
 pub struct LaunchFiles(pub Mutex<Vec<String>>);
 
 const PLAYLIST_EXTENSIONS: &[&str] = &["m3u", "m3u8", "pls"];
-const EXTRA_AUDIO_EXTENSIONS: &[&str] = &["mpc", "spx", "mp2", "mka", "wv", "oga"];
+const EXTRA_AUDIO_EXTENSIONS: &[&str] = &["mpc", "spx", "mka", "wv"];
 
 fn is_openable(path: &Path) -> bool {
     let Some(ext) = path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()) else {
@@ -83,7 +83,7 @@ pub fn get_track_for_file(state: State<'_, AppState>, path: String) -> Result<Op
     Ok(Some(TrackRow {
         id: -1,
         path,
-        title: meta.title.or_else(|| file.file_stem().map(|s| s.to_string_lossy().into_owned())),
+        title: meta.title,
         artist: meta.artist,
         album: meta.album,
         year: meta.year,

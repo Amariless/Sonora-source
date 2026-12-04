@@ -379,7 +379,9 @@ body.is-linux [data-windows-only] {
      larga a una corta la barra de búsqueda (centrada) se corría 7 px de golpe.
      Sin contenido de sobra la pista es invisible. */
   overflow-y: scroll;
-  overflow-x: auto;
+  /* Nunca a lo ancho: las vistas se ajustan solas y, al cambiar de una a otra, las piezas en movimiento
+     (la barra de búsqueda que se estira) asomaban por un lado y aparecía un instante una barra horizontal. */
+  overflow-x: hidden;
   scrollbar-gutter: stable;
   /* Punto 2 (ronda D), bug real: esto nunca tuvo un fondo propio — vivía
      transparente, mostrando lo que hubiera detrás en `body`. Para el tema

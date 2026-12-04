@@ -120,7 +120,18 @@ fn read_metadata_inner(path: &Path) -> anyhow::Result<TrackMetadata> {
         meta.embedded_rating = read_mp3_popm_rating(path);
     }
 
+    // Sin etiqueta de título, el nombre del archivo hace de título: una canción sin ninguna etiqueta
+    // quedaba sin nombre en la lista (y la búsqueda la descartaba, ni siquiera aparecía).
+    if meta.title.as_deref().map_or(true, |t| t.trim().is_empty()) {
+        meta.title = title_from_file(path);
+    }
+
     Ok(meta)
+}
+
+/// El nombre del archivo sin la extensión.
+pub fn title_from_file(path: &Path) -> Option<String> {
+    path.file_stem().map(|s| s.to_string_lossy().into_owned())
 }
 
 /// Rating (0-5 estrellas) embebido en el archivo, si el reproductor que lo

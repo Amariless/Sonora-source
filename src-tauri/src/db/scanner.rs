@@ -20,7 +20,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
 
 pub const AUDIO_EXTENSIONS: &[&str] = &[
-    "mp3", "flac", "wav", "aac", "m4a", "ogg", "opus", "wma", "alac", "aiff", "ape", "dsf",
+    "mp3", "flac", "wav", "aac", "m4a", "ogg", "oga", "mp2", "opus", "wma", "alac", "aiff", "ape", "dsf",
 ];
 
 pub struct ScanProgress {
@@ -165,7 +165,11 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
                 // Nuevo o modificado: leer metadata real.
                 let meta = match metadata::read_metadata(path) {
                     Ok(m) => m,
-                    Err(_) => continue, // archivo corrupto/no soportado, se ignora
+                    Err(e) => {
+                        // Archivo corrupto o no soportado: queda anotado para saber por qué "no aparece".
+                        log::warn!("No se agregó '{path_str}' a la biblioteca: {e}");
+                        continue;
+                    }
                 };
                 let cover_path = metadata::extract_cover_to_cache(path, cover_cache_dir)
                     .ok()

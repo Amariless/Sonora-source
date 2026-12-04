@@ -253,7 +253,8 @@ export const api = {
   /** Desde Configuración: muestra la ventana principal y abre ahí el Unwrapped a pantalla completa. */
   openUnwrapped: (year: number | null = null) => invoke<void>("open_unwrapped", { year }),
   setVolume: (volume: number) => invoke<void>("set_volume", { volume }),
-  setPaused: (paused: boolean) => invoke<void>("set_paused", { paused }),
+  /** Devuelve `false` si no había ninguna canción cargada en el motor de audio. */
+  setPaused: (paused: boolean) => invoke<boolean>("set_paused", { paused }),
   stopPlayback: () => invoke<void>("stop_playback"),
   getPositionSecs: () => invoke<number>("get_position_secs"),
   /** Ventana de audio que suena ahora (vacía si no suena nada). Llega en binario, ver `get_visualizer_samples`. */
@@ -379,7 +380,7 @@ export const api = {
   // ruta, vuelve al original. Devuelve un texto con lo que se actualizó.
   // La interfaz ya dibujó la primera pantalla: muestra la ventana y cierra la carga.
   // Responde `true` si la carga se animó dentro de la propia ventana (Linux).
-  appReady: (fast: boolean) => invoke<boolean>("app_ready", { fast }),
+  appReady: () => invoke<void>("app_ready"),
   startupLog: (stage: string) => invoke<void>("startup_log", { stage }),
   logFrontend: (level: "error" | "warn", message: string) => invoke<void>("log_frontend", { level, message }),
   quitApp: () => invoke<void>("quit_app"),
