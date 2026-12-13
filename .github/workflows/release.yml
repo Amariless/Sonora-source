@@ -2,7 +2,7 @@ name: Release
 
 # Compila Sonora para Windows y Linux, firma los paquetes de actualización y,
 # si está configurado el secret RELEASES_TOKEN, publica los instaladores en el
-# repo PÚBLICO Amariless/sonora-releases (el código fuente se queda acá, en
+# repo PÚBLICO Amariless/Sonora (el código fuente se queda acá, en
 # privado). Se dispara al subir una etiqueta v* (lo hace scripts/release.sh) o
 # a mano desde la pestaña Actions.
 #
@@ -11,7 +11,7 @@ name: Release
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  (vacía: la clave no tiene contraseña)
 #   RELEASES_TOKEN                      token (fine-grained PAT) con permiso
 #                                       "Contents: read & write" sobre
-#                                       Amariless/sonora-releases. El GITHUB_TOKEN
+#                                       Amariless/Sonora. El GITHUB_TOKEN
 #                                       normal no puede escribir en otro repo.
 #                                       Sin este secret igual compila, pero no
 #                                       publica nada.
@@ -126,7 +126,7 @@ jobs:
         if: env.RELEASES_TOKEN != ''
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        run: python3 scripts/publish-release.py --repo Amariless/sonora-releases --dir release-files
+        run: python3 scripts/publish-release.py --repo Amariless/Sonora --dir release-files
       # Solo si se publicó bien (si falla, "Re-run failed jobs" todavía las encuentra).
       - name: Borrar los instaladores guardados en la caché
         if: env.RELEASES_TOKEN != ''

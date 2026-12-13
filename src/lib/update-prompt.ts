@@ -17,7 +17,7 @@ import { createCommandBox } from "./command-box";
 
 const NOTIFY_KEY = "sonora:updateNotify";
 const SKIP_KEY = "sonora:updateSkipped";
-const RELEASES_PAGE_URL = "https://github.com/Amariless/sonora-releases/releases/latest";
+const RELEASES_PAGE_URL = "https://github.com/Amariless/Sonora/releases/latest";
 const FIRST_CHECK_MS = 2000;
 const EVERY_MS = 6 * 60 * 60 * 1000;
 const RETRY_BUSY_MS = 2000;

@@ -19,7 +19,7 @@ pub struct ArtistOrigin {
     pub lon: f64,
 }
 
-const USER_AGENT: &str = concat!("Sonora/", env!("CARGO_PKG_VERSION"), " (reproductor de escritorio; https://github.com/Amariless/sonora-releases)");
+const USER_AGENT: &str = concat!("Sonora/", env!("CARGO_PKG_VERSION"), " (reproductor de escritorio; https://github.com/Amariless/Sonora)");
 /// Lo "no hallado" se vuelve a intentar pasado este tiempo.
 const NOT_FOUND_RETRY_SECS: i64 = 30 * 24 * 3600;
 

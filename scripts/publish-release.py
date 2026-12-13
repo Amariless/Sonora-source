@@ -5,7 +5,7 @@ Lo usa el workflow de GitHub Actions (.github/workflows/release.yml) y también
 se puede correr a mano con los archivos descargados de una corrida:
 
     gh run download <id> -D release-files -n sonora-Windows -n sonora-Linux
-    python3 scripts/publish-release.py --repo Amariless/sonora-releases --dir release-files
+    python3 scripts/publish-release.py --repo Amariless/Sonora --dir release-files
 
 Necesita la CLI `gh` autenticada con permiso de escritura sobre el repo
 público (variable GH_TOKEN, o una sesión de `gh auth login`).
@@ -48,7 +48,7 @@ def run(cmd, check=True):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--repo", required=True, help="repo público, ej. Amariless/sonora-releases")
+    ap.add_argument("--repo", required=True, help="repo público, ej. Amariless/Sonora")
     ap.add_argument("--dir", required=True, help="carpeta con los archivos compilados")
     ap.add_argument("--notes", default="", help="notas de la versión (opcional)")
     args = ap.parse_args()

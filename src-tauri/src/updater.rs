@@ -1,5 +1,5 @@
 //! Actualizaciones desde el repo público de instaladores
-//! (github.com/Amariless/sonora-releases). Usa el actualizador oficial de
+//! (github.com/Amariless/Sonora). Usa el actualizador oficial de
 //! Tauri: baja `latest.json` de la última release, compara la versión
 //! publicada con la de esta app, y si hay una más nueva la descarga y
 //! VERIFICA su firma contra la clave pública guardada en `tauri.conf.json`
@@ -25,7 +25,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 /// Entrada de `latest.json` con el programa suelto (ver scripts/publish-release.py).
 const BIN_TARGET: &str = "linux-x86_64-bin";
-const DOWNLOADS: &str = "https://github.com/Amariless/sonora-releases/releases/latest/download";
+const DOWNLOADS: &str = "https://github.com/Amariless/Sonora/releases/latest/download";
 
 #[derive(Serialize)]
 pub struct UpdateInfo {

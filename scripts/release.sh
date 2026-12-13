@@ -6,7 +6,7 @@
 # Sube la versión en package.json / Cargo.toml / tauri.conf.json, hace commit,
 # crea la etiqueta v0.2.0 y la sube al repo privado. Eso dispara
 # .github/workflows/release.yml, que compila para Windows y Linux y publica
-# los instaladores en el repo público (Amariless/sonora-releases). Las apps ya
+# los instaladores en el repo público (Amariless/Sonora). Las apps ya
 # instaladas se enteran solas desde Configuración → Actualizaciones.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
