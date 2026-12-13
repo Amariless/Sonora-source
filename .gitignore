@@ -5,3 +5,11 @@ src-tauri/target/
 .DS_Store
 # Grafo de conocimiento generado por graphify (se regenera, no es código)
 graphify-out/
+
+# Local tooling and notes
+CLAUDE.md
+.claude/
+.impeccable/
+desktop.ini
+PLAN.md
+.continue/
