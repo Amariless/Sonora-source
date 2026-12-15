@@ -47,7 +47,7 @@ function contentOf(container: HTMLElement): HTMLElement[] {
 export function snapshotView(container: HTMLElement, kind: string): ViewSnapshot | null {
   const k = speedFactor();
   if (k === 0 || !container.firstElementChild) return null;
-  const sr = container.querySelector<HTMLElement>(".search-bar")?.getBoundingClientRect();
+  const sr = container.querySelector<HTMLElement>(`:not(.view-head--detail) > .view-head__tools > .search-bar`)?.getBoundingClientRect();
   // El cartel de "Ver por" sin elemento elegido no se desvanece: si la vista
   // nueva también lo muestra, se queda quieto.
   const hintShown = !!container.querySelector(".grouped-browser__hint:not([hidden])");
@@ -142,9 +142,7 @@ function morphSearchBar(bar: HTMLElement, from: NonNullable<ViewSnapshot["search
 /** Aparece sin moverse (para lo que está pegado a la barra de búsqueda). */
 function fadeOnly(el: Element | null | undefined, k: number, delay: number) {
   if (!el) return;
-  (el as HTMLElement).style.opacity = "0";
-  const a = animate(el, { opacity: [0, 1] }, { duration: 0.16 * k, delay: delay * k, ease: "easeOut" });
-  clearAfter(a, [el]);
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 * k, delay: delay * 1000 * k, easing: "ease-out", fill: "backwards" });
 }
 
 /** Lo que había alrededor de la barra y ya no está se va con un fundido corto (no desaparece de golpe). */
@@ -163,10 +161,16 @@ function ghostOut(ghost: HTMLElement, r: DOMRect, bounds: DOMRect, k: number) {
 }
 
 /** El texto nuevo aparece subiendo unos píxeles (nada de saltos secos). */
+// WAAPI directo con `fill: backwards` y SIN estilos en línea: con Motion + `opacity: 0` en línea, al terminar quedaba un
+// cuadro en 0 antes de que se escribiera el valor final (y los botones con `transition` de opacidad lo veían como un
+// segundo fundido: el parpadeo del botón redondo de reproducir).
 function swapText(el: HTMLElement, k: number, delay: number) {
-  el.style.opacity = "0";
-  const a = animate(el, { opacity: [0, 1], y: [7, 0] }, { duration: 0.3 * k, delay: delay * k, ease: [0.2, 0.8, 0.2, 1] });
-  clearAfter(a, [el], ["opacity", "transform"]);
+  el.animate([{ opacity: 0, translate: "0 7px" }, { opacity: 1, translate: "0 0" }], {
+    duration: 300 * k,
+    delay: delay * 1000 * k,
+    easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    fill: "backwards",
+  });
 }
 
 // Lo que NO depende de los datos (título, descripción, barra de búsqueda, botones
@@ -192,6 +196,18 @@ function earlyEnter(container: HTMLElement, snap: ViewSnapshot | null, kind: str
 
   // Título y descripción: no se mueven de lugar; si cambia el texto, el nuevo
   // sube suave desde un poco más abajo.
+  // La lista de "Ver por" entra ya, con sus filas de relleno: lo que tarde la biblioteca se ve cargando.
+  const list = container.querySelector(".grouped-browser.is-list-hidden")
+    ? null
+    : container.querySelector<HTMLElement>(".grouped-browser__list-wrap");
+  // La lista (y sus filas de relleno) se ve DESDE el primer cuadro: solo se desliza, nunca nace en opacidad 0
+  // (antes quedaba un hueco vacío de ~200 ms hasta que llegaban los datos).
+  if (list && !same) {
+    const slide = animate(list, { x: [-22, 0] }, { duration: 0.34 * k, ease: [0.2, 0.8, 0.2, 1] });
+    clearAfter(slide, [list]);
+    popIn(container.querySelector(".grouped-browser__list-sort-btn"), -10, 0.26);
+  }
+
   const h1 = container.querySelector<HTMLElement>("h1");
   if (h1) {
     if (!snap) slideIn(h1, -14, 0, 0.4, 0.04);
@@ -202,10 +218,30 @@ function earlyEnter(container: HTMLElement, snap: ViewSnapshot | null, kind: str
 
   // La barra de búsqueda viaja de donde estaba a donde queda (si no cambia de
   // lugar ni de ancho, no se mueve).
+  const detail = container.querySelector<HTMLElement>(".view-head--detail");
   const bar = container.querySelector<HTMLElement>(".search-bar");
-  if (bar) {
+  if (bar && !detail) {
     if (snap?.search && !same) morphSearchBar(bar, snap.search, k);
     else if (!snap) slideIn(bar, 0, -8, 0.35, 0.05);
+  }
+
+  // La cabecera: lo que cambia de una vista a otra entra suave; en la misma familia, solo el texto.
+  if (!same) {
+    const pieces = detail
+      ? [".view-head__art", ".view-head__stats", ".view-head__actions"]
+      : [".view-head__play", ".view-head__stats", ".view-head__shuffle"];
+    pieces.forEach((sel, i) => {
+      const el = container.querySelector<HTMLElement>(sel);
+      if (el) swapText(el, k, 0.04 + i * 0.04);
+    });
+    const name = container.querySelector<HTMLElement>("h2.view-head__name");
+    if (name) swapText(name, k, 0.04);
+  } else if (detail && detail.querySelector("h1.view-head__name")) {
+    // De una playlist a otra: cambian la portada y los datos.
+    [".view-head__art", ".view-head__stats"].forEach((sel, i) => {
+      const el = detail.querySelector<HTMLElement>(sel);
+      if (el) swapText(el, k, 0.04 + i * 0.04);
+    });
   }
 
   if (!same) {
@@ -251,32 +287,23 @@ export function playViewEnter(container: HTMLElement, snap: ViewSnapshot | null,
   // Seguro: pase lo que pase, el contenido no puede quedar invisible.
   window.setTimeout(() => content.forEach((t) => t.style.removeProperty("opacity")), 1500);
 
-  // El contenido nuevo aparece (la lista de "Ver por" lo hace por su cuenta
-  // cuando la interfaz cambió).
+  // El contenido nuevo aparece (la lista de "Ver por" ya entró con la estructura; ver `earlyEnter`).
   const listWrap = container.querySelector(".grouped-browser.is-list-hidden")
     ? null
     : container.querySelector<HTMLElement>(".grouped-browser__list-wrap");
   for (const t of content) {
-    if (t === listWrap && !same) continue;
+    if (t === listWrap) continue;
+    // Con esqueleto puesto, o con las filas ya dibujadas, la tabla ya se ve: sus filas entran solas (track-table.ts).
+    // Desvanecer el contenedor desde cero encima las hacía desaparecer y volver a aparecer (el parpadeo «tras un instante»).
+    if (t.id === "track-table-container" && t.querySelector(":scope > .table-skeleton, :scope > .track-table-wrapper tbody")) continue;
     if (same && snap?.hintShown && t.classList.contains("grouped-browser__hint") && !t.hidden) continue;
     const fade = animate(t, { opacity: [0, 1] }, { duration: 0.2 * k, ease: "easeOut" });
     clearAfter(fade, [t], ["opacity"]);
   }
 
+  // Los elementos de verdad reemplazan a las filas de relleno, de a uno y sin hueco.
   if (listWrap) {
-    if (same) {
-      // Misma interfaz: solo entran los elementos de la lista, de a uno.
-      {
-        const its = [...listWrap.querySelectorAll(".group-list__item")];
-        staggerIn(its, visibleCount(its), { y: 6, step: 0.014, delay: 0.04 });
-      }
-    } else {
-      slideIn(listWrap, -22, 0, 0.42, 0.06);
-      {
-        const its = [...listWrap.querySelectorAll(".group-list__item")];
-        staggerIn(its, visibleCount(its), { y: 6, step: 0.016, delay: 0.16 });
-      }
-      popIn(container.querySelector(".grouped-browser__list-sort-btn"), -10, 0.26);
-    }
+    const its = [...listWrap.querySelectorAll(".group-list__item")];
+    staggerIn(its, visibleCount(its), { y: 6, step: 0.012, delay: 0 });
   }
 }

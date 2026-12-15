@@ -69,6 +69,20 @@
      Configuración → Apariencia. */
   --track-row-fade-px: 16px;
 
+  /* --- Valores sueltos que se repetían por toda la hoja de estilos (mismo valor, ahora con nombre) --- */
+  --radius-pill: 999px;
+  --radius-xs: 3px;
+  --radius-hair: 2px;
+  --text-meta: 10.5px;
+  --text-caption: 11px;
+  --text-lead: 15px;
+  --text-title: 16px;
+  --color-white: #fff;
+  --color-black: #000;
+  --color-ink: #111;
+  --color-star: #f5c518;
+  --scrim: rgba(0, 0, 0, 0.5);
+
   /* --- Movimiento --- */
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --duration-fast: 120ms;

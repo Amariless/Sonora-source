@@ -47,6 +47,26 @@ export function getBluetoothGestures(): Record<SmtcButtonId, ShortcutActionId> {
   }
 }
 
+// Reasignar es opcional: apagado, cada gesto hace lo suyo de siempre. Quien ya los había cambiado lo
+// encuentra encendido.
+const ENABLED_KEY = "sonora:bluetoothGesturesEnabled";
+
+export function isBluetoothRemapOn(): boolean {
+  const stored = localStorage.getItem(ENABLED_KEY);
+  if (stored !== null) return stored === "true";
+  const current = getBluetoothGestures();
+  return (Object.keys(current) as SmtcButtonId[]).some((b) => current[b] !== DEFAULT_BLUETOOTH_GESTURES[b]);
+}
+
+export function setBluetoothRemapOn(on: boolean) {
+  localStorage.setItem(ENABLED_KEY, String(on));
+}
+
+/** Lo que hace cada gesto de verdad, contando si la reasignación está encendida. */
+export function effectiveBluetoothGestures(): Record<SmtcButtonId, ShortcutActionId> {
+  return isBluetoothRemapOn() ? getBluetoothGestures() : { ...DEFAULT_BLUETOOTH_GESTURES };
+}
+
 export function setBluetoothGesture(button: SmtcButtonId, action: ShortcutActionId) {
   const next = { ...getBluetoothGestures(), [button]: action };
   localStorage.setItem(KEY, JSON.stringify(next));

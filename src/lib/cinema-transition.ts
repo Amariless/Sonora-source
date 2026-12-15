@@ -120,10 +120,12 @@ function flyCover(node: HTMLElement, toCinema: boolean, duration: number, wait =
   const bar = document.querySelector<HTMLImageElement>("#np-cover");
   const src = node.querySelector<HTMLImageElement>("#cinema-np-cover")?.getAttribute("src") || bar?.getAttribute("src");
   if (!art || !bar || !src || bar.offsetWidth === 0) return null;
+  // Quien gira es el plato que sostiene la portada (con el vinilo, la portada es su etiqueta).
+  const spinner = art.closest<HTMLElement>(".cinema__platter") ?? art;
   // Al entrar, el vinilo espera quieto y derecho: empieza a girar cuando la copia aterriza.
-  if (toCinema) art.style.animation = "none";
+  if (toCinema) spinner.style.animation = "none";
   // Al salir se detiene donde está, para que la copia calce con ella.
-  else art.style.animationPlayState = "paused";
+  else spinner.style.animationPlayState = "paused";
   const a = coverBox(art);
   const b = coverBox(bar);
   if (a.size === 0) return null;
@@ -136,7 +138,7 @@ function flyCover(node: HTMLElement, toCinema: boolean, duration: number, wait =
   Object.assign(flight.style, { left: `${a.left}px`, top: `${a.top}px`, width: `${a.size}px`, height: `${a.size}px` });
   const atBar = `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.size / a.size})`;
   const inBar = { transform: `rotate(${angleOf(bar)}deg)`, borderRadius: `${radiusPct(bar, b.size)}%` };
-  const inCinema = { transform: `rotate(${angleOf(art)}deg)`, borderRadius: `${radiusPct(art, a.size)}%` };
+  const inCinema = { transform: `rotate(${angleOf(spinner)}deg)`, borderRadius: `${radiusPct(art, a.size)}%` };
   document.body.appendChild(flight);
   const timing: KeyframeAnimationOptions = { duration, delay: wait, easing: "cubic-bezier(0.55, 0, 0.15, 1)", fill: "both" };
   flight.animate(toCinema ? [{ transform: atBar }, { transform: "none" }] : [{ transform: "none" }, { transform: atBar }], timing);
@@ -148,7 +150,7 @@ function flyCover(node: HTMLElement, toCinema: boolean, duration: number, wait =
   else art.style.visibility = "hidden";
   return (fadeMs = 0) => {
     art.style.removeProperty("visibility");
-    art.style.removeProperty("animation");
+    spinner.style.removeProperty("animation");
     if (fadeMs <= 0) return flight.remove();
     const out = flight.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeMs, easing: "ease-in-out", fill: "forwards" });
     out.onfinish = out.oncancel = () => flight.remove();

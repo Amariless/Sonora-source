@@ -39,3 +39,12 @@ export function coverLargeSrc(src: string): string {
   const swapped = base.replace(/^((?:https?:\/\/)?)(?:asset|sonora-thumb)(?=[:.])/, "$1sonora-thumb");
   return `${swapped}?s=1024${t ? `&t=${t}` : ""}`;
 }
+
+/// La portada original (sin reducir), para ver los detalles al hacer zoom dentro del visor.
+export function coverOriginalSrc(src: string): string {
+  if (!src) return src;
+  const [base, query = ""] = src.split("?");
+  const t = new URLSearchParams(query).get("t");
+  const swapped = base.replace(/^((?:https?:\/\/)?)sonora-thumb(?=[:.])/, "$1asset");
+  return t ? `${swapped}?t=${t}` : swapped;
+}

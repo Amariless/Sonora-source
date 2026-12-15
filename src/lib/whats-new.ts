@@ -15,6 +15,18 @@ const KEY = "sonora:lastSeenVersion";
 
 /** Novedades por versión: claves de texto (una por renglón). Agregar la versión nueva al sacar cada release. */
 const NOTES: Record<string, string[]> = {
+  "0.2.0": [
+    "whatsnew.v020.icons",
+    "whatsnew.v020.favorites",
+    "whatsnew.v020.mini",
+    "whatsnew.v020.cinema",
+    "whatsnew.v020.viz",
+    "whatsnew.v020.bar",
+    "whatsnew.v020.playback",
+    "whatsnew.v020.lists",
+    "whatsnew.v020.settings",
+    "whatsnew.v020.sharing",
+  ],
   "0.1.4": [
     "whatsnew.v014.update",
     "whatsnew.v014.linux",

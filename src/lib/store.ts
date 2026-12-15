@@ -337,6 +337,7 @@ export function insertNextInQueue(track: TrackRow) {
     reindexed.splice(state.shufflePos + 1, 0, insertAt);
     state.shuffleOrder = reindexed;
   }
+  store.set({});
 }
 
 export function addToEndOfQueue(track: TrackRow) {
@@ -348,6 +349,75 @@ export function addToEndOfQueue(track: TrackRow) {
   if (state.shuffleOrder.length > 0) {
     state.shuffleOrder = [...state.shuffleOrder, newIndex];
   }
+  store.set({});
+}
+
+// ---- Edición de la cola ("A continuación") ----
+//
+// La cola real (`state.queue`) y el orden aleatorio (`shuffleOrder`, índices dentro de la cola) tienen
+// que seguir diciendo lo mismo después de quitar o mover algo. Todo pasa por `rebuildQueue`: recibe los
+// índices VIEJOS que se conservan, en el orden nuevo, y rehace cola, índice actual y orden aleatorio.
+function rebuildQueue(keep: number[]) {
+  const map = new Map<number, number>();
+  keep.forEach((old, i) => map.set(old, i));
+  const queue = keep.map((i) => state.queue[i]);
+  const queueIndex = map.get(state.queueIndex) ?? (queue.length ? Math.min(state.queueIndex, queue.length - 1) : -1);
+  let shuffleOrder: number[] = [];
+  if (state.shuffleOrder.length > 0) {
+    shuffleOrder = state.shuffleOrder.filter((i) => map.has(i)).map((i) => map.get(i)!);
+  }
+  const shufflePos = shuffleOrder.length > 0 ? Math.max(0, shuffleOrder.indexOf(queueIndex)) : 0;
+  store.set({ queue, queueIndex, shuffleOrder, shufflePos });
+}
+
+/// Saca de la cola las canciones que están en esas posiciones "crudas". La que suena nunca se quita.
+export function removeFromQueue(rawIndices: number[]) {
+  const drop = new Set(rawIndices.filter((i) => i !== state.queueIndex));
+  if (drop.size === 0) return;
+  rebuildQueue(state.queue.map((_, i) => i).filter((i) => !drop.has(i)));
+}
+
+/// Vacía lo que viene después de la canción actual (lo ya sonado y la actual se quedan).
+export function clearUpcomingQueue() {
+  const keep = getFullQueueView()
+    .filter((e) => e.isCurrent || e.isPast)
+    .map((e) => e.rawIndex);
+  if (keep.length === state.queue.length) return;
+  if (state.shuffleEnabled && state.shuffleStyle === "noRepeat" && state.shuffleOrder.length === state.queue.length) {
+    // Orden aleatorio armado: el "después" es lo que sigue en ESE orden, que se queda en el mismo orden.
+    const set = new Set(keep);
+    const kept = state.shuffleOrder.filter((i) => set.has(i));
+    const map = new Map<number, number>();
+    [...set].sort((a, b) => a - b).forEach((old, i) => map.set(old, i));
+    const ordered = [...set].sort((a, b) => a - b);
+    const queue = ordered.map((i) => state.queue[i]);
+    const queueIndex = map.get(state.queueIndex) ?? -1;
+    const shuffleOrder = kept.map((i) => map.get(i)!);
+    store.set({ queue, queueIndex, shuffleOrder, shufflePos: Math.max(0, shuffleOrder.indexOf(queueIndex)) });
+    return;
+  }
+  rebuildQueue([...keep].sort((a, b) => a - b));
+}
+
+/// Mueve una canción de la lista "A continuación" de una posición a otra (posiciones de la vista, la
+/// misma lista que muestra `getFullQueueView`). Solo se mueve lo que viene después de la actual.
+export function moveInQueueView(fromPos: number, toPos: number) {
+  const view = getFullQueueView();
+  const current = view.findIndex((e) => e.isCurrent);
+  if (fromPos <= current || fromPos >= view.length) return;
+  toPos = Math.max(current + 1, Math.min(view.length - 1, toPos));
+  if (toPos === fromPos) return;
+  if (state.shuffleEnabled && state.shuffleStyle === "noRepeat" && state.shuffleOrder.length === state.queue.length) {
+    const order = [...state.shuffleOrder];
+    const [moved] = order.splice(fromPos, 1);
+    order.splice(toPos, 0, moved);
+    store.set({ shuffleOrder: order, shufflePos: Math.max(0, order.indexOf(state.queueIndex)) });
+    return;
+  }
+  const order = state.queue.map((_, i) => i);
+  const [moved] = order.splice(fromPos, 1);
+  order.splice(toPos, 0, moved);
+  rebuildQueue(order);
 }
 
 /// Salta directo a una posición puntual de la cola (clic en una canción de
@@ -406,44 +476,43 @@ export function getFullQueueView(): QueueViewEntry[] {
   }));
 }
 
-// Punto 5 (letra instantánea): como nextQueueTrack(), pero sin efectos
-// secundarios — sirve para saber qué canción viene sin avanzar la cola de
-// verdad, y así poder ir precargando su letra mientras suena la actual.
-export function peekNextQueueTrack(): TrackRow | null {
-  if (state.queue.length === 0) return null;
-  if (state.repeatMode === "one") return state.queue[state.queueIndex] ?? null;
-  if (state.shuffleEnabled) {
-    // "100% aleatorio" no tiene una "próxima" fija hasta tirar el dado de
-    // verdad, y sin una cola de "sin repetir" ya armada tampoco hay nada
-    // determinístico que precargar todavía — no es una pérdida real, el
-    // próximo poll de esta misma función (con la cola ya armada) lo agarra.
-    if (state.shuffleStyle === "full" || state.shuffleOrder.length !== state.queue.length) return null;
-    const nextPos = state.shufflePos + 1;
-    if (nextPos >= state.shuffleOrder.length) {
-      return state.repeatMode === "all" ? state.queue[state.shuffleOrder[0]] ?? null : null;
-    }
-    return state.queue[state.shuffleOrder[nextPos]] ?? null;
-  }
-  const next = state.queueIndex + 1;
-  if (next >= state.queue.length) {
-    return state.repeatMode === "all" ? state.queue[0] ?? null : null;
-  }
-  return state.queue[next] ?? null;
+// Cuando "siguiente" depende del azar, lo ya sorteado se guarda: así mirar cuál viene (para dejarla
+// preparada sin silencio) y avanzar de verdad dan la misma canción.
+let drawnIndex: number | null = null;
+let drawnOrder: number[] | null = null;
+
+function drawIndex(): number {
+  if (drawnIndex === null || drawnIndex >= state.queue.length) drawnIndex = Math.floor(Math.random() * state.queue.length);
+  return drawnIndex;
 }
 
-export function nextQueueTrack(): TrackRow | null {
+function drawOrder(): number[] {
+  if (!drawnOrder || drawnOrder.length !== state.queue.length) drawnOrder = computeShuffleOrder();
+  return drawnOrder;
+}
+
+function advanceQueue(commit: boolean): TrackRow | null {
   if (state.queue.length === 0) return null;
 
   if (state.repeatMode === "one") {
     return state.queue[state.queueIndex] ?? null;
   }
 
+  const go = (index: number, shufflePos = state.shufflePos): TrackRow => {
+    if (commit) {
+      state.queueIndex = index;
+      state.shufflePos = shufflePos;
+    }
+    return state.queue[index];
+  };
+
   if (state.shuffleEnabled) {
     if (state.shuffleStyle === "full") {
       // Punto 17, "100% aleatorio": sin cola ni memoria, cada siguiente es
       // un tiro de dados nuevo — puede repetir canciones ya sonadas.
-      state.queueIndex = Math.floor(Math.random() * state.queue.length);
-      return state.queue[state.queueIndex];
+      const index = drawIndex();
+      if (commit) drawnIndex = null;
+      return go(index);
     }
     // Puntos 13/14: "aleatorio sin repetir" camina por una cola pre-armada
     // en vez de tirar un número al azar en cada click — así "anterior"
@@ -454,29 +523,29 @@ export function nextQueueTrack(): TrackRow | null {
     }
     const nextPos = state.shufflePos + 1;
     if (nextPos >= state.shuffleOrder.length) {
-      if (state.repeatMode === "all") {
-        state.shuffleOrder = computeShuffleOrder();
-        state.shufflePos = 0;
-        state.queueIndex = state.shuffleOrder[0];
-        return state.queue[state.queueIndex];
+      if (state.repeatMode !== "all") return null;
+      const order = drawOrder();
+      if (commit) {
+        state.shuffleOrder = order;
+        drawnOrder = null;
       }
-      return null;
+      return go(order[0], 0);
     }
-    state.shufflePos = nextPos;
-    state.queueIndex = state.shuffleOrder[nextPos];
-    return state.queue[state.queueIndex];
+    return go(state.shuffleOrder[nextPos], nextPos);
   }
 
   const next = state.queueIndex + 1;
-  if (next >= state.queue.length) {
-    if (state.repeatMode === "all") {
-      state.queueIndex = 0;
-      return state.queue[0];
-    }
-    return null;
-  }
-  state.queueIndex = next;
-  return state.queue[next];
+  if (next >= state.queue.length) return state.repeatMode === "all" ? go(0) : null;
+  return go(next);
+}
+
+export function nextQueueTrack(): TrackRow | null {
+  return advanceQueue(true);
+}
+
+/** La que vendría después, sin mover la cola. */
+export function peekNextQueueTrack(): TrackRow | null {
+  return advanceQueue(false);
 }
 
 export function prevQueueTrack(): TrackRow | null {

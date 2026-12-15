@@ -85,7 +85,7 @@ const KEY = "sonora:playlists";
 // (no de getVisiblePlaylists) para no terminar persistiendo el orden
 // invertido de exhibición como si fuera el orden de guardado — si lo
 // hicieran, cada guardado invertiría el orden real y quedaría oscilando.
-function getStoredPlaylistsRaw(): PlaylistRef[] {
+export function getStoredPlaylistsRaw(): PlaylistRef[] {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? "[]");
   } catch {
@@ -245,13 +245,12 @@ export function mergeDuplicatePlaylists(): MergeDuplicatesResult {
  * otra. Mismo patrón que `createSmartPlaylist` en smart-playlist-store.ts. */
 export async function createNewNormalPlaylist(
   name: string,
-  initialTrack?: { path: string; duration_secs: number; display_title: string | null }
+  initialTracks: { path: string; duration_secs: number; display_title: string | null }[] = []
 ): Promise<PlaylistRef> {
   const dir = (await api.getUserPlaylistsDir()).replace(/[\\/]+$/, "");
   const safeName = name.replace(/[^a-zA-Z0-9_\-áéíóúÁÉÍÓÚñÑ ]+/g, "_").trim() || "playlist";
   const path = `${dir}/${safeName}-${Date.now()}.m3u8`;
-  const entries = initialTrack ? [initialTrack] : [];
-  await api.savePlaylistFile({ name, entries }, path);
+  await api.savePlaylistFile({ name, entries: initialTracks }, path);
   const id = addPlaylist(name, path);
   return { id, name, path };
 }

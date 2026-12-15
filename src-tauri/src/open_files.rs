@@ -51,6 +51,28 @@ pub fn files_from_args(args: &[String], cwd: Option<&str>) -> Vec<String> {
     out
 }
 
+#[derive(serde::Serialize)]
+pub struct Dropped {
+    files: Vec<String>,
+    folders: Vec<String>,
+}
+
+/// Separa lo que se soltó sobre la ventana: archivos que se pueden reproducir y carpetas. Lo demás
+/// (una foto, un documento) se ignora.
+#[tauri::command(async)]
+pub fn classify_dropped(paths: Vec<String>) -> Dropped {
+    let mut dropped = Dropped { files: Vec::new(), folders: Vec::new() };
+    for path in paths {
+        let p = Path::new(&path);
+        if p.is_dir() {
+            dropped.folders.push(path);
+        } else if p.is_file() && is_openable(p) {
+            dropped.files.push(path);
+        }
+    }
+    dropped
+}
+
 #[tauri::command]
 pub fn take_launch_files(state: State<'_, LaunchFiles>) -> Vec<String> {
     state.0.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default()

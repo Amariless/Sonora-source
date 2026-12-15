@@ -21,6 +21,7 @@ uniform float uT;
 uniform vec3 uBg;
 uniform vec3 uA;
 uniform vec3 uB;
+uniform float uK;
 
 float hash(vec2 p){
   p = fract(p * vec2(123.34, 456.21));
@@ -57,14 +58,14 @@ void main(){
   float g3 = blob(q, vec2(sin(t * 0.17) * 0.28, cos(t * 0.15) * 0.22), 0.62);
 
   vec3 col = uBg;
-  col = mix(col, uA, g1 * 0.24);
-  col = mix(col, uB, g2 * 0.21);
-  col = mix(col, uA, g3 * 0.10);
+  col = mix(col, uA, min(1.0, g1 * 0.24 * uK));
+  col = mix(col, uB, min(1.0, g2 * 0.21 * uK));
+  col = mix(col, uA, min(1.0, g3 * 0.10 * uK));
 
   // Vetas finas que cruzan el fondo, muy tenues, con los dos colores del tema.
   float r = fbm(q * 1.3 + vec2(t * 0.03, -t * 0.02));
   float vein = pow(1.0 - abs(2.0 * r - 1.0), 3.5);
-  col += mix(uA, uB, uv.x) * vein * 0.028;
+  col += mix(uA, uB, uv.x) * vein * 0.028 * uK;
 
   // Dither triangular: sin bandas al moverse.
   float n = hash(gl_FragCoord.xy + fract(t) * 91.7) + hash(gl_FragCoord.xy * 1.37 + 17.0 + fract(t * 1.7) * 53.1) - 1.0;
@@ -92,7 +93,15 @@ export function makeColorReader(host: HTMLElement) {
   };
 }
 
-export function createWelcomeBackground(host: HTMLElement): () => void {
+export interface BlobBackgroundOptions {
+  /** Cuánto se notan los colores (1 = el fondo tenue de la bienvenida). */
+  intensity?: number;
+  /** Si responde `false`, el dibujo queda quieto donde está. */
+  isMoving?: () => boolean;
+}
+
+/** También lo usa el modo cine (fondos de color de los modos portada y negro). */
+export function createWelcomeBackground(host: HTMLElement, options: BlobBackgroundOptions = {}): () => void {
   const canvas = document.createElement("canvas");
   canvas.className = "welcome__canvas";
   const gl = canvas.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "low-power" });
@@ -132,6 +141,7 @@ export function createWelcomeBackground(host: HTMLElement): () => void {
   const uBg = gl.getUniformLocation(prog, "uBg");
   const uA = gl.getUniformLocation(prog, "uA");
   const uB = gl.getUniformLocation(prog, "uB");
+  gl.uniform1f(gl.getUniformLocation(prog, "uK"), options.intensity ?? 1);
 
   host.appendChild(canvas);
   const readColor = makeColorReader(host);
@@ -167,9 +177,11 @@ export function createWelcomeBackground(host: HTMLElement): () => void {
   let raf = 0;
   let stopped = false;
   let last = 0;
-  const t0 = performance.now();
-  const still = soft || speedFactor() === 0;
-  let drawnSize = "";
+  // El reloj solo avanza mientras hay movimiento: al seguir, continúa donde quedó en vez de saltar.
+  let clock = 30;
+  let clockAt = performance.now();
+  const frozen = () => soft || speedFactor() === 0 || options.isMoving?.() === false;
+  let drawn = "";
   const draw = (now: number) => {
     if (now - lastRead > 160) {
       lastRead = now;
@@ -183,14 +195,18 @@ export function createWelcomeBackground(host: HTMLElement): () => void {
     cur.bg = mixTo(cur.bg, target.bg, 0.12);
     cur.a = mixTo(cur.a, target.a, 0.12);
     cur.b = mixTo(cur.b, target.b, 0.12);
-    if (soft) {
+    const still = frozen();
+    if (!still) clock += Math.min(0.1, (now - clockAt) / 1000);
+    clockAt = now;
+    if (still) {
+      // Quieto: solo se vuelve a pintar si cambió el color o el tamaño.
       const gap = (["bg", "a", "b"] as const).reduce((m, n) => Math.max(m, ...cur[n].map((v, i) => Math.abs(v - target[n][i]))), 0);
       const size = `${canvas.width}x${canvas.height}`;
-      if (gap < 0.004 && size === drawnSize) return;
-      drawnSize = size;
-    }
+      if (gap < 0.004 && size === drawn) return;
+      drawn = size;
+    } else drawn = "";
     gl.uniform2f(uRes, canvas.width, canvas.height);
-    gl.uniform1f(uT, still ? 30 : (now - t0) / 1000 + 30);
+    gl.uniform1f(uT, clock);
     gl.uniform3f(uBg, cur.bg[0], cur.bg[1], cur.bg[2]);
     gl.uniform3f(uA, cur.a[0], cur.a[1], cur.a[2]);
     gl.uniform3f(uB, cur.b[0], cur.b[1], cur.b[2]);
@@ -200,12 +216,12 @@ export function createWelcomeBackground(host: HTMLElement): () => void {
     if (stopped) return;
     raf = requestAnimationFrame(loop);
     // 30 cuadros por segundo: el movimiento es muy lento y así casi no gasta GPU.
-    if (now - last < (soft ? 120 : 31)) return;
+    if (now - last < (frozen() ? 120 : 31)) return;
     last = now;
     draw(now);
   };
-  draw(t0);
-  if (!still || soft) raf = requestAnimationFrame(loop);
+  draw(performance.now());
+  raf = requestAnimationFrame(loop);
 
   return () => {
     stopped = true;

@@ -6,6 +6,10 @@ pub mod external_info;
 pub mod fsutil;
 pub mod library;
 pub mod open_files;
+pub mod watcher;
+pub mod cover_lookup;
+pub mod discord;
+pub mod scrobble;
 pub mod lyrics;
 // Equivalente Linux de smtc.rs (Windows) — ver el comentario grande al
 // principio de mpris.rs para el porqué.
@@ -25,6 +29,7 @@ pub mod taskbar_media;
 pub mod themes;
 pub mod tray;
 pub mod unwrapped;
+pub mod window_place;
 pub mod updater;
 pub mod origins;
 
@@ -418,7 +423,23 @@ pub fn run() {
             commands::get_unwrapped_report,
             commands::open_unwrapped,
             commands::get_unwrapped_years,
+            commands::scrobble_status,
+            commands::listenbrainz_connect,
+            commands::listenbrainz_disconnect,
+            commands::lastfm_start,
+            commands::lastfm_finish,
+            commands::lastfm_disconnect,
+            commands::discord_set,
+            commands::discord_presence,
+            commands::discord_cover,
+            commands::scrobble_now_playing,
+            commands::scrobble_listen,
             commands::play_track,
+            commands::queue_next,
+            commands::clear_next,
+            commands::get_track_transitions,
+            commands::record_play,
+            commands::set_replay_gain,
             commands::is_bit_perfect_active,
             commands::crossfade_to,
             commands::set_volume,
@@ -443,6 +464,7 @@ pub fn run() {
             commands::write_user_language,
             commands::open_languages_folder,
             commands::open_logs_folder,
+            commands::reveal_in_folder,
             commands::set_ui_scale,
             commands::cancel_lyrics_sync,
             commands::check_online,
@@ -459,6 +481,7 @@ pub fn run() {
             commands::get_headphone_eq_profiles,
             commands::match_eq_profile_for_device,
             commands::load_playlist_file,
+            commands::read_favorite_lists,
             commands::delete_playlist_file,
             commands::delete_track_file,
             commands::rename_track_file,
@@ -470,6 +493,7 @@ pub fn run() {
             commands::get_render_mode,
             open_files::take_launch_files,
             open_files::get_track_for_file,
+            open_files::classify_dropped,
             tray::tray_update,
             tray::set_close_to_tray,
             tray::set_native_labels,
@@ -498,8 +522,11 @@ pub fn run() {
             commands::get_waveform_peaks,
             commands::cut_track,
             commands::open_settings_window,
+            window_place::arrange_window,
+            window_place::set_settings_pinned,
             commands::prepare_settings_window,
             commands::settings_window_ready,
+            commands::settings_window_shown,
             commands::taskbar_media_set_playing,
             commands::taskbar_media_set_extra_buttons,
             commands::taskbar_media_set_action_states,

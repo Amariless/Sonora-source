@@ -92,7 +92,13 @@ export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
     return Math.min(max, Math.max(min, Number(snapped.toFixed(6))));
   }
 
+  // Mientras se escribe el valor, los clics dentro de la cajita son del <input>: sin esto, el
+  // pointerdown/up del contenedor volvía a armar el campo y dejaba TODO seleccionado otra vez
+  // (no se podía poner el cursor ni quitar la selección).
+  let editing = false;
+
   function showControls() {
+    editing = false;
     el.innerHTML = "";
     el.appendChild(fill);
     el.appendChild(valueEl);
@@ -100,6 +106,8 @@ export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
   }
 
   function startEditing() {
+    if (editing) return;
+    editing = true;
     const valueBeforeEdit = value;
     const input = document.createElement("input");
     input.type = "number";
@@ -149,6 +157,7 @@ export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
   const PX_PER_STEP = 4; // sensibilidad del arrastre
 
   el.addEventListener("pointerdown", (e) => {
+    if (editing || e.target instanceof HTMLInputElement) return;
     dragging = true;
     movedEnough = false;
     startX = e.clientX;

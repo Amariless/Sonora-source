@@ -10,6 +10,13 @@ export interface ColorPickerHandle {
   getHex: () => string;
 }
 
+/** Saca un color de un texto pegado: "#1a2b3c", "1A2B3C", "color: #abc;", "#1A2B3CFF" (sin la transparencia)… */
+export function hexFromText(text: string): string | null {
+  const t = text.trim();
+  const found = t.match(/#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/i) ?? t.match(/(?<![0-9a-z])([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-z])/i);
+  return found ? parseHex(found[1].length === 8 ? found[1].slice(0, 6) : found[1]) : null;
+}
+
 /** Acepta "#abc", "abc", "#aabbcc" o "aabbcc" y devuelve "#AABBCC"; `null` si no es un color. */
 export function parseHex(text: string): string | null {
   const raw = text.trim().replace(/^#/, "");
@@ -147,7 +154,26 @@ export function createColorPicker(initialHex: string, onChange: (hex: string) =>
     if (changed) onChange(hex);
   }
   hexInput.addEventListener("change", commitHex);
+  // El primer clic selecciona todo el código, para escribir o pegar encima. Sin cancelar ese clic, WebKit
+  // deshacía la selección al soltar el botón y, con el campo ya lleno, no entraba nada de lo que se pegaba.
+  hexInput.addEventListener("mousedown", (e) => {
+    if (document.activeElement === hexInput || e.button !== 0) return;
+    e.preventDefault();
+    hexInput.focus();
+  });
   hexInput.addEventListener("focus", () => hexInput.select());
+  // Pegar reemplaza el color entero, venga como venga escrito y esté donde esté el cursor.
+  hexInput.addEventListener("paste", (e) => {
+    const next = hexFromText(e.clipboardData?.getData("text") ?? "");
+    e.preventDefault();
+    if (!next) {
+      hexBox.classList.add("is-invalid");
+      return;
+    }
+    adopt(next);
+    paint();
+    onChange(hex);
+  });
   hexInput.addEventListener("blur", () => {
     commitHex();
     // Si quedó algo que no es un color, vuelve a verse el que está puesto.

@@ -18,6 +18,7 @@ import { getWaveformPeaksCached } from "../lib/waveform-cache";
 import { getReactiveVizSettings, computeBarCount } from "../lib/reactive-viz-config";
 import { getWaveformVizSettings } from "../lib/waveform-viz-config";
 import { applyLineVizSettings } from "../lib/line-viz-config";
+import { playIcon } from "../lib/icon-anim";
 import { icon } from "../lib/icons";
 import { renderEqualizerPage } from "../pages/equalizer";
 import {
@@ -31,10 +32,12 @@ import {
 import { getMiniPlayerConfig } from "../lib/mini-player-config";
 import { coverThumbSrc } from "../lib/cover-src";
 import { getTaskbarExtraButtons } from "../lib/taskbar-buttons-config";
+import type { TrackRow } from "../lib/invoke";
 import { getCrossfadeOnManualSkip } from "../lib/crossfade-config";
+import { getGapless, getReplayGainMode, REPLAY_GAIN_KEY } from "../lib/playback-config";
 import { getRepeatButtonMode } from "../lib/repeat-config";
 import { getShortcutMap, comboFromEvent, isTypingTarget, type ShortcutActionId } from "../lib/shortcuts-config";
-import { getBluetoothGestures, type SmtcButtonId } from "../lib/bluetooth-gestures-config";
+import { effectiveBluetoothGestures, type SmtcButtonId } from "../lib/bluetooth-gestures-config";
 import { toggleAppFullscreen } from "../lib/fullscreen";
 import { openCoverLightbox } from "./cover-lightbox";
 import { isExternalControlCaptured, routeExternalControl } from "../lib/unwrapped-state";
@@ -43,7 +46,10 @@ import { getRating, setRating } from "../lib/ratings";
 import { getCurrentTheme, findAssetImage } from "../lib/theme-engine";
 import { getOutputDevice } from "../lib/output-device-config";
 import { popIcon } from "../lib/motion";
+import { nudgeSkip, setPlayPause, syncRepeat, syncShuffle } from "../lib/transport-motion";
 import { reapplyPersistedEq, savePersistedEqProfile, getPersistedEqActive, savePersistedEqActive } from "../lib/eq-store";
+import { isFavorite, setFavorite } from "../lib/favorites";
+import { tr as translateText } from "../lib/i18n";
 
 function formatTime(secs: number): string {
   if (!isFinite(secs) || secs < 0) secs = 0;
@@ -71,7 +77,7 @@ const BUTTON_HTML: Record<TransportButtonId, string> = {
     </div>`,
   shuffle: `<button class="transport__secondary" id="btn-shuffle" title="Aleatorio" aria-label="Aleatorio">${icon("shuffle", 17)}</button>`,
   prev: `<button class="transport__secondary" id="btn-prev" title="Anterior" aria-label="Anterior">${icon("skipBack", 18)}</button>`,
-  play: `<button class="transport__play" id="btn-play" title="Reproducir/Pausar" aria-label="Reproducir/Pausar">${icon("play", 18)}</button>`,
+  play: `<button class="transport__play transport__play--optical-nudge" id="btn-play" title="Reproducir/Pausar" aria-label="Reproducir/Pausar">${icon("play", 18)}</button>`,
   next: `<button class="transport__secondary" id="btn-next" title="Siguiente" aria-label="Siguiente">${icon("skipForward", 18)}</button>`,
   repeat: `<button class="transport__secondary" id="btn-repeat" title="Repetir" aria-label="Repetir">${icon("repeat", 17)}</button>`,
   cinema: `<button class="transport__secondary" id="btn-cinema" title="Modo cine / visualizador" aria-label="Modo cine / visualizador">${icon("maximize", 17)}</button>`,
@@ -126,6 +132,7 @@ export function createPlayerBar(): HTMLElement {
         <div class="now-playing-mini__rating" id="np-rating"></div>
         <div class="now-playing-mini__album" id="np-mini-album"></div>
       </div>
+      <button type="button" class="np-heart" id="np-heart" aria-pressed="false" title="Añadir a favoritas" aria-label="Añadir a favoritas">${icon("heart", 17)}</button>
     </div>
 
     <div class="transport">
@@ -152,6 +159,9 @@ export function createPlayerBar(): HTMLElement {
     </div>
 
     <div class="bar-volume" data-no-track-ctx-menu>
+      <div class="bar-volume__slider" id="vol-slider" role="slider" tabindex="0" aria-label="Volumen" aria-valuemin="0" aria-valuemax="100">
+        <span class="bar-volume__rail"><span class="bar-volume__level" id="vol-level"></span></span>
+      </div>
       <div class="tooltip-wrapper" id="volume-wrapper">
         <div class="tooltip-bubble volume-popover" id="volume-popover">
           <span class="mono volume-popover__pct" id="vol-pct-label"></span>
@@ -282,9 +292,11 @@ export function createPlayerBar(): HTMLElement {
   // avisa de CUALQUIER cambio de tamaño real del elemento, sea cual sea
   // la causa.
   new ResizeObserver(() => {
+    waveformSizeMemo.reset();
     if (getSeekBarStyle() === "waveform") resizeWaveformCanvas();
   }).observe(seekWaveform);
   new ResizeObserver(() => {
+    reactiveSizeMemo.reset();
     if (getSeekBarStyle() === "reactive") resizeReactiveCanvas();
   }).observe(seekReactive);
 
@@ -615,6 +627,8 @@ export function createPlayerBar(): HTMLElement {
   const volIconBtn = el.querySelector<HTMLButtonElement>("#vol-icon-btn")!;
   const volumeWrapper = el.querySelector<HTMLDivElement>("#volume-wrapper")!;
   const volPctLabel = el.querySelector<HTMLSpanElement>("#vol-pct-label")!;
+  const volSlider = el.querySelector<HTMLDivElement>("#vol-slider")!;
+  const volLevel = el.querySelector<HTMLSpanElement>("#vol-level")!;
   const npCover = el.querySelector<HTMLImageElement>("#np-cover")!;
   npCover.classList.add("now-playing-mini__cover--clickable");
   npCover.addEventListener("click", () => {
@@ -640,6 +654,35 @@ export function createPlayerBar(): HTMLElement {
   // inferior, configurable (Configuración → Reproducción, "Info extra" —
   // mismo lugar que álbum/año/género/calidad) — mismo look y comportamiento
   // que la columna de la biblioteca (clic en la misma estrella = quitar).
+  const npHeart = el.querySelector<HTMLButtonElement>("#np-heart")!;
+  function paintHeart() {
+    const track = store.get().currentTrack;
+    const on = !!track && isFavorite(track);
+    npHeart.hidden = !track;
+    npHeart.classList.toggle("is-on", on);
+    npHeart.setAttribute("aria-pressed", String(on));
+    npHeart.title = translateText(on ? "Quitar de favoritas" : "Añadir a favoritas");
+    npHeart.setAttribute("aria-label", npHeart.title);
+  }
+  npHeart.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const track = store.get().currentTrack;
+    if (!track) return;
+    const on = !isFavorite(track);
+    setFavorite(track.path, on);
+    if (on) playIcon(npHeart, 0, 0.72);
+  });
+  window.addEventListener("sonora:favorite-changed", paintHeart);
+  window.addEventListener("storage", (e) => e.key?.startsWith("sonora:favorite") && paintHeart());
+  let heartPath: string | undefined | null = null;
+  store.subscribe(() => {
+    const path = store.get().currentTrack?.path;
+    if (path === heartPath) return;
+    heartPath = path;
+    paintHeart();
+  });
+  paintHeart();
+  let justRated = 0;
   function renderRatingWidget(track: ReturnType<typeof store.get>["currentTrack"]) {
     npRating.innerHTML = "";
     if (!track || !getExtraInfoFields().rating) {
@@ -654,9 +697,15 @@ export function createPlayerBar(): HTMLElement {
       starEl.innerHTML = icon("star", 13);
       starEl.addEventListener("click", (e) => {
         e.stopPropagation();
-        setRating(track, i === rating ? 0 : i);
+        justRated = i === rating ? 0 : i;
+        setRating(track, justRated);
       });
       npRating.appendChild(starEl);
+      // La estrella recién puesta gira y suelta destellos.
+      if (i === justRated) {
+        justRated = 0;
+        playIcon(starEl, 0.3, 0.68);
+      }
     }
   }
   window.addEventListener("sonora:rating-changed", (e) => {
@@ -696,6 +745,8 @@ export function createPlayerBar(): HTMLElement {
     volThumb.style.bottom = `${volume * 100}%`;
     volIconBtn.innerHTML = volume === 0 ? icon("volumeX", 17) : volume < 0.5 ? icon("volume1", 17) : icon("volume2", 17);
     volPctLabel.textContent = `${Math.round(volume * 100)}%`;
+    volLevel.style.width = `${volume * 100}%`;
+    volSlider.setAttribute("aria-valuenow", String(Math.round(volume * 100)));
   }
 
   function setVolume(v: number) {
@@ -728,6 +779,47 @@ export function createPlayerBar(): HTMLElement {
     window.clearTimeout(volumePopoverHideHandle);
     volumePopoverHideHandle = window.setTimeout(() => volumeWrapper.classList.remove("is-visible"), 1200);
   }
+  // Control de volumen a la vista (solo lo muestra el diseño "Onda de lado a lado").
+  const volFromSlider = (e: PointerEvent) => {
+    const rect = volLevel.parentElement!.getBoundingClientRect();
+    setVolume((e.clientX - rect.left) / rect.width);
+  };
+  volSlider.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    volSlider.setPointerCapture(e.pointerId);
+    volFromSlider(e);
+  });
+  volSlider.addEventListener("pointermove", (e) => {
+    if (volSlider.hasPointerCapture(e.pointerId)) volFromSlider(e);
+  });
+  volSlider.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    setVolume(store.get().volume + (e.deltaY < 0 ? 0.05 : -0.05));
+  });
+  volSlider.addEventListener("keydown", (e) => {
+    const step = e.key === "ArrowRight" || e.key === "ArrowUp" ? 0.05 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -0.05 : 0;
+    if (!step) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setVolume(store.get().volume + step);
+  });
+
+  // En "Onda de lado a lado" el volumen va en el mismo renglón que los tiempos; en los demás vuelve a su sitio
+  // (también en el mini reproductor, que tiene su propia disposición).
+  const barVolume = el.querySelector<HTMLDivElement>(".bar-volume")!;
+  const seekRow = el.querySelector<HTMLDivElement>(".seek-row")!;
+  const placeVolume = () => {
+    const withTimes = document.body.dataset.barLayout === "wide" && !document.body.classList.contains("compact-mode");
+    const home = withTimes ? seekRow : el;
+    if (barVolume.parentElement === home) return;
+    home.appendChild(barVolume);
+  };
+  new MutationObserver(() => {
+    placeVolume();
+    resetVizMemos();
+  }).observe(document.body, { attributes: true, attributeFilter: ["data-bar-layout", "class"] });
+  placeVolume();
+
   volIconBtn.addEventListener("wheel", (e) => {
     e.preventDefault();
     setVolume(store.get().volume + (e.deltaY < 0 ? 0.05 : -0.05));
@@ -825,13 +917,31 @@ export function createPlayerBar(): HTMLElement {
   // cuando cambia el path de la canción; los otros dos disparadores propios
   // de esta info ("sonora:rating-changed", "sonora:extra-info-changed") ya
   // las llaman por su cuenta sin pasar por acá.
+  // En el mini reproductor la portada ocupa toda la ventana: con la miniatura de la barra se veía borrosa.
+  const miniCoverSize = () => (document.body.classList.contains("compact-mode") ? 1024 : 200);
+  window.addEventListener("sonora:compact-mode-changed", () => {
+    const track = store.get().currentTrack;
+    if (track) npCover.src = coverThumbSrc(track, miniCoverSize());
+  });
   let lastRenderedTrackPath: string | null = null;
   let lastPlayingForIcon: boolean | null = null;
+  let lastPlayMarkup = "";
   function renderTransport(state: ReturnType<typeof store.get>) {
     syncReactiveViz();
     const playSkin = skinAssetHtml(state.isPlaying ? "pause_button" : "play_button");
-    playBtn.innerHTML = playSkin ?? (state.isPlaying ? icon("pause", 18) : icon("play", 18));
-    if (lastPlayingForIcon !== null && lastPlayingForIcon !== state.isPlaying) popIcon(playBtn.firstElementChild);
+    // Solo se rehace el icono si cambió: cada aviso del estado (cada medio segundo sonando) lo reemplazaba.
+    if (playSkin) {
+      if (playSkin !== lastPlayMarkup) playBtn.innerHTML = playSkin;
+      lastPlayMarkup = playSkin;
+      if (lastPlayingForIcon !== null && lastPlayingForIcon !== state.isPlaying) popIcon(playBtn.firstElementChild);
+    } else {
+      // Sin skin: un solo dibujo que se transforma entre triángulo y barras (transport-motion.ts).
+      if (lastPlayMarkup !== "morph" || !playBtn.querySelector("svg.pp-morph")) {
+        playBtn.innerHTML = "";
+        setPlayPause(playBtn, state.isPlaying, 18);
+      } else if (lastPlayingForIcon !== state.isPlaying) setPlayPause(playBtn, state.isPlaying, 18);
+      lastPlayMarkup = "morph";
+    }
     lastPlayingForIcon = state.isPlaying;
     playBtn.classList.toggle("has-skin-sprite", !!playSkin);
     // Punto 17: el triángulo de "play" no es simétrico como las barras de
@@ -840,9 +950,8 @@ export function createPlayerBar(): HTMLElement {
     // ve corrido hacia la izquierda dentro del botón circular. Se corrige
     // solo para el triángulo; "pause" ya se ve centrado tal cual.
     playBtn.classList.toggle("transport__play--optical-nudge", !playSkin && !state.isPlaying);
-    shuffleBtn.classList.toggle("is-active", state.shuffleEnabled);
-    repeatBtn.classList.toggle("is-active", state.repeatMode !== "off");
-    repeatBtn.innerHTML = icon(state.repeatMode === "one" ? "music" : "repeat", 17);
+    syncShuffle(shuffleBtn, state.shuffleEnabled);
+    syncRepeat(repeatBtn, state.repeatMode, 17);
     // Punto 3/145: la vista previa de la barra de tareas necesita que se le
     // avise cada vez que cualquiera de los dos cambia — a diferencia del
     // resto de este bloque, no tiene forma de leer el estado del store por
@@ -853,7 +962,7 @@ export function createPlayerBar(): HTMLElement {
     if (track) {
       npTitle.textContent = track.title ?? track.path.split(/[\\/]/).pop() ?? "";
       npArtist.textContent = track.artist ?? "";
-      npCover.src = coverThumbSrc(track, 200);
+      npCover.src = coverThumbSrc(track, miniCoverSize());
       npCover.style.visibility = track.cover_cache_path ? "visible" : "hidden";
       npTitle.closest(".now-playing-mini")?.classList.remove("is-empty");
       // Punto (temas Surco/Traza, rediseño visual): esta clase no hace nada
@@ -1032,6 +1141,8 @@ export function createPlayerBar(): HTMLElement {
     // audio (ver `play_epoch` en el comando `play_track`, en Rust) ya
     // hubiera descartado ese handle viejo de una sin llegar a sonar.
     const myToken = ++switchToken;
+    // Salida nueva (o cruce): lo que estuviera preparado para pegar ya no vale.
+    queuedNext = null;
     const s = store.get();
     const crossfadeSecs = Number(localStorage.getItem("sonora:crossfadeSecs") ?? "0");
     // Punto 9 (décima ronda): antes esto SIEMPRE era un corte directo, sin
@@ -1104,6 +1215,8 @@ export function createPlayerBar(): HTMLElement {
       store.set({ currentTrack: track, isPlaying: true });
       setKnownPosition(0);
       isSwitchingTrack = false;
+      // Sin esto, tras un salto con la barra congelada el aviso de "terminó" de antes podía quedarse.
+      endedHandledForCurrent = false;
     }
     const normalizationEnabled = localStorage.getItem("sonora:volumeNormalization") === "true";
     if (normalizationEnabled) api.setVolumeNormalization(true);
@@ -1115,6 +1228,14 @@ export function createPlayerBar(): HTMLElement {
     void reapplyPersistedEq();
   }
 
+  // ReplayGain cambiado en Configuración: se aplica a lo que suena, sin esperar a la siguiente.
+  window.addEventListener("storage", (e) => {
+    const path = store.get().currentTrack?.path;
+    if (e.key !== REPLAY_GAIN_KEY || !path) return;
+    void dropQueuedNext();
+    api.setReplayGain(path, getReplayGainMode()).catch(() => {});
+  });
+
   // Punto 12 (novena ronda): la biblioteca (doble clic en una fila) dispara
   // esto en vez de llamar a api.playTrack por su cuenta — así comparte el
   // mismo tratamiento que "siguiente"/"anterior" (difuminado de portada,
@@ -1125,10 +1246,12 @@ export function createPlayerBar(): HTMLElement {
   });
 
   prevBtn.addEventListener("click", async () => {
+    nudgeSkip(prevBtn, -1);
     const t = prevQueueTrack();
     if (t) await playTrackObj(t);
   });
   nextBtn.addEventListener("click", async () => {
+    nudgeSkip(nextBtn, 1);
     const t = nextQueueTrack();
     if (t) await playTrackObj(t);
   });
@@ -1266,6 +1389,7 @@ export function createPlayerBar(): HTMLElement {
     sleepBtn.classList.add("is-active");
     sleepDialLabel.textContent = "Al terminar";
     paintSleepDial(0);
+    void dropQueuedNext();
     sleepEndHandler = async () => {
       sleepEndHandler = null;
       await api.setPaused(true);
@@ -1481,7 +1605,7 @@ export function createPlayerBar(): HTMLElement {
   // avanzan la cola dos veces en vez de una. Con este guard, una vuelta que
   // sigue en curso simplemente se salta la siguiente en vez de solaparse.
   let tickRunning = false;
-  setInterval(async () => {
+  async function positionTick() {
     if (tickRunning) return;
     tickRunning = true;
     try {
@@ -1489,7 +1613,73 @@ export function createPlayerBar(): HTMLElement {
     } finally {
       tickRunning = false;
     }
-  }, 500);
+  }
+  setInterval(() => void positionTick(), 500);
+
+  // --- Sin silencios entre canciones ---
+  // Poco antes del final se deja abierta la siguiente del lado de Rust, que la pega muestra a muestra a la
+  // que suena. Aquí solo se vigila cuándo empieza a oírse para mover la cola y la pantalla.
+  const GAPLESS_AHEAD_SECS = 12;
+  let queuedNext: { track: TrackRow; count: number } | null = null;
+  let boundaryTimer = 0;
+
+  /** Segundos de fundido para el paso AUTOMÁTICO: repitiendo una canción o apagando al terminarla, ninguno. */
+  function autoCrossfadeSecs(): number {
+    if (store.get().repeatMode === "one" || sleepEndHandler) return 0;
+    return Number(localStorage.getItem("sonora:crossfadeSecs") ?? "0");
+  }
+
+  async function dropQueuedNext() {
+    if (!queuedNext) return;
+    queuedNext = null;
+    await api.clearNext().catch(() => {});
+  }
+  // Los editores (letra, cortar) usan el sonido de la canción actual: nada de pasar solos a la siguiente.
+  window.addEventListener("sonora:gapless-reset", () => void dropQueuedNext());
+
+  async function prepareGapless(remaining: number) {
+    const wanted =
+      getGapless() && autoCrossfadeSecs() === 0 && !sleepEndHandler && !isExternalControlCaptured() && !document.querySelector(".cut-editor") && remaining <= GAPLESS_AHEAD_SECS
+        ? peekNextQueueTrack()
+        : null;
+    if (!wanted) return dropQueuedNext();
+    if (queuedNext?.track.path !== wanted.path) {
+      queuedNext = null;
+      const count = await api.queueNext(wanted.path).catch(() => null);
+      if (count === null) return;
+      queuedNext = { track: wanted, count };
+    }
+    // El repaso normal es cada medio segundo: justo en el cambio se adelanta uno para no llegar tarde.
+    if (remaining > 0 && remaining < 1) {
+      window.clearTimeout(boundaryTimer);
+      boundaryTimer = window.setTimeout(() => void positionTick(), remaining * 1000 + 60);
+    }
+  }
+
+  /** true si la canción preparada ya empezó a sonar y la pantalla se pasó a ella. */
+  async function followGaplessTransition(): Promise<boolean> {
+    if (!queuedNext) return false;
+    const count = await api.getTrackTransitions().catch(() => 0);
+    if (!queuedNext || count <= queuedNext.count) return false;
+    const { track: chained } = queuedNext;
+    queuedNext = null;
+    const next = nextQueueTrack();
+    if (!next) return false;
+    if (next.path !== chained.path) {
+      // La cola cambió en el último instante: manda lo que dice la cola.
+      await playTrackObj(next, false);
+      return true;
+    }
+    switchToken++;
+    playInfoFadeVisual(0.35);
+    const position = await api.getPositionSecs().catch(() => 0);
+    store.set({ currentTrack: next, isPlaying: true });
+    setKnownPosition(position);
+    crossfadeTriggeredForCurrent = false;
+    endedHandledForCurrent = false;
+    api.recordPlay(next.path).catch(() => {});
+    return true;
+  }
 
   async function runPositionTick() {
     const s = store.get();
@@ -1500,7 +1690,11 @@ export function createPlayerBar(): HTMLElement {
     // disparo de crossfade más abajo, que si se cumplía arrancaba la
     // reproducción de la próxima canción sin que nadie lo pidiera.
     if (!s.currentTrack || !s.isPlaying) return;
-    if (await recoverLostOutput()) return;
+    if (await recoverLostOutput()) {
+      queuedNext = null;
+      return;
+    }
+    if (await followGaplessTransition()) return;
     if (!anySeekDragging()) {
       try {
         // Punto #22: medimos el viaje de ida y vuelta del IPC y asumimos
@@ -1520,8 +1714,13 @@ export function createPlayerBar(): HTMLElement {
       }
     }
 
-    const crossfadeSecs = Number(localStorage.getItem("sonora:crossfadeSecs") ?? "0");
+    // Con el sincronizador de letras o el cortador abiertos, el motor suena con SU canción (vista previa aislada): lo que
+    // "terminó" ahí no es la canción de la barra. Antes, al llegar al final del tema editado, la barra pasaba sola a la
+    // siguiente de la cola (cambiaba la metadata y el motor quedaba con otra canción).
+    if (isExternalControlCaptured() || document.querySelector(".cut-editor")) return;
+    const crossfadeSecs = autoCrossfadeSecs();
     const remaining = s.currentTrack.duration_secs - getInterpolatedPositionSecs();
+    await prepareGapless(remaining);
 
     if (crossfadeSecs > 0 && !crossfadeTriggeredForCurrent && remaining > 0 && remaining <= crossfadeSecs) {
       const next = nextQueueTrack();
@@ -1539,9 +1738,17 @@ export function createPlayerBar(): HTMLElement {
       const ended = await api.isTrackEnded();
       if (ended && !endedHandledForCurrent) {
         endedHandledForCurrent = true;
+        // "Apagar al terminar la canción": la siguiente queda cargada, en pausa.
+        const stopHere = sleepEndHandler !== null;
         window.dispatchEvent(new CustomEvent("sonora:track-ended-once"));
         const next = nextQueueTrack();
-        if (next) {
+        if (next && stopHere) {
+          queuedNext = null;
+          await api.playTrack(next.path, store.get().volume, true);
+          store.set({ currentTrack: next, isPlaying: false });
+          setKnownPosition(0);
+          endedHandledForCurrent = false;
+        } else if (next) {
           await playTrackObj(next, false);
         } else {
           store.set({ isPlaying: false });
@@ -1706,7 +1913,7 @@ export function createPlayerBar(): HTMLElement {
   // siguen su camino de siempre sin pasar por acá).
   listen<string>("smtc-button", (event) => {
     const button = event.payload as SmtcButtonId;
-    const action = getBluetoothGestures()[button];
+    const action = effectiveBluetoothGestures()[button];
     if (isExternalControlCaptured()) {
       if (action === "playPause") routeExternalControl("play-pause");
       else if (action === "next" || action === "prev") routeExternalControl(action);
@@ -1826,6 +2033,7 @@ export function createPlayerBar(): HTMLElement {
         // Si mientras tanto se cambió de canción, esa ya abrió su propia salida.
         if (store.get().currentTrack?.path !== path) return;
         try {
+          queuedNext = null;
           await api.reopenOutputStream(path, store.get().volume);
           if (store.get().currentTrack?.path !== path) return;
           await api.seekTo(resumeAt);

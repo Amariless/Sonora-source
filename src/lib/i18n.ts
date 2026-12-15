@@ -51,6 +51,7 @@ const listeners = new Set<(code: string) => void>();
 const SCOPES = [
   ".settings-window-view",
   ".settings-window__titlebar-label",
+  ".settings-window__pin",
   ".welcome",
   ".titlebar",
   ".sidebar",
@@ -66,6 +67,14 @@ const SCOPES = [
   ".main-view .grouped-browser__hint",
   ".main-view .search-bar",
   ".main-view .empty-state",
+  ".main-view .view-head",
+  ".main-view .grouped-title",
+  ".main-view .selection-bar",
+  ".side-panel .queue-head",
+  ".side-panel .queue-label",
+  ".side-panel .queue-past-toggle",
+  ".side-panel .queue-item__remove",
+  ".side-panel .queue-item__grip",
   "body > :not(#app):not(.uw):not(script):not(style)",
 ].join(",");
 /** Dentro de una zona, esto NUNCA se traduce (nombres de canciones, artistas, playlists…). */
@@ -76,7 +85,7 @@ const ATTRS_ONLY = ".player-bar";
 const ATTRS = ["title", "placeholder", "aria-label", "alt"] as const;
 /** Avisos de la app ("nada sonando", "sin letra") que viven donde lo demás es contenido del usuario: sí se traducen. */
 const NOTICES =
-  ".now-playing-mini.is-empty, .side-panel__info.is-empty, .side-panel__empty, .cinema__lyrics-solo.is-notice, .sleep-timer__menu";
+  ".now-playing-mini.is-empty, .side-panel__info.is-empty, .side-panel__empty, .cinema__lyrics-solo.is-notice, .sleep-timer__menu, .lyrics-sync__pending-empty";
 
 // --- t() -------------------------------------------------------------------------------------
 

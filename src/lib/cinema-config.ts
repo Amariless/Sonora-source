@@ -22,6 +22,14 @@ export type CinemaVisualizerEngine = "full" | "light";
  *  de resolución a 60; "low" = mitad de resolución a 30. */
 export type CinemaVisualizerQuality = "high" | "medium" | "low";
 
+/** Qué se ve detrás: el visualizador, el visualizador difuminado, la portada grande o el fondo liso. */
+export type CinemaBackground = "normal" | "blurred" | "hidden" | "hiddenNoCover";
+export type CoverLayout = "center" | "left" | "right";
+export type CoverShape = "square" | "round" | "vinyl";
+export type CoverBackdrop = "blur" | "gradient" | "black";
+export type BlackStyle = "black" | "cover" | "aurora" | "sunset" | "ocean" | "forest" | "violet" | "custom";
+export type SpinSpeed = "slow" | "normal" | "fast";
+
 export interface CinemaSettings {
   /** Segundos sin actividad antes de ocultar controles. 0 = nunca ocultar. */
   autoHideSecs: number;
@@ -55,10 +63,27 @@ export interface CinemaSettings {
   /** Punto 121: evita que Windows dispare el protector de pantalla o apague
    *  la pantalla mientras el modo cine está abierto. */
   preventScreensaver: boolean;
-  /** Punto 114: la portada grande de "Ahora suena" se muestra redonda y
-   *  gira despacio mientras suena la canción (como un vinilo), en vez del
-   *  cuadrado con esquinas redondeadas de siempre. */
-  vinylCoverEnabled: boolean;
+  /** La portada, el título y el artista siguen a la vista aunque los controles se oculten. */
+  keepNowPlaying: boolean;
+  /** Con los controles "siempre semitransparentes", cuánto se ven (10 a 90 %). */
+  semiOpacity: number;
+  /** Fondo con el que abre el modo cine: el último usado o uno fijo. */
+  openWith: "last" | CinemaBackground;
+  // Modo portada.
+  coverLayout: CoverLayout;
+  coverShape: CoverShape;
+  coverSpin: boolean;
+  spinSpeed: SpinSpeed;
+  /** Tamaño de la portada, en % del alto de la ventana (25 a 90). */
+  coverScale: number;
+  coverBackdrop: CoverBackdrop;
+  /** Título y artista debajo de la portada (en lugar de arriba a la izquierda). */
+  coverCaption: boolean;
+  // Modo negro.
+  blackStyle: BlackStyle;
+  blackMotion: boolean;
+  /** Los colores propios del modo negro: fondo y dos manchas. */
+  blackColors: [string, string, string];
   /** Punto 126 (reporte del usuario): al cambiar de visualizador (flechas,
    *  auto-cambio, doble clic de canción) — en orden fijo (el que ya traía
    *  la lista) o salteando a uno al azar cada vez. */
@@ -86,7 +111,19 @@ export const DEFAULT_CINEMA_SETTINGS: CinemaSettings = {
   transportSide: "left",
   opacityMode: "hideWithControls",
   preventScreensaver: true,
-  vinylCoverEnabled: false,
+  keepNowPlaying: false,
+  semiOpacity: 45,
+  openWith: "last",
+  coverLayout: "center",
+  coverShape: "square",
+  coverSpin: true,
+  spinSpeed: "normal",
+  coverScale: 46,
+  coverBackdrop: "blur",
+  coverCaption: false,
+  blackStyle: "black",
+  blackMotion: true,
+  blackColors: ["#05060A", "#3B6CFF", "#B23BFF"],
   autoSwitchRandom: false,
   visualizerEngine: "full",
   visualizerQuality: "high",
@@ -98,6 +135,8 @@ export function getCinemaSettings(): CinemaSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     const merged = { ...DEFAULT_CINEMA_SETTINGS, ...raw };
+    // "Portada como vinilo" (hasta la 0.1.4) era una portada redonda que giraba.
+    if (raw.vinylCoverEnabled && !("coverShape" in raw)) merged.coverShape = "round";
     // Punto (reporte del usuario: lag de verdad con el motor completo en
     // esta máquina — WebGL corre por software, ver el comentario grande
     // en cinema.ts) — si todavía no eligió nada a mano (`raw` no trae la
@@ -108,6 +147,8 @@ export function getCinemaSettings(): CinemaSettings {
     if (!("visualizerEngine" in raw) && document.body.classList.contains("is-software-render")) {
       merged.visualizerEngine = "light";
     }
+    // Hasta aquí había tres tamaños fijos.
+    if (raw.coverSize && !("coverScale" in raw)) merged.coverScale = { s: 32, m: 46, l: 62 }[raw.coverSize as "s" | "m" | "l"] ?? 46;
     return merged;
   } catch {
     return { ...DEFAULT_CINEMA_SETTINGS };
@@ -131,4 +172,32 @@ export function getLastPresetName(): string | null {
 
 export function saveLastPresetName(name: string) {
   localStorage.setItem(LAST_PRESET_KEY, name);
+}
+
+// Lo que se elige con los botones del propio modo cine (fondo, letra, filtros) se recuerda entre aperturas. Va
+// aparte de los ajustes: guardarlo no debe avisar "cambió la configuración".
+export interface CinemaState {
+  background: CinemaBackground;
+  lyrics: boolean;
+  reactiveFilter: "off" | "reactive" | "strong";
+  favFilter: "off" | "favOnly" | "neutralOnly";
+}
+
+const STATE_KEY = "sonora:cinemaState";
+const DEFAULT_STATE: CinemaState = { background: "normal", lyrics: true, reactiveFilter: "off", favFilter: "off" };
+
+export function getCinemaState(): CinemaState {
+  try {
+    return { ...DEFAULT_STATE, ...JSON.parse(localStorage.getItem(STATE_KEY) ?? "{}") };
+  } catch {
+    return { ...DEFAULT_STATE };
+  }
+}
+
+export function saveCinemaState(patch: Partial<CinemaState>) {
+  try {
+    localStorage.setItem(STATE_KEY, JSON.stringify({ ...getCinemaState(), ...patch }));
+  } catch {
+    /* sin almacenamiento: vale hasta cerrar */
+  }
 }

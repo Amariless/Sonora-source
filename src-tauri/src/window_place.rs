@@ -1,0 +1,157 @@
+//! Colocar la ventana principal en una esquina y dejarla encima de las demás (mini reproductor).
+//!
+//! En Wayland una aplicación no puede moverse ni fijarse sola: en KDE se le pide a KWin con un guion corto por
+//! D-Bus, que actúa solo sobre la ventana de este proceso. En Windows y X11 basta con Tauri.
+
+use tauri::{LogicalPosition, Manager};
+
+const MARGIN: f64 = 16.0;
+
+/// `corner`: "tl", "tr", "bl", "br", "center" o "keep" (no mover). Devuelve `false` si el escritorio no deja
+/// colocar ventanas (por ejemplo GNOME con Wayland).
+#[tauri::command(async)]
+pub fn arrange_window(app: tauri::AppHandle, corner: String, keep_above: bool, width: f64, height: f64) -> Result<bool, String> {
+    let window = app.get_webview_window("main").ok_or("no hay ventana principal")?;
+    let _ = window.set_always_on_top(keep_above);
+    #[cfg(target_os = "linux")]
+    if is_wayland() {
+        return Ok(kwin_arrange(&corner, keep_above, width, height));
+    }
+    if corner == "keep" {
+        return Ok(true);
+    }
+    if corner == "center" {
+        window.center().map_err(|e| e.to_string())?;
+        return Ok(true);
+    }
+    let Some(monitor) = window.current_monitor().map_err(|e| e.to_string())? else {
+        return Ok(false);
+    };
+    let scale = monitor.scale_factor();
+    let area = monitor.work_area();
+    let (ax, ay) = (area.position.x as f64 / scale, area.position.y as f64 / scale);
+    let (aw, ah) = (area.size.width as f64 / scale, area.size.height as f64 / scale);
+    let x = if corner.ends_with('l') { ax + MARGIN } else { ax + aw - width - MARGIN };
+    let y = if corner.starts_with('t') { ay + MARGIN } else { ay + ah - height - MARGIN };
+    window.set_position(LogicalPosition::new(x, y)).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+#[cfg(target_os = "linux")]
+fn is_wayland() -> bool {
+    std::env::var_os("WAYLAND_DISPLAY").is_some() && std::env::var("GDK_BACKEND").map_or(true, |v| !v.starts_with("x11"))
+}
+
+/// Texto del guion de KWin. Los únicos datos que se insertan son números, un booleano y una esquina de la
+/// lista cerrada de arriba.
+#[cfg(target_os = "linux")]
+fn kwin_script(pid: u32, corner: &str, keep_above: bool, width: f64, height: f64) -> String {
+    let corner = match corner {
+        "tl" | "tr" | "bl" | "br" | "center" => corner,
+        _ => "keep",
+    };
+    format!(
+        r#"for (const w of workspace.windowList()) {{
+  if (w.pid !== {pid} || w.caption !== "Sonora" || !w.normalWindow) continue;
+  w.keepAbove = {keep_above};
+  const corner = "{corner}";
+  if (corner === "keep") continue;
+  const area = workspace.clientArea(KWin.PlacementArea, w);
+  const width = Math.round({width}), height = Math.round({height}), margin = {MARGIN};
+  let x = area.x + (area.width - width) / 2, y = area.y + (area.height - height) / 2;
+  if (corner !== "center") {{
+    x = corner.endsWith("l") ? area.x + margin : area.x + area.width - width - margin;
+    y = corner.startsWith("t") ? area.y + margin : area.y + area.height - height - margin;
+  }}
+  w.frameGeometry = {{ x: Math.round(x), y: Math.round(y), width: width, height: height }};
+}}
+"#
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn kwin_call(method: &str, args: &[String]) -> bool {
+    std::process::Command::new("dbus-send")
+        .args(["--session", "--print-reply", "--dest=org.kde.KWin", "/Scripting", method])
+        .args(args)
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+
+/// Deja (o no) la ventana de Configuración encima de las demás; con `activate`, además la trae al frente.
+/// Devuelve `false` si el escritorio no deja hacerlo.
+pub fn place_settings(window: &tauri::WebviewWindow, keep_above: bool, activate: bool) -> bool {
+    let _ = window.set_always_on_top(keep_above);
+    #[cfg(target_os = "linux")]
+    if is_wayland() {
+        let script = kwin_settings_script(std::process::id(), keep_above, activate);
+        return run_kwin_script("settings", &script);
+    }
+    let _ = activate;
+    true
+}
+
+/// El botón del pin de Configuración.
+#[tauri::command(async)]
+pub fn set_settings_pinned(app: tauri::AppHandle, pinned: bool) -> Result<bool, String> {
+    let window = app.get_webview_window("settings").ok_or("Configuración no está abierta")?;
+    Ok(place_settings(&window, pinned, false))
+}
+
+#[cfg(target_os = "linux")]
+fn kwin_settings_script(pid: u32, keep_above: bool, activate: bool) -> String {
+    format!(
+        r#"for (const w of workspace.windowList()) {{
+  if (w.pid !== {pid} || w.caption !== "Configuración de Sonora" || !w.normalWindow) continue;
+  w.keepAbove = {keep_above};
+  if ({activate}) workspace.activeWindow = w;
+}}
+"#
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn kwin_arrange(corner: &str, keep_above: bool, width: f64, height: f64) -> bool {
+    run_kwin_script("mini", &kwin_script(std::process::id(), corner, keep_above, width, height))
+}
+
+#[cfg(target_os = "linux")]
+fn run_kwin_script(kind: &str, script: &str) -> bool {
+    let pid = std::process::id();
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let path = dir.join(format!("sonora-kwin-{kind}-{pid}.js"));
+    let name = format!("sonora-{kind}-{pid}");
+    if std::fs::write(&path, script).is_err() {
+        return false;
+    }
+    let unload = format!("string:{name}");
+    let _ = kwin_call("org.kde.kwin.Scripting.unloadScript", std::slice::from_ref(&unload));
+    let loaded = kwin_call(
+        "org.kde.kwin.Scripting.loadScript",
+        &[format!("string:{}", path.display()), unload.clone()],
+    );
+    let ran = loaded && kwin_call("org.kde.kwin.Scripting.start", &[]);
+    if ran {
+        // KWin ejecuta el guion en su propio ciclo: un momento antes de retirarlo.
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    let _ = kwin_call("org.kde.kwin.Scripting.unloadScript", std::slice::from_ref(&unload));
+    let _ = std::fs::remove_file(&path);
+    ran
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::kwin_script;
+
+    #[test]
+    fn el_guion_solo_toca_la_ventana_propia_y_rechaza_esquinas_raras() {
+        let s = kwin_script(4321, "br", true, 300.0, 420.0);
+        assert!(s.contains("w.pid !== 4321"));
+        assert!(s.contains("w.keepAbove = true"));
+        assert!(s.contains(r#"const corner = "br""#));
+        let raro = kwin_script(1, "\"; workspace.activeWindow.closeWindow(); \"", false, 1.0, 1.0);
+        assert!(raro.contains(r#"const corner = "keep""#));
+        assert!(!raro.contains("closeWindow"));
+    }
+}

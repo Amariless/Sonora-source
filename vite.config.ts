@@ -3,8 +3,20 @@ import { defineConfig } from "vite";
 // Configuración pensada para Tauri: puerto fijo (coincide con tauri.conf.json),
 // no vaciar el output cuando Tauri hace watch, e ignorar el directorio del
 // backend Rust para no re-triggerear el bundler con cada `cargo build`.
+// Las tipografías traen woff2 y woff; el motor de la app (WebKitGTK, WebView2) usa woff2, así que el woff sobraba
+// dentro del programa (~630 KB).
+const soloWoff2 = {
+  postcssPlugin: "solo-woff2",
+  Once(root: { walkDecls: (prop: string, fn: (decl: { value: string }) => void) => void }) {
+    root.walkDecls("src", (decl) => {
+      if (decl.value.includes("woff2")) decl.value = decl.value.replace(/,\s*url\([^)]*\.woff\)\s*format\(["']woff["']\)/g, "");
+    });
+  },
+};
+
 export default defineConfig({
   clearScreen: false,
+  css: { postcss: { plugins: [soloWoff2] } },
   server: {
     port: 1420,
     strictPort: true,
@@ -16,7 +28,8 @@ export default defineConfig({
   build: {
     target: "esnext",
     minify: "esbuild",
-    sourcemap: true,
+    // Sin mapas de código en la app que se publica: Tauri los metía dentro del programa (~1 MB) y nadie los usa.
+    sourcemap: false,
     rollupOptions: {
       input: { main: "index.html" },
       output: {

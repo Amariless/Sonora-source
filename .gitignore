@@ -13,3 +13,13 @@ CLAUDE.md
 desktop.ini
 PLAN.md
 .continue/
+
+# Claves locales (ver src-tauri/build.rs)
+src-tauri/sharing-keys.json
+# Notas y maquetas internas
+DESIGN.md
+PRODUCT.md
+docs/borradores/
+docs/propuestas/
+docs/propuesta-temas.md
+docs/investigacion-visual.md

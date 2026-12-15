@@ -57,7 +57,9 @@ impl DecodedSource {
         let probed = symphonia::default::get_probe().format(
             &hint,
             mss,
-            &FormatOptions::default(),
+            // Quita el silencio de relleno que los MP3/Ogg guardan al principio y al final: sin esto no
+            // hay forma de pegar una canción con la siguiente.
+            &FormatOptions { enable_gapless: true, ..Default::default() },
             &MetadataOptions::default(),
         )?;
 

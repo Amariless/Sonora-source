@@ -66,10 +66,10 @@ export function wireExportToggle(root: HTMLElement, pl: PlaylistRef) {
     toggle.disabled = false;
     if (result === "no-folders") {
       toggle.checked = false;
-      hint.textContent = "Primero elegí una carpeta de playlists en Configuración → Playlists.";
+      hint.textContent = "Primero elige una carpeta de playlists en Configuración → Playlists.";
     } else if (result === "error") {
       toggle.checked = !wanted;
-      hint.textContent = "No se pudo escribir en la carpeta. Revisá que exista y tenga permiso.";
+      hint.textContent = "No se pudo escribir en la carpeta. Revisa que exista y tenga permiso.";
     } else {
       hint.textContent = wanted ? "Copia guardada en tus carpetas." : "Copia quitada de tus carpetas.";
     }

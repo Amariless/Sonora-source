@@ -132,7 +132,7 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
     const columnsSection = document.createElement("div");
     columnsSection.className = "view-options-panel__section";
     columnsSection.innerHTML = `
-      <div class="view-options-panel__title">Columnas visibles (arrastrá para ordenar)</div>
+      <div class="view-options-panel__title">Columnas visibles (arrastra para ordenar)</div>
       <div class="view-options-panel__columns-list" id="vop-columns-list"></div>
     `;
     const columnsList = columnsSection.querySelector<HTMLDivElement>("#vop-columns-list")!;

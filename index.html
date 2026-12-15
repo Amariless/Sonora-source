@@ -183,7 +183,7 @@
             var x0 = W * (0.5 - 0.5 * reach), x1 = W * (0.5 + 0.5 * reach);
             for (var r = 0; r < rb.length; r++) {
               var b = rb[r]; ctx.beginPath();
-              for (var x = x0; x <= x1; x += 3) {
+              for (var x = x0; x <= x1 + 1; x += 2) {
                 var p = x / W, env = Math.pow(Math.sin(Math.PI * p), 1.15);
                 var w1 = Math.sin(p * Math.PI * 2 * b.freq + t * b.speed * 2.1 + b.phase);
                 var w2 = 0.5 * Math.sin(p * Math.PI * 2 * b.freq * 2.3 - t * b.speed * 1.4 + b.phase * 0.6);
@@ -201,7 +201,34 @@
         // Las ondas corren en un hilo aparte: cargar y armar la interfaz bloquea el hilo principal
         // ~1 s y, dibujadas ahí, se veían a tirones. Si el navegador no puede (sin OffscreenCanvas o
         // sin Worker), se dibujan en el hilo principal como siempre.
+        // El hilo se prepara YA (mientras carga el programa) y solo espera la orden de empezar: crearlo,
+        // compilar su código y abrir el lienzo costaba ~60-100 ms justo en los primeros cuadros.
+        // Se dibuja al doble de resolución como mínimo: a 1x/1,1x los trazos finos salían escalonados.
         var started = false, stopped = false, raf = 0, worker = null, t0 = 0;
+        try {
+          if (full && typeof Worker === "function" && typeof OffscreenCanvas === "function" && c.transferControlToOffscreen) {
+            var src =
+              "var createWaves=" + createWaves.toString() + ";var draw=null,stop=false,started=false;" +
+              "self.onmessage=function(e){var m=e.data;" +
+              "if(m.canvas){var cv=m.canvas;cv.width=Math.round(m.W*m.dpr);cv.height=Math.round(m.H*m.dpr);" +
+              "var ctx=cv.getContext('2d');ctx.setTransform(m.dpr,0,0,m.dpr,0,0);draw=createWaves(ctx,m.W,m.H);" +
+              "draw(1.5);ctx.clearRect(0,0,m.W,m.H);base=m.base;return;}" +
+              "if(m.stop){stop=true;return;}" +
+              "if(!m.go||started||!draw)return;started=true;" +
+              "var o=performance.now()-m.elapsed*1000,last=0,dts=[],n=0;" +
+              "var req=self.requestAnimationFrame?function(f){return self.requestAnimationFrame(f)}:function(f){return setTimeout(function(){f(performance.now())},16)};" +
+              "var frame=function(now){if(stop)return;if(last&&dts.length<900)dts.push(Math.round(now-last));last=now;if(++n%60===0)self.postMessage(dts);" +
+              "draw(base+Math.max(0,performance.now()-o)/1000);req(frame);};req(frame);};var base=0;";
+            var url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+            worker = new Worker(url);
+            URL.revokeObjectURL(url);
+            worker.onmessage = function (e) { window.__bootWorkerDts = e.data; };
+            worker.onerror = function () { /* el lienzo ya pasó al hilo aparte: no se puede volver a usar */ };
+            var off = c.transferControlToOffscreen();
+            worker.postMessage({ canvas: off, W: W, H: H, dpr: Math.min(3, Math.max(2, dpr)), base: base }, [off]);
+          }
+        } catch (e) { worker = null; }
+
         function init() {
         if (started) return; started = true;
         // El reloj de la animación empieza ahora (main.ts espera MIN_BOOT_MS desde __bootT0).
@@ -209,26 +236,7 @@
         t0 = window.__bootT0 || performance.now();
 
         window.__bootDts = []; window.__bootWorkerDts = [];
-        try {
-          if (typeof Worker === "function" && typeof OffscreenCanvas === "function" && c.transferControlToOffscreen) {
-            var src =
-              "var createWaves=" + createWaves.toString() + ";" +
-              "self.onmessage=function(e){var m=e.data;var cv=m.canvas;cv.width=m.W*m.dpr;cv.height=m.H*m.dpr;" +
-              "var ctx=cv.getContext('2d');ctx.setTransform(m.dpr,0,0,m.dpr,0,0);var draw=createWaves(ctx,m.W,m.H);" +
-              "var o=performance.now()-m.elapsed*1000,last=0,dts=[],n=0,stop=false;" +
-              "self.onmessage=function(){stop=true;};" +
-              "var req=self.requestAnimationFrame?function(f){return self.requestAnimationFrame(f)}:function(f){return setTimeout(function(){f(performance.now())},16)};" +
-              "function frame(now){if(stop)return;if(last&&dts.length<900)dts.push(Math.round(now-last));last=now;if(++n%60===0)self.postMessage(dts);" +
-              "draw(m.base+Math.max(0,performance.now()-o)/1000);req(frame);}req(frame);};";
-            var url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
-            worker = new Worker(url);
-            URL.revokeObjectURL(url);
-            worker.onmessage = function (e) { window.__bootWorkerDts = e.data; };
-            worker.onerror = function () { /* el lienzo ya pasó al hilo aparte: no se puede volver a usar */ };
-            var off = c.transferControlToOffscreen();
-            worker.postMessage({ canvas: off, W: W, H: H, dpr: dpr, base: base, elapsed: (performance.now() - t0) / 1000 }, [off]);
-          }
-        } catch (e) { worker = null; }
+        if (worker) worker.postMessage({ go: true, elapsed: (performance.now() - t0) / 1000 });
 
         var draw = null, ctx = null;
         if (!worker) {
@@ -261,7 +269,7 @@
         raf = requestAnimationFrame(frame);
         window.__stopBootWaves = function () {
           stopped = true; cancelAnimationFrame(raf);
-          if (worker) { try { worker.postMessage(null); worker.terminate(); } catch (e) {} }
+          if (worker) { try { worker.postMessage({ stop: true }); worker.terminate(); } catch (e) {} }
         };
         // Termina la primera vuelta de la barra (1,2 s de espera + 1,45 s): si la app ya está lista no se
         // repite; si no, sigue dando vueltas hasta que se abra. (WebKitGTK no avisa el fin de esta

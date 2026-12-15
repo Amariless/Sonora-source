@@ -59,7 +59,7 @@ lofty = "0.21"
 id3 = "1"
 
 # --- Base de datos / indexado de librería ---
-rusqlite = { version = "0.31", features = ["bundled"] }
+rusqlite = { version = "0.31", features = ["bundled", "functions"] }
 
 # --- Playlists y temas empaquetados en zip (.mbp, .wsz) ---
 quick-xml = { version = "0.36", features = ["serialize"] }
@@ -67,6 +67,8 @@ zip = "2"
 
 # --- Utilidades ---
 walkdir = "2"
+notify = "8"          # avisos del sistema cuando cambian las carpetas de música
+md5 = "0.8"           # firma que pide la API de Last.fm
 sha2 = "0.10"         # hash rápido de archivos para el indexado incremental
 percent-encoding = "2"  # decodificar la ruta de la portada en el esquema sonora-thumb://
 uuid = { version = "1", features = ["v4"] }
@@ -75,7 +77,7 @@ anyhow = "1"
 thiserror = "1"
 log = "0.4"
 env_logger = "0.11"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "time", "sync"] }
 # "blocking": usado por auto_sync/download.rs para bajar el binario de
 # whisper.cpp + el modelo (~1.5GB) con progreso real leyendo el body de a
 # pedazos — se corre siempre desde un hilo aparte (spawn_blocking), nunca
@@ -152,6 +154,8 @@ windows = { version = "0.61", features = [
 mpris-server = { version = "0.10", features = ["tokio"] }
 # Scroll suave / por saltos: se cambia en vivo en el WebKitGTK de cada ventana.
 webkit2gtk = "2.0"
+# Para dejar Configuración por encima de la ventana principal (en Wayland "siempre arriba" no existe).
+gtk = "0.18"
 # `pactl subscribe` (vigilancia de dispositivos de audio) debe morir con la app.
 libc = "0.2"
 
@@ -165,3 +169,8 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# El programa que se publica va sin la tabla de nombres (de 45 a 34 MB). Un cierre inesperado sigue quedando en
+# sonora.log con su mensaje y el archivo y renglón donde pasó; solo se pierden los nombres de la pila.
+[profile.release]
+strip = "symbols"

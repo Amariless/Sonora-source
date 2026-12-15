@@ -12,11 +12,10 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { beginPanelResize, endPanelResize, perFrame } from "./lib/panel-resize";
 import { installSmoothScroll } from "./lib/smooth-scroll";
 import { maybeShowWelcome, openWelcome } from "./components/welcome";
-import { installPendingTracking, isDirty, onPendingChange, applyPending, revertPending, pendingCount } from "./lib/settings-pending";
-import { showUnsavedChangesConfirm } from "./lib/unsaved-changes-dialog";
-import { showNotice } from "./lib/notice-dialog";
+import { installDropImport } from "./lib/drop-import";
+import { installScrobbler } from "./lib/scrobbler";
 import { LogicalSize } from "@tauri-apps/api/dpi";
-import { applyActiveTheme, applyMiniPlayerTheme } from "./lib/theme-engine";
+import { applyActiveTheme } from "./lib/theme-engine";
 import { getUiScale, scaledNormalSize } from "./lib/ui-scale-config";
 import { icon } from "./lib/icons";
 import { createPlayerBar } from "./components/player-bar";
@@ -24,12 +23,15 @@ import { createTitleBar } from "./components/title-bar";
 import { renderLibraryPage } from "./pages/library";
 import { renderSettingsPage } from "./pages/settings";
 import { createSidePanel } from "./components/side-panel";
-import { getVisiblePlaylists, deleteNormalPlaylist, type PlaylistRef } from "./lib/playlists-store";
+import { getVisiblePlaylists, deleteNormalPlaylist, createNewNormalPlaylist, type PlaylistRef } from "./lib/playlists-store";
+import { showCreatePlaylistDialog } from "./lib/create-playlist-dialog";
 import { getSmartPlaylistDef, deleteSmartPlaylistDef } from "./lib/smart-playlist-store";
 import { openSmartPlaylistEditorDialog } from "./lib/smart-playlist-editor-dialog";
 import { openPlaylistEditDialog } from "./lib/playlist-edit-dialog";
 import { confirmDestructiveAction } from "./components/confirm-dialog";
 import { setAppearanceVar, loadAllCustomFontFaces } from "./lib/appearance-store";
+import { applyPlayButtonStyle, PLAY_BUTTON_STYLE_KEY } from "./lib/play-button-style";
+import { applyPlayerBarLayout, PLAYER_BAR_LAYOUT_KEY } from "./lib/player-bar-layout";
 import { store, setKnownPosition, recomputeShuffleOrderIfActive, playFromQueue } from "./lib/store";
 import { startSessionAutoSave, loadSession, getRememberSession, getAutoResumePlayback } from "./lib/session-store";
 import { loadCurrentTrack } from "./lib/resume-track";
@@ -46,9 +48,15 @@ import { installDeviceBehaviorSync } from "./lib/device-behavior";
 import { snapshotView, armViewEnter, playViewEnter, discardSnapshot } from "./lib/view-transition";
 import { markAppShown, firstContentReady, appShown } from "./lib/boot";
 import { isSoftwareGpu } from "./lib/gpu";
+import { readLibraryRoots } from "./lib/library-folders";
+import { installSearchBarBehavior } from "./lib/search-bar";
+import { installIconAnimations } from "./lib/icon-anim";
+import { installShortcutsSheet } from "./components/shortcuts-sheet";
+import { installThemeAnimationGate } from "./lib/theme-animations";
 import { speedFactor } from "./lib/motion";
 import { playQuitAnimation } from "./lib/close-animation";
 import type { CinemaMode } from "./components/cinema";
+import { installFavoriteListImport } from "./lib/favorite-lists";
 
 type ViewId = string | { playlistId: string } | { by: string; value: string };
 
@@ -67,6 +75,9 @@ async function applySettingsScale(animate: boolean) {
   await transitionUiScale(to, ratio === 1 ? null : { width: window.innerWidth * z * ratio, height: window.innerHeight * z * ratio }, animate);
 }
 
+// El clic derecho nunca muestra el menú del navegador, en ninguna ventana (Sonora tiene sus propios menús).
+window.addEventListener("contextmenu", (e) => e.preventDefault());
+
 async function bootstrapSettingsWindow() {
   loadAllCustomFontFaces();
   await applyActiveTheme();
@@ -82,6 +93,7 @@ async function bootstrapSettingsWindow() {
   app.innerHTML = `
     <div class="settings-window__titlebar" data-tauri-drag-region>
       <span class="settings-window__titlebar-label" data-tauri-drag-region>Configuración</span>
+      <button class="titlebar__btn settings-window__pin" id="settings-window-pin" title="Mantener encima de las demás ventanas" aria-pressed="false">${icon("pin", 14)}</button>
       <button class="titlebar__btn titlebar__btn--close" id="settings-window-close" title="Cerrar">${icon("x", 14)}</button>
     </div>
     <main class="main-view settings-window-view" id="settings-window-main"></main>
@@ -94,52 +106,10 @@ async function bootstrapSettingsWindow() {
   // por una mínima, solo con el botón de cerrar. Cerrar de acá dispara el
   // mismo CloseRequested interceptado en Rust (que la esconde en vez de
   // destruirla, ver lib.rs), así que basta con pedir el cierre normal.
-  // Aplicar / Cancelar: los ajustes se ven al instante, pero hasta tocar "Aplicar" quedan como
-  // "cambios sin aplicar" (y "Cancelar" los devuelve a como estaban). Ver lib/settings-pending.ts.
-  installPendingTracking();
-  const bar = document.createElement("div");
-  bar.className = "settings-bar";
-  bar.innerHTML = `
-    <span class="settings-bar__msg" role="status"></span>
-    <div class="settings-bar__btns">
-      <button class="btn-secondary" id="settings-cancel">Cancelar</button>
-      <button class="btn-secondary settings-bar__apply" id="settings-apply">Aplicar</button>
-    </div>`;
-  document.body.appendChild(bar);
-  const msg = bar.querySelector<HTMLElement>(".settings-bar__msg")!;
-  const cancelBtn = bar.querySelector<HTMLButtonElement>("#settings-cancel")!;
-  const applyBtn = bar.querySelector<HTMLButtonElement>("#settings-apply")!;
-  const paintBar = () => {
-    const n = pendingCount();
-    msg.textContent = n === 0 ? "Todo aplicado" : "Hay cambios sin aplicar";
-    cancelBtn.disabled = applyBtn.disabled = n === 0;
-    bar.classList.toggle("is-dirty", n > 0);
-  };
-  onPendingChange(paintBar);
-  paintBar();
-  const doApply = async (): Promise<boolean> => {
-    applyBtn.disabled = true;
-    try {
-      const r = await applyPending();
-      if (!r.ok && r.reason) await showNotice(r.reason);
-      return r.ok;
-    } catch (e) {
-      console.error("Sonora: no se pudieron aplicar los cambios:", e);
-      await showNotice("Algo falló al aplicar los cambios. Probá de nuevo.", "No se pudo aplicar");
-      return false;
-    } finally {
-      paintBar();
-    }
-  };
-  applyBtn.addEventListener("click", () => void doApply());
-  cancelBtn.addEventListener("click", () => {
-    revertPending();
-    location.reload();
-  });
   // Entrada y salida rápidas de la ventana: el contenido vive en opacidad 0 mientras la ventana
   // está escondida y se anima al mostrarla (Rust avisa con "settings-shown"; foco y visibilidad
   // son el plan B si el aviso no llega).
-  const stage = [app, bar];
+  const stage = [app];
   const setStage = (o: number) => stage.forEach((el) => (el.style.opacity = String(o)));
   let entering = false;
   const enter = () => {
@@ -181,7 +151,22 @@ async function bootstrapSettingsWindow() {
     stage.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
   };
   setStage(0);
-  void listen("settings-shown", enter);
+  // El pin: apagado, Configuración se comporta como cualquier ventana; encendido, queda siempre encima.
+  const pin = app.querySelector<HTMLButtonElement>("#settings-window-pin")!;
+  const isPinned = () => localStorage.getItem("sonora:settingsPinned") === "true";
+  const paintPin = () => pin.setAttribute("aria-pressed", String(isPinned()));
+  paintPin();
+  pin.addEventListener("click", () => {
+    localStorage.setItem("sonora:settingsPinned", String(!isPinned()));
+    paintPin();
+    void api.setSettingsPinned(isPinned()).catch(() => {});
+  });
+  // Al mostrarse: al frente, y con el pin como estaba. Si el escritorio no deja fijar ventanas, sobra el botón.
+  const bringToFront = () => void api.settingsWindowShown(isPinned()).then((can) => (pin.hidden = !can), () => {});
+  void listen("settings-shown", () => {
+    enter();
+    bringToFront();
+  });
   window.addEventListener("focus", () => {
     if (Number(app.style.opacity) === 0) enter();
   });
@@ -189,25 +174,7 @@ async function bootstrapSettingsWindow() {
     if (document.visibilityState === "visible" && Number(app.style.opacity) === 0) enter();
   });
   const closeSettings = () => void leave().then(() => getCurrentWindow().close());
-  app.querySelector<HTMLButtonElement>("#settings-window-close")!.addEventListener("click", () => {
-    if (!isDirty()) return closeSettings();
-    showUnsavedChangesConfirm({
-      title: "Hay cambios sin aplicar",
-      body: "Si cerrás ahora, ¿querés aplicarlos o descartarlos?",
-      saveLabel: "Aplicar y cerrar",
-      discardLabel: "Descartar y cerrar",
-      cancelLabel: "No cerrar",
-      onSaveAndExit: async () => {
-        if (await doApply()) closeSettings();
-      },
-      onDiscardAndExit: () => {
-        revertPending();
-        closeSettings();
-        // Al volver a abrirla, la página se arma de nuevo con los valores devueltos.
-        window.setTimeout(() => location.reload(), 400);
-      },
-    });
-  });
+  app.querySelector<HTMLButtonElement>("#settings-window-close")!.addEventListener("click", closeSettings);
 
   // La ventana principal puede cambiar de tema mientras esta está abierta
   // (y viceversa) — localStorage es compartido entre ventanas de la misma
@@ -216,17 +183,6 @@ async function bootstrapSettingsWindow() {
   window.addEventListener("storage", (e) => {
     if (e.key === "sonora:lastThemeId" || e.key === "sonora:importedThemes" || e.key === "sonora:themeRecolorActive") applyActiveTheme();
   });
-}
-
-// Carpetas de la biblioteca guardadas — un valor dañado en localStorage no
-// puede impedir que arranque el resto de la app.
-function readLibraryRoots(): string[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem("sonora:libraryRoots") ?? "[]");
-    return Array.isArray(raw) ? raw.filter((r): r is string => typeof r === "string") : [];
-  } catch {
-    return [];
-  }
 }
 
 // Punto M-11: "sonora:pauseOnDisconnect" (booleano) quedó reemplazado por
@@ -304,9 +260,26 @@ const NATIVE_LABELS = [
   "Repetir (prendido)", "Repetir (apagado)",
 ];
 
+/** Cambio de diseño de la barra desde Configuración: la altura se desliza y las piezas aparecen en su sitio nuevo. */
+function switchPlayerBarLayout() {
+  const ms = 280 * speedFactor();
+  const shell = document.querySelector<HTMLElement>(".app-shell");
+  if (!shell || ms === 0) return applyPlayerBarLayout();
+  shell.classList.add("is-bar-switching");
+  applyPlayerBarLayout();
+  shell
+    .querySelectorAll<HTMLElement>(".player-bar .now-playing-mini:not(.now-playing-mini--ghost), .player-bar .transport__buttons, .player-bar .seek-row, .player-bar > .bar-volume")
+    .forEach((piece) => piece.animate([{ opacity: 0 }, {}], { duration: ms, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }));
+  window.setTimeout(() => shell.classList.remove("is-bar-switching"), ms + 80);
+}
+
 async function bootstrap() {
   installScrollbarHoverFix();
   installStickyHeaderGuard();
+  installSearchBarBehavior();
+  installIconAnimations();
+  installShortcutsSheet();
+  installThemeAnimationGate();
   await initI18n();
   setupMouseNavTracker();
   migrateLegacySettings();
@@ -340,14 +313,15 @@ async function bootstrap() {
     <div class="app-shell">
       <nav class="sidebar">
         <div class="sidebar__resize-handle" id="sidebar-resize" title="Arrastrar para cambiar el ancho"></div>
+        <div class="sidebar__scroll">
         <div id="nav-items"></div>
         <div class="sidebar__section-label" id="metadata-nav-label">Ver por</div>
         <div id="metadata-nav-items"></div>
         <div class="sidebar__section-label" id="smart-nav-label">Inteligentes</div>
         <div id="smart-nav-items"></div>
-        <div class="sidebar__section-label">Playlists</div>
+        <div class="sidebar__section-label sidebar__section-label--action">Playlists<button type="button" class="sidebar__add" id="new-playlist-btn" title="Nueva playlist" aria-label="Nueva playlist">${icon("plus", 14)}</button></div>
         <div id="playlist-nav-items"></div>
-        <div class="sidebar__spacer"></div>
+        </div>
         <div id="settings-nav-item"></div>
       </nav>
       <main class="main-view" id="main-view"></main>
@@ -480,7 +454,8 @@ async function bootstrap() {
     });
   }
   function syncNavIndicator(animate: boolean) {
-    const sidebar = document.querySelector<HTMLElement>(".sidebar");
+    // La raya vive dentro de la lista que se desplaza: así sube y baja con las pestañas.
+    const sidebar = document.querySelector<HTMLElement>(".sidebar__scroll");
     if (!sidebar) return;
     if (!navIndicator) {
       navIndicator = document.createElement("div");
@@ -495,13 +470,13 @@ async function bootstrap() {
     const sr = sidebar.getBoundingClientRect();
     const ir = item.getBoundingClientRect();
     const height = Math.round(ir.height * 0.58);
-    const top = Math.round(ir.top - sr.top + (ir.height - height) / 2);
+    const top = Math.round(ir.top - sr.top + sidebar.scrollTop + (ir.height - height) / 2);
     navIndicator.style.left = `${Math.round(ir.left - sr.left + 3)}px`;
     const k = speedFactor();
     const shown = navIndicator.style.opacity === "1";
     if (animate && shown && k > 0) {
       const cur = navIndicator.getBoundingClientRect();
-      const fromTop = cur.top - sr.top;
+      const fromTop = cur.top - sr.top + sidebar.scrollTop;
       if (Math.abs(fromTop - top) > 1) {
         const topMin = Math.min(fromTop, top);
         const span = Math.max(fromTop + cur.height, top + height) - topMin;
@@ -634,7 +609,7 @@ async function bootstrap() {
       console.error("No se pudo mostrar la vista:", err);
       if (myGeneration === renderGeneration) {
         discardSnapshot(mainView);
-        mainView.innerHTML = `<div class="panel" style="margin:24px;">No se pudo cargar esta vista. Probá de nuevo en un momento.</div>`;
+        mainView.innerHTML = `<div class="panel" style="margin:24px;">No se pudo cargar esta vista. Prueba de nuevo en un momento.</div>`;
       }
       return;
     }
@@ -690,6 +665,7 @@ async function bootstrap() {
     }
   }
   renderSmartNav();
+  window.addEventListener("sonora:smart-nav-changed", renderSmartNav);
   // Al cambiar de idioma los rótulos del menú cambian de ancho: la raya de la pestaña activa se recalcula.
   onLanguageChange(() => window.setTimeout(() => syncNavIndicator(false), 90));
 
@@ -747,6 +723,21 @@ async function bootstrap() {
     }
   }
   renderPlaylistNav();
+  document.querySelector("#new-playlist-btn")!.addEventListener("click", async () => {
+    const choice = await showCreatePlaylistDialog();
+    if (!choice) return;
+    if (choice.type === "smart") {
+      openSmartPlaylistEditorDialog(null, () => {}, choice.name);
+      return;
+    }
+    try {
+      const created = await createNewNormalPlaylist(choice.name);
+      renderPlaylistNav();
+      navigateFromNav({ playlistId: created.id });
+    } catch (err) {
+      alert(tr(`No se pudo crear la playlist: ${err}`));
+    }
+  });
 
   // Punto (pedido del usuario): clic derecho sobre una playlist del panel
   // lateral para editarla — nombre/color/ícono/descripción ya se editan
@@ -856,22 +847,22 @@ async function bootstrap() {
     // burbujeando después de este handler y puede llegar al "clic afuera"
     // de la tabla que estamos por reemplazar, deseleccionando la canción
     // que estamos por marcar en el mismo instante.
-    setTimeout(() => {
+    setTimeout(async () => {
       const playlistId = store.get().currentPlaylistId;
-      if (playlistId && getVisiblePlaylists().some((p) => p.id === playlistId)) {
-        renderView({ playlistId });
-      } else {
-        renderView("library");
-      }
       store.set({ selectedTrackId: track.id });
+      // Se espera a que la vista nueva esté puesta: si no, contestaba la tabla que se está yendo.
+      if (playlistId && getVisiblePlaylists().some((p) => p.id === playlistId)) {
+        await renderView({ playlistId });
+      } else {
+        await renderView("library");
+      }
+      // La tabla solo dibuja las filas a la vista: se le pide que lleve la canción al centro (contesta `done`
+      // cuando ya la tiene cargada).
       let attempts = 0;
       const tryScroll = () => {
-        const row = mainView.querySelector<HTMLElement>(".track-row.is-selected");
-        if (row) {
-          row.scrollIntoView({ block: "center", behavior: "smooth" });
-        } else if (++attempts < 40) {
-          requestAnimationFrame(tryScroll);
-        }
+        const detail = { id: track.id, done: false };
+        window.dispatchEvent(new CustomEvent("sonora:reveal-track", { detail }));
+        if (!detail.done && ++attempts < 90) requestAnimationFrame(tryScroll);
       };
       requestAnimationFrame(tryScroll);
     }, 0);
@@ -918,6 +909,9 @@ async function bootstrap() {
   });
   // Configuración (otra ventana) pide abrir el Unwrapped en esta.
   void listen("open-welcome", () => void openWelcome());
+  // "Probarlo ahora" del mini reproductor (Configuración).
+  void listen("open-mini", () => window.dispatchEvent(new CustomEvent("sonora:request-compact-mode")));
+  void listen("settings-imported", () => window.setTimeout(() => location.reload(), 100));
   // Atajo para volver a ver la bienvenida (pruebas): Ctrl+Mayús+B.
   window.addEventListener("keydown", (e) => {
     if (e.ctrlKey && e.shiftKey && !e.altKey && e.code === "KeyB") {
@@ -967,6 +961,8 @@ async function bootstrap() {
   // descarga y prepara con la app ya quieta, así al abrirlo no hay espera.
   window.setTimeout(() => void loadCinema().catch(() => {}), 8000);
 
+  applyPlayButtonStyle();
+  applyPlayerBarLayout();
   // Un tema importado roto no debe impedir que arranque el resto de la app.
   try {
     await applyActiveTheme();
@@ -980,17 +976,16 @@ async function bootstrap() {
   // momento sin tener que ir y volver.
   window.addEventListener("storage", (e) => {
     if (!e.key) return;
-    if (e.key.startsWith("sonora:appearance:")) {
+    if (e.key === PLAY_BUTTON_STYLE_KEY) {
+      applyPlayButtonStyle();
+    } else if (e.key === PLAYER_BAR_LAYOUT_KEY) {
+      switchPlayerBarLayout();
+    } else if (e.key.startsWith("sonora:appearance:")) {
       applyActiveTheme();
       window.dispatchEvent(new CustomEvent("sonora:appearance-var-changed", { detail: e.key.replace("sonora:appearance:", "") }));
     } else if (e.key === "sonora:lastThemeId" || e.key === "sonora:importedThemes" || e.key === "sonora:themeRecolorActive") {
       // (el recolor solo cambia el acento: con el mismo tema elegido no llegaba ningún otro aviso)
       applyActiveTheme();
-    } else if (e.key === "sonora:miniPlayerThemeId") {
-      // Punto J (skins): si están cambiando el skin propio del
-      // mini-reproductor desde Configuración mientras ya estamos
-      // minimizados a ese modo, se ve reflejado al toque.
-      if (document.body.classList.contains("compact-mode")) applyMiniPlayerTheme();
     } else if (e.key === "sonora:showSeekDial") {
       window.dispatchEvent(new CustomEvent("sonora:seek-dial-config-changed"));
     } else if (e.key === "sonora:playerBarButtonVisibility") {
@@ -1043,8 +1038,6 @@ async function bootstrap() {
     }
   });
 
-  // Puntos 46/48: nada de menú contextual del navegador.
-  window.addEventListener("contextmenu", (e) => e.preventDefault());
 
   // --- Prevención de burn-in (punto 47) ---
   // Pensado para cuando la app queda de fondo, estática, en un monitor
@@ -1102,11 +1095,33 @@ async function bootstrap() {
   // --- Revisar cambios en la carpeta de música (punto 17) ---
   // Las carpetas se leen en cada vuelta: con la lista tomada una sola vez al abrir, una carpeta agregada
   // después quedaba fuera y el reescaneo automático BORRABA sus canciones de la biblioteca.
-  const rescanLibrary = () => {
-    const roots = readLibraryRoots();
-    if (roots.length > 0) void api.scanLibrary(roots).catch((err) => console.error("Sonora: no se pudo escanear:", err));
+  let scanRunning = false;
+  let scanAgain = false;
+  const rescanLibrary = async () => {
+    // Un cambio que llega a mitad de un escaneo se revisa al terminar, nunca dos escaneos a la vez.
+    if (scanRunning) {
+      scanAgain = true;
+      return;
+    }
+    scanRunning = true;
+    try {
+      do {
+        scanAgain = false;
+        const roots = readLibraryRoots();
+        if (roots.length > 0) await api.scanLibrary(roots);
+      } while (scanAgain);
+    } catch (err) {
+      console.error("Sonora: no se pudo escanear:", err);
+    } finally {
+      scanRunning = false;
+    }
   };
-  rescanLibrary(); // siempre al iniciar, silencioso
+  void rescanLibrary(); // siempre al iniciar, silencioso
+  // watcher.rs: avisa en segundos cuando entra, sale o cambia una canción en las carpetas.
+  void listen("library-changed", () => void rescanLibrary());
+  installDropImport({ playFiles: openExternalFiles, rescan: rescanLibrary });
+  installScrobbler();
+  installFavoriteListImport();
   if ((localStorage.getItem("sonora:rescanMode") ?? "startup") === "interval") {
     const intervalSecs = Number(localStorage.getItem("sonora:rescanIntervalSecs") ?? "120");
     setInterval(rescanLibrary, Math.max(10, intervalSecs) * 1000);
@@ -1122,7 +1137,7 @@ async function bootstrap() {
 
 // La ventana principal nace transparente y solo muestra la pantalla de carga; la
 // app se destapa recién con la primera pantalla dibujada y las fuentes cargadas.
-/** Cuánto se ve, como mínimo, la animación de carga antes de mostrar la app. */
+/** Cuánto se ve, como mínimo, la animación de carga antes de mostrar la app (salvo «Abrir rápido»). */
 const MIN_BOOT_MS = 2700;
 
 async function signalAppReady() {
@@ -1153,10 +1168,8 @@ async function signalAppReady() {
   } catch {
     /* sin almacenamiento: animación completa */
   }
-  // Rust muestra la ventana (tras la espera mínima de la pantalla de carga, si
-  // no es "abrir rápido") y recién entonces responde: la entrada de la
-  // interfaz (filas que cargan de arriba hacia abajo, paneles que se
-  // deslizan) empieza a la vista, no durante la espera.
+  // Rust muestra la ventana y recién entonces responde: la entrada de la interfaz (filas que cargan de arriba
+  // hacia abajo, paneles que se deslizan) empieza a la vista.
   await api.appReady().catch(() => {});
   // La carga se anima dentro de esta misma página, así que la espera mínima
   // para verla completa la hace la interfaz.

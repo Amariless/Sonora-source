@@ -101,6 +101,15 @@ fn resolve_entry_path(entry: &str, base_dir: &Path) -> String {
 pub fn write(playlist: &Playlist, dest: &Path, relative_paths: bool) -> anyhow::Result<()> {
     let base_dir = dest.parent().unwrap_or_else(|| Path::new("."));
     let mut out = String::from("#EXTM3U\n");
+    // Las marcas "#SONORA:…" que ya tuviera el archivo se conservan. El resto de comentarios no: en concreto
+    // "#ATELIER", que Atelier usa para saber que la lista es suya y puede sobrescribirla. Una lista editada aquí
+    // pasa a ser del usuario.
+    if let Ok(previous) = super::read_text_file_lenient(dest) {
+        for line in previous.lines().map(str::trim).filter(|l| l.starts_with("#SONORA:")) {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
 
     for entry in &playlist.entries {
         let dur = entry.duration_secs.round() as i64;
@@ -139,5 +148,67 @@ fn pathdiff(target: &Path, base: &Path) -> String {
     match target.strip_prefix(base) {
         Ok(rel) => rel.to_string_lossy().to_string(),
         Err(_) => target.to_string_lossy().to_string(),
+    }
+}
+
+/// Marca que pide tratar las canciones de la lista como favoritas (la escribe Atelier en sus «Me gusta»).
+const FAVORITES_MARK: &str = "#SONORA:FAVORITES";
+
+/// Quita "." y ".." sin tocar el disco, para que la ruta coincida con la que tiene la biblioteca.
+fn tidy_path(path: &str) -> String {
+    let mut out = PathBuf::new();
+    for part in Path::new(path).components() {
+        match part {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out.to_string_lossy().to_string()
+}
+
+/// Rutas de las canciones de una lista marcada como favoritas; vacío si no lleva la marca.
+pub fn favorite_entries(file: &Path) -> Vec<String> {
+    let Ok(raw) = super::read_text_file_lenient(file) else { return Vec::new() };
+    if !raw.lines().take(20).any(|l| l.trim() == FAVORITES_MARK) {
+        return Vec::new();
+    }
+    let Ok(list) = parse(file) else { return Vec::new() };
+    list.entries.iter().filter(|e| !e.path.contains("://")).map(|e| tidy_path(&e.path)).collect()
+}
+
+#[cfg(test)]
+mod favorites_tests {
+    use super::*;
+
+    fn temp(name: &str, body: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sonora-fav-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(dir.join("listas")).unwrap();
+        let file = dir.join("listas").join("Me gusta.m3u8");
+        std::fs::write(&file, body).unwrap();
+        file
+    }
+
+    #[test]
+    fn solo_las_listas_marcadas_dan_favoritas() {
+        let marked = temp("marked", "#EXTM3U\n#ATELIER\n#SONORA:FAVORITES\n#EXTINF:10,A - B\n../Musica/A/B.mp3\n");
+        let found = favorite_entries(&marked);
+        assert_eq!(found.len(), 1);
+        assert!(found[0].ends_with("B.mp3") && !found[0].contains(".."), "{found:?}");
+        let plain = temp("plain", "#EXTM3U\n#EXTINF:10,A - B\n../Musica/A/B.mp3\n");
+        assert!(favorite_entries(&plain).is_empty());
+    }
+
+    #[test]
+    fn al_reescribir_queda_la_marca_de_sonora_y_no_la_de_atelier() {
+        let file = temp("rewrite", "#EXTM3U\n#ATELIER\n#SONORA:FAVORITES\n#EXTINF:10,A - B\nB.mp3\n");
+        let list = parse(&file).unwrap();
+        write(&list, &file, true).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("#SONORA:FAVORITES"));
+        assert!(!text.contains("#ATELIER"));
+        assert_eq!(favorite_entries(&file).len(), 1);
     }
 }

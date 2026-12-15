@@ -4,7 +4,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { icon } from "../lib/icons";
 import { getMiniPlayerConfig } from "../lib/mini-player-config";
-import { applyMiniPlayerTheme, reapplyMainTheme } from "../lib/theme-engine";
+import { activeThemeHasSkin } from "../lib/theme-engine";
+import { mountMiniPlayer, type MiniPlayer } from "./mini-player";
 import { api } from "../lib/invoke";
 import { getTitlebarConfig, type TitlebarExtraId } from "../lib/titlebar-config";
 import { scaledNormalSize } from "../lib/ui-scale-config";
@@ -84,6 +85,8 @@ export function createTitleBar(): HTMLElement {
   async function updateMaximizeIcon() {
     const isMax = await appWindow.isMaximized();
     maximizeBtn.innerHTML = icon(isMax ? "copy" : "square", 13);
+    // Restaurar usa el dibujo de «copiar»: su animación no tiene sentido en un botón de ventana.
+    maximizeBtn.toggleAttribute("data-no-anim", isMax);
     maximizeBtn.title = isMax ? "Restaurar" : "Maximizar";
     maximizeBtn.setAttribute("aria-label", maximizeBtn.title);
   }
@@ -98,7 +101,8 @@ export function createTitleBar(): HTMLElement {
     pinned = !pinned;
     pinBtn.classList.toggle("is-active", pinned);
     try {
-      await appWindow.setAlwaysOnTop(pinned);
+      // Por Rust: en Wayland `setAlwaysOnTop` de Tauri no hace nada.
+      await api.arrangeWindow("keep", pinned, window.innerWidth * appliedZoom(), window.innerHeight * appliedZoom());
     } catch (err) {
       console.error("No se pudo fijar la ventana:", err);
       pinned = !pinned;
@@ -106,24 +110,59 @@ export function createTitleBar(): HTMLElement {
     }
   });
 
+  // El mini reproductor propio; `null` con un skin de Winamp, que usa la barra de reproducción encogida.
+  let mini: MiniPlayer | null = null;
+  let wasMaximized = false;
+
+  function miniSize(): { width: number; height: number } {
+    const size = mini ? mini.size() : compactSizeForConfig();
+    return { width: size.width * appliedZoom(), height: size.height * appliedZoom() };
+  }
+
+  async function fitCompactWindow() {
+    if (!inCompactMode) return;
+    const { width, height } = miniSize();
+    const { corner, onTop } = getMiniPlayerConfig();
+    // Se fija el tamaño con mínimo = máximo en vez de "no redimensionable": en Linux, una ventana no
+    // redimensionable no baja de 200 px de alto y el diseño "Tira" quedaba con una franja vacía debajo.
+    const size = new LogicalSize(width, height);
+    if (mini) {
+      await appWindow.setMinSize(null);
+      await appWindow.setMaxSize(null);
+    }
+    await appWindow.setSize(size);
+    if (mini) {
+      await appWindow.setMinSize(size);
+      await appWindow.setMaxSize(size);
+    }
+    await api.arrangeWindow(corner === "free" ? "keep" : corner, onTop, width, height).catch((err) => console.error(err));
+  }
+
   async function enterCompactMode() {
-    // El skin propio del mini-reproductor (si hay uno) se aplica ANTES de
-    // medir el tamaño de la ventana.
-    await applyMiniPlayerTheme();
+    const skinned = await activeThemeHasSkin().catch(() => false);
     inCompactMode = true;
-    document.body.classList.add("compact-mode");
-    const size = compactSizeForConfig();
-    if (await appWindow.isMaximized()) await appWindow.unmaximize();
+    wasMaximized = await appWindow.isMaximized();
+    if (wasMaximized) await appWindow.unmaximize();
     await appWindow.setMinSize(null);
-    await appWindow.setSize(new LogicalSize(size.width * appliedZoom(), size.height * appliedZoom()));
-    await appWindow.setAlwaysOnTop(true);
-    await appWindow.setResizable(false);
+    document.body.classList.add("compact-mode");
+    if (!skinned) {
+      document.body.classList.add("mini-on");
+      mini = mountMiniPlayer(() => void fitCompactWindow());
+    }
+    window.dispatchEvent(new CustomEvent("sonora:compact-mode-changed"));
+    // El mini reproductor de una skin de Winamp conserva el bloqueo de siempre.
+    if (!mini) await appWindow.setResizable(false);
+    await fitCompactWindow();
   }
 
   async function exitCompactMode() {
     inCompactMode = false;
-    document.body.classList.remove("compact-mode");
+    mini?.destroy();
+    mini = null;
+    document.body.classList.remove("compact-mode", "mini-on");
+    window.dispatchEvent(new CustomEvent("sonora:compact-mode-changed"));
     await appWindow.setResizable(true);
+    await appWindow.setMaxSize(null);
     // Punto (escala de interfaz): el tamaño "normal" ahora depende de la
     // escala activa (ver ui-scale-config.ts) — volver siempre a 1280x800
     // fijo deshacía la escala elegida cada vez que se salía del modo
@@ -131,19 +170,18 @@ export function createTitleBar(): HTMLElement {
     const normalSize = scaledNormalSize();
     await appWindow.setSize(new LogicalSize(normalSize.width, normalSize.height));
     await appWindow.setMinSize(new LogicalSize(NORMAL_MIN.width, NORMAL_MIN.height));
-    if (!pinned) await appWindow.setAlwaysOnTop(false);
-    // Deshace el skin propio del mini-reproductor, si se había aplicado.
-    await reapplyMainTheme();
+    // Si el mini estaba en una esquina, la ventana grande se saldría de la pantalla: vuelve al centro.
+    await api.arrangeWindow("center", pinned, normalSize.width, normalSize.height).catch((err) => console.error(err));
+    if (wasMaximized) await appWindow.maximize();
   }
 
-  // Punto 3: si el skin del mini-reproductor se cambia MIENTRAS ya se está
-  // en modo compacto (desde Configuración, en la otra ventana), el tamaño
-  // de la ventana tiene que seguir al nuevo skin — reusa el mismo evento
-  // que ya dispara el repintado de botones/fondo en player-bar.ts.
+  // Con un skin, cambiar de tema o de opciones mientras está el mini cambia el tamaño que necesita.
   window.addEventListener("sonora:theme-applied", () => {
-    if (!inCompactMode) return;
-    const size = compactSizeForConfig();
-    void appWindow.setSize(new LogicalSize(size.width * appliedZoom(), size.height * appliedZoom()));
+    if (inCompactMode && !mini) void fitCompactWindow();
+  });
+  // "Probarlo ahora" (Configuración → Mini reproductor).
+  window.addEventListener("sonora:request-compact-mode", () => {
+    if (!inCompactMode) void enterCompactMode();
   });
 
   // Punto 3: el botón "cerrar" dibujado POR EL SKIN (no el de la barra de

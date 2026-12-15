@@ -1,5 +1,6 @@
 fn main() {
     embed_headphone_eq_profiles();
+    embed_sharing_keys();
 
     // Bug real (reporte del usuario): pantalla completa nativa
     // (native_fullscreen.rs) ligeramente más chica que el monitor, con un
@@ -74,4 +75,12 @@ fn embed_headphone_eq_profiles() {
     let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR no está seteado durante el build");
     let dest = std::path::Path::new(&out_dir).join("headphone_eq_profiles.json");
     std::fs::write(dest, combined).expect("no se pudo escribir el bundle de perfiles de EQ generado");
+}
+
+/// Claves de la app para compartir lo escuchado: el archivo local si existe, o nada (ver `scrobble.rs`).
+fn embed_sharing_keys() {
+    println!("cargo:rerun-if-changed=sharing-keys.json");
+    let text = std::fs::read_to_string("sharing-keys.json").unwrap_or_else(|_| "{}".into());
+    let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR no está seteado durante el build");
+    std::fs::write(std::path::Path::new(&out_dir).join("sharing-keys.json"), text).expect("no se pudo copiar sharing-keys.json");
 }

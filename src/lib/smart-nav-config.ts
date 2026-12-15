@@ -12,7 +12,7 @@ export interface SmartNavDef {
 
 export const AVAILABLE_SMART_NAV: SmartNavDef[] = [
   { id: "top", label: "Más escuchadas", icon: "flame" },
-  { id: "recent", label: "Añadidas recientemente", icon: "clock" },
+  { id: "recent", label: "Recientes", icon: "clock" },
   { id: "forgotten", label: "Redescubrimientos", icon: "sunrise" },
   // Punto (ronda H, continuación): dos auto-playlists nuevas, mismo
   // criterio que las 3 de arriba (se calculan solas, sin archivo).

@@ -8,7 +8,7 @@
 // paquete npm — son los presets que el usuario suma a mano a la carpeta
 // `visualizer_presets` (ver botón "Abrir carpeta" en la config general del
 // visualizador, cinema.ts).
-export type VisualizerPackId = "base" | "extra" | "image" | "md1" | "minimal" | "nonMinimal" | "custom";
+export type VisualizerPackId = "base" | "extra" | "image" | "md1" | "minimal" | "nonMinimal" | "light" | "custom";
 
 export const VISUALIZER_PACK_LABELS: Record<VisualizerPackId, string> = {
   base: "Base",
@@ -17,6 +17,7 @@ export const VISUALIZER_PACK_LABELS: Record<VisualizerPackId, string> = {
   md1: "MilkDrop clásico",
   minimal: "Minimalistas",
   nonMinimal: "Recargados",
+  light: "Ligeros (sin tarjeta gráfica)",
   custom: "Personalizados (carpeta)",
 };
 
@@ -27,19 +28,23 @@ export const ALL_VISUALIZER_PACKS: VisualizerPackId[] = [
   "md1",
   "minimal",
   "nonMinimal",
+  "light",
   "custom",
 ];
+
+// La colección de visualizadores ligeros viene apagada: en el modo completo se suman solo si se piden.
+const DEFAULT_PACKS: VisualizerPackId[] = ALL_VISUALIZER_PACKS.filter((p) => p !== "light");
 
 const KEY = "sonora:enabledVisualizerPacks";
 
 export function getEnabledVisualizerPacks(): VisualizerPackId[] {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (!Array.isArray(raw)) return [...ALL_VISUALIZER_PACKS];
+    if (!Array.isArray(raw)) return [...DEFAULT_PACKS];
     const valid = raw.filter((p): p is VisualizerPackId => (ALL_VISUALIZER_PACKS as string[]).includes(p));
-    return valid.length > 0 ? valid : [...ALL_VISUALIZER_PACKS];
+    return valid.length > 0 ? valid : [...DEFAULT_PACKS];
   } catch {
-    return [...ALL_VISUALIZER_PACKS];
+    return [...DEFAULT_PACKS];
   }
 }
 

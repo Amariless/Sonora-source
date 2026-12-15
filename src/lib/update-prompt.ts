@@ -3,6 +3,8 @@ import { open as openExternal } from "@tauri-apps/plugin-shell";
 import { api } from "./invoke";
 import { t } from "./i18n";
 import { createCommandBox } from "./command-box";
+import { playIcon } from "./icon-anim";
+import { icon } from "./icons";
 
 // Aviso de versión nueva en la ventana principal: se busca apenas se abre Sonora (también al volver a
 // abrirla desde la bandeja, que es "abrirla" para quien la usa) y cada pocas horas mientras siga
@@ -119,7 +121,16 @@ function show(info: UpdateInfo, version: string) {
   const progress = $(".update-dialog__progress");
   const bar = $(".update-dialog__bar span");
 
-  $(".confirm-dialog__title").textContent = t("update.title", { version });
+  const title = $(".confirm-dialog__title");
+  title.textContent = t("update.title", { version });
+  const bell = document.createElement("span");
+  bell.className = "update-dialog__bell";
+  bell.setAttribute("aria-hidden", "true");
+  bell.innerHTML = icon("bell", 20);
+  title.prepend(bell);
+  // Repica dos veces al aparecer.
+  window.setTimeout(() => playIcon(bell), 250);
+  window.setTimeout(() => playIcon(bell), 2400);
   const command = !info.can_self_install && info.command ? createCommandBox(info.command) : null;
   const bodyKey = info.can_self_install ? "update.body" : command ? "update.bodyCommand" : "update.bodyManual";
   $(".update-dialog__text").textContent = t(bodyKey, { current: info.current_version });

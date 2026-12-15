@@ -10,6 +10,12 @@ import { getLyricsOnline } from "../lib/lyrics-online-config";
 import { openLyricsSyncEditor } from "./lyrics-sync-editor";
 import { openCutTrackEditor } from "./cut-track-editor";
 import { showUnsavedChangesConfirm } from "../lib/unsaved-changes-dialog";
+import { setRating } from "../lib/ratings";
+import { t, tr } from "../lib/i18n";
+import { coverThumbSrc } from "../lib/cover-src";
+import { openCoverLightbox } from "./cover-lightbox";
+import logoGray from "../assets/logo-gray.png";
+import { announceFavorites, isFavorite, setFavorite } from "../lib/favorites";
 
 // Bug real (reporte del usuario): la caja de letra de "Editar canción"
 // mostraba el .lrc CRUDO — cada renglón con su marca de tiempo entre
@@ -112,24 +118,44 @@ let openMenuEl: HTMLElement | null = null;
 // Hallazgo 3 (auditoría): Escape cierra el menú, mismo patrón de limpieza
 // que ya usa el click-afuera (agregado al abrir, removido al cerrar).
 function onMenuKeydown(e: KeyboardEvent) {
-  if (e.key === "Escape") closeMenu();
+  if (e.key === "Escape") {
+    closeMenu();
+    return;
+  }
+  if (!openMenuEl || (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const items = [...openMenuEl.querySelectorAll<HTMLButtonElement>(":scope > .ctx-menu__item:not(:disabled)")];
+  if (items.length === 0) return;
+  const at = items.indexOf(document.activeElement as HTMLButtonElement);
+  let next = at;
+  if (e.key === "ArrowDown") next = at < 0 ? 0 : (at + 1) % items.length;
+  else if (e.key === "ArrowUp") next = at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length;
+  else next = e.key === "Home" ? 0 : items.length - 1;
+  items[next].focus();
 }
 
 function closeMenu() {
   openMenuEl?.remove();
   openMenuEl = null;
   document.removeEventListener("click", closeMenu);
-  document.removeEventListener("keydown", onMenuKeydown);
+  document.removeEventListener("keydown", onMenuKeydown, true);
 }
 
 export interface TrackContextMenuOptions {
   track: TrackRow;
+  /** Con varias canciones seleccionadas: el menú actúa sobre todas (y `play` reproduce la selección). */
+  tracks?: TrackRow[];
   /// Si la fila viene de una playlist, permite ofrecer "Quitar de la lista"
   /// (a diferencia de "Eliminar", que borra el archivo del disco).
   playlistContext?: { path: string; siblingPath?: string };
   /** Si viene, el menú agrega "Configuración" y abre esa parte de Configuración (la barra de reproducción: `player-bar`). */
   settingsSection?: string;
   onChanged?: () => void; // refrescar la tabla después de editar/quitar/eliminar
+  /** Reproduce esta canción dentro de su lista (la tabla/cuadrícula que abrió el menú). Si falta, no se ofrece "Reproducir". */
+  play?: () => void;
+  /** Se abrió con el teclado: el foco entra al menú y se maneja con las flechas. */
+  fromKeyboard?: boolean;
 }
 
 const SESSION_SKIP_DELETE_CONFIRM_KEY = "sonora:skipDeleteConfirmSession";
@@ -147,43 +173,15 @@ async function saveToAllPaths(parsed: unknown, paths: string[]) {
     }
   }
   if (failures.length === paths.length) throw new Error(failures.join("\n"));
-  if (failures.length > 0) alert(`Se guardó, pero no en todos los archivos:\n${failures.join("\n")}`);
+  if (failures.length > 0) alert(tr(`${tr("Se guardó, pero no en todos los archivos:")}\n${failures.join("\n")}`));
 }
 
-export function showTrackContextMenu(x: number, y: number, opts: TrackContextMenuOptions) {
-  closeMenu();
-  const { track, playlistContext, onChanged, settingsSection } = opts;
-
-  const menu = document.createElement("div");
-  menu.className = "ctx-menu";
-  menu.style.left = `${x}px`;
-  menu.style.top = `${y}px`;
-
-  function item(iconName: Parameters<typeof icon>[0], label: string, onClick: () => void, opts2: { danger?: boolean; hasSubmenu?: boolean; separatorBefore?: boolean } = {}) {
-    if (opts2.separatorBefore) {
-      const sep = document.createElement("div");
-      sep.className = "ctx-menu__separator";
-      menu.appendChild(sep);
-    }
-    const btn = document.createElement("button");
-    btn.className = "ctx-menu__item" + (opts2.danger ? " ctx-menu__item--danger" : "");
-    btn.innerHTML = `${icon(iconName, 15)}<span>${label}</span>${opts2.hasSubmenu ? icon("chevronDown", 12) : ""}`;
-    if (!opts2.hasSubmenu) {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        onClick();
-        closeMenu();
-      });
-    }
-    menu.appendChild(btn);
-    return btn;
-  }
-
-  item("music", "Reproducir a continuación", () => insertNextInQueue(track));
-  item("listPlus", "Añadir al final", () => addToEndOfQueue(track));
-
-  // --- Añadir a playlist, con submenú (hover o clic, +1s o inmediato) ---
-  const addToPlaylistBtn = item("listMusic", "Añadir a la lista de reproducción", () => {}, { hasSubmenu: true });
+/**
+ * El submenú «Añadir a la lista de reproducción» colgado de `button`: las playlists (con un chulito en las
+ * que ya la tienen) y «Nueva playlist...». Lo usan el menú de una canción y el del modo cine.
+ */
+export function attachPlaylistSubmenu(button: HTMLButtonElement, targets: TrackRow[], close: () => void) {
+  const playlistEntry = (t: TrackRow) => ({ path: t.path, duration_secs: t.duration_secs, display_title: t.title });
   const submenu = document.createElement("div");
   submenu.className = "ctx-menu ctx-menu__submenu";
   const playlists = getVisiblePlaylists();
@@ -220,16 +218,17 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
             name: string;
             entries: { path: string; duration_secs: number; display_title: string | null }[];
           };
-          parsed.entries.push({ path: track.path, duration_secs: track.duration_secs, display_title: track.title });
+          const already = new Set(parsed.entries.map((entry) => entry.path));
+          parsed.entries.push(...targets.filter((target) => !already.has(target.path)).map(playlistEntry));
           // Punto 14: escribir en TODAS las rutas conocidas de esta
           // playlist (la .mbp local y su .m3u8 externa pareada, si la
           // tiene) — si no, el cambio queda "local" y otra app que lea
           // el otro archivo nunca lo ve.
           await saveToAllPaths(parsed, getPlaylistWritePaths(pl));
         } catch (err) {
-          alert(`No se pudo agregar a la playlist: ${err}`);
+          alert(tr(`No se pudo agregar a la playlist: ${err}`));
         }
-        closeMenu();
+        close();
       });
       submenu.appendChild(plBtn);
       plBtnEntries.push({ pl, plBtn });
@@ -246,7 +245,7 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
   newPlaylistBtn.innerHTML = `<span class="ctx-menu__item-check">${icon("plus", 13)}</span><span>Nueva playlist...</span>`;
   newPlaylistBtn.addEventListener("click", async (e) => {
     e.stopPropagation();
-    closeMenu();
+    close();
     const choice = await showCreatePlaylistDialog();
     if (!choice) return;
     if (choice.type === "smart") {
@@ -258,17 +257,13 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
       return;
     }
     try {
-      await createNewNormalPlaylist(choice.name, {
-        path: track.path,
-        duration_secs: track.duration_secs,
-        display_title: track.title,
-      });
+      await createNewNormalPlaylist(choice.name, targets.map(playlistEntry));
     } catch (err) {
-      alert(`No se pudo crear la playlist: ${err}`);
+      alert(tr(`No se pudo crear la playlist: ${err}`));
     }
   });
   submenu.appendChild(newPlaylistBtn);
-  addToPlaylistBtn.appendChild(submenu);
+  button.appendChild(submenu);
   // Bug real (reporte del usuario: el submenú se salía por debajo o los
   // lados de la ventana) — `position: fixed` en el CSS (ver global.css)
   // más este cálculo: se mide DESPUÉS de mostrarlo (display:none no tiene
@@ -277,7 +272,7 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
   // hacia abajo, sube lo que haga falta sin pasarse del borde de arriba.
   function positionSubmenu() {
     const margin = 8;
-    const btnRect = addToPlaylistBtn.getBoundingClientRect();
+    const btnRect = button.getBoundingClientRect();
     const menuRect = submenu.getBoundingClientRect();
     let left = btnRect.right + 4;
     if (left + menuRect.width > window.innerWidth - margin) {
@@ -306,7 +301,8 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
         .loadPlaylistFile(pl.path)
         .then((parsed) => {
           const entries = (parsed as { entries: { path: string }[] }).entries;
-          if (entries.some((e) => e.path === track.path)) {
+          const paths = new Set(entries.map((e) => e.path));
+          if (targets.every((target) => paths.has(target.path))) {
             plBtn.disabled = true;
             plBtn.classList.add("ctx-menu__item--already-added");
             plBtn.title = "Ya está en esta playlist";
@@ -319,21 +315,130 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
     }
   }
   let submenuTimer: number | undefined;
-  addToPlaylistBtn.addEventListener("mouseenter", () => {
+  button.addEventListener("mouseenter", () => {
     submenuTimer = window.setTimeout(() => {
       submenu.classList.add("is-visible");
       positionSubmenu();
       loadPlaylistCheckmarks();
     }, 300);
   });
-  addToPlaylistBtn.addEventListener("mouseleave", () => window.clearTimeout(submenuTimer));
-  addToPlaylistBtn.addEventListener("click", (e) => {
+  button.addEventListener("mouseleave", () => window.clearTimeout(submenuTimer));
+  button.addEventListener("click", (e) => {
     e.stopPropagation();
     submenu.classList.toggle("is-visible");
     if (submenu.classList.contains("is-visible")) positionSubmenu();
   });
+  return submenu;
+}
 
-  item("pencil", "Editar", () => showEditModal(track, onChanged));
+export function showTrackContextMenu(x: number, y: number, opts: TrackContextMenuOptions) {
+  closeMenu();
+  const { track, playlistContext, onChanged, settingsSection, play, fromKeyboard } = opts;
+  const targets = opts.tracks && opts.tracks.length > 1 ? opts.tracks : [track];
+  const many = targets.length > 1;
+  const playlistEntry = (t: TrackRow) => ({ path: t.path, duration_secs: t.duration_secs, display_title: t.title });
+
+  const menu = document.createElement("div");
+  menu.className = "ctx-menu";
+  menu.style.left = `${x}px`;
+  menu.style.top = `${y}px`;
+
+  function item(iconName: Parameters<typeof icon>[0], label: string, onClick: () => void, opts2: { danger?: boolean; hasSubmenu?: boolean; separatorBefore?: boolean } = {}) {
+    if (opts2.separatorBefore) {
+      const sep = document.createElement("div");
+      sep.className = "ctx-menu__separator";
+      menu.appendChild(sep);
+    }
+    const btn = document.createElement("button");
+    btn.className = "ctx-menu__item" + (opts2.danger ? " ctx-menu__item--danger" : "");
+    btn.innerHTML = `${icon(iconName, 15)}<span>${label}</span>${opts2.hasSubmenu ? icon("chevronDown", 12) : ""}`;
+    if (!opts2.hasSubmenu) {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onClick();
+        closeMenu();
+      });
+    }
+    menu.appendChild(btn);
+    return btn;
+  }
+
+  if (many) {
+    const header = document.createElement("div");
+    header.className = "ctx-menu__header";
+    header.textContent = t("selection.count", { count: targets.length, n: targets.length });
+    menu.appendChild(header);
+  }
+  if (play) item("play", "Reproducir", play);
+  // Se insertan de la última a la primera: cada una queda justo después de la actual, así van en orden.
+  item("music", "Reproducir a continuación", () => [...targets].reverse().forEach(insertNextInQueue));
+  item("listPlus", "Añadir al final", () => targets.forEach(addToEndOfQueue));
+  const allFavorite = targets.every(isFavorite);
+  item(
+    "heart",
+    allFavorite ? "Quitar de favoritas" : "Añadir a favoritas",
+    () => {
+      targets.forEach((track_) => setFavorite(track_.path, !allFavorite, false));
+      announceFavorites(many ? null : track.path);
+    },
+    { separatorBefore: true }
+  );
+  // Ir directo al artista / álbum de esta canción (las vistas "Ver por" ya saben abrirse en uno).
+  if (!many && track.artist) {
+    item(
+      "user",
+      "Ir al artista",
+      () => window.dispatchEvent(new CustomEvent("sonora:navigate-artist", { detail: track.artist })),
+      { separatorBefore: true }
+    );
+  }
+  if (!many && track.album) {
+    item(
+      "disc3",
+      "Ir al álbum",
+      () => window.dispatchEvent(new CustomEvent("sonora:navigate-album", { detail: track.album })),
+      { separatorBefore: !track.artist }
+    );
+  }
+
+  // --- Añadir a playlist, con submenú (hover o clic, +1s o inmediato) ---
+  const addToPlaylistBtn = item("listMusic", "Añadir a la lista de reproducción", () => {}, { hasSubmenu: true });
+  const submenu = attachPlaylistSubmenu(addToPlaylistBtn, targets, closeMenu);
+
+  if (many) {
+    const stars = item("star", "Valorar", () => {}, { hasSubmenu: true });
+    const starMenu = document.createElement("div");
+    starMenu.className = "ctx-menu ctx-menu__submenu";
+    for (let value = 5; value >= 0; value--) {
+      const btn = document.createElement("button");
+      btn.className = "ctx-menu__item";
+      btn.innerHTML = `<span>${value === 0 ? "Sin valorar" : "★".repeat(value)}</span>`;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        targets.forEach((target) => setRating(target, value));
+        onChanged?.();
+        closeMenu();
+      });
+      starMenu.appendChild(btn);
+    }
+    stars.appendChild(starMenu);
+    stars.addEventListener("click", (e) => {
+      e.stopPropagation();
+      submenu.classList.remove("is-visible");
+      starMenu.classList.toggle("is-visible");
+      if (!starMenu.classList.contains("is-visible")) return;
+      const from = stars.getBoundingClientRect();
+      const size = starMenu.getBoundingClientRect();
+      const left = from.right + 4 + size.width > window.innerWidth - 8 ? from.left - size.width - 4 : from.right + 4;
+      starMenu.style.left = `${Math.max(8, left)}px`;
+      starMenu.style.top = `${Math.max(8, Math.min(from.top - 6, window.innerHeight - 8 - size.height))}px`;
+    });
+  } else {
+    item("pencil", "Editar", () => showEditModal(track, onChanged));
+    item("folderOpen", "Mostrar en carpeta", () => {
+      api.revealInFolder(track.path).catch((err) => alert(tr(`No se pudo abrir la carpeta: ${err}`)));
+    });
+  }
   if (settingsSection) item("settings", "Configuración", () => void api.openSettingsWindow(settingsSection));
 
   if (playlistContext) {
@@ -343,19 +448,21 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
           name: string;
           entries: { path: string }[];
         };
-        parsed.entries = parsed.entries.filter((e) => e.path !== track.path);
+        const removed = new Set(targets.map((target) => target.path));
+        parsed.entries = parsed.entries.filter((e) => !removed.has(e.path));
         // Se relee de la lista guardada para incluir las copias en las
         // carpetas del usuario aunque se hayan prendido con esta vista abierta.
         const fresh = getVisiblePlaylists().find((p) => p.path === playlistContext.path) ?? playlistContext;
         await saveToAllPaths(parsed, getPlaylistWritePaths(fresh));
         onChanged?.();
       } catch (err) {
-        alert(`No se pudo quitar de la playlist: ${err}`);
+        alert(tr(`No se pudo quitar de la playlist: ${err}`));
       }
     });
   }
 
-  item(
+  // Borrar archivos del disco queda de a uno, a propósito.
+  if (!many) item(
     "trash2",
     "Eliminar",
     async () => {
@@ -383,7 +490,8 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
   if (rect.bottom > window.innerHeight) menu.style.top = `${Math.max(0, y - rect.height)}px`;
 
   setTimeout(() => document.addEventListener("click", closeMenu), 0);
-  document.addEventListener("keydown", onMenuKeydown);
+  document.addEventListener("keydown", onMenuKeydown, true);
+  if (fromKeyboard) menu.querySelector<HTMLButtonElement>(":scope > .ctx-menu__item")?.focus();
 }
 
 // Diálogo de progreso para "Sincronizar automáticamente" — se queda
@@ -395,7 +503,15 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
   overlay.className = "confirm-overlay";
   overlay.innerHTML = `
     <div class="confirm-dialog edit-track-dialog">
-      <div class="confirm-dialog__title">Editar canción</div>
+      <div class="edit-track-dialog__head">
+        <button type="button" class="edit-track-dialog__cover" id="edit-cover" aria-label="Ver portada" title="Ver portada">
+          <img src="${coverThumbSrc(track, 192) || logoGray}" alt="" class="${track.cover_cache_path ? "" : "is-placeholder"}" />
+        </button>
+        <div class="edit-track-dialog__head-text">
+          <div class="confirm-dialog__title">Editar canción</div>
+          <div class="edit-track-dialog__head-track" data-no-i18n>${escapeHtml([track.title, track.artist].filter(Boolean).join(" — "))}</div>
+        </div>
+      </div>
       <div class="edit-track-dialog__grid">
         <label>Título<input id="edit-title" value="${escapeHtml(track.title ?? "")}" autocomplete="off" /></label>
         <label>Artista<input id="edit-artist" value="${escapeHtml(track.artist ?? "")}" autocomplete="off" /></label>
@@ -418,7 +534,7 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
       </div>
       <div class="edit-track-dialog__lyrics-label">
         Letra
-        <span class="edit-track-dialog__lyrics-hint">Cada renglón empieza con su marca de tiempo (minuto:segundo). Solo tocala si corregís esa línea.</span>
+        <span class="edit-track-dialog__lyrics-hint">Cada renglón empieza con su marca de tiempo (minuto:segundo). Solo tócala si corriges esa línea.</span>
         <div class="edit-track-dialog__sync-row">
           <button type="button" class="btn-secondary" id="edit-sync-start">${icon("activity", 14)} Sincronizar con la canción</button>
           ${getLyricsOnline() ? "" : `<button type="button" class="btn-secondary" id="edit-sync-auto">${icon("refreshCw", 14)} Sincronizar solo esta canción</button>`}
@@ -462,6 +578,16 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
     </div>
   `;
   document.body.appendChild(overlay);
+
+  const coverButton = overlay.querySelector<HTMLButtonElement>("#edit-cover")!;
+  const coverImg = coverButton.querySelector("img")!;
+  if (!track.cover_cache_path) coverButton.disabled = true;
+  coverImg.addEventListener("error", () => {
+    coverImg.classList.add("is-placeholder");
+    coverImg.src = logoGray;
+    coverButton.disabled = true;
+  });
+  coverButton.addEventListener("click", () => openCoverLightbox(coverImg.src, coverImg));
 
   // Punto (pedido del usuario): "arrastrar por un lado la caja entera...
   // para ampliarla, para poder darle más espacio a las letras (con un
@@ -756,7 +882,7 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
       lyricsTextarea.value = originalLyricsText;
       renderLyricsGutter();
     }
-    lyricsTextarea.placeholder = "Sin letra encontrada. Escribí o pegá la letra acá.";
+    lyricsTextarea.placeholder = "Sin letra encontrada. Escribe o pega la letra aquí.";
   })();
   renderLyricsGutter();
 
@@ -840,7 +966,7 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
   // Hallazgo 14 (auditoría): Escape cierra "Editar canción", mismo patrón
   // que el menú de clic derecho y el resto de diálogos.
   function onEditKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") requestCloseModal();
+    if (e.key === "Escape" && !document.querySelector(".cover-lightbox")) requestCloseModal();
   }
   document.addEventListener("keydown", onEditKeydown);
 
@@ -953,7 +1079,7 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
       onChanged?.();
       closeModal();
     } catch (err) {
-      alert(`No se pudo guardar: ${err}`);
+      alert(tr(`No se pudo guardar: ${err}`));
     }
   });
 }
@@ -1002,7 +1128,7 @@ function showDeleteConfirm(track: TrackRow, onChanged?: () => void) {
       await api.deleteTrackFile(track.path);
       onChanged?.();
     } catch (err) {
-      alert(`No se pudo eliminar: ${err}`);
+      alert(tr(`No se pudo eliminar: ${err}`));
     }
     closeDialog();
   });

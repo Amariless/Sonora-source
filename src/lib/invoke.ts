@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getOutputDevice } from "./output-device-config";
 import { getMinFileSizeKb } from "./scan-config";
 import { getBitPerfectEnabled } from "./bit-perfect-config";
+import { getReplayGainMode, type ReplayGainMode } from "./playback-config";
 
 export interface TrackRow {
   id: number;
@@ -214,6 +215,7 @@ export const api = {
       volume,
       outputDevice: getOutputDevice(),
       bitPerfect: getBitPerfectEnabled(),
+      replayGain: getReplayGainMode(),
     }),
   // `numPeaks` opcional (default 200 del lado de Rust) — el sincronizador
   // de letra pide más resolución (ver lyrics-sync-editor.ts).
@@ -224,7 +226,13 @@ export const api = {
   // superposiciones).
   cutTrack: (path: string, startSecs: number, endSecs: number, overwrite: boolean, removed: [number, number][] = []) =>
     invoke<string>("cut_track", { path, startSecs, endSecs, overwrite, removed }),
+  /** `above`: que quede encima de la ventana principal (modo cine, pantalla completa). */
   openSettingsWindow: (section?: string) => invoke<void>("open_settings_window", { section: section ?? null }),
+  settingsWindowShown: (pinned: boolean) => invoke<boolean>("settings_window_shown", { pinned }),
+  setSettingsPinned: (pinned: boolean) => invoke<boolean>("set_settings_pinned", { pinned }),
+  /** Coloca la ventana principal (mini reproductor). `false` si el escritorio no deja. */
+  arrangeWindow: (corner: "tl" | "tr" | "bl" | "br" | "center" | "keep", keepAbove: boolean, width: number, height: number) =>
+    invoke<boolean>("arrange_window", { corner, keepAbove, width, height }),
   /** Crea Configuración (oculta) por adelantado, para que abrirla después sea instantáneo. */
   prepareSettingsWindow: () => invoke<void>("prepare_settings_window"),
   settingsWindowReady: () => invoke<void>("settings_window_ready"),
@@ -239,9 +247,23 @@ export const api = {
       outputDevice: getOutputDevice(),
       bitPerfect: getBitPerfectEnabled(),
       startPaused,
+      replayGain: getReplayGainMode(),
     }),
   crossfadeTo: (path: string, fadeSecs: number, targetVolume: number) =>
-    invoke<void>("crossfade_to", { path, fadeSecs, targetVolume, outputDevice: getOutputDevice() }),
+    invoke<void>("crossfade_to", {
+      path,
+      fadeSecs,
+      targetVolume,
+      outputDevice: getOutputDevice(),
+      replayGain: getReplayGainMode(),
+    }),
+  /** Deja la siguiente pegada a la actual; `null` = no se pudo (ver `queue_next` en Rust). */
+  queueNext: (path: string) => invoke<number | null>("queue_next", { path, replayGain: getReplayGainMode() }),
+  classifyDropped: (paths: string[]) => invoke<{ files: string[]; folders: string[] }>("classify_dropped", { paths }),
+  clearNext: () => invoke<void>("clear_next"),
+  getTrackTransitions: () => invoke<number>("get_track_transitions"),
+  recordPlay: (path: string) => invoke<void>("record_play", { path }),
+  setReplayGain: (path: string, mode: ReplayGainMode) => invoke<void>("set_replay_gain", { path, mode }),
   isBitPerfectActive: () => invoke<boolean>("is_bit_perfect_active"),
   setVolumeNormalization: (enabled: boolean) => invoke<void>("set_volume_normalization", { enabled }),
   setVolumeNormalizationGain: (gainDb: number) => invoke<void>("set_volume_normalization_gain", { gainDb }),
@@ -333,6 +355,7 @@ export const api = {
     invoke<EqProfile | null>("match_eq_profile_for_device", { deviceName }),
 
   loadPlaylistFile: (path: string) => invoke<unknown>("load_playlist_file", { path }),
+  readFavoriteLists: (dirs: string[], files: string[]) => invoke<string[]>("read_favorite_lists", { dirs, files }),
   deleteTrackFile: (path: string) => invoke<void>("delete_track_file", { path }),
   renameTrackFile: (oldPath: string, newFileName: string) =>
     invoke<string>("rename_track_file", { oldPath, newFileName }),
@@ -374,6 +397,7 @@ export const api = {
   writeUserLanguage: (file: string, text: string) => invoke<string>("write_user_language", { file, text }),
   openLanguagesFolder: () => invoke<string>("open_languages_folder"),
   openLogsFolder: () => invoke<string>("open_logs_folder"),
+  revealInFolder: (path: string) => invoke<void>("reveal_in_folder", { path }),
   searchLyrics: (audioPath: string, artist: string | null, title: string | null, album: string | null, durationSecs: number | null) =>
     invoke<SyncedLyrics | null>("search_lyrics", { audioPath, artist, title, album, durationSecs }),
   syncAllLyrics: (online: boolean) => invoke<LyricsSyncProgress>("sync_all_lyrics", { online }),

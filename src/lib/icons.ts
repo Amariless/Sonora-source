@@ -23,8 +23,11 @@ import eyeOff from "lucide-static/icons/eye-off.svg?raw";
 import eyeDashed from "lucide-static/icons/eye-dashed.svg?raw";
 import eyeClosed from "lucide-static/icons/eye-closed.svg?raw";
 import panelRight from "lucide-static/icons/panel-right.svg?raw";
+import panelBottom from "lucide-static/icons/panel-bottom.svg?raw";
 import panelLeft from "lucide-static/icons/panel-left.svg?raw";
 import music from "lucide-static/icons/music.svg?raw";
+import captions from "lucide-static/icons/captions.svg?raw";
+import captionsOff from "lucide-static/icons/captions-off.svg?raw";
 import star from "lucide-static/icons/star.svg?raw";
 import starOff from "lucide-static/icons/star-off.svg?raw";
 import heart from "lucide-static/icons/heart.svg?raw";
@@ -33,10 +36,14 @@ import externalLink from "lucide-static/icons/external-link.svg?raw";
 import settings from "lucide-static/icons/settings.svg?raw";
 import pin from "lucide-static/icons/pin.svg?raw";
 import minus from "lucide-static/icons/minus.svg?raw";
+import keyboard from "lucide-static/icons/keyboard.svg?raw";
+import share2 from "lucide-static/icons/share-2.svg?raw";
+import minimize from "lucide-static/icons/minimize.svg?raw";
 import square from "lucide-static/icons/square.svg?raw";
 import copy from "lucide-static/icons/copy.svg?raw";
 import shuffle from "lucide-static/icons/shuffle.svg?raw";
 import repeat from "lucide-static/icons/repeat.svg?raw";
+import repeat1 from "lucide-static/icons/repeat-1.svg?raw";
 import trash2 from "lucide-static/icons/trash-2.svg?raw";
 import pencil from "lucide-static/icons/pencil.svg?raw";
 import thumbsUp from "lucide-static/icons/thumbs-up.svg?raw";
@@ -45,6 +52,7 @@ import listMusic from "lucide-static/icons/list-music.svg?raw";
 import gripVertical from "lucide-static/icons/grip-vertical.svg?raw";
 import chevronsRight from "lucide-static/icons/chevrons-right.svg?raw";
 import monitor from "lucide-static/icons/monitor.svg?raw";
+import pictureInPicture2 from "lucide-static/icons/picture-in-picture-2.svg?raw";
 import palette from "lucide-static/icons/palette.svg?raw";
 import plus from "lucide-static/icons/plus.svg?raw";
 import check from "lucide-static/icons/check.svg?raw";
@@ -66,6 +74,7 @@ import type_ from "lucide-static/icons/type.svg?raw";
 import moveHorizontal from "lucide-static/icons/move-horizontal.svg?raw";
 import folderOpen from "lucide-static/icons/folder-open.svg?raw";
 import upload from "lucide-static/icons/upload.svg?raw";
+import download from "lucide-static/icons/download.svg?raw";
 import chevronLeft from "lucide-static/icons/chevron-left.svg?raw";
 import chevronRight from "lucide-static/icons/chevron-right.svg?raw";
 import minimizeIcon from "lucide-static/icons/minimize.svg?raw";
@@ -109,6 +118,7 @@ import flame from "lucide-static/icons/flame.svg?raw";
 import moreVertical from "lucide-static/icons/more-vertical.svg?raw";
 import sunrise from "lucide-static/icons/sunrise.svg?raw";
 import info from "lucide-static/icons/info.svg?raw";
+import bell from "lucide-static/icons/bell.svg?raw";
 
 export const ICONS = {
   play,
@@ -116,6 +126,11 @@ export const ICONS = {
   skipBack,
   skipForward,
   maximize,
+  minimize,
+  captions,
+  captionsOff,
+  keyboard,
+  share2,
   minimize2,
   volume1,
   volume2,
@@ -126,6 +141,7 @@ export const ICONS = {
   eyeDashed,
   eyeClosed,
   panelRight,
+  panelBottom,
   panelLeft,
   music,
   star,
@@ -140,6 +156,7 @@ export const ICONS = {
   copy,
   shuffle,
   repeat,
+  repeat1,
   trash2,
   pencil,
   thumbsUp,
@@ -148,6 +165,7 @@ export const ICONS = {
   gripVertical,
   chevronsRight,
   monitor,
+  pictureInPicture2,
   palette,
   plus,
   check,
@@ -169,6 +187,7 @@ export const ICONS = {
   moveHorizontal,
   folderOpen,
   upload,
+  download,
   chevronLeft,
   chevronRight,
   minimizeIcon,
@@ -206,6 +225,7 @@ export const ICONS = {
   sunrise,
   moreVertical,
   info,
+  bell,
   barChart2,
   audioWaveform,
   contrast,
@@ -229,8 +249,10 @@ export type IconName = keyof typeof ICONS;
 /// blanco (space o salto de línea), sin importar el formato exacto del
 /// archivo de origen.
 export function icon(name: IconName, sizePx = 18): string {
+  // Nombre del archivo de lucide: con él lib/icon-anim.ts sabe qué animación le toca.
+  const file = name === "minimizeIcon" ? "minimize" : name.replace(/([A-Z])|(\d+)/g, "-$&").toLowerCase();
   return ICONS[name].replace(
     /<svg\s/,
-    `<svg width="${sizePx}" height="${sizePx}" style="display:block;flex-shrink:0;" `
+    `<svg data-anim="${file}" width="${sizePx}" height="${sizePx}" style="display:block;flex-shrink:0;" `
   );
 }

@@ -6,6 +6,7 @@ import { showTrackContextMenu } from "./track-context-menu";
 import { swapActiveLibraryView } from "../lib/active-library-view";
 import { staggerIn, visibleCount } from "../lib/motion";
 import { appShown, markFirstContent } from "../lib/boot";
+import { createEmptyState, noResultsState, type EmptyStateConfig } from "./empty-state";
 
 // Sin portada real, el mismo criterio que ya usa "Ver por" (library.ts,
 // groupThumbHtml): un mosaico de color estable a partir de un texto de la
@@ -42,7 +43,8 @@ function formatDuration(secs: number): string {
 export function createCoverGrid(
   container: HTMLElement,
   fetchTracks: (search: string) => Promise<TrackRow[]>,
-  playlistContext?: { path: string; siblingPath?: string; playlistId?: string }
+  playlistContext?: { path: string; siblingPath?: string; playlistId?: string },
+  options: { emptyState?: (search: string) => EmptyStateConfig | null } = {}
 ) {
   const wrapper = document.createElement("div");
   wrapper.className = "cover-grid";
@@ -61,7 +63,7 @@ export function createCoverGrid(
       tracks = await fetchTracks(search);
     } catch (err) {
       console.error("No se pudo buscar/cargar canciones:", err);
-      wrapper.innerHTML = `<div class="cover-grid__empty">No se pudo buscar. Probá de nuevo en un momento.</div>`;
+      wrapper.innerHTML = `<div class="cover-grid__empty">No se pudo buscar. Prueba de nuevo en un momento.</div>`;
       markFirstContent();
       return;
     }
@@ -69,12 +71,21 @@ export function createCoverGrid(
     const currentPath = store.get().currentTrack?.path;
     const selectedId = store.get().selectedTrackId;
 
+    if (tracks.length === 0) {
+      const cfg: EmptyStateConfig = search.trim()
+        ? noResultsState(search)
+        : options.emptyState?.(search) ?? { icon: "music", title: "No hay canciones para mostrar" };
+      wrapper.replaceChildren(createEmptyState(cfg));
+      markFirstContent();
+      return;
+    }
+
     wrapper.innerHTML = tracks
       .map(
         (t, index) => `
       <button class="cover-grid__item${t.path === currentPath ? " is-playing" : ""}${
           t.id === selectedId ? " is-selected" : ""
-        }" data-index="${index}">
+        }" data-index="${index}" tabindex="${index === 0 ? 0 : -1}">
         <span class="cover-grid__art-wrap">${coverTileHtml(t)}</span>
         <span class="cover-grid__title">${escapeHtml(t.title ?? t.path.split(/[\\/]/).pop() ?? "(sin título)")}</span>
         <span class="cover-grid__artist">${escapeHtml(t.artist ?? "-")}</span>
@@ -106,11 +117,55 @@ export function createCoverGrid(
         el.classList.add("is-selected");
       });
 
-      el.addEventListener("dblclick", () => {
+      const playTile = () => {
         // Mismo criterio que track-table.ts: el arranque real vive en
         // player-bar.ts, acá solo se pide vía evento.
         playFromQueue(tracks, index, playlistContext?.playlistId ?? null);
         window.dispatchEvent(new CustomEvent("sonora:play-track-request", { detail: t }));
+      };
+      el.addEventListener("dblclick", playTile);
+      el.addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        const viaKeyboard = (() => {
+          try {
+            return el.matches(":focus-visible");
+          } catch {
+            return true;
+          }
+        })();
+        if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+          e.preventDefault();
+          e.stopPropagation();
+          const r = el.getBoundingClientRect();
+          showTrackContextMenu(r.left + r.width / 2, r.top + r.height / 2, {
+            track: t,
+            playlistContext,
+            onChanged: () => renderTiles(lastSearch),
+            play: playTile,
+            fromKeyboard: true,
+          });
+          return;
+        }
+        if (!viaKeyboard) return;
+        const cols = Math.max(1, getComputedStyle(wrapper).gridTemplateColumns.split(" ").length);
+        const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols };
+        if (e.key in step) {
+          e.preventDefault();
+          e.stopPropagation();
+          const items = wrapper.querySelectorAll<HTMLButtonElement>(".cover-grid__item");
+          const to = items[Math.max(0, Math.min(items.length - 1, index + step[e.key]))];
+          if (to && to !== el) {
+            items.forEach((it) => (it.tabIndex = -1));
+            to.tabIndex = 0;
+            to.focus();
+            store.set({ selectedTrackId: tracks[Number(to.dataset.index)].id });
+            items.forEach((it) => it.classList.toggle("is-selected", it === to));
+          }
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          playTile();
+        }
       });
 
       el.addEventListener("contextmenu", (e) => {
@@ -120,6 +175,7 @@ export function createCoverGrid(
           track: t,
           playlistContext,
           onChanged: () => renderTiles(lastSearch),
+          play: playTile,
         });
       });
     });

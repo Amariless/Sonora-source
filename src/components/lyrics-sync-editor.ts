@@ -20,10 +20,12 @@
 //   un bloque pegado sin separar). Cada vez que se marca un salto de línea
 //   se consume el trozo pendiente actual entero — salvo que el usuario haya
 //   hecho clic en una palabra puntual para indicar dónde cortar.
+import { tr } from "../lib/i18n";
 import { setExternalControlCapture } from "../lib/unwrapped-state";
 import { api, type TrackRow } from "../lib/invoke";
 import { store, getInterpolatedPositionSecs, setKnownPosition } from "../lib/store";
 import { icon } from "../lib/icons";
+import { speedFactor } from "../lib/motion";
 import { driveMelodyDots } from "../lib/melody-dots-viz";
 import { followTranslateY } from "../lib/smooth-scroll";
 import {
@@ -175,6 +177,7 @@ export interface LyricsSyncEditorOptions {
 
 export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   const { track, initialText, onDone, onCancel } = opts;
+  window.dispatchEvent(new CustomEvent("sonora:gapless-reset"));
 
   // Punto (hallazgo de auditoría): ninguno de los dos editores de pantalla
   // completa devolvía el foco a lo que lo tenía antes de abrir — si se
@@ -231,10 +234,10 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   overlay.className = "lyrics-sync";
   overlay.tabIndex = -1;
   overlay.innerHTML = `
-    <div class="lyrics-sync__header">
+    <div class="lyrics-sync__header" data-tauri-drag-region>
       <div class="lyrics-sync__title" data-tauri-drag-region>
-        <div class="lyrics-sync__title-main">${escapeHtml(track.title ?? "Sin título")}</div>
-        <div class="lyrics-sync__title-sub">${escapeHtml(track.artist ?? "")}</div>
+        <div class="lyrics-sync__title-main" data-tauri-drag-region>${escapeHtml(track.title ?? "Sin título")}</div>
+        <div class="lyrics-sync__title-sub" data-tauri-drag-region>${escapeHtml(track.artist ?? "")}</div>
       </div>
       <div class="lyrics-sync__header-spacer" data-tauri-drag-region></div>
       <button type="button" class="lyrics-sync__close" id="lsync-close" title="Cerrar sin guardar">${icon("x", 18)}</button>
@@ -343,6 +346,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   const rebindBtn = overlay.querySelector<HTMLButtonElement>("#lsync-rebind")!;
   const rebindPopover = overlay.querySelector<HTMLDivElement>("#lsync-rebind-popover")!;
   const resetBtn = overlay.querySelector<HTMLButtonElement>("#lsync-reset")!;
+  const lineBtn = overlay.querySelector<HTMLButtonElement>('[data-action="line"]')!;
   const ctx = canvas.getContext("2d")!;
 
   const duration = track.duration_secs > 0 ? track.duration_secs : 1;
@@ -654,6 +658,13 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   // El valor inicial del slider viene de lo guardado (ver savedViewConfig)
   // — el HTML de arriba trae "1" fijo nomás como respaldo.
   waveScaleInput.value = String(waveAmpScale);
+  const paintScaleFill = () => {
+    const lo = Number(waveScaleInput.min);
+    const hi = Number(waveScaleInput.max);
+    waveScaleInput.style.setProperty("--fill", `${((Number(waveScaleInput.value) - lo) / (hi - lo)) * 100}%`);
+  };
+  paintScaleFill();
+  waveScaleInput.addEventListener("input", paintScaleFill);
   waveScaleInput.addEventListener("input", () => {
     waveAmpScale = Number(waveScaleInput.value);
     setLyricsSyncViewConfig({ waveAmpScale });
@@ -834,7 +845,12 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     const dt = Math.min(0.1, Math.max(0, (now - lastFrameAt) / 1000));
     lastFrameAt = now;
     if (paused || !previewLoaded) return;
-    if (!isScrubbing) currentPosSecs = Math.min(duration, base.pos + (performance.now() - base.t) / 1000);
+    if (!isScrubbing) {
+      // Nunca hacia atrás por una corrección del motor: se espera a que el reloj lo alcance (antes el cabezal
+      // "titilaba" adelante y atrás al avanzar, sobre todo con zoom).
+      const predicted = Math.min(duration, base.pos + (performance.now() - base.t) / 1000);
+      if (predicted >= currentPosSecs - 0.0005 || predicted < currentPosSecs - 0.35) currentPosSecs = predicted;
+    }
     updatePlayhead(true, dt);
   }
   function startLoop() {
@@ -864,8 +880,11 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
       timeEl.textContent = label;
     }
     // Primero el seguimiento (mueve el scroll) y después el dibujo y el cabezal, ya con el scroll final.
-    centerViewOnPlayhead(dt);
-    playheadEl.style.transform = `translateX(${Math.min(xForMs(currentPosSecs * 1000), contentW - 1) - 1}px)`;
+    const pinned = centerViewOnPlayhead(dt);
+    // Siguiendo la reproducción, el scroll avanza en píxeles enteros y el cabezal fraccionario oscilaba medio píxel
+    // contra él: se fija al centro de la vista (mismo entero que el scroll) y no se mueve respecto a la pantalla.
+    const headX = pinned !== null ? pinned + viewW / 2 : Math.min(xForMs(currentPosSecs * 1000), contentW - 1);
+    playheadEl.style.transform = `translateX(${headX - 1}px)`;
     if (redraw) drawWave();
     const activeIdx = activeCommittedIndex();
     // Reconstruir la letra entera en cada tick de reproducción sería tirar
@@ -900,14 +919,18 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     }
     followOffset = waveOuter.scrollLeft - viewTarget();
   }
-  function centerViewOnPlayhead(dt: number) {
-    if (zoom <= 1 || paused || holdView()) return;
+  /** Devuelve el scroll entero aplicado si el cabezal quedó fijo en el centro (sin tope ni suavizado en curso), si no null. */
+  function centerViewOnPlayhead(dt: number): number | null {
+    if (zoom <= 1 || paused || holdView()) return null;
     const maxScrollLeft = Math.max(0, contentW - viewW);
     if (followOffset !== 0) {
       followOffset *= Math.exp(-dt / 0.3);
       if (Math.abs(followOffset) < 0.5) followOffset = 0;
     }
-    waveOuter.scrollLeft = Math.max(0, Math.min(maxScrollLeft, viewTarget() + followOffset));
+    const want = viewTarget() + followOffset;
+    const sl = Math.round(Math.max(0, Math.min(maxScrollLeft, want)));
+    waveOuter.scrollLeft = sl;
+    return followOffset === 0 && want >= 0 && want <= maxScrollLeft ? sl : null;
   }
 
   // Punto (pedido del usuario): poder mover la posición de reproducción
@@ -1038,7 +1061,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
       marker.className = `lyrics-sync__marker${line.text === "" ? " lyrics-sync__marker--melodic" : ""}`;
       marker.dataset.order = String(i + 1);
       marker.style.left = `${markerXForMs(line.startMs)}px`;
-      marker.title = `${i + 1}. ${line.text || "Tramo instrumental"}`;
+      marker.title = `${i + 1}. ${line.text || tr("Tramo instrumental")}`;
       // Punto (pedido del usuario): "poder hacer clic en el círculo de
       // determinada marca para que me lleve a ese punto y poder hacer
       // supr/del para borrarla" — mismo pointerdown que ya arrastra el
@@ -1154,6 +1177,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     // de reproducción (o cualquier otro cambio) pisaría el <input> con lo
     // que se esté escribiendo todavía sin guardar.
     if (editingIdx !== null) return;
+    syncLineAvailability();
     const activeIdx = activeCommittedIndex();
     lastActiveIdx = activeIdx;
 
@@ -1217,6 +1241,9 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     lyricsTrackEl.querySelectorAll<HTMLElement>("[data-committed-idx]").forEach((el) => {
       el.addEventListener("click", (e) => {
         e.stopPropagation();
+        // Con el renglón ya en edición, los clics son del cuadro de texto (poner el cursor): antes volvían a armar el
+        // editor y dejaban todo seleccionado otra vez.
+        if (el.classList.contains("is-editing") || editingIdx !== null) return;
         const idx = Number(el.dataset.committedIdx);
         // Mayús+clic: selecciona el tramo desde el último renglón tocado; Ctrl+clic: suma o quita uno.
         if (e.shiftKey && selAnchor !== null) {
@@ -1805,9 +1832,25 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     return committed.findIndex((l) => Math.round(l.startMs) === rounded);
   }
 
+  function syncLineAvailability() {
+    const none = pendingChunks.length === 0;
+    lineBtn.classList.toggle("is-exhausted", none);
+    lineBtn.setAttribute("aria-disabled", String(none));
+  }
+  function shakeLineBtn() {
+    const k = speedFactor();
+    if (k === 0) return;
+    lineBtn.animate(
+      [{ translate: "0" }, { translate: "-5px" }, { translate: "5px" }, { translate: "-4px" }, { translate: "3px" }, { translate: "0" }],
+      { duration: 340 * k, easing: "ease-out" }
+    );
+  }
   async function commitLine() {
     const chunk = pendingChunks[0];
-    if (!chunk) return;
+    if (!chunk) {
+      shakeLineBtn();
+      return;
+    }
     const cut = (splitAt ?? chunk.length - 1) + 1;
     const text = chunk.slice(0, cut).join(" ");
     const rest = chunk.slice(cut);
@@ -1960,6 +2003,109 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   pauseBtn.innerHTML = icon("play", 18) + `<span class="lyrics-sync__btn-key" data-key-for="pause"></span>`;
   renderKeyLabels();
 
+  // ── Ajuste fino con Mayús sostenida ──────────────────────────────────
+  // Al hundir Mayús (sola) el cabezal salta al marcador actual y, con ella sostenida, ← / → lo mueven de forma continua
+  // y suave. La velocidad se mide en PÍXELES de pantalla (no en segundos): con mucho zoom avanza igual de "rápido" a la
+  // vista pero en pasos mínimos de tiempo, y sin zoom se puede ir más lejos. Mantener una flecha acelera un poco.
+  let nudgeArmTimer = 0;
+  let nudgeIdx: number | null = null;
+  let nudgeDir: -1 | 0 | 1 = 0;
+  let nudgeRaf = 0;
+  let nudgeLastT = 0;
+  let nudgeHeldSince = 0;
+  let nudgeMoved = false;
+  function cancelNudgeArm() {
+    window.clearTimeout(nudgeArmTimer);
+    nudgeArmTimer = 0;
+  }
+  function armNudge() {
+    cancelNudgeArm();
+    nudgeArmTimer = window.setTimeout(() => {
+      nudgeArmTimer = 0;
+      void beginNudge();
+    }, 140);
+  }
+  async function beginNudge() {
+    if (nudgeIdx !== null || editingIdx !== null || draggingMarker || committed.length === 0 || closing) return;
+    const at = Math.max(0, activeCommittedIndex());
+    nudgeIdx = at;
+    nudgeMoved = false;
+    dropSelection();
+    if (!paused) await togglePause();
+    if (nudgeIdx === null) return; // se soltó Mayús mientras se pausaba
+    const ms = committed[at]!.startMs;
+    setPos(ms / 1000);
+    armFollowEase();
+    followOffset = waveOuter.scrollLeft - viewTarget();
+    updatePlayhead();
+    void sendSeek(ms / 1000);
+    overlay.classList.add("is-nudging");
+    markersEl.children[at]?.classList.add("is-nudged");
+  }
+  function nudgeFrame(now: number) {
+    nudgeRaf = 0;
+    if (nudgeIdx === null || nudgeDir === 0) return;
+    const dt = Math.min(0.05, Math.max(0, (now - nudgeLastT) / 1000));
+    nudgeLastT = now;
+    const held = (now - nudgeHeldSince) / 1000;
+    const pxPerSec = 30 + 90 * Math.min(1, held / 1.1);
+    // Relativa al zoom (px de pantalla por segundo), pero sin pasar de ~1,5 s de canción por segundo: sin zoom
+    // un píxel es mucho tiempo y el marcador se iba de un salto.
+    const secPerPx = Math.min(duration / Math.max(1, contentW), 1.5 / pxPerSec);
+    const line = committed[nudgeIdx]!;
+    const floorMs = nudgeIdx > 0 ? committed[nudgeIdx - 1]!.startMs + 1 : 0;
+    const ceilMs = nudgeIdx < committed.length - 1 ? committed[nudgeIdx + 1]!.startMs - 1 : duration * 1000;
+    const next = Math.max(floorMs, Math.min(ceilMs, line.startMs + nudgeDir * pxPerSec * secPerPx * dt * 1000));
+    if (next !== line.startMs) {
+      if (!nudgeMoved) {
+        nudgeMoved = true;
+        pushUndoSnapshot();
+      }
+      line.startMs = next;
+      (markersEl.children[nudgeIdx] as HTMLElement | undefined)?.style.setProperty("left", `${markerXForMs(next)}px`);
+      setPos(next / 1000);
+      // El cabezal y la vista acompañan al marcador (pausado no hay seguimiento automático).
+      if (zoom > 1) waveOuter.scrollLeft = Math.round(Math.max(0, Math.min(Math.max(0, contentW - viewW), viewTarget())));
+      updatePlayhead();
+    }
+    nudgeRaf = requestAnimationFrame(nudgeFrame);
+  }
+  function setNudgeDir(dir: -1 | 0 | 1) {
+    if (dir === nudgeDir) return;
+    nudgeDir = dir;
+    if (dir === 0) return;
+    nudgeHeldSince = performance.now();
+    nudgeLastT = nudgeHeldSince;
+    if (!nudgeRaf) nudgeRaf = requestAnimationFrame(nudgeFrame);
+  }
+  function endNudge() {
+    cancelNudgeArm();
+    const had = nudgeIdx;
+    nudgeDir = 0;
+    cancelAnimationFrame(nudgeRaf);
+    nudgeRaf = 0;
+    nudgeIdx = null;
+    overlay.classList.remove("is-nudging");
+    markersEl.querySelectorAll(".is-nudged").forEach((m) => m.classList.remove("is-nudged"));
+    if (had !== null) {
+      void sendSeek(currentPosSecs);
+      if (nudgeMoved) {
+        renderLyrics();
+        renderMarkers();
+      }
+    }
+    nudgeMoved = false;
+  }
+  function keyUpHandler(e: KeyboardEvent) {
+    if (e.key === "Shift") endNudge();
+    else if (e.key === "ArrowLeft" && nudgeDir === -1) setNudgeDir(0);
+    else if (e.key === "ArrowRight" && nudgeDir === 1) setNudgeDir(0);
+  }
+  window.addEventListener("keyup", keyUpHandler);
+  window.addEventListener("blur", endNudge);
+  // Un clic con Mayús (selección de varios) no debe teletransportar nada.
+  overlay.addEventListener("pointerdown", cancelNudgeArm, true);
+
   function keyHandler(e: KeyboardEvent) {
     // El popover de "cambiar teclas" le gana a todo mientras esté abierto —
     // no solo en modo "capturando tecla" (is-capturing). Bug real: con el
@@ -1975,6 +2121,19 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     // no, escribir "z"/"x"/espacio marcaría cosas o pausaría, y Escape
     // cerraría el editor entero en vez de cancelar solo el texto).
     if (editingIdx !== null) return;
+    if (e.key === "Shift") {
+      if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) armNudge();
+      return;
+    }
+    if (e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      if (nudgeIdx === null && nudgeArmTimer) {
+        cancelNudgeArm();
+        void beginNudge().then(() => setNudgeDir(e.key === "ArrowLeft" ? -1 : 1));
+      } else if (nudgeIdx !== null) setNudgeDir(e.key === "ArrowLeft" ? -1 : 1);
+      return;
+    }
+    if (nudgeArmTimer && e.key !== "Shift") cancelNudgeArm();
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
     // Punto (pedido del usuario): "quiero poder usar ctrl+z para cancelar las últimas acciones... sin que
@@ -2100,7 +2259,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
 
   function openRebindCapture(action: LyricsSyncActionId, btn: HTMLButtonElement) {
     const original = btn.textContent;
-    btn.textContent = "Apretá una tecla...";
+    btn.textContent = "Pulsa una tecla...";
     rebindPopover.classList.add("is-capturing");
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
@@ -2120,7 +2279,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
 
   // Bug real: el listener de arriba (captura de tecla para rebind) solo se
   // sacaba a sí mismo, DESDE ADENTRO de onKey — si el editor se cerraba (la
-  // X) a mitad de "Apretá una tecla...", el listener quedaba colgado en
+  // X) a mitad de "Pulsa una tecla...", el listener quedaba colgado en
   // `window` para siempre, y la PRÓXIMA tecla en cualquier parte de la app
   // (incluso ya cerrado este editor) quedaba interceptada. `closeEditor`
   // llama esto explícitamente al salir — `removeEventListener` no hace daño
@@ -2149,7 +2308,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
       // (si la diferencia es grande, por un salto de verdad, se toma de una).
       const predicted = base.pos + (mid - base.t) / 1000;
       const err = p - predicted;
-      base = Math.abs(err) > 0.25 ? { pos: p, t: mid } : { pos: base.pos + err * 0.2, t: base.t };
+      base = Math.abs(err) > 0.25 ? { pos: p, t: mid } : { pos: base.pos + err * 0.08, t: base.t };
       if (p >= duration - 0.05) {
         paused = true;
         stopLoop();
@@ -2169,11 +2328,14 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   async function restorePreviousPlayback(restore = true) {
     window.clearInterval(poll);
     window.removeEventListener("keydown", keyHandler);
+    window.removeEventListener("keyup", keyUpHandler);
+    window.removeEventListener("blur", endNudge);
+    endNudge();
     setExternalControlCapture(null);
     window.removeEventListener("resize", onWindowResize);
     ro.disconnect();
     stopLoop();
-    cancelRebindCapture(); // por si se cierra el editor a mitad de "Apretá una tecla..."
+    cancelRebindCapture(); // por si se cierra el editor a mitad de "Pulsa una tecla..."
     melodyDots.stop();
     if (previewLoading) await previewLoading;
     if (!previewLoaded || !restore) return;
@@ -2233,7 +2395,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     // cierre dos veces.
     if (closing) return;
     closing = true;
-    if (save && opts.saveToDisk) await saveLyricsToDisk().catch((err) => alert(`No se pudo guardar la letra: ${err}`));
+    if (save && opts.saveToDisk) await saveLyricsToDisk().catch((err) => alert(tr(`No se pudo guardar la letra: ${err}`)));
     await restorePreviousPlayback();
     overlay.remove();
     previouslyFocusedEl?.focus();
@@ -2269,7 +2431,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
         if (!ok) return;
       }
       closing = true;
-      if (save) await saveLyricsToDisk().catch((err) => alert(`No se pudo guardar la letra: ${err}`));
+      if (save) await saveLyricsToDisk().catch((err) => alert(tr(`No se pudo guardar la letra: ${err}`)));
       // La letra de la otra canción, tal como la vería "Editar canción".
       const found = (await loadLyricsForTrack(target).catch(() => null))?.lyrics;
       const text = found && found.lines.length > 0 ? [...found.lines.map((l) => `${formatTimestamp(l.start_ms)}  ${l.text}`), ...(found.untimed ?? [])].join("\n") : "";

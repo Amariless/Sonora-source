@@ -1,6 +1,6 @@
+import { tr } from "../lib/i18n";
 import { open } from "@tauri-apps/plugin-dialog";
 import { escapeHtml } from "../lib/escape-html";
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { api, type Theme } from "../lib/invoke";
 import { applyTheme } from "../lib/theme-engine";
 import { icon } from "../lib/icons";
@@ -13,7 +13,8 @@ function parseImportedThemes(raw: string | null): any[] {
   if (!raw) return [];
   try {
     const v = JSON.parse(raw);
-    return Array.isArray(v) ? v : [];
+    // Solo quedan los formatos que la app sabe usar: una importación de un formato retirado no se muestra.
+    return Array.isArray(v) ? v.filter((t) => t?.source === "Native" || t?.source === "WinampWsz") : [];
   } catch {
     return [];
   }
@@ -52,17 +53,6 @@ function groupThemes(themes: Theme[]): ThemeGroup[] {
 }
 
 function miniMockupHtml(theme: Theme): string {
-  // Punto 10: si el skin trae su propia imagen de presentación, se usa esa
-  // foto real en vez del mockup de bloques de color — es mucho más
-  // reconocible ("este es Headspace") que una aproximación genérica.
-  const previewPath = theme.extra["preview_image_path"];
-  if (previewPath) {
-    return `
-      <div class="theme-preview theme-preview--image" style="border-radius:${theme.corner_radius_px}px;">
-        <img src="${convertFileSrc(previewPath)}" alt="" />
-      </div>
-    `;
-  }
   // Preview "en bloque" (rediseño visual "Blueprint Sonora", pedido del
   // usuario: previews más completas "para ver mejor el tema"): antes era
   // 2 franjas de color + 3 barras de texto genéricas — ahora reconstruye
@@ -99,7 +89,7 @@ function miniMockupHtml(theme: Theme): string {
         active ? ` background:${c.surface_elevated};` : ""
       }">
         ${active ? nowPlayingMarker : `<span style="width:13px; flex-shrink:0;"></span>`}
-        <span style="width:${widthPct}%; height:5px; border-radius:2px; background:${
+        <span style="width:${widthPct}%; height:5px; border-radius: var(--radius-hair); background:${
           active ? c.text_primary : c.text_secondary
         }; opacity:${active ? 0.85 : 0.4};"></span>
       </div>`;
@@ -123,7 +113,7 @@ function miniMockupHtml(theme: Theme): string {
         <span style="width:16px; height:16px; border-radius:${
           isSurco ? "50%" : dotRadius
         }; background:${isSurco ? vinylBg : c.border}; flex-shrink:0;"></span>
-        <span style="flex:1; height:3px; border-radius:2px; background:${c.accent_secondary}; margin:0 8px;"></span>
+        <span style="flex:1; height:3px; border-radius: var(--radius-hair); background:${c.accent_secondary}; margin:0 8px;"></span>
         <span style="width:14px; height:14px; border-radius:${sharp ? "3px" : "50%"}; background:${c.accent}; flex-shrink:0;${glow}"></span>
       </div>
     </div>
@@ -296,27 +286,17 @@ export function renderThemesPage(container: HTMLElement) {
       independiente.
     </div>
 
-    <h2 class="themes-text" style="margin-top:20px;">Ventana principal</h2>
-    <div class="theme-grid-section is-collapsed" id="theme-section-main">
+    <div class="theme-grid-section is-collapsed" id="theme-section-main" style="margin-top:20px;">
       <div class="theme-grid-section__clip">
         <div class="grid-cards" id="theme-grid-main"></div>
         <div class="theme-grid-section__fade"></div>
       </div>
       <button class="btn-secondary theme-grid-section__toggle" id="theme-toggle-main">Mostrar todos los temas</button>
     </div>
-
-    <h2 class="themes-text" style="margin-top:28px;">Mini-reproductor</h2>
-    <div class="theme-grid-section is-collapsed" id="theme-section-mini">
-      <div class="theme-grid-section__clip">
-        <div class="grid-cards" id="theme-grid-mini"></div>
-        <div class="theme-grid-section__fade"></div>
-      </div>
-      <button class="btn-secondary theme-grid-section__toggle" id="theme-toggle-mini">Mostrar todos los temas</button>
-    </div>
+    <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">El mini reproductor usa este mismo tema. Sus botones y su diseño se eligen en Configuración → Mini reproductor.</p>
   `;
 
   const gridMain = container.querySelector<HTMLDivElement>("#theme-grid-main")!;
-  const gridMini = container.querySelector<HTMLDivElement>("#theme-grid-mini")!;
 
   // Punto 27: la grilla arranca colapsada (se ve poco más de una fila) para
   // no abrumar con todos los temas de una — un clic la despliega entera y
@@ -330,7 +310,6 @@ export function renderThemesPage(container: HTMLElement) {
     });
   }
   wireCollapseToggle("#theme-section-main", "#theme-toggle-main");
-  wireCollapseToggle("#theme-section-mini", "#theme-toggle-mini");
 
   async function loadThemes() {
     const builtin = await api.getBuiltinThemes();
@@ -359,14 +338,6 @@ export function renderThemesPage(container: HTMLElement) {
       (theme) => applyTheme(theme),
       loadThemes
     );
-    renderThemeGrid(
-      gridMini,
-      allThemes,
-      pristineById,
-      () => localStorage.getItem("sonora:miniPlayerThemeId"),
-      (theme) => localStorage.setItem("sonora:miniPlayerThemeId", theme.id),
-      loadThemes
-    );
   }
 
   container.querySelector("#btn-import-skin")!.addEventListener("click", async () => {
@@ -383,17 +354,11 @@ export function renderThemesPage(container: HTMLElement) {
       imported.push(theme);
       localStorage.setItem("sonora:importedThemes", JSON.stringify(imported));
 
-      // Punto 9: antes esto se aplicaba de una como tema de la ventana
-      // PRINCIPAL — un skin de Winamp pensado para el mini-reproductor
-      // terminaba pintando toda la app sin que nadie lo pidiera así. Ahora
-      // un skin recién importado se ofrece para el mini-reproductor por
-      // defecto (queda igual de disponible para la ventana principal si se
-      // elige a mano en esa otra lista).
-      localStorage.setItem("sonora:miniPlayerThemeId", theme.id);
+      // No se aplica solo: un skin de Winamp pinta toda la app, así que queda en la lista para elegirlo.
       await loadThemes();
     } catch (err) {
       console.error("Error importando el skin:", err);
-      alert(`No se pudo importar el skin: ${err}`);
+      alert(tr(`No se pudo importar el skin: ${err}`));
     }
   });
 

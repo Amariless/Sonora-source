@@ -17,11 +17,12 @@
 
 use crate::audio::decoder::DecodedSource;
 use crate::audio::eq::{EqEngine, EqProfile};
+use crate::audio::resampler::StreamResampler;
 use crate::audio::wasapi_exclusive::{self, ExclusiveStream};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::SampleRate;
-use rtrb::RingBuffer;
-use std::path::PathBuf;
+use rtrb::{Consumer, Producer, RingBuffer};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -50,6 +51,92 @@ fn perceptual_volume_gain(linear: f32) -> f32 {
     } else {
         10f32.powf((linear - 1.0) * VOLUME_TAPER_MIN_DB / 20.0)
     }
+}
+
+/// Sin cambio de canción pendiente (ver `Chain::boundary`).
+const NO_BOUNDARY: u64 = u64::MAX;
+
+/// Fundido muy corto al pausar y reanudar: cortar la onda de golpe suena como un chasquido.
+const PAUSE_RAMP_SECS: f32 = 0.01;
+
+/// La canción que viene, ya abierta, esperando a que termine la que suena.
+#[derive(Default)]
+struct NextSlot {
+    next: Option<(PathBuf, DecodedSource)>,
+    /// La que el decodificador ya empezó a leer pero que todavía no se oye.
+    chained: Option<PathBuf>,
+    /// El decodificador terminó (o esta salida no admite encadenar): ya no se puede poner nada.
+    closed: bool,
+}
+
+/// Lo que comparten el decodificador, la salida y el resto de la app para pasar de una canción a la
+/// siguiente sin silencio (misma salida abierta, las muestras van seguidas en el mismo buffer).
+struct Chain {
+    slot: Mutex<NextSlot>,
+    /// Número de muestra (contando todas las que pasaron por el buffer) donde empieza la canción
+    /// siguiente, o `NO_BOUNDARY`. Quien lo cambia a `NO_BOUNDARY` primero (la salida al llegar, o un
+    /// salto de posición antes de llegar) decide qué pasa.
+    boundary: AtomicU64,
+    /// Muestras sacadas del buffer. Solo la escribe la salida.
+    consumed: AtomicU64,
+    /// Cuántas veces ya se oyó empezar la canción siguiente.
+    transitions: AtomicU64,
+    /// Un salto de posición canceló un cambio pendiente: el decodificador debe volver a la anterior.
+    rollback: AtomicBool,
+    /// Ganancia (ReplayGain) de la canción que suena y de la que viene.
+    gain: AtomicU32,
+    next_gain: AtomicU32,
+    /// Ganancia del fundido cruzado, aparte del volumen: el volumen pasa por una curva logarítmica y
+    /// mezclarlos hundía el sonido a la mitad del cruce.
+    fade: Arc<AtomicU32>,
+}
+
+impl Chain {
+    fn new(gain: f32, fade: f32) -> Self {
+        Chain {
+            slot: Mutex::new(NextSlot::default()),
+            boundary: AtomicU64::new(NO_BOUNDARY),
+            consumed: AtomicU64::new(0),
+            transitions: AtomicU64::new(0),
+            rollback: AtomicBool::new(false),
+            gain: AtomicU32::new(gain.to_bits()),
+            next_gain: AtomicU32::new(1f32.to_bits()),
+            fade: Arc::new(AtomicU32::new(fade.to_bits())),
+        }
+    }
+
+    fn slot(&self) -> std::sync::MutexGuard<'_, NextSlot> {
+        self.slot.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Cómo abrir una canción (ver `play_file_on_device`).
+pub struct PlayOptions {
+    pub volume: f32,
+    /// `None` = el predeterminado del sistema.
+    pub output_device: Option<String>,
+    pub bit_perfect: bool,
+    pub start_paused: bool,
+    /// Ganancia ReplayGain ya calculada (1.0 = sin cambio).
+    pub gain: f32,
+    /// Ganancia inicial del fundido cruzado (1.0 fuera de un cruce).
+    pub fade: f32,
+}
+
+impl Default for PlayOptions {
+    fn default() -> Self {
+        PlayOptions { volume: 1.0, output_device: None, bit_perfect: false, start_paused: false, gain: 1.0, fade: 1.0 }
+    }
+}
+
+/// Ganancias (saliente, entrante) de un fundido cruzado, con `t` de 0 a 1. Curva de potencia constante
+/// (cuarto de seno), para que no haya un "pozo" de volumen a la mitad, con un poco de margen en el centro
+/// para que dos canciones fuertes sumadas no recorten.
+pub fn crossfade_gains(t: f32) -> (f32, f32) {
+    let t = t.clamp(0.0, 1.0);
+    let angle = t * std::f32::consts::FRAC_PI_2;
+    let headroom = 1.0 - 0.15 * (t * std::f32::consts::PI).sin();
+    (angle.cos().max(0.0) * headroom, angle.sin() * headroom)
 }
 
 /// Handle devuelto al resto de la app. Solo contiene tipos Send+Sync — el
@@ -82,9 +169,62 @@ pub struct PlaybackHandle {
     stop_flag: Arc<AtomicBool>,
     seek_request: Arc<Mutex<Option<f64>>>,
     seek_epoch: Arc<AtomicU64>,
+    chain: Arc<Chain>,
+    /// Frecuencia y canales del archivo: solo se encadena otro con el mismo formato (si no, habría que
+    /// remuestrear y se perdería calidad).
+    source_format: (u32, usize),
 }
 
 impl PlaybackHandle {
+    /// true si `path` ya está en espera (o ya se está leyendo para sonar a continuación).
+    pub fn is_queued(&self, path: &Path) -> bool {
+        let slot = self.chain.slot();
+        slot.next.as_ref().is_some_and(|(p, _)| p == path)
+            || (self.chain.boundary.load(Ordering::SeqCst) != NO_BOUNDARY && slot.chained.as_deref() == Some(path))
+    }
+
+    /// Deja `source` esperando para sonar pegada a la actual. `false` si no se puede (otro formato,
+    /// salida bit-perfecta o ya es tarde).
+    pub fn queue_next(&self, path: PathBuf, source: DecodedSource, gain: f32) -> bool {
+        if (source.spec.rate, source.spec.channels.count()) != self.source_format {
+            self.clear_next();
+            return false;
+        }
+        let mut slot = self.chain.slot();
+        if slot.closed || self.chain.boundary.load(Ordering::SeqCst) != NO_BOUNDARY {
+            return false;
+        }
+        self.chain.next_gain.store(gain.to_bits(), Ordering::SeqCst);
+        slot.next = Some((path, source));
+        true
+    }
+
+    pub fn clear_next(&self) {
+        self.chain.slot().next = None;
+    }
+
+    /// Cuántas canciones encadenadas ya empezaron a oírse en esta salida.
+    pub fn transitions(&self) -> u64 {
+        self.chain.transitions.load(Ordering::SeqCst)
+    }
+
+    pub fn set_gain(&self, gain: f32) {
+        self.chain.gain.store(gain.to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn fade(&self) -> f32 {
+        f32::from_bits(self.chain.fade.load(Ordering::Relaxed))
+    }
+
+    pub fn set_fade(&self, fade: f32) {
+        self.chain.fade.store(fade.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+    }
+
+    /// El control del fundido suelto, para el hilo que hace el cruce cuando el handle ya está guardado.
+    pub fn fade_control(&self) -> Arc<AtomicU32> {
+        self.chain.fade.clone()
+    }
+
     pub fn set_volume(&self, v: f32) {
         self.volume.store(v.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
     }
@@ -115,6 +255,11 @@ impl PlaybackHandle {
     }
 
     pub fn seek_to(&self, position_secs: f64) {
+        // Si el decodificador ya iba por la canción siguiente pero todavía se oye la actual, el salto es
+        // dentro de la actual: se cancela el cambio pendiente.
+        if self.chain.boundary.swap(NO_BOUNDARY, Ordering::SeqCst) != NO_BOUNDARY {
+            self.chain.rollback.store(true, Ordering::SeqCst);
+        }
         *self.seek_request.lock().unwrap_or_else(|e| e.into_inner()) = Some(position_secs);
         // Se corrige de una el contador de posición mostrado en la UI; el
         // valor exacto se re-sincroniza solo con el próximo audio real que
@@ -148,7 +293,7 @@ impl PlaybackHandle {
 }
 
 enum SetupResult {
-    Ok { output_rate: u32, channels: u16, bit_perfect_active: bool },
+    Ok { output_rate: u32, channels: u16, bit_perfect_active: bool, source_format: (u32, usize) },
     Err(String),
 }
 
@@ -157,7 +302,7 @@ enum SetupResult {
 /// el dispositivo, no en decodificar el archivo completo) hasta confirmar
 /// que el stream arrancó, y devuelve el handle de control.
 pub fn play_file(path: PathBuf, initial_volume: f32) -> anyhow::Result<PlaybackHandle> {
-    play_file_on_device(path, initial_volume, None, false, false)
+    play_file_on_device(path, PlayOptions { volume: initial_volume, ..Default::default() })
 }
 
 /// Punto 2 (novena ronda): igual que `play_file`, pero permite fijar a mano
@@ -173,13 +318,10 @@ pub fn play_file(path: PathBuf, initial_volume: f32) -> anyhow::Result<PlaybackH
 /// bit) Y el dispositivo soporta ese formato exacto; si no, sigue con el
 /// camino de siempre sin fallar la reproducción por eso (ver
 /// `PlaybackHandle::bit_perfect_active` para saber si de verdad se logró).
-pub fn play_file_on_device(
-    path: PathBuf,
-    initial_volume: f32,
-    output_device_name: Option<String>,
-    bit_perfect: bool,
-    start_paused: bool,
-) -> anyhow::Result<PlaybackHandle> {
+pub fn play_file_on_device(path: PathBuf, options: PlayOptions) -> anyhow::Result<PlaybackHandle> {
+    let PlayOptions { volume: initial_volume, output_device: output_device_name, bit_perfect, start_paused, gain, fade } =
+        options;
+    let chain = Arc::new(Chain::new(gain, fade));
     let stop_flag = Arc::new(AtomicBool::new(false));
     let volume = Arc::new(AtomicU32::new(initial_volume.clamp(0.0, 1.0).to_bits()));
     let eq = Arc::new(Mutex::new(EqEngine::new(44_100.0))); // sample rate real se fija apenas se conoce, abajo
@@ -213,6 +355,7 @@ pub fn play_file_on_device(
         let ended = ended.clone();
         let output_lost = output_lost.clone();
         let visualizer_samples = visualizer_samples.clone();
+        let chain = chain.clone();
 
         thread::Builder::new()
             .name("sonora-audio".into())
@@ -231,13 +374,14 @@ pub fn play_file_on_device(
                     ended,
                     output_lost,
                     visualizer_samples,
+                    chain,
                     setup_tx,
                 );
             })?;
     }
 
     match setup_rx.recv_timeout(Duration::from_secs(10)) {
-        Ok(SetupResult::Ok { output_rate, channels, bit_perfect_active }) => Ok(PlaybackHandle {
+        Ok(SetupResult::Ok { output_rate, channels, bit_perfect_active, source_format }) => Ok(PlaybackHandle {
             volume,
             eq,
             is_paused,
@@ -251,6 +395,8 @@ pub fn play_file_on_device(
             stop_flag,
             seek_request,
             seek_epoch,
+            chain,
+            source_format,
         }),
         Ok(SetupResult::Err(msg)) => Err(anyhow::anyhow!(msg)),
         Err(_) => {
@@ -294,6 +440,272 @@ fn remap_channels(block: Vec<f32>, from: usize, to: usize) -> Vec<f32> {
     out
 }
 
+struct DecodeControl {
+    stop: Arc<AtomicBool>,
+    seek_request: Arc<Mutex<Option<f64>>>,
+    seek_epoch: Arc<AtomicU64>,
+    ended: Arc<AtomicBool>,
+    chain: Arc<Chain>,
+}
+
+impl DecodeControl {
+    fn seek_pending(&self) -> bool {
+        self.seek_request.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+    }
+}
+
+/// Hilo productor: decodifica y mete las muestras en el buffer de salida. Al terminar un archivo sigue
+/// directamente con el que esté en espera, sin cerrar nada.
+fn decode_loop(
+    mut producer: Producer<f32>,
+    mut source: DecodedSource,
+    mut path: PathBuf,
+    mut resampler: Option<StreamResampler>,
+    channels: usize,
+    control: &DecodeControl,
+) {
+    let chain = &control.chain;
+    // Todos los encadenados tienen los mismos canales que el primero (ver `queue_next`).
+    let source_channels = source.spec.channels.count();
+    // Muestras metidas en el buffer desde que se abrió la salida.
+    let mut pushed = 0u64;
+    // La que sonaba antes de encadenar, mientras todavía no se oye la siguiente.
+    let mut previous: Option<(PathBuf, DecodedSource)> = None;
+    let mut chained_at = 0u64;
+    // Hallazgo (auditoría): epoch visto ANTES de tomar un `seek_request`
+    // pendiente — si cambia mientras se decodifica ese seek (porque llegó
+    // uno más nuevo), los samples que este bloque está por empujar
+    // corresponden a un seek ya obsoleto y hay que descartarlos en vez de
+    // dejar que el callback de audio (que va a notar el epoch nuevo) los
+    // confunda con audio "viejo" y borre de más — o, peor, que sean
+    // samples correctos del seek nuevo y el vaciado los borre a ELLOS por
+    // error. Ver el comentario grande en `PlaybackHandle::seek_to`.
+    let mut pending_seek_epoch: Option<u64> = None;
+
+    // Mete un bloque entero. `false` = hay que cortar el hilo.
+    let mut push = |block: &[f32], pushed: &mut u64, interruptible: bool| -> bool {
+        let mut idx = 0;
+        while idx < block.len() {
+            // Punto (cuarta ronda): si mientras se está empujando este bloque (viejo, de ANTES del
+            // seek) llega un pedido de seek nuevo, se descarta el resto del bloque en vez de seguir
+            // insistiendo en meterlo — sin esto, justo cuando el callback de audio vaciaba el buffer
+            // para hacerle lugar al seek, este bucle aprovechaba ese espacio recién liberado para
+            // terminar de meter el resto del audio VIEJO. Solo se corta entre cuadros completos, para
+            // no desparejar los canales.
+            if interruptible && idx % channels == 0 && control.seek_pending() {
+                break;
+            }
+            match producer.push(block[idx]) {
+                Ok(()) => {
+                    idx += 1;
+                    *pushed += 1;
+                }
+                Err(_) => {
+                    if control.stop.load(Ordering::SeqCst) {
+                        return false;
+                    }
+                    thread::sleep(Duration::from_millis(5));
+                }
+            }
+        }
+        true
+    };
+
+    loop {
+        if control.stop.load(Ordering::SeqCst) {
+            break;
+        }
+        if previous.is_some() && chain.transitions.load(Ordering::SeqCst) != chained_at {
+            previous = None;
+        }
+
+        let pending_seek = control.seek_request.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(target_secs) = pending_seek {
+            pending_seek_epoch = Some(control.seek_epoch.load(Ordering::SeqCst));
+            let cancelled = chain.rollback.swap(false, Ordering::SeqCst)
+                | (chain.boundary.swap(NO_BOUNDARY, Ordering::SeqCst) != NO_BOUNDARY);
+            if cancelled {
+                if let Some((previous_path, previous_source)) = previous.take() {
+                    let next_path = std::mem::replace(&mut path, previous_path);
+                    source = previous_source;
+                    // La siguiente vuelve a quedar en espera, desde el principio.
+                    let again = DecodedSource::open(&next_path).ok();
+                    let mut slot = chain.slot();
+                    slot.chained = None;
+                    if slot.next.is_none() {
+                        slot.next = again.map(|s| (next_path, s));
+                    }
+                }
+            }
+            if let Err(e) = source.seek(target_secs) {
+                log::error!("Error haciendo seek: {e}");
+            }
+            if let Some(r) = resampler.as_mut() {
+                r.reset();
+            }
+        }
+
+        // Si mientras se decodificaba este bloque llegó un seek MÁS
+        // NUEVO (el epoch ya no coincide con el que vimos al arrancar
+        // este seek), estos samples son de un pedido obsoleto — se
+        // descartan sin empujarlos, ya viene otro bloque en camino con
+        // los samples correctos del seek más reciente.
+        if let Some(seen) = pending_seek_epoch {
+            if control.seek_epoch.load(Ordering::SeqCst) != seen {
+                pending_seek_epoch = None;
+                continue;
+            }
+        }
+
+        match source.next_block() {
+            Ok(Some(block)) => {
+                // El ring buffer y el callback de salida hablan en los
+                // canales del DISPOSITIVO: si el archivo tiene otra
+                // cantidad (mono en un dispositivo estéreo, 5.1 en
+                // estéreo) se convierte acá — sin esto sonaba al doble
+                // de velocidad (mono) o desfasado.
+                let block = remap_channels(block, source_channels, channels);
+                let block = match resampler.as_mut() {
+                    Some(r) => r.push(&block),
+                    None => block,
+                };
+                if !push(&block, &mut pushed, true) {
+                    return;
+                }
+                continue;
+            }
+            Ok(None) => {}
+            // No es el final normal (eso es `Ok(None)`): se anota y se pasa a lo que siga.
+            Err(e) => log::error!("Error decodificando: {e}"),
+        }
+
+        // Fin del archivo.
+        if chain.boundary.load(Ordering::SeqCst) != NO_BOUNDARY || control.seek_pending() {
+            thread::sleep(Duration::from_millis(5));
+            continue;
+        }
+        let queued = {
+            let mut slot = chain.slot();
+            let queued = slot.next.take();
+            match &queued {
+                Some((next_path, _)) => slot.chained = Some(next_path.clone()),
+                None => slot.closed = true,
+            }
+            queued
+        };
+        match queued {
+            Some((next_path, next_source)) => {
+                previous = Some((std::mem::replace(&mut path, next_path), std::mem::replace(&mut source, next_source)));
+                chained_at = chain.transitions.load(Ordering::SeqCst);
+                pending_seek_epoch = None;
+                chain.boundary.store(pushed, Ordering::SeqCst);
+            }
+            None => {
+                // Punto 125: si se estaba remuestreando, puede quedar
+                // menos de un chunk sin procesar en el buffer interno
+                // del resampler — sin esto se perdía la colita final de
+                // la canción (hasta ~23ms).
+                if let Some(r) = resampler.as_mut() {
+                    let tail = r.flush();
+                    if !push(&tail, &mut pushed, false) {
+                        return;
+                    }
+                }
+                control.ended.store(true, Ordering::SeqCst);
+                break;
+            }
+        }
+    }
+}
+
+struct OutputState {
+    /// 0 = en pausa, 1 = sonando; entre medio, el fundido corto.
+    ramp: f32,
+    ramp_step: f32,
+    /// Último salto de posición ya atendido.
+    seek_epoch: u64,
+}
+
+/// Llena un bloque de salida desde el buffer. Devuelve `false` si quedó entero en silencio por la pausa.
+#[allow(clippy::too_many_arguments)]
+fn fill_output(
+    data: &mut [f32],
+    consumer: &mut Consumer<f32>,
+    channels: usize,
+    state: &mut OutputState,
+    paused: bool,
+    seek_epoch: u64,
+    volume: f32,
+    chain: &Chain,
+    position: &AtomicU64,
+) -> bool {
+    let channels = channels.max(1);
+    let mut consumed = chain.consumed.load(Ordering::Relaxed);
+    // Ver el comentario en `PlaybackHandle::seek_to` — esto corre
+    // en CADA callback (esté pausado o no) para vaciar de una
+    // cualquier audio viejo que haya quedado en el buffer de un
+    // seek reciente, en vez de dejar que se reproduzca antes que
+    // el audio nuevo cuando se reanuda desde pausa.
+    if seek_epoch != state.seek_epoch {
+        state.seek_epoch = seek_epoch;
+        while consumer.pop().is_ok() {
+            consumed += 1;
+        }
+        chain.consumed.store(consumed, Ordering::Relaxed);
+    }
+
+    if paused && state.ramp <= 0.0 {
+        data.fill(0.0);
+        return false;
+    }
+
+    let boundary = chain.boundary.load(Ordering::SeqCst);
+    let mut gain = f32::from_bits(chain.gain.load(Ordering::Relaxed));
+    let mut changed_track = false;
+    let mut advanced = 0u64;
+    for frame in data.chunks_mut(channels) {
+        if paused && state.ramp <= 0.0 {
+            frame.fill(0.0);
+            continue;
+        }
+        if !changed_track
+            && boundary != NO_BOUNDARY
+            && consumed >= boundary
+            && chain.boundary.compare_exchange(boundary, NO_BOUNDARY, Ordering::SeqCst, Ordering::SeqCst).is_ok()
+        {
+            // Aquí empieza a oírse la canción siguiente.
+            gain = f32::from_bits(chain.next_gain.load(Ordering::SeqCst));
+            chain.gain.store(gain.to_bits(), Ordering::Relaxed);
+            chain.transitions.fetch_add(1, Ordering::SeqCst);
+            changed_track = true;
+            advanced = 0;
+        }
+        state.ramp = if paused {
+            (state.ramp - state.ramp_step).max(0.0)
+        } else {
+            (state.ramp + state.ramp_step).min(1.0)
+        };
+        let level = gain * volume * state.ramp;
+        // Solo cuadros completos: sacar medio cuadro dejaría los canales cruzados.
+        if consumer.slots() >= frame.len() {
+            for sample in frame.iter_mut() {
+                *sample = consumer.pop().unwrap_or(0.0) * level;
+            }
+            consumed += frame.len() as u64;
+        } else {
+            frame.fill(0.0);
+        }
+        advanced += frame.len() as u64;
+    }
+    chain.consumed.store(consumed, Ordering::Relaxed);
+    if changed_track {
+        position.store(advanced, Ordering::Relaxed);
+    } else {
+        position.fetch_add(advanced, Ordering::Relaxed);
+    }
+    true
+}
+
 /// Cuerpo del hilo de audio dedicado. Todo lo que no es Send (Device,
 /// Stream) vive únicamente en variables locales de esta función y nunca
 /// se devuelve ni se comparte.
@@ -311,9 +723,10 @@ fn run_audio_thread(
     ended: Arc<AtomicBool>,
     output_lost: Arc<AtomicBool>,
     visualizer_samples: Arc<Mutex<Vec<f32>>>,
+    chain: Arc<Chain>,
     setup_tx: mpsc::Sender<SetupResult>,
 ) {
-    let mut source = match DecodedSource::open(&path) {
+    let source = match DecodedSource::open(&path) {
         Ok(s) => s,
         Err(e) => {
             let _ = setup_tx.send(SetupResult::Err(format!("No se pudo abrir el archivo: {e}")));
@@ -335,6 +748,8 @@ fn run_audio_thread(
         {
             match ExclusiveStream::open(output_device_name.as_deref(), fmt) {
                 Ok(exclusive) => {
+                    // El modo bit-perfecto necesita reabrir la salida con el formato de cada archivo.
+                    chain.slot().closed = true;
                     run_audio_thread_exclusive(
                         source,
                         exclusive,
@@ -470,7 +885,7 @@ fn run_audio_thread(
 
     let channels = config.channels as usize;
     eq.lock().unwrap_or_else(|e| e.into_inner()).set_channels(channels);
-    let (mut producer, consumer) = RingBuffer::<f32>::new(RING_CAPACITY_SAMPLES);
+    let (producer, consumer) = RingBuffer::<f32>::new(RING_CAPACITY_SAMPLES);
 
     // --- Hilo hijo de decodificación (productor) ---
     // Punto 125 (evaluar remuestrador): solo se construye si de verdad hace
@@ -479,8 +894,8 @@ fn run_audio_thread(
     // con parámetros inválidos (no debería pasar con los fijos de acá,
     // pero por las dudas cae de vuelta a NO remuestrear antes que fallar
     // toda la reproducción por esto).
-    let mut resampler = if needs_resample {
-        match crate::audio::resampler::StreamResampler::new(desired_rate, output_rate, channels) {
+    let resampler = if needs_resample {
+        match StreamResampler::new(desired_rate, output_rate, channels) {
             Ok(r) => Some(r),
             Err(e) => {
                 log::error!("No se pudo crear el remuestreador ({e}), sigue sin remuestrear");
@@ -490,133 +905,25 @@ fn run_audio_thread(
     } else {
         None
     };
-    let decode_stop_flag = stop_flag.clone();
-    // Hallazgo (auditoría, carrera de seek): se necesita una copia propia de
-    // `seek_epoch` para el hilo de decodificación — ver el comentario grande
-    // más abajo, junto a `pending_seek_epoch`, sobre por qué.
-    let seek_epoch_decode = seek_epoch.clone();
+    let source_format = (source.spec.rate, source.spec.channels.count());
+    let control = DecodeControl {
+        stop: stop_flag.clone(),
+        seek_request: seek_request.clone(),
+        seek_epoch: seek_epoch.clone(),
+        ended: ended.clone(),
+        chain: chain.clone(),
+    };
     let decode_thread = thread::Builder::new().name("sonora-decode".into()).spawn(move || {
-      // Un archivo corrupto puede hacer entrar en pánico al decodificador: sin
-      // esto el hilo moría en silencio, la app quedaba muda y nunca se enteraba
-      // de que la canción "terminó".
-      let ended_on_panic = ended.clone();
-      let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        // Hallazgo (auditoría): epoch visto ANTES de tomar un `seek_request`
-        // pendiente — si cambia mientras se decodifica ese seek (porque llegó
-        // uno más nuevo), los samples que este bloque está por empujar
-        // corresponden a un seek ya obsoleto y hay que descartarlos en vez de
-        // dejar que el callback de audio (que va a notar el epoch nuevo) los
-        // confunda con audio "viejo" y borre de más — o, peor, que sean
-        // samples correctos del seek nuevo y el vaciado los borre a ELLOS por
-        // error. Ver el comentario grande en `PlaybackHandle::seek_to`.
-        let mut pending_seek_epoch: Option<u64> = None;
-        loop {
-            if decode_stop_flag.load(Ordering::SeqCst) {
-                break;
-            }
-
-            let pending_seek = seek_request.lock().unwrap_or_else(|e| e.into_inner()).take();
-            if let Some(target_secs) = pending_seek {
-                pending_seek_epoch = Some(seek_epoch_decode.load(Ordering::SeqCst));
-                if let Err(e) = source.seek(target_secs) {
-                    log::error!("Error haciendo seek: {e}");
-                }
-                if let Some(r) = resampler.as_mut() {
-                    r.reset();
-                }
-            }
-
-            // Si mientras se decodificaba este bloque llegó un seek MÁS
-            // NUEVO (el epoch ya no coincide con el que vimos al arrancar
-            // este seek), estos samples son de un pedido obsoleto — se
-            // descartan sin empujarlos, ya viene otro bloque en camino con
-            // los samples correctos del seek más reciente.
-            if let Some(seen) = pending_seek_epoch {
-                if seek_epoch_decode.load(Ordering::SeqCst) != seen {
-                    pending_seek_epoch = None;
-                    continue;
-                }
-            }
-
-            match source.next_block() {
-                Ok(Some(block)) => {
-                    // El ring buffer y el callback de salida hablan en los
-                    // canales del DISPOSITIVO: si el archivo tiene otra
-                    // cantidad (mono en un dispositivo estéreo, 5.1 en
-                    // estéreo) se convierte acá — sin esto sonaba al doble
-                    // de velocidad (mono) o desfasado.
-                    let block = remap_channels(block, source_channels as usize, channels);
-                    let block = match resampler.as_mut() {
-                        Some(r) => r.push(&block),
-                        None => block,
-                    };
-                    let mut idx = 0;
-                    while idx < block.len() {
-                        // Punto (cuarta ronda): si mientras se está
-                        // empujando este bloque (viejo, de ANTES del seek)
-                        // llega un pedido de seek nuevo, se descarta el
-                        // resto del bloque en vez de seguir insistiendo en
-                        // meterlo — sin esto, justo cuando el callback de
-                        // audio vaciaba el buffer para hacerle lugar al
-                        // seek, este bucle (que estaba reintentando cada
-                        // 5ms porque el buffer estaba lleno) aprovechaba
-                        // ese espacio recién liberado para terminar de
-                        // meter el resto del audio VIEJO, reintroduciendo
-                        // el mismo glitch que se estaba arreglando.
-                        if seek_request.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
-                            break;
-                        }
-                        match producer.push(block[idx]) {
-                            Ok(()) => idx += 1,
-                            Err(_) => {
-                                if decode_stop_flag.load(Ordering::SeqCst) {
-                                    return;
-                                }
-                                thread::sleep(Duration::from_millis(5));
-                            }
-                        }
-                    }
-                }
-                Ok(None) => {
-                    // Punto 125: si se estaba remuestreando, puede quedar
-                    // menos de un chunk sin procesar en el buffer interno
-                    // del resampler — sin esto se perdía la colita final de
-                    // la canción (hasta ~23ms).
-                    if let Some(r) = resampler.as_mut() {
-                        let tail = r.flush();
-                        let mut idx = 0;
-                        while idx < tail.len() {
-                            match producer.push(tail[idx]) {
-                                Ok(()) => idx += 1,
-                                Err(_) => {
-                                    if decode_stop_flag.load(Ordering::SeqCst) {
-                                        return;
-                                    }
-                                    thread::sleep(Duration::from_millis(5));
-                                }
-                            }
-                        }
-                    }
-                    ended.store(true, Ordering::SeqCst);
-                    break;
-                }
-                Err(e) => {
-                    // Hallazgo (auditoría): antes se tragaba el error real
-                    // (`Err(_)`) sin loguearlo — a diferencia del resto del
-                    // archivo, que sí loguea sistemáticamente errores de
-                    // seek/remuestreo. Esto no es el EOF benigno (que ya se
-                    // maneja arriba como `Ok(None)`), es un error de verdad.
-                    log::error!("Error decodificando: {e}");
-                    ended.store(true, Ordering::SeqCst);
-                    break;
-                }
-            }
+        // Un archivo corrupto puede hacer entrar en pánico al decodificador: sin
+        // esto el hilo moría en silencio, la app quedaba muda y nunca se enteraba
+        // de que la canción "terminó".
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            decode_loop(producer, source, path, resampler, channels, &control);
+        }));
+        if outcome.is_err() {
+            log::error!("El hilo de decodificación entró en pánico (archivo dañado)");
+            control.ended.store(true, Ordering::SeqCst);
         }
-      }));
-      if outcome.is_err() {
-          log::error!("El hilo de decodificación entró en pánico (archivo dañado)");
-          ended_on_panic.store(true, Ordering::SeqCst);
-      }
     });
 
     // Buffer de salida corto (~20 ms) cuando el dispositivo deja elegirlo: el valor por defecto de
@@ -632,9 +939,14 @@ fn run_audio_thread(
         let position_cb = position_samples_played.clone();
         let visualizer_samples_cb = visualizer_samples.clone();
         let seek_epoch_cb = seek_epoch.clone();
+        let chain_cb = chain.clone();
         let lost_cb = output_lost.clone();
         let mut watch = StreamErrorWatch::new(Instant::now());
-        let mut last_seen_seek_epoch = seek_epoch_cb.load(Ordering::SeqCst);
+        let mut state = OutputState {
+            ramp: if is_paused_cb.load(Ordering::SeqCst) { 0.0 } else { 1.0 },
+            ramp_step: 1.0 / (output_rate as f32 * PAUSE_RAMP_SECS).max(1.0),
+            seek_epoch: seek_epoch_cb.load(Ordering::SeqCst),
+        };
         device.build_output_stream(
             cfg,
             move |data: &mut [f32], _| {
@@ -642,19 +954,20 @@ fn run_audio_thread(
                     data.fill(0.0);
                     return;
                 };
-                // Ver el comentario en `PlaybackHandle::seek_to` — esto corre
-                // en CADA callback (esté pausado o no) para vaciar de una
-                // cualquier audio viejo que haya quedado en el buffer de un
-                // seek reciente, en vez de dejar que se reproduzca antes que
-                // el audio nuevo cuando se reanuda desde pausa.
-                let current_seek_epoch = seek_epoch_cb.load(Ordering::SeqCst);
-                if current_seek_epoch != last_seen_seek_epoch {
-                    last_seen_seek_epoch = current_seek_epoch;
-                    while consumer.pop().is_ok() {}
-                }
-
-                if is_paused_cb.load(Ordering::Relaxed) {
-                    data.fill(0.0);
+                let vol = perceptual_volume_gain(f32::from_bits(volume_cb.load(Ordering::Relaxed)))
+                    * f32::from_bits(chain_cb.fade.load(Ordering::Relaxed));
+                let playing = fill_output(
+                    data,
+                    &mut consumer,
+                    channels,
+                    &mut state,
+                    is_paused_cb.load(Ordering::Relaxed),
+                    seek_epoch_cb.load(Ordering::SeqCst),
+                    vol,
+                    &chain_cb,
+                    &position_cb,
+                );
+                if !playing {
                     // En pausa el visualizador debe quedar en silencio, no
                     // repitiendo el último trozo.
                     if let Ok(mut buf) = visualizer_samples_cb.try_lock() {
@@ -662,11 +975,6 @@ fn run_audio_thread(
                     }
                     return;
                 }
-                let vol = perceptual_volume_gain(f32::from_bits(volume_cb.load(Ordering::Relaxed)));
-                for sample in data.iter_mut() {
-                    *sample = consumer.pop().unwrap_or(0.0) * vol;
-                }
-                position_cb.fetch_add(data.len() as u64, Ordering::Relaxed);
 
                 if let Ok(mut eq) = eq_cb.try_lock() {
                     eq.process(data);
@@ -754,6 +1062,7 @@ fn run_audio_thread(
         output_rate,
         channels: config.channels,
         bit_perfect_active: false,
+        source_format,
     });
 
     // Mantener el stream (y este hilo) vivo hasta que se pida detener o la salida se pierda.
@@ -794,6 +1103,7 @@ fn run_audio_thread_exclusive(
     visualizer_samples: Arc<Mutex<Vec<f32>>>,
     setup_tx: mpsc::Sender<SetupResult>,
 ) {
+    let source_format = (source.spec.rate, source.spec.channels.count());
     let channels = exclusive.channels as usize;
     let (mut producer, mut consumer) = RingBuffer::<f32>::new(RING_CAPACITY_SAMPLES);
 
@@ -863,6 +1173,7 @@ fn run_audio_thread_exclusive(
         output_rate: exclusive.sample_rate,
         channels: exclusive.channels,
         bit_perfect_active: true,
+        source_format,
     });
 
     ExclusiveStream::boost_current_thread_priority();
@@ -975,8 +1286,194 @@ fn push_visualizer_mono(buf: &mut Vec<f32>, data: &[f32], channels: usize, gain:
 
 #[cfg(test)]
 mod tests {
-    use super::{push_visualizer_mono, remap_channels, StreamErrorWatch, VISUALIZER_WINDOW};
-    use std::time::{Duration, Instant};
+    use super::*;
+    use crate::audio::test_wav;
+
+    /// Motor sin dispositivo: el decodificador corre en su hilo y la prueba hace de salida de audio.
+    struct Bench {
+        chain: Arc<Chain>,
+        consumer: Consumer<f32>,
+        state: OutputState,
+        position: AtomicU64,
+        control: (Arc<AtomicBool>, Arc<Mutex<Option<f64>>>, Arc<AtomicU64>, Arc<AtomicBool>),
+        decoder: Option<thread::JoinHandle<()>>,
+        files: Vec<PathBuf>,
+        out: Vec<f32>,
+    }
+
+    /// Canción mono de `frames` cuadros, todos con el mismo valor.
+    fn song(tag: &str, value: i16, frames: usize) -> PathBuf {
+        let path = std::env::temp_dir().join(format!("sonora-motor-{tag}-{}.wav", std::process::id()));
+        test_wav::write(&path, 8_000, &vec![value; frames]);
+        path
+    }
+
+    impl Bench {
+        fn new(first: PathBuf, second: Option<PathBuf>) -> Self {
+            let (producer, consumer) = RingBuffer::<f32>::new(512);
+            let chain = Arc::new(Chain::new(1.0, 1.0));
+            let mut files = vec![first.clone()];
+            if let Some(path) = second {
+                chain.slot().next = Some((path.clone(), DecodedSource::open(&path).unwrap()));
+                files.push(path);
+            }
+            let control = (
+                Arc::new(AtomicBool::new(false)),
+                Arc::new(Mutex::new(None)),
+                Arc::new(AtomicU64::new(0)),
+                Arc::new(AtomicBool::new(false)),
+            );
+            let ctl = DecodeControl {
+                stop: control.0.clone(),
+                seek_request: control.1.clone(),
+                seek_epoch: control.2.clone(),
+                ended: control.3.clone(),
+                chain: chain.clone(),
+            };
+            let source = DecodedSource::open(&first).unwrap();
+            let decoder = thread::spawn(move || decode_loop(producer, source, first, None, 1, &ctl));
+            Bench {
+                chain,
+                consumer,
+                state: OutputState { ramp: 1.0, ramp_step: 0.25, seek_epoch: 0 },
+                position: AtomicU64::new(0),
+                control,
+                decoder: Some(decoder),
+                files,
+                out: Vec::new(),
+            }
+        }
+
+        /// Un "callback" de la salida. Antes espera a que haya con qué llenarlo.
+        fn pull(&mut self, frames: usize, paused: bool) {
+            for _ in 0..500 {
+                if self.consumer.slots() >= frames || self.control.3.load(Ordering::SeqCst) {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+            let mut data = vec![0.0; frames];
+            let epoch = self.control.2.load(Ordering::SeqCst);
+            fill_output(&mut data, &mut self.consumer, 1, &mut self.state, paused, epoch, 1.0, &self.chain, &self.position);
+            self.out.extend(data);
+        }
+
+        /// Hace lo mismo que `PlaybackHandle::seek_to`.
+        fn seek(&self, secs: f64) {
+            if self.chain.boundary.swap(NO_BOUNDARY, Ordering::SeqCst) != NO_BOUNDARY {
+                self.chain.rollback.store(true, Ordering::SeqCst);
+            }
+            *self.control.1.lock().unwrap() = Some(secs);
+            self.position.store((secs * 8_000.0) as u64, Ordering::SeqCst);
+            self.control.2.fetch_add(1, Ordering::SeqCst);
+        }
+
+        fn ended(&self) -> bool {
+            self.control.3.load(Ordering::SeqCst) && self.consumer.slots() == 0
+        }
+    }
+
+    impl Drop for Bench {
+        fn drop(&mut self) {
+            self.control.0.store(true, Ordering::SeqCst);
+            if let Some(h) = self.decoder.take() {
+                let _ = h.join();
+            }
+            for f in &self.files {
+                let _ = std::fs::remove_file(f);
+            }
+        }
+    }
+
+    fn count(out: &[f32], value: f32) -> usize {
+        out.iter().filter(|v| (**v - value).abs() < 1e-3).count()
+    }
+
+    #[test]
+    fn dos_canciones_suenan_pegadas_sin_una_muestra_de_silencio() {
+        let mut b = Bench::new(song("a1", 8192, 3000), Some(song("b1", 16384, 2000)));
+        while !b.ended() {
+            b.pull(80, false);
+        }
+        assert!(b.out[..5000].iter().all(|v| *v != 0.0), "hay un hueco");
+        assert_eq!(count(&b.out, 0.25), 3000);
+        assert_eq!(count(&b.out, 0.5), 2000);
+        assert_eq!(b.chain.transitions.load(Ordering::SeqCst), 1);
+        // La posición volvió a empezar con la segunda.
+        assert!(b.position.load(Ordering::SeqCst) < 2100);
+    }
+
+    #[test]
+    fn la_ganancia_cambia_justo_en_la_primera_muestra_de_la_siguiente() {
+        let mut b = Bench::new(song("a2", 8192, 1000), Some(song("b2", 8192, 1000)));
+        b.chain.next_gain.store(0.5f32.to_bits(), Ordering::SeqCst);
+        while !b.ended() {
+            b.pull(64, false);
+        }
+        assert_eq!(count(&b.out[..1000], 0.25), 1000);
+        assert_eq!(count(&b.out[1000..2000], 0.125), 1000);
+    }
+
+    #[test]
+    fn saltar_cuando_ya_se_leia_la_siguiente_se_queda_en_la_actual() {
+        // La primera cabe casi entera en el buffer: el decodificador pasa a la segunda enseguida.
+        let mut b = Bench::new(song("a3", 8192, 400), Some(song("b3", 16384, 600)));
+        for _ in 0..500 {
+            if b.chain.boundary.load(Ordering::SeqCst) != NO_BOUNDARY {
+                break;
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+        assert_ne!(b.chain.boundary.load(Ordering::SeqCst), NO_BOUNDARY);
+        b.pull(100, false);
+        b.out.clear();
+        b.seek(0.0);
+        b.pull(1, true); // vacía lo viejo, como haría la salida
+        b.state.ramp = 1.0;
+        while !b.ended() {
+            b.pull(50, false);
+        }
+        assert_eq!(count(&b.out, 0.25), 400, "la primera vuelve a sonar entera");
+        assert_eq!(count(&b.out, 0.5), 600, "y después la segunda, entera");
+        assert_eq!(b.chain.transitions.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn sin_siguiente_termina_como_siempre() {
+        let mut b = Bench::new(song("a4", 8192, 700), None);
+        while !b.ended() {
+            b.pull(64, false);
+        }
+        assert_eq!(count(&b.out, 0.25), 700);
+        assert_eq!(b.chain.transitions.load(Ordering::SeqCst), 0);
+        assert!(b.chain.slot().closed);
+    }
+
+    #[test]
+    fn pausar_baja_en_rampa_y_deja_de_consumir() {
+        let mut b = Bench::new(song("a5", 8192, 4000), None);
+        b.pull(10, false);
+        b.pull(20, true);
+        let tail = &b.out[10..];
+        assert_eq!(&tail[..4], &[0.1875, 0.125, 0.0625, 0.0]);
+        assert!(tail[4..].iter().all(|v| *v == 0.0));
+        let position = b.position.load(Ordering::SeqCst);
+        b.pull(20, true);
+        assert_eq!(b.position.load(Ordering::SeqCst), position);
+        b.pull(8, false);
+        assert_eq!(&b.out[b.out.len() - 8..][..4], &[0.0625, 0.125, 0.1875, 0.25]);
+    }
+
+    #[test]
+    fn el_fundido_cruzado_no_hunde_el_volumen_ni_recorta() {
+        assert_eq!(crossfade_gains(0.0), (1.0, 0.0));
+        assert!(crossfade_gains(1.0).1 > 0.999 && crossfade_gains(1.0).0 < 0.001);
+        let (out, into) = crossfade_gains(0.5);
+        let db = 20.0 * out.log10();
+        assert!(db > -4.6 && db < -4.0, "a la mitad cada una a {db} dB");
+        assert!((out - into).abs() < 1e-6);
+        assert!((out * out + into * into).sqrt() < 1.0);
+    }
 
     #[test]
     fn un_error_suelto_no_cierra_la_salida_pero_una_rafaga_si() {

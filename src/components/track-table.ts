@@ -1,15 +1,21 @@
+import { syncStickyHeader } from "../lib/sticky-header-guard";
 import { appShown, markFirstContent } from "../lib/boot";
 import { speedFactor, staggerIn, slideIn, visibleCount } from "../lib/motion";
 import { api, ALL_TRACKS, type TrackRow } from "../lib/invoke";
 import { escapeHtml } from "../lib/escape-html";
+import { dropTableSkeleton } from "../lib/table-skeleton";
 import { store, playFromQueue } from "../lib/store";
 import { icon } from "../lib/icons";
 import { coverThumbSrc } from "../lib/cover-src";
 import { getTitleCoverEnabled } from "../lib/appearance-store";
 import { getUiScale } from "../lib/ui-scale-config";
 import { getRating, setRating } from "../lib/ratings";
+import { isFavorite, setFavorite } from "../lib/favorites";
 import { showTrackContextMenu } from "./track-context-menu";
+import { t as translate, tr as translateText } from "../lib/i18n";
+import { createEmptyState, noResultsState, type EmptyStateConfig } from "./empty-state";
 import { swapActiveLibraryView } from "../lib/active-library-view";
+import { glideScrollTo } from "../lib/smooth-scroll";
 import {
   getViewSort,
   saveViewSort,
@@ -22,7 +28,7 @@ import {
 
 // Máscaras (una sola vez) de los íconos que se repiten en cada fila: un <svg> por fila pesaba mucho
 // al redistribuir cientos de filas; con máscara CSS es una caja cualquiera.
-const maskUrl = (name: "star" | "disc3", padRight = 0) =>
+const maskUrl = (name: "star" | "disc3" | "heart", padRight = 0) =>
   `url("data:image/svg+xml,${encodeURIComponent(
     icon(name, 24)
       .replace(/<!--[\s\S]*?-->/g, "")
@@ -31,6 +37,9 @@ const maskUrl = (name: "star" | "disc3", padRight = 0) =>
       .replace(/currentColor/g, "#000")
   )}")`;
 document.documentElement.style.setProperty("--disc-mask", maskUrl("disc3"));
+document.documentElement.style.setProperty("--heart-mask", maskUrl("heart"));
+// La misma forma rellena, para las que ya son favoritas.
+document.documentElement.style.setProperty("--heart-full-mask", maskUrl("heart").replace(encodeURIComponent('fill="none"'), encodeURIComponent('fill="black"')));
 
 // Máscara de las estrellas de la columna de valoración (ver `.star-strip` en global.css).
 // Cada casilla de estrella lleva 1/13 de margen a la derecha: la separación va DENTRO de la máscara, y el relleno
@@ -257,7 +266,7 @@ const HEADER_LABELS: Record<keyof VisibleColumns, string> = {
   genre: "Género",
   duration: "Duración",
   quality: "Calidad",
-  rating: "Rating",
+  rating: "Valoración",
 };
 
 export function createTrackTable(
@@ -281,7 +290,13 @@ export function createTrackTable(
   // Las playlists inteligentes ("Más escuchadas", "Redescubrimientos"...)
   // traen su propio orden: "sin filtro" respeta ese orden en vez de
   // reordenar por fecha como la biblioteca.
-  options: { keepDataOrder?: boolean } = {}
+  options: {
+    keepDataOrder?: boolean;
+    /** Qué cartel mostrar cuando no hay canciones (según la búsqueda). Sin esto: «sin resultados» o un aviso genérico. */
+    emptyState?: (search: string) => EmptyStateConfig | null;
+    /** Columnas que sobran en esta vista (por ejemplo la del propio «Ver por»: todas las filas dirían lo mismo). */
+    hiddenColumns?: () => (keyof VisibleColumns)[];
+  } = {}
 ) {
   const wrapper = document.createElement("div");
   wrapper.className = "track-table-wrapper";
@@ -292,6 +307,8 @@ export function createTrackTable(
 
   let order: (keyof VisibleColumns)[] = initialOrder ?? getColumnOrder();
   let lastTracks: TrackRow[] = [];
+  // Qué hace cada fila (reproducirse, su canción): lo usa el teclado sin buscar nada en la lista.
+  const rowActions = new WeakMap<HTMLElement, { play: () => void; track: TrackRow }>();
   // Hallazgo 4 (auditoría): antes refreshPlayingHighlight recorría
   // lastTracks entero con .find() por CADA fila visible en pantalla, en
   // cada notificación del store (~cada 500ms mientras suena algo) — con
@@ -413,10 +430,10 @@ export function createTrackTable(
   // Ancho final de la tabla mientras un panel se abre/cierra (null = el real).
   let widthOverride: number | null = null;
   function computeAutoHidden(): Set<keyof VisibleColumns> {
-    const hidden = new Set<keyof VisibleColumns>();
+    const hidden = new Set<keyof VisibleColumns>(options.hiddenColumns?.() ?? []);
     const available = widthOverride ?? wrapper.clientWidth;
     if (available <= 0) return hidden; // contenedor todavía sin medir/oculto
-    const shown = new Set(order.filter((key) => columns[key]));
+    const shown = new Set(order.filter((key) => columns[key] && !hidden.has(key)));
     const needed = () => [...shown].reduce((sum, key) => sum + COLUMN_MIN_PX[key], 0);
     for (const key of COLUMN_HIDE_PRIORITY) {
       if (needed() <= available) break;
@@ -590,6 +607,7 @@ export function createTrackTable(
   let firstReveal = true;
   function revealFirstRender(tbody: HTMLElement) {
     markFirstContent();
+    dropTableSkeleton(container);
     if (!firstReveal) return;
     firstReveal = false;
     const head = table.querySelector<HTMLElement>("thead");
@@ -600,6 +618,362 @@ export function createTrackTable(
       else slideIn(head, 0, -6, 0.3);
       staggerIn(rows, visibleCount(rows), { y: 8, step: 0.016, delay: 0.06 });
     });
+  }
+
+  // ── Selección (una o varias) ──
+  // Va por ruta del archivo, no por fila: las filas que salen de la vista dejan de existir.
+  const picked = new Set<string>();
+  let anchorIndex = -1; // desde dónde se extiende con Mayús
+  const selectionBar = document.createElement("div");
+  selectionBar.className = "selection-bar";
+  selectionBar.hidden = true;
+  selectionBar.innerHTML = `
+    <span class="selection-bar__count" role="status"></span>
+    <button type="button" class="selection-bar__play">${icon("play", 14)}<span>Reproducir</span></button>
+    <button type="button" class="selection-bar__more" aria-haspopup="menu">${icon("listPlus", 14)}<span>Añadir a…</span></button>
+    <button type="button" class="selection-bar__clear" title="Quitar la selección" aria-label="Quitar la selección">${icon("x", 14)}</button>
+  `;
+  wrapper.appendChild(selectionBar);
+
+  /** Las seleccionadas, en el orden en que se ven. */
+  function selectedTracks(): TrackRow[] {
+    const seen = new Set<string>();
+    return (view?.tracks ?? []).filter((t) => picked.has(t.path) && !seen.has(t.path) && !!seen.add(t.path));
+  }
+
+  function updateSelectionBar() {
+    const count = picked.size;
+    selectionBar.hidden = count < 2;
+    if (count < 2) return;
+    selectionBar.querySelector(".selection-bar__count")!.textContent = translate("selection.count", { count, n: count });
+  }
+
+  function paintSelection() {
+    if (view) for (const [i, row] of view.rows) row.classList.toggle("is-selected", picked.has(view.tracks[i].path));
+    updateSelectionBar();
+  }
+
+  function clearSelection() {
+    picked.clear();
+    anchorIndex = -1;
+    store.set({ selectedTrackId: null });
+    paintSelection();
+  }
+
+  function selectRange(to: number, add: boolean) {
+    if (!view) return;
+    if (anchorIndex < 0) anchorIndex = to;
+    if (!add) picked.clear();
+    for (let i = Math.min(anchorIndex, to); i <= Math.max(anchorIndex, to); i++) picked.add(view.tracks[i].path);
+    paintSelection();
+  }
+
+  function playTracks(tracks: TrackRow[]) {
+    if (tracks.length === 0) return;
+    playFromQueue(tracks, 0, playlistContext?.playlistId ?? null);
+    window.dispatchEvent(new CustomEvent("sonora:play-track-request", { detail: tracks[0] }));
+  }
+
+  /** Clic derecho (o tecla de menú): sobre una de las seleccionadas actúa en todas; si no, en esa sola. */
+  function openRowMenu(x: number, y: number, row: HTMLElement, t: TrackRow, play: () => void, fromKeyboard = false) {
+    const many = picked.size > 1 && picked.has(t.path);
+    if (!many) selectRowEl(row, t, false);
+    const tracks = many ? selectedTracks() : undefined;
+    showTrackContextMenu(x, y, {
+      track: t,
+      tracks,
+      playlistContext,
+      onChanged: () => renderRows(lastSearch),
+      play: tracks ? () => playTracks(tracks) : play,
+      fromKeyboard,
+    });
+  }
+
+  selectionBar.querySelector(".selection-bar__play")!.addEventListener("click", () => playTracks(selectedTracks()));
+  selectionBar.querySelector(".selection-bar__clear")!.addEventListener("click", clearSelection);
+  selectionBar.querySelector(".selection-bar__more")!.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const tracks = selectedTracks();
+    const from = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    showTrackContextMenu(from.left, from.top - 8, {
+      track: tracks[0],
+      tracks,
+      playlistContext,
+      onChanged: () => renderRows(lastSearch),
+      play: () => playTracks(tracks),
+    });
+  });
+
+  // Ctrl+A elige toda la lista y Escape suelta la selección. Con algo encima (diálogos, editores, menú
+  // abierto) o escribiendo en un campo, esas teclas no son de la lista. En captura: así Escape ve el menú
+  // contextual antes de que se cierre y no se lleva también la selección.
+  const onSelectionKeys = (e: KeyboardEvent) => {
+    if (!table.isConnected || !view) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest?.("input, textarea, select, [contenteditable]")) return;
+    if (document.querySelector(".ctx-menu, .confirm-overlay, .welcome, .lyrics-sync, .cut-editor, .cinema, .uw")) return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === "KeyA") {
+      e.preventDefault();
+      e.stopPropagation();
+      view.tracks.forEach((t) => picked.add(t.path));
+      anchorIndex = 0;
+      paintSelection();
+    } else if (e.key === "Escape" && picked.size > 1) {
+      e.preventDefault();
+      e.stopPropagation();
+      clearSelection();
+    }
+  };
+  document.addEventListener("keydown", onSelectionKeys, true);
+
+  // Fila seleccionada (clic o teclado): es también la única parada de Tab de la lista.
+  function selectRowEl(tr: HTMLElement, t: TrackRow, flash: boolean) {
+    store.set({ selectedTrackId: t.id });
+    picked.clear();
+    picked.add(t.path);
+    anchorIndex = Number(tr.dataset.index);
+    updateSelectionBar();
+    container.querySelectorAll(".track-row").forEach((row) => {
+      row.classList.remove("is-selected", "just-selected");
+      if (row !== tr) (row as HTMLElement).tabIndex = -1;
+    });
+    tr.tabIndex = 0;
+    tr.classList.add("is-selected");
+    if (!flash) return;
+    // El destello del contorno es solo para el momento del clic (no
+    // para cada vez que la fila se vuelve a dibujar con la clase fija).
+    void tr.offsetWidth;
+    tr.classList.add("just-selected");
+    tr.addEventListener("animationend", () => tr.classList.remove("just-selected"), { once: true });
+  }
+
+  // ── Solo se dibujan las filas a la vista ──
+  // La lista entera vive en memoria; en pantalla están las filas visibles más un margen, y dos filas vacías
+  // (arriba y abajo) ocupan el alto de las que faltan para que la barra de desplazamiento sea la de siempre.
+  // Con cientos de filas dibujadas, desplazarse iba a ~20 cuadros por segundo.
+  const OVERSCAN = 24; // filas de más a cada lado
+  const MARGIN = 8; // se redibuja cuando quedan menos que estas por delante de lo visible
+  interface RowWindow {
+    tracks: TrackRow[];
+    tbody: HTMLTableSectionElement;
+    top: HTMLTableCellElement;
+    bottom: HTMLTableCellElement;
+    rows: Map<number, HTMLTableRowElement>;
+    start: number;
+    end: number;
+    build: (index: number) => HTMLTableRowElement;
+  }
+  let view: RowWindow | null = null;
+  let rowHeight = 37; // aproximado hasta medir la primera tanda
+  let scroller: HTMLElement | null = null;
+  // Fila que tiene el teclado: sigue valiendo aunque se haya salido de lo dibujado.
+  let keyboardIndex = -1;
+  let sizeObserver: ResizeObserver | null = null;
+
+  const onScroll = () => renderWindow();
+  function attachScroller(): HTMLElement | null {
+    if (scroller?.isConnected && scroller.contains(wrapper)) return scroller;
+    for (let el = wrapper.parentElement; el; el = el.parentElement) {
+      const overflow = getComputedStyle(el).overflowY;
+      if (overflow !== "auto" && overflow !== "scroll") continue;
+      scroller?.removeEventListener("scroll", onScroll);
+      scroller = el;
+      el.addEventListener("scroll", onScroll, { passive: true });
+      sizeObserver?.disconnect();
+      sizeObserver = new ResizeObserver(() => renderWindow());
+      sizeObserver.observe(el);
+      return el;
+    }
+    return null;
+  }
+
+  const headHeight = () => table.querySelector<HTMLElement>("thead")?.offsetHeight ?? 40;
+  /** Píxeles desde el borde de arriba de la vista hasta la primera canción (negativo: ya se pasó). */
+  const listOffset = (sc: HTMLElement) =>
+    table.getBoundingClientRect().top + headHeight() - sc.getBoundingClientRect().top;
+
+  function setSpacers(v: RowWindow) {
+    const set = (cell: HTMLTableCellElement, px: number) => {
+      cell.style.height = `${px}px`;
+      cell.parentElement!.hidden = px <= 0;
+    };
+    set(v.top, v.start * rowHeight);
+    set(v.bottom, (v.tracks.length - v.end) * rowHeight);
+  }
+
+  function measureRows(v: RowWindow) {
+    if (v.end - v.start < 2) return;
+    const first = v.rows.get(v.start)!;
+    const last = v.rows.get(v.end - 1)!;
+    const h = (last.offsetTop + last.offsetHeight - first.offsetTop) / (v.end - v.start);
+    if (h > 8 && Math.abs(h - rowHeight) > 0.05) {
+      rowHeight = h;
+      setSpacers(v);
+    }
+  }
+
+  function renderWindow(force = false) {
+    const v = view;
+    if (!v || v.tbody.parentNode !== table) return;
+    const n = v.tracks.length;
+    const sc = attachScroller();
+    // Una tabla recién redibujada (o la lista que cambió de alto) puede estar ya pegada sin que haya habido scroll.
+    syncStickyHeader(table);
+    const height = sc?.clientHeight || window.innerHeight;
+    const visible = Math.ceil(height / rowHeight) + 1;
+    const first = Math.max(0, Math.min(n - 1, Math.floor(-(sc ? listOffset(sc) : 0) / rowHeight)));
+    if (!force && Math.max(0, first - MARGIN) >= v.start && Math.min(n, first + visible + MARGIN) <= v.end) return;
+    const start = Math.max(0, Math.min(first, n - visible) - OVERSCAN);
+    const end = Math.min(n, first + visible + OVERSCAN);
+
+    for (const [i, tr] of v.rows) {
+      if (i >= start && i < end) continue;
+      // Si la fila con el teclado se va, el foco se queda en la tabla (si no, las flechas pasarían al volumen).
+      if (tr === document.activeElement && tr.matches(":focus-visible")) {
+        keyboardIndex = i;
+        table.focus({ preventScroll: true });
+      }
+      tr.remove();
+      v.rows.delete(i);
+    }
+    let before: ChildNode = v.bottom.parentElement!;
+    for (let i = end - 1; i >= start; i--) {
+      let tr = v.rows.get(i);
+      if (!tr) {
+        tr = v.build(i);
+        v.tbody.insertBefore(tr, before);
+        v.rows.set(i, tr);
+      }
+      before = tr;
+    }
+    v.start = start;
+    v.end = end;
+    setSpacers(v);
+    measureRows(v);
+    if (document.activeElement === table) v.rows.get(keyboardIndex)?.focus({ preventScroll: true });
+    ensureTabStop();
+  }
+
+  /** Desplaza la vista hasta la canción `index` y la deja dibujada. */
+  function scrollToIndex(index: number, block: "nearest" | "center"): HTMLTableRowElement | null {
+    const sc = attachScroller();
+    if (!view || !sc) return null;
+    const rowTop = sc.scrollTop + listOffset(sc) + index * rowHeight;
+    if (block === "center") {
+      const target = Math.max(0, rowTop - (sc.clientHeight - rowHeight) / 2);
+      // Un salto largo va de golpe hasta cerca y solo el último tramo se desliza.
+      const gap = target - sc.scrollTop;
+      if (Math.abs(gap) > sc.clientHeight) sc.scrollTop = target - Math.sign(gap) * sc.clientHeight * 0.5;
+      glideScrollTo(sc, target);
+    } else if (rowTop - 44 < sc.scrollTop) {
+      sc.scrollTop = rowTop - 44; // 44: el encabezado pegado arriba
+    } else if (rowTop + rowHeight + 12 > sc.scrollTop + sc.clientHeight) {
+      sc.scrollTop = rowTop + rowHeight + 12 - sc.clientHeight;
+    }
+    renderWindow();
+    return view.rows.get(index) ?? null;
+  }
+
+  function ensureTabStop() {
+    if (!view || table.querySelector('.track-row[tabindex="0"]')) return;
+    const sc = scroller;
+    const firstVisible = sc ? Math.max(0, Math.ceil(-listOffset(sc) / rowHeight)) : 0;
+    (
+      table.querySelector<HTMLElement>(".track-row.is-selected") ??
+      view.rows.get(Math.max(view.start, Math.min(view.end - 1, firstVisible)))
+    )?.setAttribute("tabindex", "0");
+  }
+
+  // Manejo con teclado: Tab entra a la lista (una sola parada); con el foco en una fila, ↑/↓ cambian de
+  // canción, Re Pág/Av Pág saltan 10, Inicio/Fin van a los extremos, Intro reproduce y la tecla de menú
+  // (o Mayús+F10) abre el clic derecho. Solo cuando el foco llegó por teclado: tras un clic, las flechas
+  // siguen siendo volumen y Intro sigue siendo pausa, como siempre.
+  table.tabIndex = -1;
+  table.addEventListener("pointerdown", () => (keyboardIndex = -1));
+  table.addEventListener("keydown", (e) => {
+    const row = e.target instanceof HTMLElement && e.target.classList.contains("track-row") ? e.target : null;
+    // `e.target === table`: la fila con el teclado quedó fuera de lo dibujado (se desplazó con el mouse).
+    if (!view || (!row && e.target !== table)) return;
+    const index = row ? Number(row.dataset.index) : keyboardIndex;
+    const count = view.tracks.length;
+    if (index < 0 || index >= count) return;
+    const viaKeyboard = (() => {
+      if (!row) return true;
+      try {
+        return row.matches(":focus-visible");
+      } catch {
+        return true;
+      }
+    })();
+    const move = (to: number) => {
+      const target = Math.max(0, Math.min(count - 1, to));
+      if (target === index && row) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const el = scrollToIndex(target, "nearest");
+      const entry = el ? rowActions.get(el) : undefined;
+      if (!el || !entry) return;
+      keyboardIndex = target;
+      if (e.shiftKey) {
+        // Mayús+flechas extienden desde donde se empezó.
+        if (anchorIndex < 0) anchorIndex = index;
+        selectRange(target, false);
+        table.querySelectorAll<HTMLElement>(".track-row").forEach((r) => (r.tabIndex = r === el ? 0 : -1));
+      } else {
+        selectRowEl(el, entry.track, false);
+      }
+      el.focus({ preventScroll: true });
+    };
+    if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+      e.preventDefault();
+      e.stopPropagation();
+      const el = row ?? scrollToIndex(index, "nearest");
+      const info = el ? rowActions.get(el) : undefined;
+      if (!el || !info) return;
+      const r = el.getBoundingClientRect();
+      openRowMenu(r.left + 48, r.bottom - 4, el, info.track, info.play, true);
+      return;
+    }
+    if (!viaKeyboard || e.ctrlKey || e.altKey || e.metaKey) return;
+    switch (e.key) {
+      case "ArrowDown":
+      case "ArrowUp":
+        // En los extremos tampoco cambia el volumen: con el foco en la lista, las flechas son de la lista.
+        e.preventDefault();
+        e.stopPropagation();
+        move(index + (e.key === "ArrowDown" ? 1 : -1));
+        break;
+      case "PageDown":
+        move(index + 10);
+        break;
+      case "PageUp":
+        move(index - 10);
+        break;
+      case "Home":
+        move(0);
+        break;
+      case "End":
+        move(count - 1);
+        break;
+      case "Enter": {
+        e.preventDefault();
+        e.stopPropagation();
+        const el = row ?? scrollToIndex(index, "nearest");
+        (el ? rowActions.get(el) : undefined)?.play();
+        break;
+      }
+    }
+  });
+
+  // Cartel de «no hay nada que mostrar» (búsqueda sin resultados, playlist vacía, biblioteca sin música…).
+  function showEmptyState(count: number, search: string) {
+    wrapper.querySelectorAll(".empty-state").forEach((n) => n.remove());
+    table.classList.toggle("is-empty", count === 0);
+    if (count > 0) return;
+    const cfg: EmptyStateConfig = search.trim()
+      ? noResultsState(search)
+      : options.emptyState?.(search) ?? { icon: "music", title: "No hay canciones para mostrar" };
+    wrapper.appendChild(createEmptyState(cfg));
   }
 
   let lastSearch = "";
@@ -638,11 +1012,13 @@ export function createTrackTable(
       const td = document.createElement("td");
       td.colSpan = order.length + 1;
       td.style.cssText = "padding:20px 12px; text-align:center; color:var(--color-text-secondary); font-size:12.5px;";
-      td.textContent = "No se pudo buscar. Probá de nuevo en un momento.";
+      td.textContent = "No se pudo buscar. Prueba de nuevo en un momento.";
       tr.appendChild(td);
       tbody.appendChild(tr);
       table.querySelector("tbody")?.remove();
       table.appendChild(tbody);
+      wrapper.querySelectorAll(".empty-state").forEach((n) => n.remove());
+      table.classList.remove("is-empty");
       revealFirstRender(tbody);
       return;
     }
@@ -658,10 +1034,10 @@ export function createTrackTable(
       tracks
         .map(
           (t) =>
-            `${t.id}:${t.path}:${t.file_mtime}:${t.title}:${t.artist}:${t.album}:${t.year}:${t.genre}:${t.duration_secs}:${getRating(t)}`
+            `${t.id}:${t.path}:${t.file_mtime}:${t.title}:${t.artist}:${t.album}:${t.year}:${t.genre}:${t.duration_secs}:${getRating(t)}:${isFavorite(t)}`
         )
         .join("\n");
-    if (signature === lastRenderSignature && table.querySelector("tbody .track-row")) {
+    if (signature === lastRenderSignature && view?.tbody.parentNode === table && view.rows.size > 0) {
       lastTracks = tracks;
       lastTracksById = new Map(tracks.map((t) => [String(t.id), t]));
       return;
@@ -670,8 +1046,6 @@ export function createTrackTable(
     lastTracks = tracks;
     lastTracksById = new Map(tracks.map((t) => [String(t.id), t]));
     const tbody = document.createElement("tbody");
-    const currentPath = store.get().currentTrack?.path;
-    const selectedId = store.get().selectedTrackId;
     // Punto M-7: antes se leía y parseaba de localStorage una vez POR FILA
     // (siempre el mismo valor) — con miles de canciones eso es miles de
     // parseos redundantes en cada render. Ahora usa directamente `order`
@@ -681,25 +1055,34 @@ export function createTrackTable(
     const titleCover = getTitleCoverEnabled();
     const titleCoverSize = getUiScale() >= 125 ? 96 : 64;
 
-    const buildRow = (t: TrackRow, index: number) => {
+    const buildRow = (index: number) => {
+      const t = tracks[index];
       const tr = document.createElement("tr");
       tr.className = "track-row";
-      tr.classList.toggle("is-selected", t.id === selectedId);
+      // El rayado va por posición: las filas dibujadas cambian y `:nth-child` iría saltando.
+      tr.classList.toggle("is-even", index % 2 === 1);
+      tr.classList.toggle("is-selected", picked.size ? picked.has(t.path) : t.id === store.get().selectedTrackId);
       tr.dataset.trackId = String(t.id);
 
+      // Con Ctrl o Mayús el navegador marcaría texto de la página.
+      tr.addEventListener("mousedown", (e) => {
+        if (e.shiftKey || e.ctrlKey || e.metaKey) e.preventDefault();
+      });
       tr.addEventListener("click", (e) => {
         e.stopPropagation();
-        store.set({ selectedTrackId: t.id });
-        container.querySelectorAll(".track-row").forEach((row) => row.classList.remove("is-selected", "just-selected"));
-        tr.classList.add("is-selected");
-        // El destello del contorno es solo para el momento del clic (no
-        // para cada vez que la fila se vuelve a dibujar con la clase fija).
-        void tr.offsetWidth;
-        tr.classList.add("just-selected");
-        tr.addEventListener("animationend", () => tr.classList.remove("just-selected"), { once: true });
+        if (e.shiftKey) {
+          selectRange(index, e.ctrlKey || e.metaKey);
+        } else if (e.ctrlKey || e.metaKey) {
+          if (!picked.delete(t.path)) picked.add(t.path);
+          anchorIndex = index;
+          paintSelection();
+        } else {
+          selectRowEl(tr, t, true);
+        }
       });
 
-      tr.addEventListener("dblclick", () => {
+      tr.tabIndex = -1;
+      const playRow = () => {
         playFromQueue(tracks, index, playlistContext?.playlistId ?? null);
         // Punto 12 (novena ronda): el arranque real (abrir el dispositivo,
         // congelar la barra mientras tanto, el difuminado de portada/
@@ -711,16 +1094,17 @@ export function createTrackTable(
         // está suscripta a los cambios del store (ver store.subscribe más
         // abajo), y playTrackObj termina actualizando currentTrack.
         window.dispatchEvent(new CustomEvent("sonora:play-track-request", { detail: t }));
+      };
+      tr.addEventListener("dblclick", (e) => {
+        if (!e.ctrlKey && !e.metaKey && !e.shiftKey) playRow();
       });
+      tr.dataset.index = String(index);
+      rowActions.set(tr, { play: playRow, track: t });
 
       tr.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         e.stopPropagation();
-        showTrackContextMenu(e.clientX, e.clientY, {
-          track: t,
-          playlistContext,
-          onChanged: () => renderRows(lastSearch),
-        });
+        openRowMenu(e.clientX, e.clientY, tr, t, playRow);
       });
 
       const cell = (content: string, cls = "") => {
@@ -730,16 +1114,17 @@ export function createTrackTable(
         return td;
       };
 
-      const isCurrent = t.path === currentPath;
+      const isCurrent = t.path === store.get().currentTrack?.path;
       // Antes esto vivía adentro del cellBuilder de "title", así que si esa
       // columna estaba oculta la fila nunca se resaltaba como "sonando
       // ahora". Se aplica acá, sin depender de qué columnas estén visibles.
       tr.classList.toggle("is-playing", isCurrent);
+      tr.classList.toggle("is-favorite", isFavorite(t));
 
       const cellBuilders: Record<keyof VisibleColumns, () => HTMLElement> = {
         title: () =>
           cell(
-            `<span class="track-row__now-playing-dot${isCurrent ? " is-visible" : ""}"></span>${titleCover ? `<span class="track-row__cover">${t.cover_cache_path ? `<img src="${coverThumbSrc(t, titleCoverSize)}" loading="lazy" decoding="async" alt="">` : ""}</span>` : ""}<span>${escapeHtml(t.title ?? "(sin título)")}</span>`,
+            `<span class="track-row__now-playing-dot${isCurrent ? " is-visible" : ""}"></span>${titleCover ? `<span class="track-row__cover">${t.cover_cache_path ? `<img src="${coverThumbSrc(t, titleCoverSize)}" decoding="async" alt="">` : ""}</span>` : ""}<span>${escapeHtml(t.title ?? "(sin título)")}</span><button type="button" class="fav-mark" tabindex="-1" aria-label="${translateText(isFavorite(t) ? "Quitar de favoritas" : "Añadir a favoritas")}"></button>`,
             "track-row__title"
           ),
         artist: () => cell(escapeHtml(t.artist ?? "-"), "track-row__secondary"),
@@ -772,10 +1157,13 @@ export function createTrackTable(
           // con cientos de filas, las estrellas eran lo más caro de cada distribución.
           const strip = document.createElement("button");
           strip.type = "button";
+          strip.tabIndex = -1; // 948 paradas de Tab no sirven: las filas se recorren con las flechas
           strip.className = "star-strip";
           strip.style.setProperty("--r", String(rating));
-          strip.title = rating ? `${rating} de 5 (clic en la misma estrella para quitar)` : "Valorar";
-          strip.setAttribute("aria-label", `Valoración: ${rating} de 5`);
+          // Sin valorar, la tira solo se ve en la fila señalada o elegida (global.css).
+          strip.classList.toggle("is-rated", rating > 0);
+          strip.title = rating ? translate("rating.tip", { r: rating }) : translateText("Valorar");
+          strip.setAttribute("aria-label", translate("rating.label", { r: rating }));
           const rate = (value: number) => {
             setRating(t, value === rating ? 0 : value); // clic en la misma estrella = quitar rating
             renderRows(lastSearch);
@@ -804,73 +1192,53 @@ export function createTrackTable(
         if (columns[key] && !autoHidden.has(key)) tr.appendChild(cellBuilders[key]());
       }
 
-      tbody.appendChild(tr);
+      return tr;
     };
 
-    // Las primeras filas se dibujan de una (lo que se ve sin scrollear) y el
-    // resto en tandas chicas, sin trabar la pantalla: con miles de canciones
-    // (por ejemplo "Ver por") armar todas juntas congelaba el clic.
-    // Alcanza para llenar la pantalla (en pantallas altas, más de 50 filas se ven de entrada).
-    const FIRST_BATCH = Math.max(50, Math.ceil(window.innerHeight / 28) + 8);
-    const BATCH = 30;
-    let next = 0;
-    for (; next < Math.min(FIRST_BATCH, tracks.length); next++) buildRow(tracks[next], next);
+    // Las dos filas que ocupan el lugar de las que no se dibujan. La de abajo nace con el alto de toda la lista:
+    // así la vista no pierde su posición al reemplazar la tabla anterior.
+    const columnCount = Math.max(1, columnOrder.filter((key) => columns[key] && !autoHidden.has(key)).length);
+    const spacer = () => {
+      const tr = document.createElement("tr");
+      tr.className = "track-spacer";
+      tr.setAttribute("aria-hidden", "true");
+      const td = document.createElement("td");
+      td.colSpan = columnCount;
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return td;
+    };
+    const next: RowWindow = {
+      tracks,
+      tbody,
+      top: spacer(),
+      bottom: spacer(),
+      rows: new Map(),
+      start: 0,
+      end: 0,
+      build: buildRow,
+    };
+    setSpacers(next);
+    keyboardIndex = -1;
+    // Lo que ya no está en la lista (otra búsqueda, archivo borrado) sale de la selección.
+    const present = new Set(tracks.map((t) => t.path));
+    for (const path of picked) if (!present.has(path)) picked.delete(path);
+    anchorIndex = -1;
+    updateSelectionBar();
 
-    table.querySelector("tbody")?.remove();
-    table.appendChild(tbody);
-    lastHighlightedPath = currentPath;
+    const previous = table.querySelector("tbody");
+    view = next;
+    if (previous) previous.replaceWith(tbody);
+    else table.appendChild(tbody);
+    renderWindow(true);
+    showEmptyState(tracks.length, search);
+    lastHighlightedPath = store.get().currentTrack?.path;
     const wasFirstReveal = firstReveal;
     revealFirstRender(tbody);
     // Al cambiar de grupo ("Ver por") las canciones nuevas entran en cascada.
     if (animate && !wasFirstReveal) {
       const rows = [...tbody.querySelectorAll(".track-row")];
       staggerIn(rows, visibleCount(rows), { y: 8, step: 0.016 });
-    }
-
-    // Con decenas de miles de canciones, armar TODAS las filas (cientos de miles de elementos) deja la
-    // app inutilizable (cada cambio de ancho vuelve a maquetar todo). Se arman hasta RENDER_CAP y, al
-    // acercarse al final, se suman RENDER_STEP más (un centinela al pie avisa). Las bibliotecas
-    // normales (< RENDER_CAP canciones) no notan nada.
-    const RENDER_CAP = 3000;
-    const RENDER_STEP = 2000;
-    let limit = Math.min(tracks.length, RENDER_CAP);
-    const watchEnd = () => {
-      if (limit >= tracks.length || tbody.parentNode !== table) return;
-      const sentinel = document.createElement("tr");
-      sentinel.className = "track-row-more";
-      const cell = document.createElement("td");
-      cell.colSpan = order.length + 1;
-      cell.style.cssText = "height:56px; padding:0; border:0;";
-      sentinel.appendChild(cell);
-      tbody.appendChild(sentinel);
-      const io = new IntersectionObserver(
-        (entries) => {
-          if (!entries.some((e) => e.isIntersecting)) return;
-          io.disconnect();
-          sentinel.remove();
-          if (tbody.parentNode !== table) return;
-          limit = Math.min(tracks.length, limit + RENDER_STEP);
-          pump();
-        },
-        { rootMargin: "1600px 0px" }
-      );
-      io.observe(sentinel);
-    };
-    const pump = () => {
-      // Si mientras tanto otro dibujado REEMPLAZÓ esta tabla, esta tanda ya no sirve. OJO: no mirar
-      // `renderGeneration`: un refresco que no cambia nada (misma firma) sube la generación y sale
-      // sin tocar la tabla; cortar las tandas por eso dejaba la biblioteca en las primeras ~50 filas.
-      if (tbody.parentNode !== table) return;
-      const end = Math.min(limit, next + BATCH);
-      for (; next < end; next++) buildRow(tracks[next], next);
-      if (next < limit) window.setTimeout(pump, 24);
-      else watchEnd();
-    };
-    if (next < limit) {
-      // En el arranque, las tandas de filas de más abajo esperan a que termine la animación de apertura:
-      // construirlas mientras se anima la pantalla de carga/apertura bajaba los cuadros a ~30/s.
-      if (wasFirstReveal) void appShown.then(() => window.setTimeout(pump, 1000 * speedFactor() + 100));
-      else window.setTimeout(pump, 24);
     }
   }
 
@@ -890,6 +1258,33 @@ export function createTrackTable(
       tr.querySelector(".track-row__now-playing-dot")?.classList.toggle("is-visible", isCurrent);
     });
   }
+  // Corazón de la fila: marca o desmarca sin seleccionar ni reproducir.
+  const paintFavorites = () => {
+    table.querySelectorAll<HTMLTableRowElement>(".track-row").forEach((tr) => {
+      const t = tr.dataset.trackId ? lastTracksById.get(tr.dataset.trackId) : undefined;
+      if (!t) return;
+      const on = isFavorite(t);
+      tr.classList.toggle("is-favorite", on);
+      tr.querySelector(".fav-mark")?.setAttribute("aria-label", translateText(on ? "Quitar de favoritas" : "Añadir a favoritas"));
+    });
+  };
+  window.addEventListener("sonora:favorite-changed", paintFavorites);
+  for (const type of ["click", "dblclick", "mousedown"] as const) {
+    table.addEventListener(
+      type,
+      (e) => {
+        const mark = (e.target as Element).closest(".fav-mark");
+        if (!mark) return;
+        e.stopPropagation();
+        e.preventDefault();
+        if (type !== "click") return;
+        const id = mark.closest<HTMLTableRowElement>(".track-row")?.dataset.trackId;
+        const t = id ? lastTracksById.get(id) : undefined;
+        if (t) setFavorite(t.path, !isFavorite(t));
+      },
+      true
+    );
+  }
   // Punto 8: clic afuera de la tabla quita la selección.
   const onDocumentClick = (e: MouseEvent) => {
     const target = e.target as Node;
@@ -899,10 +1294,7 @@ export function createTrackTable(
     // sin este chequeo, la navegación por título deseleccionaba la canción
     // que recién se acababa de marcar, apenas un instante después.
     if (!target.isConnected) return;
-    if (!wrapper.contains(target)) {
-      store.set({ selectedTrackId: null });
-      table.querySelectorAll(".track-row").forEach((row) => row.classList.remove("is-selected"));
-    }
+    if (!wrapper.contains(target) && !(target as Element).closest?.(".ctx-menu")) clearSelection();
   };
 
   document.addEventListener("click", onDocumentClick);
@@ -1000,8 +1392,20 @@ export function createTrackTable(
   const onAppearanceVar = (e: Event) => {
     const d = (e as CustomEvent<string>).detail;
     if (d === "titleCover") void renderRows(lastSearch, false, true);
+    else renderWindow(true); // el alto de las filas puede haber cambiado
   };
   window.addEventListener("sonora:appearance-var-changed", onAppearanceVar);
+  // "Ir a la canción" (clic en el título de la que suena).
+  const onRevealTrack = (e: Event) => {
+    const detail = (e as CustomEvent<{ id: number; done: boolean }>).detail;
+    const index = view ? view.tracks.findIndex((t) => t.id === detail.id) : -1;
+    if (index < 0 || !table.isConnected) return;
+    detail.done = true;
+    const row = scrollToIndex(index, "center");
+    const entry = row ? rowActions.get(row) : undefined;
+    if (row && entry) selectRowEl(row, entry.track, false);
+  };
+  window.addEventListener("sonora:reveal-track", onRevealTrack);
   function relayout() {
     const next = computeAutoHidden();
     if (!sameSet(next, autoHidden)) {
@@ -1021,9 +1425,13 @@ export function createTrackTable(
   // estuviera antes, no solo de "la tabla anterior".
   swapActiveLibraryView(() => {
     document.removeEventListener("click", onDocumentClick);
+    document.removeEventListener("keydown", onSelectionKeys, true);
     unsubscribeStore();
     window.removeEventListener("sonora:layout-will-change", onLayoutWillChange);
     window.removeEventListener("sonora:appearance-var-changed", onAppearanceVar);
+    window.removeEventListener("sonora:reveal-track", onRevealTrack);
+    scroller?.removeEventListener("scroll", onScroll);
+    sizeObserver?.disconnect();
     window.removeEventListener("sonora:panel-resize-start", onPanelResizeStart);
     window.removeEventListener("sonora:panel-resize-end", onPanelResizeEnd);
     window.clearTimeout(overrideTimer);
@@ -1040,6 +1448,14 @@ export function createTrackTable(
   return {
     refresh: renderRows,
     getTracks: () => lastTracks,
+    /** Vuelve a calcular qué columnas sobran (al cambiar de grupo en «Ver por») y rehace el encabezado. */
+    syncHiddenColumns: () => {
+      const next = computeAutoHidden();
+      if (sameSet(next, autoHidden)) return;
+      autoHidden = next;
+      table.querySelector("thead")?.remove();
+      table.prepend(renderHeader());
+    },
     setColumns: (cols: VisibleColumns) => {
       // Punto (ronda H, bug reportado por el usuario): esto armaba el
       // header NUEVO antes de aplicar los cambios a `columns` — el header

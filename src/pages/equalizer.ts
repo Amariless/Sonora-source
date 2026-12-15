@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { api, type EqBand, type EqProfile } from "../lib/invoke";
 import { icon } from "../lib/icons";
 import { getPersistedEqProfile, savePersistedEqProfile, getPersistedEqActive, savePersistedEqActive } from "../lib/eq-store";
@@ -144,23 +145,23 @@ const BASS_MAX_HZ = 200; // hasta acá: sub-graves + graves (ver band_explanatio
 const TREBLE_MIN_HZ = 2000; // desde acá: presencia + brillo + extremo agudo
 
 function magnitudeWord(absDb: number): string {
-  if (absDb >= 5) return "mucho";
-  if (absDb >= 2.5) return "bastante";
-  if (absDb >= 1) return "un poco";
-  return "apenas";
+  if (absDb >= 5) return t("eqd.a4");
+  if (absDb >= 2.5) return t("eqd.a3");
+  if (absDb >= 1) return t("eqd.a2");
+  return t("eqd.a1");
 }
 
 function describeRange(label: string, bands: EqBand[]): string {
   if (bands.length === 0) return "";
   const avgDb = bands.reduce((sum, b) => sum + b.gain_db, 0) / bands.length;
-  if (Math.abs(avgDb) < 0.4) return `${label} prácticamente sin tocar`;
-  const verb = avgDb > 0 ? "reforzados" : "reducidos";
-  return `${label} ${magnitudeWord(Math.abs(avgDb))} ${verb}`;
+  if (Math.abs(avgDb) < 0.4) return t("eqd.flat", { range: label });
+  const dir = t(avgDb > 0 ? "eqd.up" : "eqd.down");
+  return t("eqd.range", { range: label, amount: magnitudeWord(Math.abs(avgDb)), dir });
 }
 
 function describeEqState(profile: EqProfile | null, bypassed: boolean): string {
   if (bypassed) {
-    return "El ecualizador está apagado: la canción suena tal cual el archivo original, sin ningún cambio de tono.";
+    return t("eqd.off");
   }
   if (!profile) return "";
 
@@ -174,23 +175,24 @@ function describeEqState(profile: EqProfile | null, bypassed: boolean): string {
   const preampNote =
     Math.abs(profile.preamp_db) >= 3
       ? profile.preamp_db < 0
-        ? " (con el volumen general un poco más bajo, para dejar margen y que no distorsione)"
-        : " (con el volumen general un poco más alto)"
+        ? ` ${t("eqd.preLow")}`
+        : ` ${t("eqd.preHigh")}`
       : "";
 
-  const source = profile.name && profile.name !== "Personalizado" ? `Con «${profile.name}»: ` : "";
+  const source = profile.name && profile.name !== "Personalizado" ? `${t("eqd.with", { name: profile.name })} ` : "";
 
   if (allFlat) {
-    return `${source}no hay ningún cambio de tono puesto todavía${preampNote}.`;
+    const none = `${source}${t("eqd.none")}${preampNote}.`;
+    return none.charAt(0).toUpperCase() + none.slice(1);
   }
 
-  const parts = [describeRange("los graves", bass), describeRange("los medios", mid), describeRange("los agudos", treble)].filter(
+  const parts = [describeRange(t("eqd.bass"), bass), describeRange(t("eqd.mid"), mid), describeRange(t("eqd.treble"), treble)].filter(
     (p) => p !== ""
   );
   let sentence = "";
   if (parts.length === 1) sentence = parts[0]!;
-  else if (parts.length === 2) sentence = parts.join(" y ");
-  else sentence = `${parts[0]}, ${parts[1]} y ${parts[2]}`;
+  else if (parts.length === 2) sentence = parts.join(` ${t("eqd.and")} `);
+  else sentence = `${parts[0]}, ${parts[1]} ${t("eqd.and")} ${parts[2]}`;
   // Mayúscula inicial prolija incluso cuando arranca en minúscula ("los graves...").
   sentence = sentence.charAt(0).toUpperCase() + sentence.slice(1);
 
@@ -300,12 +302,15 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
   container.innerHTML = `
     <div class="eq-header">
       <h1>Ecualizador</h1>
-      <label class="eq-header__bypass" title="Desactivalo para escuchar la señal sin procesar">
-        <input type="checkbox" id="eq-bypass" checked />
-        <span>Activo</span>
-      </label>
+      <div class="eq-header__bypass" title="Apágalo para escuchar la señal sin procesar">
+        <span class="eq-header__state" id="eq-state-label">Encendido</span>
+        <label class="switch"><input type="checkbox" id="eq-bypass" checked aria-label="Ecualizador encendido" /><span></span></label>
+      </div>
       <div class="eq-header__spacer"></div>
       ${onClose ? `<button class="eq-header__close" id="eq-close-btn" title="Cerrar" aria-label="Cerrar">✕</button>` : ""}
+    </div>
+    <div class="eq-off-banner" id="eq-off-banner" hidden>
+      <span>El ecualizador está apagado: la música suena sin procesar.</span>
     </div>
 
     <div class="eq-body" id="eq-body">
@@ -404,6 +409,14 @@ export function renderEqualizerPage(container: HTMLElement, onClose?: () => void
   function syncBypassStyle() {
     eqBody.classList.toggle("eq-body--disabled", !bypassCheckbox.checked);
     eqBody.setAttribute("aria-disabled", bypassCheckbox.checked ? "false" : "true");
+    // El estado se dice con palabras (antes solo se atenuaba todo y parecía roto); se enciende con el interruptor.
+    const label = container.querySelector<HTMLElement>("#eq-state-label");
+    if (label) {
+      label.textContent = bypassCheckbox.checked ? "Encendido" : "Apagado";
+      label.classList.toggle("is-off", !bypassCheckbox.checked);
+    }
+    const banner = container.querySelector<HTMLElement>("#eq-off-banner");
+    if (banner) banner.hidden = bypassCheckbox.checked;
   }
   // Punto (ronda H): antes este checkbox siempre arrancaba tildado (el
   // HTML lo trae fijo así) y nunca se guardaba — la app "olvidaba" si el

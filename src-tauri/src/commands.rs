@@ -2,8 +2,10 @@
 //! estado compartido (conexión a la base de datos, handle de reproducción
 //! activa, watchers) en `AppState`, gestionado por Tauri.
 
-use crate::audio::{device_manager, device_profiles, engine, eq};
+use crate::audio::decoder::DecodedSource;
+use crate::audio::{device_manager, device_profiles, engine, eq, replaygain};
 use crate::db;
+use crate::{discord, scrobble};
 use crate::library::{cut, waveform};
 use crate::playlist;
 use crate::themes;
@@ -11,7 +13,7 @@ use crate::unwrapped;
 use chrono::Datelike;
 use rusqlite::OptionalExtension;
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager, State};
@@ -91,6 +93,8 @@ pub async fn scan_library(
     let roots: Vec<PathBuf> = roots.into_iter().map(PathBuf::from).collect();
     let cover_cache = state.data_dir.join("cover_cache");
     let min_file_size_bytes = min_file_size_kb.unwrap_or(0) * 1024;
+    // Lo que se escanea es lo que se vigila: así agregar o quitar carpetas no necesita nada aparte.
+    crate::watcher::watch(&app, &roots);
 
     // Hallazgo de auditoría (crítico): antes se tomaba `state.db.lock()`
     // ACÁ, una sola vez, para todo el escaneo — cualquier otro comando que
@@ -112,10 +116,8 @@ pub async fn scan_library(
     .map_err(|e| e.to_string())
 }
 
-/// Filtro de la búsqueda (`?1` = patrón de LIKE). Con `COALESCE`: un campo vacío es `NULL` en la base y
-/// `NULL LIKE '%%'` no es verdadero, así que sin esto las canciones sin etiquetas no salían en la biblioteca.
-pub(crate) const SEARCH_FILTER: &str = "COALESCE(title, '') LIKE ?1 ESCAPE '\\' \
-     OR COALESCE(artist, '') LIKE ?1 ESCAPE '\\' OR COALESCE(album, '') LIKE ?1 ESCAPE '\\'";
+/// Filtro de la búsqueda (`?1` = lo escrito, pasado por `db::fold`; ver `sonora_match` en db/mod.rs).
+pub(crate) const SEARCH_FILTER: &str = "sonora_match(?1, title, artist, album)";
 
 #[tauri::command(async)]
 pub fn list_tracks(
@@ -126,17 +128,7 @@ pub fn list_tracks(
     default_sort: Option<String>,
 ) -> Result<Vec<TrackRow>, String> {
     let conn = state.db.lock().unwrap_or_else(|e| e.into_inner());
-    // Hallazgo de auditoría (menor): no es una inyección SQL (el término va
-    // bindeado como parámetro) — es que '%' y '_' escritos por el usuario
-    // se interpretaban como comodines de LIKE en vez de caracteres
-    // literales (ej. buscar "50_Cent" matcheaba cualquier "50" + 1 char +
-    // "Cent"). Se escapan acá y se usa `ESCAPE '\'` en la query.
-    let escaped = search
-        .unwrap_or_default()
-        .replace('\\', "\\\\")
-        .replace('%', "\\%")
-        .replace('_', "\\_");
-    let like = format!("%{escaped}%");
+    let query = crate::db::fold(&search.unwrap_or_default());
 
     // Punto 7: qué campo/dirección usa la biblioteca cuando no hay ningún
     // filtro de columna activo — el frontend ya reordena la página que le
@@ -164,7 +156,7 @@ pub fn list_tracks(
         .map_err(|e| e.to_string())?;
 
     let rows = stmt
-        .query_map(rusqlite::params![like, limit, offset], |row| {
+        .query_map(rusqlite::params![query, limit, offset], |row| {
             Ok(TrackRow {
                 id: row.get(0)?,
                 path: row.get(1)?,
@@ -677,15 +669,24 @@ pub fn play_track(
     output_device: Option<String>,
     bit_perfect: bool,
     start_paused: bool,
+    replay_gain: Option<String>,
 ) -> Result<(), String> {
     let my_epoch = state.play_epoch.fetch_add(1, Ordering::SeqCst) + 1;
+    // Corta cualquier fundido a medias: si no, la canción que se estaba yendo seguía sonando encima.
+    state.crossfade_epoch.fetch_add(1, Ordering::SeqCst);
 
     if let Some(old) = state.playback.lock().unwrap_or_else(|e| e.into_inner()).take() {
         old.stop();
     }
-    let handle =
-        engine::play_file_on_device(PathBuf::from(path.clone()), volume, output_device, bit_perfect, start_paused)
-            .map_err(|e| e.to_string())?;
+    let options = engine::PlayOptions {
+        volume,
+        output_device,
+        bit_perfect,
+        start_paused,
+        gain: replaygain::gain_for(Path::new(&path), replay_gain.as_deref()),
+        ..Default::default()
+    };
+    let handle = engine::play_file_on_device(PathBuf::from(path.clone()), options).map_err(|e| e.to_string())?;
 
     if state.play_epoch.load(Ordering::SeqCst) != my_epoch {
         // Una llamada más nueva ya arrancó mientras esto abría el
@@ -700,7 +701,15 @@ pub fn play_track(
         prev.stop();
     }
 
-    // Estadísticas para auto-playlists inteligentes / "Unwrapped" (punto 26).
+    // Cargada en pausa (sesión restaurada, vuelta de un editor) todavía no se escuchó.
+    if !start_paused {
+        record_play_stats(&state, &path);
+    }
+    Ok(())
+}
+
+/// Estadísticas para auto-playlists inteligentes / "Unwrapped" (punto 26).
+fn record_play_stats(state: &State<'_, AppState>, path: &str) {
     if let Ok(conn) = state.db.lock() {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -718,6 +727,59 @@ pub fn play_track(
             "INSERT INTO play_history (track_path, played_at) VALUES (?1, ?2)",
             rusqlite::params![path, now],
         );
+    }
+}
+
+/// Deja la canción siguiente abierta para pegarla a la que suena, sin silencio entre las dos. Devuelve
+/// cuántos cambios encadenados llevaba la salida al dejarla en espera (la interfaz sabe que empezó cuando
+/// ese número sube), o `null` si no se puede (otro formato de audio, salida bit-perfecta o ya es tarde):
+/// en ese caso se hace el cambio normal al terminar.
+#[tauri::command(async)]
+pub fn queue_next(state: State<'_, AppState>, path: String, replay_gain: Option<String>) -> Result<Option<u64>, String> {
+    let file = PathBuf::from(&path);
+    match state.playback.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        Some(handle) if handle.is_queued(&file) => return Ok(Some(handle.transitions())),
+        Some(handle) if !handle.bit_perfect_active => {}
+        _ => return Ok(None),
+    }
+    // Abrir y leer etiquetas va sin el candado tomado.
+    let source = DecodedSource::open(&file).map_err(|e| e.to_string())?;
+    let gain = replaygain::gain_for(&file, replay_gain.as_deref());
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
+    Ok(playback.as_ref().and_then(|handle| {
+        let count = handle.transitions();
+        handle.queue_next(file, source, gain).then_some(count)
+    }))
+}
+
+#[tauri::command]
+pub fn clear_next(state: State<'_, AppState>) -> Result<(), String> {
+    if let Some(handle) = state.playback.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        handle.clear_next();
+    }
+    Ok(())
+}
+
+/// Cuántas canciones encadenadas ya empezaron a oírse en la salida actual.
+#[tauri::command]
+pub fn get_track_transitions(state: State<'_, AppState>) -> Result<u64, String> {
+    let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
+    Ok(playback.as_ref().map(|h| h.transitions()).unwrap_or(0))
+}
+
+/// La reproducción encadenada no pasa por `play_track`: la interfaz la anota aquí cuando empieza.
+#[tauri::command(async)]
+pub fn record_play(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    record_play_stats(&state, &path);
+    Ok(())
+}
+
+/// Aplica ReplayGain a lo que ya está sonando (al cambiar el ajuste).
+#[tauri::command(async)]
+pub fn set_replay_gain(state: State<'_, AppState>, path: String, mode: String) -> Result<(), String> {
+    let gain = replaygain::gain_for(Path::new(&path), Some(&mode));
+    if let Some(handle) = state.playback.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        handle.set_gain(gain);
     }
     Ok(())
 }
@@ -746,14 +808,22 @@ pub fn reopen_output_stream(
     volume: f32,
     output_device: Option<String>,
     bit_perfect: bool,
+    replay_gain: Option<String>,
 ) -> Result<(), String> {
     // Se abre PRIMERO el nuevo y solo si funciona se suelta el viejo: un Bluetooth recién conectado puede
     // tardar en estar listo, y así mientras tanto no se pierde lo que suena. El candado no se mantiene tomado
     // durante la apertura (puede tardar segundos). Nace en pausa: la interfaz primero lo lleva a la posición
     // y después lo suelta, para que no se oiga un instante del principio de la canción.
     let epoch = state.play_epoch.load(Ordering::SeqCst);
-    let handle = engine::play_file_on_device(PathBuf::from(path), volume, output_device, bit_perfect, true)
-        .map_err(|e| e.to_string())?;
+    let options = engine::PlayOptions {
+        volume,
+        output_device,
+        bit_perfect,
+        start_paused: true,
+        gain: replaygain::gain_for(Path::new(&path), replay_gain.as_deref()),
+        ..Default::default()
+    };
+    let handle = engine::play_file_on_device(PathBuf::from(path), options).map_err(|e| e.to_string())?;
     if state.play_epoch.load(Ordering::SeqCst) != epoch {
         // Mientras tanto se cambió de canción: esta apertura ya no sirve.
         handle.stop();
@@ -812,7 +882,6 @@ async fn ensure_settings_window(app: &tauri::AppHandle) -> Result<tauri::Webview
         .center()
         .visible(false)
         .decorations(false)
-        .always_on_top(true)
         .skip_taskbar(true)
         // Transparente y sin la sombra del sistema, igual que la ventana principal: así las esquinas
         // redondeadas las dibuja la propia página (y en Windows desaparece el marco grueso de los lados).
@@ -866,6 +935,14 @@ pub async fn open_settings_window(app: tauri::AppHandle, section: Option<String>
         let _ = window.emit("settings-goto", section);
     }
     window.set_focus().map_err(|e| e.to_string())
+}
+
+/// Recién mostrada, la página de Configuración pide quedar al frente (encima del modo cine a pantalla completa,
+/// por ejemplo) y, si el pin está puesto, quedarse ahí.
+#[tauri::command(async)]
+pub fn settings_window_shown(app: tauri::AppHandle, pinned: bool) -> Result<bool, String> {
+    let window = app.get_webview_window("settings").ok_or("Configuración no está abierta")?;
+    Ok(crate::window_place::place_settings(&window, pinned, true))
 }
 
 /// Desde Configuración: trae la ventana principal al frente y le pide abrir el
@@ -981,11 +1058,10 @@ fn refresh_track_row_after_cut(state: &State<'_, AppState>, old_path: &str, new_
     Ok(())
 }
 
-/// Crossfade real (punto 36): arranca la próxima canción en paralelo a
-/// volumen 0 y hace un fade cruzado gradual con la que está sonando, en
-/// vez de solo poder cambiar de canción de un salto. Al terminar el fade,
-/// la canción vieja se detiene (su `Stream` de cpal se dropea en su propio
-/// hilo, como el resto del motor).
+/// Crossfade real (punto 36): arranca la próxima canción en paralelo y hace un
+/// fade cruzado gradual con la que está sonando, en vez de solo poder cambiar de
+/// canción de un salto. Al terminar el fade, la canción vieja se detiene (su
+/// `Stream` de cpal se dropea en su propio hilo, como el resto del motor).
 #[tauri::command(async)]
 pub fn crossfade_to(
     state: State<'_, AppState>,
@@ -993,64 +1069,63 @@ pub fn crossfade_to(
     fade_secs: f64,
     target_volume: f32,
     output_device: Option<String>,
+    replay_gain: Option<String>,
 ) -> Result<(), String> {
     // Igual que `play_track`: si mientras se abre la canción nueva se pide otra, esta ya no sirve.
     let my_play = state.play_epoch.fetch_add(1, Ordering::SeqCst) + 1;
-    let old_volume_arc = {
-        let playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
-        playback.as_ref().map(|h| h.volume.clone())
-    };
 
-    let new_handle =
-        // Punto 1 (ronda I): el crossfade mezcla DOS streams superpuestos —
-        // eso es, por definición, lo opuesto a bit-perfecto (que exige que
-        // lo único que suene sea la fuente sin tocar). Nunca pasa por acá,
-        // sin importar la config del usuario; sigue sonando bien, solo no
-        // "bit-perfecto" durante el instante del cruce.
-        engine::play_file_on_device(PathBuf::from(path), 0.0, output_device, false, false).map_err(|e| e.to_string())?;
-    let new_volume_arc = new_handle.volume.clone();
+    // Punto 1 (ronda I): el crossfade mezcla DOS streams superpuestos — eso es, por
+    // definición, lo opuesto a bit-perfecto, así que acá nunca se pide.
+    let options = engine::PlayOptions {
+        volume: target_volume,
+        output_device,
+        gain: replaygain::gain_for(Path::new(&path), replay_gain.as_deref()),
+        fade: 0.0,
+        ..Default::default()
+    };
+    let new_handle = engine::play_file_on_device(PathBuf::from(&path), options).map_err(|e| e.to_string())?;
     if state.play_epoch.load(Ordering::SeqCst) != my_play {
         new_handle.stop();
         return Ok(());
     }
 
-    let old_handle = {
-        let mut playback = state.playback.lock().unwrap_or_else(|e| e.into_inner());
-        playback.replace(new_handle)
-    };
-
-    let fade_ms = (fade_secs * 1000.0).max(50.0) as u64;
-    let steps: u64 = 60;
-    let step_ms = (fade_ms / steps).max(10);
-
-    // Este crossfade es ahora "el más nuevo" — cualquier hilo de un
-    // crossfade anterior todavía corriendo lo va a notar en su próxima
-    // vuelta del loop y va a dejar de escribir volúmenes que ya no le
-    // corresponden.
+    // Este crossfade es ahora "el más nuevo": el hilo de uno anterior que siga
+    // corriendo lo nota, deja de tocar volúmenes y detiene su canción saliente.
     let my_epoch = state.crossfade_epoch.fetch_add(1, Ordering::SeqCst) + 1;
     let epoch_flag = state.crossfade_epoch.clone();
 
+    let new_fade = new_handle.fade_control();
+    let new_paused = new_handle.is_paused.clone();
+    let old_handle = state.playback.lock().unwrap_or_else(|e| e.into_inner()).replace(new_handle);
+    if let Some(old) = &old_handle {
+        old.clear_next();
+    }
+    record_play_stats(&state, &path);
+
+    let fade_ms = (fade_secs * 1000.0).max(50.0);
     std::thread::spawn(move || {
-        for i in 0..=steps {
-            if epoch_flag.load(Ordering::SeqCst) != my_epoch {
-                // Un crossfade más nuevo ya arrancó — seguir la rampa acá
-                // solo pelearía por el volumen de una pista que el hilo
-                // nuevo ya está fadeando por su cuenta.
-                break;
+        const STEP_MS: u64 = 15;
+        // Si la saliente venía a medio entrar (dos saltos seguidos), se baja desde donde estaba.
+        let start = old_handle.as_ref().map(|h| h.fade()).unwrap_or(0.0);
+        let mut elapsed = 0.0;
+        while epoch_flag.load(Ordering::SeqCst) == my_epoch {
+            // Pausar detiene las dos, y el cruce espera.
+            let paused = new_paused.load(Ordering::Relaxed);
+            if let Some(old) = &old_handle {
+                old.set_paused(paused);
             }
-            let t = i as f32 / steps as f32;
-            // Fade de potencia constante (curva de cuarto de seno) en vez de
-            // lineal: la suma de energía de ambas canciones se mantiene
-            // pareja durante toda la transición, sin el "pozo" de volumen
-            // perceptible a la mitad que deja un fade lineal.
-            let angle = t * std::f32::consts::FRAC_PI_2;
-            let fade_out = angle.cos();
-            let fade_in = angle.sin();
-            if let Some(old_vol) = &old_volume_arc {
-                old_vol.store((target_volume * fade_out).to_bits(), Ordering::Relaxed);
+            if !paused {
+                let (out, into) = engine::crossfade_gains((elapsed / fade_ms) as f32);
+                if let Some(old) = &old_handle {
+                    old.set_fade(start * out);
+                }
+                new_fade.store(into.to_bits(), Ordering::Relaxed);
+                if elapsed >= fade_ms {
+                    break;
+                }
+                elapsed += STEP_MS as f64;
             }
-            new_volume_arc.store((target_volume * fade_in).to_bits(), Ordering::Relaxed);
-            std::thread::sleep(std::time::Duration::from_millis(step_ms));
+            std::thread::sleep(std::time::Duration::from_millis(STEP_MS));
         }
         if let Some(old) = old_handle {
             old.stop();
@@ -1100,6 +1175,7 @@ pub fn set_paused(state: State<'_, AppState>, paused: bool) -> Result<bool, Stri
 /// porque ya era la canción sonando).
 #[tauri::command]
 pub fn stop_playback(state: State<'_, AppState>) -> Result<(), String> {
+    state.crossfade_epoch.fetch_add(1, Ordering::SeqCst);
     if let Some(handle) = state.playback.lock().unwrap_or_else(|e| e.into_inner()).take() {
         handle.stop();
     }
@@ -1561,6 +1637,25 @@ pub fn delete_track_file(state: State<'_, AppState>, path: String) -> Result<(),
     Ok(())
 }
 
+/// Canciones de las listas marcadas "#SONORA:FAVORITES" que haya en `dirs` (con subcarpetas) o entre `files`.
+#[tauri::command(async)]
+pub fn read_favorite_lists(dirs: Vec<String>, files: Vec<String>) -> Vec<String> {
+    let mut lists: Vec<PathBuf> = files.into_iter().map(PathBuf::from).collect();
+    for dir in dirs {
+        lists.extend(playlist::scan_playlists_dir(&PathBuf::from(dir)));
+    }
+    lists.sort();
+    lists.dedup();
+    let mut out: Vec<String> = lists
+        .iter()
+        .filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("m3u8") || e.eq_ignore_ascii_case("m3u")))
+        .flat_map(|p| playlist::m3u8::favorite_entries(p))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
 #[tauri::command(async)]
 pub fn load_playlist_file(path: String) -> Result<playlist::Playlist, String> {
     playlist::load(&PathBuf::from(path)).map_err(|e| e.to_string())
@@ -1791,6 +1886,78 @@ pub fn open_logs_folder(state: State<'_, AppState>) -> Result<String, String> {
     let result = std::process::Command::new("xdg-open").arg(&dir).spawn();
     result.map_err(|e| format!("No se pudo abrir la carpeta: {e}"))?;
     Ok(dir.to_string_lossy().to_string())
+}
+
+/// Codifica una ruta como URI `file://` (para pedirle al administrador de archivos que la señale).
+#[cfg(all(unix, not(target_os = "macos")))]
+fn file_uri(path: &std::path::Path) -> String {
+    let mut out = String::from("file://");
+    for b in path.to_string_lossy().as_bytes() {
+        match *b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => out.push(*b as char),
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
+}
+
+/// "Mostrar en carpeta": abre el administrador de archivos con la canción señalada. En Linux se lo pide
+/// por D-Bus (`FileManager1.ShowItems`, que entienden Dolphin, Nautilus, Nemo…); si no responde, abre la
+/// carpeta que la contiene.
+#[tauri::command(async)]
+pub fn reveal_in_folder(path: String) -> Result<(), String> {
+    let p = std::path::PathBuf::from(&path);
+    if !p.exists() {
+        return Err("El archivo ya no está en esa ubicación.".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        // `explorer /select,<ruta>` quiere la ruta con barras invertidas y todo en un solo argumento.
+        use std::os::windows::process::CommandExt;
+        let arg = format!("/select,\"{}\"", path.replace('/', "\\"));
+        std::process::Command::new("explorer")
+            .raw_arg(arg)
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir la carpeta: {e}"))?;
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg("-R")
+            .arg(&p)
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir la carpeta: {e}"))?;
+        return Ok(());
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let shown = std::process::Command::new("dbus-send")
+            .args([
+                "--session",
+                "--print-reply",
+                "--dest=org.freedesktop.FileManager1",
+                "--type=method_call",
+                "/org/freedesktop/FileManager1",
+                "org.freedesktop.FileManager1.ShowItems",
+            ])
+            .arg(format!("array:string:{}", file_uri(&p)))
+            .arg("string:")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if shown {
+            return Ok(());
+        }
+        let dir = p.parent().map(|d| d.to_path_buf()).unwrap_or(p);
+        std::process::Command::new("xdg-open")
+            .arg(dir)
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir la carpeta: {e}"))?;
+        Ok(())
+    }
 }
 
 // --- "Sincronizar todas" las letras (Configuración → Reproducción) ---------------------------------
@@ -2320,6 +2487,153 @@ pub fn set_external_media_info(info: serde_json::Value) {
         }
     });
     crate::external_info::set_info(info);
+}
+
+// ── Compartir lo que se escucha (scrobble.rs, discord.rs) ──
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScrobbleStatus {
+    listenbrainz_user: Option<String>,
+    /// Servidor propio compatible con ListenBrainz (`None` = el oficial).
+    listenbrainz_server: Option<String>,
+    lastfm_user: Option<String>,
+    /// Se pidió permiso a Last.fm y falta confirmar que ya se aprobó.
+    lastfm_waiting: bool,
+    discord_on: bool,
+    /// La app trae sus propias claves: no hace falta pedirle ninguna al usuario.
+    lastfm_built_in: bool,
+    discord_built_in: bool,
+}
+
+#[tauri::command(async)]
+pub fn scrobble_status(state: State<'_, AppState>) -> ScrobbleStatus {
+    let accounts = scrobble::load_accounts(&state.data_dir);
+    let keys = scrobble::AppKeys::load();
+    ScrobbleStatus {
+        discord_on: accounts.discord_id(&keys).is_some(),
+        lastfm_built_in: keys.lastfm().is_some(),
+        discord_built_in: keys.discord().is_some(),
+        listenbrainz_user: accounts.listenbrainz_user,
+        listenbrainz_server: accounts.listenbrainz_server,
+        lastfm_waiting: accounts.lastfm_token.is_some(),
+        lastfm_user: accounts.lastfm_user,
+    }
+}
+
+#[tauri::command]
+pub async fn listenbrainz_connect(state: State<'_, AppState>, token: String, server: Option<String>) -> Result<String, String> {
+    let token = token.trim().to_string();
+    let server = scrobble::normalize_server(&server.unwrap_or_default())?;
+    let mut endpoints = scrobble::Endpoints::default();
+    if let Some(server) = &server {
+        endpoints.listenbrainz = server.clone();
+    }
+    let user = scrobble::listenbrainz_user(&endpoints, &token).await?;
+    let mut accounts = scrobble::load_accounts(&state.data_dir);
+    accounts.listenbrainz_token = Some(token);
+    accounts.listenbrainz_user = Some(user.clone());
+    accounts.listenbrainz_server = server;
+    scrobble::save_accounts(&state.data_dir, &accounts)?;
+    Ok(user)
+}
+
+#[tauri::command(async)]
+pub fn listenbrainz_disconnect(state: State<'_, AppState>) -> Result<(), String> {
+    let mut accounts = scrobble::load_accounts(&state.data_dir);
+    accounts.listenbrainz_token = None;
+    accounts.listenbrainz_user = None;
+    accounts.listenbrainz_server = None;
+    scrobble::save_accounts(&state.data_dir, &accounts)
+}
+
+/// Pide permiso a Last.fm y abre en el navegador la página donde el usuario lo aprueba.
+#[tauri::command]
+pub async fn lastfm_start(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    api_key: Option<String>,
+    secret: Option<String>,
+) -> Result<(), String> {
+    use tauri_plugin_shell::ShellExt;
+    let typed = (api_key.unwrap_or_default().trim().to_string(), secret.unwrap_or_default().trim().to_string());
+    let (api_key, secret) = scrobble::AppKeys::load().lastfm().unwrap_or(typed);
+    let (token, page) = scrobble::lastfm_request(&scrobble::Endpoints::default(), &api_key, &secret).await?;
+    let mut accounts = scrobble::load_accounts(&state.data_dir);
+    accounts.lastfm_key = Some(api_key);
+    accounts.lastfm_secret = Some(secret);
+    accounts.lastfm_token = Some(token);
+    scrobble::save_accounts(&state.data_dir, &accounts)?;
+    #[allow(deprecated)]
+    app.shell().open(page, None).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn lastfm_finish(state: State<'_, AppState>) -> Result<String, String> {
+    let mut accounts = scrobble::load_accounts(&state.data_dir);
+    let (Some(key), Some(secret), Some(token)) =
+        (accounts.lastfm_key.clone(), accounts.lastfm_secret.clone(), accounts.lastfm_token.clone())
+    else {
+        return Err("Primero pulsa Conectar".into());
+    };
+    let (user, session) = scrobble::lastfm_session(&scrobble::Endpoints::default(), &key, &secret, &token).await?;
+    accounts.lastfm_token = None;
+    accounts.lastfm_session = Some(session);
+    accounts.lastfm_user = Some(user.clone());
+    scrobble::save_accounts(&state.data_dir, &accounts)?;
+    Ok(user)
+}
+
+#[tauri::command(async)]
+pub fn lastfm_disconnect(state: State<'_, AppState>) -> Result<(), String> {
+    let mut accounts = scrobble::load_accounts(&state.data_dir);
+    accounts.lastfm_key = None;
+    accounts.lastfm_secret = None;
+    accounts.lastfm_token = None;
+    accounts.lastfm_session = None;
+    accounts.lastfm_user = None;
+    scrobble::save_accounts(&state.data_dir, &accounts)
+}
+
+#[tauri::command(async)]
+pub fn discord_set(state: State<'_, AppState>, enabled: bool, app_id: Option<String>) -> Result<(), String> {
+    let keys = scrobble::AppKeys::load();
+    let app_id = app_id.map(|id| id.trim().to_string()).filter(|id| !id.is_empty());
+    if app_id.as_ref().is_some_and(|id| !(15..=25).contains(&id.len()) || !id.chars().all(|c| c.is_ascii_digit())) {
+        return Err("El Application ID son solo números (unas 18 cifras)".into());
+    }
+    let mut accounts = scrobble::load_accounts(&state.data_dir);
+    accounts.discord_enabled = enabled;
+    accounts.discord_app_id = app_id;
+    scrobble::save_accounts(&state.data_dir, &accounts)?;
+    if accounts.discord_id(&keys).is_none() {
+        discord::update(None, None);
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn discord_presence(state: State<'_, AppState>, presence: Option<discord::Presence>) {
+    let app_id = scrobble::load_accounts(&state.data_dir).discord_id(&scrobble::AppKeys::load());
+    discord::update(app_id, presence);
+}
+
+/// Portada pública de la canción para la tarjeta de Discord (solo si el usuario lo activó; ver `cover_lookup`).
+#[tauri::command]
+pub async fn discord_cover(artist: String, title: String, album: Option<String>) -> Option<String> {
+    crate::cover_lookup::find(&artist, &title, album.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn scrobble_now_playing(state: State<'_, AppState>, listen: scrobble::Listen) -> Result<(), String> {
+    scrobble::now_playing(&scrobble::Endpoints::default(), &state.data_dir, &listen).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn scrobble_listen(state: State<'_, AppState>, listen: scrobble::Listen) -> Result<(), String> {
+    scrobble::scrobble(&scrobble::Endpoints::default(), &state.data_dir, listen).await;
+    Ok(())
 }
 
 #[cfg(test)]

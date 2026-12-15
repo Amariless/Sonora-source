@@ -48,4 +48,4 @@ git tag "v$VERSION"
 git push origin HEAD "v$VERSION"
 echo
 echo "Listo: la etiqueta v$VERSION está en GitHub. Seguí el progreso en:"
-echo "  https://github.com/Amariless/sonora/actions"
+echo "  https://github.com/Amariless/Sonora-source/actions"

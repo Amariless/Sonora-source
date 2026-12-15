@@ -51,6 +51,8 @@ export interface StyledSelectHandle {
 }
 
 let openMenuCloser: (() => void) | null = null;
+/** El botón dueño del menú abierto: tocarlo de nuevo lo cierra; tocar otro abre el suyo. */
+let openMenuOwner: HTMLElement | null = null;
 
 /**
  * Reemplazo de un <select> nativo: un botón que muestra la opción actual
@@ -95,6 +97,7 @@ export function createStyledSelect(opts: {
     if (openMenuCloser) {
       const closer = openMenuCloser;
       openMenuCloser = null;
+      openMenuOwner = null;
       closer();
     }
   }
@@ -165,8 +168,12 @@ export function createStyledSelect(opts: {
       closeMenu();
     };
     const onKeydown = (e: KeyboardEvent) => {
+      // Con el menú abierto las teclas son suyas: Esc no debe cerrar además el diálogo o el modo cine.
+      if (["Escape", "ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) e.stopPropagation();
       if (e.key === "Escape") {
+        e.preventDefault();
         closeMenu();
+        button.focus();
         return;
       }
       if (items.length === 0) return;
@@ -184,12 +191,15 @@ export function createStyledSelect(opts: {
     };
     // capture + un tick después: el propio clic que abrió el menú no debe
     // cerrarlo de una (mismo patrón que el resto de los menús propios).
-    setTimeout(() => document.addEventListener("click", onDocClick, { capture: true }), 0);
-    window.addEventListener("keydown", onKeydown);
+    const armed = setTimeout(() => document.addEventListener("click", onDocClick, { capture: true }), 0);
+    window.addEventListener("keydown", onKeydown, true);
+    openMenuOwner = button;
     openMenuCloser = () => {
+      // Cerrar antes de ese «un tick» dejaba el listener colgado para siempre.
+      clearTimeout(armed);
       menu.remove();
       document.removeEventListener("click", onDocClick, { capture: true });
-      window.removeEventListener("keydown", onKeydown);
+      window.removeEventListener("keydown", onKeydown, true);
       button.setAttribute("aria-expanded", "false");
     };
   }
@@ -197,7 +207,7 @@ export function createStyledSelect(opts: {
   button.addEventListener("click", (e) => {
     e.stopPropagation();
     if (button.disabled) return;
-    if (openMenuCloser) closeMenu();
+    if (openMenuOwner === button) closeMenu();
     else openMenu();
   });
 
@@ -225,6 +235,32 @@ export function createStyledSelect(opts: {
       if (openMenuCloser) closeMenu();
     },
   };
+}
+
+/**
+ * Cambia cada <select> que aparezca dentro de `root` (ahora o más tarde) por el desplegable propio. El
+ * <select> sigue en la página, oculto: quien lee su `value` o escucha su "change" no se entera del cambio.
+ */
+export function replaceNativeSelects(root: HTMLElement) {
+  const enhance = () => {
+    for (const select of root.querySelectorAll<HTMLSelectElement>("select:not([data-replaced])")) {
+      select.dataset.replaced = "";
+      const custom = createStyledSelect({
+        options: [...select.options].map((o) => ({ value: o.value, label: o.textContent ?? o.value })),
+        value: select.value,
+        onChange: (value) => {
+          select.value = value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        },
+      });
+      custom.el.style.maxWidth = select.style.maxWidth;
+      custom.setDisabled(select.disabled);
+      select.style.display = "none";
+      select.after(custom.el);
+    }
+  };
+  enhance();
+  new MutationObserver(enhance).observe(root, { childList: true, subtree: true });
 }
 
 function escapeHtml(s: string): string {

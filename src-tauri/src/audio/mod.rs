@@ -6,3 +6,6 @@ pub mod eq;
 pub mod resampler;
 pub mod uw_mixer;
 pub mod wasapi_exclusive;
+pub mod replaygain;
+#[cfg(test)]
+pub mod test_wav;

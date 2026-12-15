@@ -22,7 +22,7 @@ function call(method, params) {
   if (targetId) ws.send(JSON.stringify({ id: ++id, method: "Target.sendMessageToTarget", params: { targetId, message: inner } })); else ws.send(inner);
   return p;
 }
-const dims = (await call("Runtime.evaluate", { expression: "JSON.stringify([innerWidth,innerHeight])", returnByValue: true })).result.result.value;
+const dims = (await call("Runtime.evaluate", { expression: "JSON.stringify([innerWidth*devicePixelRatio,innerHeight*devicePixelRatio].map(Math.round))", returnByValue: true })).result.result.value;
 const [W, H] = JSON.parse(dims);
 if (preJs) await call("Runtime.evaluate", { expression: preJs, returnByValue: true });
 const t0 = Date.now();

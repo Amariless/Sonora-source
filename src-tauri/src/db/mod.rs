@@ -32,7 +32,55 @@ fn open_checked(db_path: &Path) -> anyhow::Result<Connection> {
     }
     conn.execute_batch(include_str!("schema.sql"))?;
     migrate(&conn)?;
+    register_search(&conn)?;
     Ok(conn)
+}
+
+/// Texto para comparar en las búsquedas: sin mayúsculas ni tildes («Corazón» = «corazon»). La interfaz hace lo
+/// mismo en las vistas que filtran solas (src/lib/text-search.ts).
+pub fn fold(text: &str) -> String {
+    text.chars()
+        .flat_map(char::to_lowercase)
+        .filter(|c| !('\u{300}'..='\u{36f}').contains(c)) // tildes escritas como carácter aparte
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
+            'é' | 'è' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => 'e',
+            'í' | 'ì' | 'î' | 'ï' | 'ī' | 'į' => 'i',
+            'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ō' | 'ő' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' | 'ų' => 'u',
+            'ñ' | 'ń' | 'ň' => 'n',
+            'ç' | 'ć' | 'č' => 'c',
+            'ý' | 'ÿ' => 'y',
+            'š' | 'ś' => 's',
+            'ž' | 'ź' | 'ż' => 'z',
+            other => other,
+        })
+        .collect()
+}
+
+/// `sonora_match(búsqueda_ya_plegada, título, artista, álbum)`: cierto si CADA palabra aparece en alguno de los
+/// tres campos, en cualquier orden. Una búsqueda vacía acepta todo (también las canciones sin etiquetas).
+fn register_search(conn: &Connection) -> rusqlite::Result<()> {
+    use rusqlite::functions::FunctionFlags;
+    conn.create_scalar_function(
+        "sonora_match",
+        4,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| {
+            let query = ctx.get_raw(0).as_str().unwrap_or("");
+            if query.trim().is_empty() {
+                return Ok(true);
+            }
+            // El separador evita que una palabra «cruce» de un campo al siguiente.
+            let mut haystack = String::new();
+            for i in 1..4 {
+                haystack.push_str(ctx.get_raw(i).as_str().unwrap_or(""));
+                haystack.push('\n');
+            }
+            let haystack = fold(&haystack);
+            Ok(query.split_whitespace().all(|word| haystack.contains(word)))
+        },
+    )
 }
 
 /// Aparta la base (y sus archivos -wal / -shm) con un nombre que no pisa nada.
@@ -126,14 +174,15 @@ mod tests {
                 .collect()
         };
         let conn = db.lock().unwrap();
-        assert_eq!(find(&conn, "%%"), vec![Some("Mi cancion".to_string())]);
-        assert_eq!(find(&conn, "%cancion%").len(), 1);
+        assert_eq!(find(&conn, ""), vec![Some("Mi cancion".to_string())]);
+        assert_eq!(find(&conn, &fold("CANCIÓN mi")).len(), 1, "sin tildes ni orden");
+        assert_eq!(find(&conn, "cancion otra").len(), 0, "tienen que estar todas las palabras");
 
         // Una base de una versión anterior, con el título vacío: se completa al abrir.
         conn.execute("UPDATE tracks SET title = NULL", []).unwrap();
-        assert_eq!(find(&conn, "%%").len(), 1, "sin título igual tiene que salir en la lista");
+        assert_eq!(find(&conn, "").len(), 1, "sin título igual tiene que salir en la lista");
         migrate(&conn).unwrap();
-        assert_eq!(find(&conn, "%%"), vec![Some("Mi cancion".to_string())]);
+        assert_eq!(find(&conn, ""), vec![Some("Mi cancion".to_string())]);
         drop(conn);
         let _ = std::fs::remove_dir_all(&dir);
     }

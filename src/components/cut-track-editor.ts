@@ -9,6 +9,7 @@
 // manijas (inicio/fin del corte) en vez de N marcadores, y clic/arrastre
 // en cualquier punto de la onda mueve el cabezal de reproducción, no
 // agrega nada.
+import { tr, t } from "../lib/i18n";
 import { api, type TrackRow } from "../lib/invoke";
 import { store, getInterpolatedPositionSecs, setKnownPosition } from "../lib/store";
 import { icon } from "../lib/icons";
@@ -42,6 +43,7 @@ function escapeHtml(s: string): string {
 const SEEK_NUDGE_SECS = 3;
 
 export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
+  window.dispatchEvent(new CustomEvent("sonora:gapless-reset"));
   // Punto (hallazgo de auditoría): ninguno de los dos editores devolvía el
   // foco a lo que lo tenía antes de abrir — ver el mismo patrón en
   // lyrics-sync-editor.ts.
@@ -106,14 +108,14 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
         <button type="button" class="cut-editor__btn" id="ce-play" title="Reproducir/Pausar (Espacio)">${icon("play", 16)}</button>
         <button type="button" class="cut-editor__btn" id="ce-forward" title="Avanzar ${SEEK_NUDGE_SECS}s">${icon("skipForward", 16)}</button>
         <button type="button" class="cut-editor__btn" id="ce-goto-end" title="Ir a 5s antes del fin del corte">Fin ${icon("chevronRight", 15)}</button>
-        <button type="button" class="cut-editor__btn" id="ce-mark-start" title="Poner el inicio del corte en la posición actual">${icon("pin", 14)} Marcar inicio acá</button>
-        <button type="button" class="cut-editor__btn" id="ce-mark-end" title="Poner el fin del corte en la posición actual">${icon("pin", 14)} Marcar fin acá</button>
+        <button type="button" class="cut-editor__btn" id="ce-mark-start" title="Poner el inicio del corte en la posición actual">${icon("pin", 14)} Marcar inicio aquí</button>
+        <button type="button" class="cut-editor__btn" id="ce-mark-end" title="Poner el fin del corte en la posición actual">${icon("pin", 14)} Marcar fin aquí</button>
       </div>
       <div class="cut-editor__buttons">
         <button type="button" class="cut-editor__btn" id="ce-add-pin" title="Quitar un tramo de adentro: el primer pin marca el inicio y el segundo el final (atajo: P)">${icon("scissors", 14)} Poner pin para quitar un tramo</button>
         <button type="button" class="cut-editor__btn" id="ce-remove-pin" disabled title="Borrar el pin seleccionado (atajo: Supr)">${icon("trash2", 14)} Quitar pin</button>
       </div>
-      <label class="cut-editor__save-mode" id="ce-save-mode-label" title="El corte reemplaza al original. Marcá esto para conservar el original y guardar el corte aparte.">
+      <label class="cut-editor__save-mode" id="ce-save-mode-label" title="El corte reemplaza al original. Marca esto para conservar el original y guardar el corte aparte.">
         <input type="checkbox" id="ce-save-as-copy" />
         Guardar como copia (no reemplazar el original)
       </label>
@@ -590,7 +592,7 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
       el.className = `cut-editor__pin${connected ? "" : " is-pending"}${pin.id === selectedPinId ? " is-selected" : ""}`;
       el.style.left = `${edgeClampX(xForSecs(pin.secs), 8)}px`;
       el.title = connected
-        ? `Pin del tramo ${numberOf.get(pin.id)}: arrastrá para moverlo, Supr para borrarlo`
+        ? `Pin del tramo ${numberOf.get(pin.id)}: arrastra para moverlo, Supr para borrarlo`
         : "Pin suelto: el próximo pin que pongas se conecta con este";
       el.innerHTML = `<span class="cut-editor__pin-label">${connected ? numberOf.get(pin.id) : "·"}</span>`;
       el.addEventListener("pointerdown", (e) => {
@@ -627,11 +629,11 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
     const hasWarn = frags.some((f) => f.warn);
     pinsHint.textContent =
       pendingCount > 0
-        ? "Pin suelto puesto: poné otro pin donde termina el tramo que querés quitar."
+        ? "Pin suelto puesto: pon otro pin donde termina el tramo que quieres quitar."
         : frags.length > 0
           ? hasWarn
             ? "Atención: hay conexiones pegadas o superpuestas (ver el ícono de advertencia)."
-            : `${frags.length} tramo${frags.length === 1 ? "" : "s"} de adentro se quita${frags.length === 1 ? "" : "n"}; la vista previa los salta.`
+            : t("cut.fragments", { count: frags.length, n: frags.length })
           : "";
     pinsHint.classList.toggle("is-warn", hasWarn);
   }
@@ -900,7 +902,7 @@ export function openCutTrackEditor(track: TrackRow, onCut?: () => void) {
       }
       onCut?.();
     } catch (err) {
-      alert(`No se pudo guardar el corte: ${err}`);
+      alert(tr(`No se pudo guardar el corte: ${err}`));
       saveBtn.disabled = false;
       saveBtn.innerHTML = `${icon("scissors", 15)} Guardar corte`;
     }

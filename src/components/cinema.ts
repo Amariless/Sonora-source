@@ -1,18 +1,25 @@
 import { api, type SyncedLyrics } from "../lib/invoke";
+import { nudgeSkip, setPlayPause, syncRepeat, syncShuffle } from "../lib/transport-motion";
 import { escapeHtml } from "../lib/escape-html";
 import { store, getInterpolatedPositionSecs, setKnownPosition, setShuffleEnabled } from "../lib/store";
+import { playIcon } from "../lib/icon-anim";
 import { icon } from "../lib/icons";
 import {
   getCinemaSettings,
   saveCinemaSettings,
+  getCinemaState,
+  saveCinemaState,
   getLastPresetName,
   saveLastPresetName,
   type CinemaTransportExtraId,
   type CinemaAutoSwitchMode,
+  type CinemaSettings,
 } from "../lib/cinema-config";
+import { createCinemaModeOptions, BLACK_PALETTES, type CinemaTunableMode } from "./cinema-modes";
+import { createWelcomeBackground } from "../lib/welcome-shader";
 import { followTranslateY } from "../lib/smooth-scroll";
 import { loadLyricsForTrack, buildLyricsDisplayLines, findActiveLyricIndex, type LyricsDisplayLine } from "../lib/lyrics-loader";
-import { showTrackContextMenu } from "./track-context-menu";
+import { openCinemaMenu, closeCinemaMenu } from "./cinema-menu";
 import { toggleAppFullscreen, exitAppFullscreen, isAppFullscreen } from "../lib/fullscreen";
 import { coverImageSrc } from "../lib/cover-src";
 import { playCinemaEnter, playCinemaLeave, type CancelEnter } from "../lib/cinema-transition";
@@ -20,6 +27,7 @@ import { getCinemaFx } from "../lib/cinema-fx";
 import { openCoverLightbox } from "./cover-lightbox";
 import { speedFactor, cssDurationMs } from "../lib/motion";
 import { driveMelodyDots, type MelodyDotsHandle } from "../lib/melody-dots-viz";
+import { LIGHT_VIZ, createLightAnalyzer, type LightViz } from "../lib/light-viz";
 
 // butterchurn: puerto en WebGL de MilkDrop, con miles de presets libres de
 // la comunidad de Winamp/MilkDrop — la alternativa abierta que reemplaza a
@@ -48,7 +56,10 @@ import basePresets from "butterchurn-presets/dist/base";
 import extraPresets from "butterchurn-presets/dist/extra";
 import imagePresets from "butterchurn-presets/dist/image";
 import md1Presets from "butterchurn-presets/dist/md1";
-import { t } from "../lib/i18n";
+import { t, tr } from "../lib/i18n";
+import { createStyledSelect, type StyledSelectHandle } from "../lib/styled-select";
+import { reveal } from "../lib/reveal";
+import { ARM_END, ARM_REST, ARM_START, TONEARM_SVG, drawVinyl } from "../lib/vinyl";
 import minimalPresets from "butterchurn-presets/dist/minimal";
 import nonMinimalPresets from "butterchurn-presets/dist/nonMinimal";
 import {
@@ -59,7 +70,14 @@ import {
   type VisualizerPackId,
 } from "../lib/visualizer-packs-config";
 
+// Los visualizadores ligeros viajan por las mismas listas que los presets: una entrada `{ light }` por dibujo.
+const LIGHT_PREFIX = "Ligero · ";
+type LightPreset = { light: LightViz };
+const LIGHT_PRESETS: Record<string, LightPreset> = Object.fromEntries(LIGHT_VIZ.map((v) => [LIGHT_PREFIX + v.name, { light: v }]));
+const asLight = (preset: unknown): LightViz | null => (preset as LightPreset | undefined)?.light ?? null;
+
 const PACK_SOURCES: Record<Exclude<VisualizerPackId, "custom">, Record<string, unknown>> = {
+  light: LIGHT_PRESETS,
   base: basePresets,
   extra: extraPresets,
   image: imagePresets,
@@ -138,6 +156,7 @@ const REACTIVITY_LABELS: Record<PresetReactivity, string> = { 0: "No reactivo", 
 function presetReactivity(name: string, preset: unknown): PresetReactivity {
   const manual = getReactivityOverrides()[name];
   if (manual !== undefined) return manual;
+  if (asLight(preset)) return 2; // todos se dibujan a partir del audio
   const measured = MEASURED_REACTIVITY[name];
   if (measured !== undefined) return measured;
   if (!preset || typeof preset !== "object") return 0;
@@ -154,6 +173,8 @@ function presetReactivity(name: string, preset: unknown): PresetReactivity {
 }
 
 function getActivePresets(): Record<string, unknown> {
+  // Con el motor liviano solo existen los ligeros, se haya marcado lo que se haya marcado.
+  if (getCinemaSettings().visualizerEngine === "light") return LIGHT_PRESETS;
   const merged: Record<string, unknown> = {};
   for (const pack of getEnabledVisualizerPacks()) {
     if (pack === "custom") Object.assign(merged, customPresetsCache);
@@ -294,15 +315,37 @@ export function createCinemaMode(): CinemaMode {
   let visualizer: Visualizer | null = null;
   // El lienzo y el visualizador ya creados, para la próxima apertura.
   let kept: { canvas: HTMLCanvasElement; visualizer: Visualizer } | null = null;
+  // Guardado solo un rato: ocupa decenas de MB y, si no se vuelve a abrir, no tiene sentido retenerlo.
+  let releaseTimer: number | undefined;
+  const KEEP_ENGINE_MS = 3 * 60_000;
+  function releaseEngineLater() {
+    window.clearTimeout(releaseTimer);
+    releaseTimer = window.setTimeout(() => {
+      if (el || !kept) return;
+      const gl = kept.canvas.getContext("webgl2") as WebGL2RenderingContext | null;
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      kept = null;
+    }, KEEP_ENGINE_MS);
+  }
   let rafId = 0;
   let lastVisualizerRenderTime = 0;
   // Tope de cuadros del visualizador según la calidad elegida (se relee solo
   // cuando cambia la configuración, no en cada cuadro).
   let vizMinFrameMs = (QUALITY_PROFILES[getCinemaSettings().visualizerQuality] ?? QUALITY_PROFILES.high).minFrameMs;
+  let settingsSeen: CinemaSettings | null = null;
   function onCinemaSettingsChanged() {
-    vizMinFrameMs = (QUALITY_PROFILES[getCinemaSettings().visualizerQuality] ?? QUALITY_PROFILES.high).minFrameMs;
-    rebuildTransportRow();
-    onResize(); // la resolución interna también depende de la calidad
+    const s = getCinemaSettings();
+    const before = settingsSeen;
+    settingsSeen = s;
+    const changed = (...keys: (keyof CinemaSettings)[]) => !before || keys.some((k) => String(before[k]) !== String(s[k]));
+    if (changed("visualizerEngine")) applyEngineChange();
+    if (changed("autoSwitchMode", "autoSwitchIntervalSecs")) setupAutoSwitch();
+    vizMinFrameMs = (QUALITY_PROFILES[s.visualizerQuality] ?? QUALITY_PROFILES.high).minFrameMs;
+    if (changed("transportExtras", "transportSide")) rebuildTransportRow();
+    applyOpacityMode();
+    updateReactiveButtonUI();
+    applyModeLook();
+    if (changed("visualizerQuality", "visualizerEngine")) onResize(); // la resolución interna depende de la calidad
   }
   let currentLyrics: SyncedLyrics | null = null;
   let lyricsMode: "synced" | "percent" | "none" = "none";
@@ -329,13 +372,19 @@ export function createCinemaMode(): CinemaMode {
   // ninguno de los dos motores (completo o liviano) se construye hasta que
   // hace falta de verdad — esto trackea si ya se hizo, para no repetirlo.
   let visualizerEngineLoaded = false;
-  // Motor liviano (barras reactivas por Canvas2D, sin WebGL — ver
-  // CinemaVisualizerEngine en cinema-config.ts). Nulo mientras el motor
-  // completo (Butterchurn) esté activo en su lugar.
+  // Visualizadores ligeros (lib/light-viz.ts): se dibujan en un lienzo propio, encima del de Butterchurn, así
+  // conviven en la misma lista. `lightViz` es el que está a la vista, si el preset elegido es uno de ellos.
+  let lightViz: LightViz | null = null;
+  let lightVizState: Record<string, unknown> = {};
   let lightVizCtx: CanvasRenderingContext2D | null = null;
-  let lightVizBars: number[] = [];
+  const analyzeLight = createLightAnalyzer();
+  let lightColors: [string, string] = ["255, 138, 76", "94, 200, 224"];
+  let lightColorsReadAt = 0;
+  let loadedEngine: "full" | "light" | null = null;
 
   function hideControls() {
+    // Con la lista o el panel de ajustes abiertos se está eligiendo: los controles se quedan.
+    if (el?.querySelector(".cinema__preset-list.is-visible, .cinema__mode-panel.is-visible")) return armAutoHideTimer();
     controlsHidden = true;
     el?.classList.add("controls-hidden");
   }
@@ -380,7 +429,9 @@ export function createCinemaMode(): CinemaMode {
   // siempre opacos — se aplica como clase modificadora en el contenedor.
   function applyOpacityMode() {
     if (!el) return;
-    const { opacityMode } = getCinemaSettings();
+    const { opacityMode, keepNowPlaying, semiOpacity } = getCinemaSettings();
+    el.classList.toggle("cinema--keep-now-playing", keepNowPlaying);
+    el.style.setProperty("--cinema-semi", String(Math.min(90, Math.max(10, semiOpacity)) / 100));
     el.classList.remove("cinema--opacity-semi", "cinema--opacity-opaque");
     if (opacityMode === "semiAlways") el.classList.add("cinema--opacity-semi");
     else if (opacityMode === "opaqueAlways") el.classList.add("cinema--opacity-opaque");
@@ -401,6 +452,11 @@ export function createCinemaMode(): CinemaMode {
     if (artistEl) artistEl.textContent = track?.artist ?? "";
     updateNowPlayingCover();
     updateCoverStage();
+    const caption = el?.querySelector<HTMLDivElement>("#cinema-cover-caption");
+    if (caption) {
+      caption.querySelector(".cinema__cover-title")!.textContent = titleEl?.textContent ?? "";
+      caption.querySelector(".cinema__cover-artist")!.textContent = artistEl?.textContent ?? "";
+    }
   }
 
   // Punto (pedido del usuario, fuera de tema): portada chica junto al
@@ -431,7 +487,6 @@ export function createCinemaMode(): CinemaMode {
     const bg = el?.querySelector<HTMLDivElement>("#cinema-cover-bg");
     const art = el?.querySelector<HTMLImageElement>("#cinema-cover-art");
     if (!bg || !art) return;
-    art.classList.toggle("is-vinyl", getCinemaSettings().vinylCoverEnabled);
     const src = track?.cover_cache_path ? coverImageSrc(track) : "";
     // Bug real (pedido del usuario: "transición suave... para las
     // portadas en modo sin fondo"): esto pisaba `backgroundImage`/`src`
@@ -500,10 +555,12 @@ export function createCinemaMode(): CinemaMode {
       document.querySelector<HTMLButtonElement>("#btn-play")?.click();
     });
     el!.querySelector("#cinema-prev")!.addEventListener("click", (e) => {
+      nudgeSkip(e.currentTarget as HTMLElement, -1);
       e.stopPropagation();
       document.querySelector<HTMLButtonElement>("#btn-prev")?.click();
     });
     el!.querySelector("#cinema-next")!.addEventListener("click", (e) => {
+      nudgeSkip(e.currentTarget as HTMLElement, 1);
       e.stopPropagation();
       document.querySelector<HTMLButtonElement>("#btn-next")?.click();
     });
@@ -548,10 +605,24 @@ export function createCinemaMode(): CinemaMode {
     el.innerHTML = `
       <div class="cinema__drag-region" data-tauri-drag-region></div>
       <div class="cinema__visualizer">
-        <canvas id="cinema-canvas"></canvas>
+        <canvas id="cinema-canvas" class="cinema__viz-canvas"></canvas>
+        <canvas id="cinema-light-canvas" class="cinema__viz-canvas cinema__light-canvas"></canvas>
+        <div class="cinema__backdrop" id="cinema-backdrop"></div>
         <div class="cinema__cover-stage" id="cinema-cover-stage">
           <div class="cinema__cover-stage-bg" id="cinema-cover-bg"></div>
-          <img class="cinema__cover-stage-art" id="cinema-cover-art" alt="" />
+          <div class="cinema__cover-frame" id="cinema-cover-frame">
+            <div class="cinema__platter" id="cinema-platter">
+              <canvas class="cinema__grooves" id="cinema-grooves"></canvas>
+              <img class="cinema__cover-stage-art" id="cinema-cover-art" alt="" />
+            </div>
+            <span class="cinema__sheen"></span>
+            <span class="cinema__spindle"></span>
+            ${TONEARM_SVG}
+          </div>
+          <div class="cinema__cover-caption" id="cinema-cover-caption" data-no-i18n>
+            <div class="cinema__cover-title"></div>
+            <div class="cinema__cover-artist"></div>
+          </div>
         </div>
         <div class="cinema__lyrics" id="cinema-lyrics"></div>
       </div>
@@ -578,20 +649,24 @@ export function createCinemaMode(): CinemaMode {
         </div>
       </div>
       <div class="cinema__controls">
-        <button class="cinema__chip" id="preset-list-btn" title="Ver todos los visualizadores">${icon("listVideo", 15)}</button>
-        <button class="cinema__chip" id="preset-prev" title="Preset anterior">${icon("chevronLeft", 15)}</button>
-        <button class="cinema__chip" id="preset-next" title="Siguiente preset">${icon("chevronRight", 15)}</button>
-        <span class="cinema__chip-sep"></span>
-        <button class="cinema__chip" id="preset-like" title="Me gusta este visualizador">${icon("thumbsUp", 15)}</button>
-        <button class="cinema__chip" id="preset-reactive" title="Visualizadores: todos">${icon("waves", 15)}</button>
-        <button class="cinema__chip" id="preset-favonly" title="Ciclar solo entre favoritos">${icon("star", 15)}</button>
-        <span class="cinema__chip-sep"></span>
+        <div class="cinema__chip-group" id="preset-chips">
+          <button class="cinema__chip" id="preset-list-btn" title="Ver todos los visualizadores">${icon("listVideo", 15)}</button>
+          <button class="cinema__chip" id="preset-prev" title="Preset anterior">${icon("chevronLeft", 15)}</button>
+          <button class="cinema__chip" id="preset-next" title="Siguiente preset">${icon("chevronRight", 15)}</button>
+          <span class="cinema__chip-sep"></span>
+          <button class="cinema__chip" id="preset-like" title="Me gusta este visualizador">${icon("thumbsUp", 15)}</button>
+          <button class="cinema__chip" id="preset-reactive" title="Visualizadores: todos">${icon("waves", 15)}</button>
+          <button class="cinema__chip" id="preset-favonly" title="Ciclar solo entre favoritos">${icon("star", 15)}</button>
+          <span class="cinema__chip-sep"></span>
+        </div>
+        <button class="cinema__tune" id="mode-tune" type="button" aria-haspopup="dialog"></button>
         <button class="cinema__chip" id="viz-visibility" title="Difuminar / quitar fondo">${icon("eyeOff", 15)}</button>
-        <button class="cinema__chip is-active" id="lyrics-toggle" title="Letra">${icon("music", 14)}</button>
+        <button class="cinema__chip" id="lyrics-toggle" title="Letra">${icon("captions", 15)}</button>
         <span class="cinema__chip-sep"></span>
         <button class="cinema__chip" id="close-cinema" title="Salir (Esc)">${icon("x", 15)}</button>
       </div>
       <div class="cinema__preset-list" id="preset-list"></div>
+      <div class="cinema__mode-panel" id="mode-panel" role="dialog"></div>
     `;
     document.body.appendChild(el);
     // Hallazgo 4 (auditoría): sin esto, abrir el modo cine no movía el foco
@@ -602,12 +677,18 @@ export function createCinemaMode(): CinemaMode {
     // desde open(), por el `if (el) return;` de ahí).
     el.querySelector<HTMLButtonElement>("#close-cinema")?.focus();
 
+    visualizerVisibility = initialBackground();
+    const saved = getCinemaState();
+    presetFilterMode = saved.favFilter;
+    presetReactiveFilter = saved.reactiveFilter;
+    lastCoverStageSrc = null;
+
     let canvas = el.querySelector<HTMLCanvasElement>("#cinema-canvas")!;
     if (kept && getCinemaSettings().visualizerEngine !== "light") {
       // El mismo lienzo de antes, limpio de lo que le dejó la apertura anterior.
       kept.canvas.getAnimations().forEach((animation) => animation.cancel());
       kept.canvas.removeAttribute("style");
-      kept.canvas.className = "";
+      kept.canvas.className = "cinema__viz-canvas";
       canvas.replaceWith(kept.canvas);
       canvas = kept.canvas;
     }
@@ -622,10 +703,15 @@ export function createCinemaMode(): CinemaMode {
     // buildDom() fresco con el estado ya en "hidden"/"hiddenNoCover" de una
     // sesión anterior, quedaban sin aplicar hasta el próximo clic. Se
     // repite acá la misma pinta inicial.
-    canvas.classList.toggle("is-blurred", visualizerVisibility === "blurred");
-    canvas.classList.toggle("is-hidden-viz", isBackgroundHidden());
+    paintVizCanvases();
     paintVisibilityButton();
     el.querySelector<HTMLDivElement>("#cinema-cover-stage")?.classList.toggle("is-visible", visualizerVisibility === "hidden");
+    if (!saved.lyrics) showLyrics(false);
+    el.querySelector("#mode-tune")!.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleModePanel();
+    });
+    applyModeLook();
 
     wireTransportRow();
     el.querySelector<HTMLDivElement>("#cinema-seek-bar")!.addEventListener("click", async (e) => {
@@ -643,16 +729,14 @@ export function createCinemaMode(): CinemaMode {
     let lastTrackPathForLyrics = store.get().currentTrack?.path ?? null;
     cinemaUnsubscribe = store.subscribe((s) => {
       const playBtn = el?.querySelector<HTMLButtonElement>("#cinema-play");
-      if (playBtn) playBtn.innerHTML = icon(s.isPlaying ? "pause" : "play", 18);
-      el?.querySelector<HTMLImageElement>("#cinema-cover-art")?.classList.toggle("is-playing", s.isPlaying);
+      if (playBtn) setPlayPause(playBtn, s.isPlaying, 18);
+      el?.querySelector("#cinema-cover-frame")?.classList.toggle("is-playing", s.isPlaying);
+      updateTonearm();
 
       const shuffleBtn = el?.querySelector<HTMLButtonElement>("#cinema-shuffle");
-      shuffleBtn?.classList.toggle("is-active", s.shuffleEnabled);
+      if (shuffleBtn) syncShuffle(shuffleBtn, s.shuffleEnabled);
       const repeatBtn = el?.querySelector<HTMLButtonElement>("#cinema-repeat");
-      if (repeatBtn) {
-        repeatBtn.classList.toggle("is-active", s.repeatMode !== "off");
-        repeatBtn.innerHTML = icon(s.repeatMode === "one" ? "music" : "repeat", 16);
-      }
+      if (repeatBtn) syncRepeat(repeatBtn, s.repeatMode, 16);
 
       const newPath = s.currentTrack?.path ?? null;
       if (newPath !== lastTrackPathForLyrics) {
@@ -663,15 +747,14 @@ export function createCinemaMode(): CinemaMode {
       }
     });
     const initialPlayBtn = el.querySelector<HTMLButtonElement>("#cinema-play")!;
-    initialPlayBtn.innerHTML = icon(store.get().isPlaying ? "pause" : "play", 18);
+    setPlayPause(initialPlayBtn, store.get().isPlaying, 18);
     updateNowPlayingLabel();
-    el.querySelector<HTMLImageElement>("#cinema-cover-art")?.classList.toggle("is-playing", store.get().isPlaying);
-    el.querySelector("#cinema-shuffle")?.classList.toggle("is-active", store.get().shuffleEnabled);
+    el.querySelector("#cinema-cover-frame")?.classList.toggle("is-playing", store.get().isPlaying);
+    updateTonearm();
+    const initialShuffleBtn = el.querySelector<HTMLButtonElement>("#cinema-shuffle");
+    if (initialShuffleBtn) syncShuffle(initialShuffleBtn, store.get().shuffleEnabled);
     const initialRepeatBtn = el.querySelector<HTMLButtonElement>("#cinema-repeat");
-    if (initialRepeatBtn) {
-      initialRepeatBtn.classList.toggle("is-active", store.get().repeatMode !== "off");
-      initialRepeatBtn.innerHTML = icon(store.get().repeatMode === "one" ? "music" : "repeat", 16);
-    }
+    if (initialRepeatBtn) syncRepeat(initialRepeatBtn, store.get().repeatMode, 16);
 
     el.querySelector("#close-cinema")!.addEventListener("click", close);
     // Punto (pedido del usuario): "que se pueda hacer clic para expandir"
@@ -692,6 +775,7 @@ export function createCinemaMode(): CinemaMode {
       e.stopPropagation();
       const order: ReactiveFilter[] = ["off", "reactive", "strong"];
       presetReactiveFilter = order[(order.indexOf(presetReactiveFilter) + 1) % order.length];
+      saveCinemaState({ reactiveFilter: presetReactiveFilter });
       updateReactiveButtonUI();
       if (el?.querySelector<HTMLDivElement>("#preset-list")?.classList.contains("is-visible") && !showingBlacklist) {
         renderPresetListResults(el?.querySelector<HTMLInputElement>("#preset-list-search-input")?.value ?? "");
@@ -720,6 +804,7 @@ export function createCinemaMode(): CinemaMode {
           favBtnClickCount = 0;
           const order: PresetFilterMode[] = ["off", "favOnly", "neutralOnly"];
           presetFilterMode = order[(order.indexOf(presetFilterMode) + 1) % order.length];
+          saveCinemaState({ favFilter: presetFilterMode });
           updateFavOnlyButtonUI();
           if (el?.querySelector<HTMLDivElement>("#preset-list")?.classList.contains("is-visible") && !showingBlacklist) {
             renderPresetListResults(el?.querySelector<HTMLInputElement>("#preset-list-search-input")?.value ?? "");
@@ -760,7 +845,7 @@ export function createCinemaMode(): CinemaMode {
         // vida). Con el preventDefault de acá pisando todo, ese scroll
         // nunca le llegaba a la lista. Si el mouse está sobre la lista, se
         // la deja scrollear normal en vez de tocar el volumen.
-        if ((e.target as HTMLElement).closest(".cinema__preset-list")) return;
+        if ((e.target as HTMLElement).closest(".cinema__preset-list, .cinema__mode-panel")) return;
         e.preventDefault();
         if (e.ctrlKey) {
           // Punto 16: Ctrl+Scroll cambia el tamaño de la letra en vez del
@@ -784,29 +869,27 @@ export function createCinemaMode(): CinemaMode {
     // botón/control) entra a pantalla completa.
     el.addEventListener("dblclick", (e) => {
       const target = e.target as HTMLElement;
-      if (target.closest("button, .cinema__preset-list")) return;
+      if (target.closest("button, .cinema__preset-list, .cinema__mode-panel")) return;
       void toggleAppFullscreen().then(syncDragRegionForFullscreen);
     });
 
-    // Punto (pedido del usuario): clic derecho en el visualizador abre el
-    // mismo menú contextual que una canción en la biblioteca (editar,
-    // añadir a lista, etc.), para la canción que está sonando ahora —
-    // mismo criterio ya usado en la barra de reproducción (ver
-    // player-bar.ts).
+    // Clic derecho (o la tecla de menú): lo que se puede hacer sin salir del modo cine (components/cinema-menu.ts).
     el.addEventListener("contextmenu", (e) => {
-      const target = e.target as HTMLElement;
-      if (target.closest("button, .cinema__preset-list")) return;
-      const current = store.get().currentTrack;
-      if (!current) return;
+      const fromKeyboard = e.button !== 2;
+      if (!fromKeyboard && (e.target as HTMLElement).closest("button, .cinema__preset-list, .cinema__mode-panel")) return;
       e.preventDefault();
       e.stopPropagation();
-      showTrackContextMenu(e.clientX, e.clientY, { track: current });
+      const x = fromKeyboard ? window.innerWidth / 2 - 140 : e.clientX;
+      const y = fromKeyboard ? window.innerHeight / 4 : e.clientY;
+      void showMenu(x, y, fromKeyboard);
     });
 
     window.addEventListener("keydown", onKeydown);
     window.addEventListener("resize", onResize);
     window.addEventListener("sonora:track-metadata-updated", onMetadataUpdated);
     window.addEventListener("sonora:visualizer-packs-changed", refreshActivePresetKeys);
+    settingsSeen = getCinemaSettings();
+    lookKey = "";
     window.addEventListener("sonora:cinema-settings-changed", onCinemaSettingsChanged);
 
     void syncDragRegionForFullscreen();
@@ -867,7 +950,7 @@ export function createCinemaMode(): CinemaMode {
   type ReactiveFilter = "off" | "reactive" | "strong";
   let presetReactiveFilter: ReactiveFilter = "off";
   function passesReactiveFilter(name: string): boolean {
-    if (presetReactiveFilter === "off") return true;
+    if (presetReactiveFilter === "off" || getCinemaSettings().visualizerEngine === "light") return true;
     const level = presetReactivity(name, getActivePresets()[name]);
     return presetReactiveFilter === "reactive" ? level >= 1 : level >= 2;
   }
@@ -891,7 +974,12 @@ export function createCinemaMode(): CinemaMode {
   // identificar qué está sonando, la portada chica de junto al
   // nombre/artista (que "hidden" sí esconde) vuelve a aparecer ahí.
   type VisualizerVisibility = "normal" | "blurred" | "hidden" | "hiddenNoCover";
-  let visualizerVisibility: VisualizerVisibility = "normal";
+  // El fondo con el que se abre: el último usado o el fijado en Configuración.
+  function initialBackground(): VisualizerVisibility {
+    const { openWith } = getCinemaSettings();
+    return openWith === "last" ? getCinemaState().background : openWith;
+  }
+  let visualizerVisibility: VisualizerVisibility = initialBackground();
   // Fondo (canvas del visualizador) efectivamente invisible en cualquiera
   // de los dos estados "ocultos" — se usa en todos los chequeos que solo
   // les importa "¿hay algo dibujándose de fondo ahora mismo?", no CUÁL de
@@ -1004,7 +1092,7 @@ export function createCinemaMode(): CinemaMode {
       presetFailedNames.forEach((n) => blacklisted.delete(n));
       saveBlacklistedPresets(blacklisted);
       presetFailedNames = [];
-      showVizNotice("El visualizador dejó de responder. Cerrá y volvé a abrir el modo cine.");
+      showVizNotice("El visualizador dejó de responder. Cierra y vuelve a abrir el modo cine.");
       return;
     }
     presetFailedNames.push(name);
@@ -1016,7 +1104,10 @@ export function createCinemaMode(): CinemaMode {
   }
 
   function loadPresetByName(name: string, blendTime: number) {
-    const preset = getActivePresets()[name];
+    const preset = getActivePresets()[name] ?? LIGHT_PRESETS[name];
+    const light = asLight(preset);
+    showLightViz(light);
+    if (light) return;
     if (!visualizer || !preset) return;
     try {
       // loadPreset es asíncrono: un fallo llega como promesa rechazada, que
@@ -1053,7 +1144,8 @@ export function createCinemaMode(): CinemaMode {
   function updateReactiveButtonUI() {
     const btn = el?.querySelector<HTMLButtonElement>("#preset-reactive");
     if (!btn) return;
-    btn.classList.toggle("is-active", presetReactiveFilter !== "off");
+    // Todos los ligeros reaccionan al audio: con el motor liviano el filtro no filtra nada.
+    btn.style.display = getCinemaSettings().visualizerEngine === "light" ? "none" : "";
     btn.innerHTML = icon(({ off: "waves", reactive: "activity", strong: "zap" } as const)[presetReactiveFilter], 15);
     btn.title = {
       off: t("cinema.tipReactAll"),
@@ -1065,7 +1157,8 @@ export function createCinemaMode(): CinemaMode {
   function updateFavOnlyButtonUI() {
     const btn = el?.querySelector<HTMLButtonElement>("#preset-favonly");
     if (!btn) return;
-    btn.classList.toggle("is-active", presetFilterMode !== "off");
+    // Sin brillo: es un filtro que puede quedar puesto siempre; lo dice el dibujo (estrella hueca, llena o tachada).
+    btn.classList.toggle("is-filled", presetFilterMode === "favOnly");
     const iconByMode = { off: "star", favOnly: "star", neutralOnly: "starOff" } as const;
     const titleByMode = {
       off: t("cinema.tipFavAll"),
@@ -1083,6 +1176,62 @@ export function createCinemaMode(): CinemaMode {
   // Punto 52: el ícono refleja el estado actual en vez de quedarse siempre
   // igual, para que se note de un vistazo qué modo está activo. Se usa también
   // al abrir el modo cine (el estado se recuerda entre aperturas).
+  async function showMenu(x: number, y: number, fromKeyboard: boolean) {
+    const fullscreen = await isAppFullscreen();
+    if (!el || closing) return;
+    const settings = getCinemaSettings();
+    const hasPresets = !!loadedEngine && presetKeys.length > 0 && !isBackgroundHidden();
+    closePresetList();
+    openCinemaMenu(
+      x,
+      y,
+      {
+        track: store.get().currentTrack,
+        preset: hasPresets
+          ? {
+              name: () => presetKeys[presetIndex] ?? "",
+              liked: () => getLikedPresets().has(presetKeys[presetIndex]),
+              previous: () => cyclePreset(-1),
+              next: () => cyclePreset(1),
+              toggleLike: toggleLikeCurrentPreset,
+              hide: () => {
+                blacklistPreset(presetKeys[presetIndex]);
+                cyclePreset(1);
+              },
+            }
+          : null,
+        autoSwitch: hasPresets
+          ? {
+              current: settings.autoSwitchMode,
+              options: Object.entries(AUTOSWITCH_MODE_LABELS),
+              choose: (value) => {
+                saveCinemaSettings({ autoSwitchMode: value as CinemaAutoSwitchMode });
+                setupAutoSwitch();
+              },
+            }
+          : null,
+        background: { current: visualizerVisibility, choose: setVisualizerVisibility },
+        tune: tunableMode()
+          ? { label: tunableMode() === "cover" ? "Ajustar portada" : "Ajustar fondo", open: toggleModePanel }
+          : null,
+        settings: () => void api.openSettingsWindow("cinema"),
+        lyrics: {
+          visible: () => el?.querySelector<HTMLDivElement>("#cinema-lyrics")?.style.display !== "none",
+          toggle: toggleLyricsVisibility,
+          scale: () => getCinemaSettings().lyricsFontScale,
+          resize: (delta) => {
+            const next = Math.min(1.8, Math.max(0.6, Math.round((getCinemaSettings().lyricsFontScale + delta) * 20) / 20));
+            saveCinemaSettings({ lyricsFontScale: next });
+            applyLyricsFontScale(next);
+          },
+        },
+        fullscreen: { active: fullscreen, toggle: () => void toggleAppFullscreen().then(syncDragRegionForFullscreen) },
+        exit: close,
+      },
+      fromKeyboard
+    );
+  }
+
   function paintVisibilityButton() {
     const btn = el?.querySelector<HTMLButtonElement>("#viz-visibility");
     if (!btn) return;
@@ -1098,19 +1247,27 @@ export function createCinemaMode(): CinemaMode {
   }
 
   function cycleVisualizerVisibility() {
+    const order: VisualizerVisibility[] = ["normal", "blurred", "hidden", "hiddenNoCover"];
+    setVisualizerVisibility(order[(order.indexOf(visualizerVisibility) + 1) % order.length]);
+    const btn = el?.querySelector("#viz-visibility");
+    if (btn) playIcon(btn, visualizerVisibility === "hiddenNoCover" ? 0.4 : 0);
+    const names = { normal: "Visualizador", blurred: "Visualizador difuminado", hidden: "Portada grande", hiddenNoCover: "Negro" };
+    showVizNotice(tr(names[visualizerVisibility]));
+  }
+
+  function setVisualizerVisibility(next: VisualizerVisibility) {
     const canvas = el?.querySelector<HTMLCanvasElement>("#cinema-canvas");
-    const btn = el?.querySelector<HTMLButtonElement>("#viz-visibility");
     const coverStage = el?.querySelector<HTMLDivElement>("#cinema-cover-stage");
     const npCover = el?.querySelector<HTMLImageElement>("#cinema-np-cover");
     if (!canvas) return;
-    const order: VisualizerVisibility[] = ["normal", "blurred", "hidden", "hiddenNoCover"];
-    visualizerVisibility = order[(order.indexOf(visualizerVisibility) + 1) % order.length];
+    visualizerVisibility = next;
+    saveCinemaState({ background: next });
+    beginModeSwitch();
     // Ver el comentario grande en ensureVisualizerEngineLoaded: si esto es
     // la primera vez que se sale de "oculto" (nunca se cargó nada antes),
     // recién ACÁ se construye el motor — no en cada apertura del modo cine.
     if (!isBackgroundHidden()) ensureVisualizerEngineLoaded(canvas);
-    canvas.classList.toggle("is-blurred", visualizerVisibility === "blurred");
-    canvas.classList.toggle("is-hidden-viz", isBackgroundHidden());
+    paintVizCanvases();
     // Punto 135: "Modo Ahora Suena" — con el fondo del todo oculto, mostrar
     // la portada de la canción en vez de dejar la pantalla en negro.
     // Punto (pedido del usuario): salvo en "hiddenNoCover" — ahí la
@@ -1125,6 +1282,165 @@ export function createCinemaMode(): CinemaMode {
     if (isBackgroundHidden()) stopMelodyDots();
     else startMelodyDots();
     paintVisibilityButton();
+    applyModeLook();
+  }
+
+  // --- modos portada y negro ---------------------------------------------------------------------
+
+  const tunableMode = (): CinemaTunableMode | null =>
+    visualizerVisibility === "hidden" ? "cover" : visualizerVisibility === "hiddenNoCover" ? "black" : null;
+
+  let backdrop: { stop: () => void } | null = null;
+  let backdropTimer: number | undefined;
+  function stopBackdrop() {
+    window.clearTimeout(backdropTimer);
+    backdrop?.stop();
+    backdrop = null;
+  }
+
+  /** El fondo de colores (lib/welcome-shader.ts) de los modos portada y negro; `null` lo quita. */
+  function syncBackdrop(colors: [string, string, string] | null) {
+    const host = el?.querySelector<HTMLDivElement>("#cinema-backdrop");
+    if (!host) return;
+    host.classList.toggle("is-shown", !!colors);
+    window.clearTimeout(backdropTimer);
+    if (!colors) {
+      backdropTimer = window.setTimeout(stopBackdrop, 700 * speedFactor());
+      return;
+    }
+    host.style.setProperty("--color-bg", colors[0]);
+    host.style.setProperty("--color-accent", colors[1]);
+    host.style.setProperty("--color-accent-secondary", colors[2]);
+    if (backdrop) return;
+    // Los colores quedan de respaldo en CSS si no hay WebGL (`.no-gl`).
+    backdrop = {
+      stop: createWelcomeBackground(host, {
+        intensity: 2.6,
+        isMoving: () => store.get().isPlaying && (tunableMode() === "cover" || getCinemaSettings().blackMotion),
+      }),
+    };
+  }
+
+  let switchTimer: number | undefined;
+  /** Durante un cambio de fondo o de diseño, lo que cambie se funde en vez de aparecer de golpe. */
+  function beginModeSwitch() {
+    if (!el || speedFactor() === 0) return;
+    el.classList.add("is-switching");
+    window.clearTimeout(switchTimer);
+    switchTimer = window.setTimeout(() => el?.classList.remove("is-switching"), 700 * speedFactor());
+  }
+
+  let lookKey = "";
+  /** Pone en el DOM todo lo que depende del fondo elegido y de sus ajustes. */
+  function applyModeLook() {
+    if (!el) return;
+    const s = getCinemaSettings();
+    const mode = tunableMode();
+    const cover = mode === "cover";
+    const lyricsShown = el.querySelector<HTMLDivElement>("#cinema-lyrics")?.style.display !== "none";
+    // Portada a un lado y letra al otro: solo si hay letra que poner al lado.
+    const split = cover && s.coverLayout !== "center" && lyricsShown && lyricsMode !== "none";
+    const side = split ? s.coverLayout : "";
+
+    const stage = el.querySelector<HTMLDivElement>("#cinema-cover-stage")!;
+    const frame = el.querySelector<HTMLDivElement>("#cinema-cover-frame")!;
+    const key = `${visualizerVisibility}|${side}|${s.coverShape}|${s.coverCaption}`;
+    const animate = !!lookKey && key !== lookKey && speedFactor() > 0 && !el.classList.contains("is-entering");
+    const cameFromCover = lookKey.startsWith("hidden|");
+    const sideChanged = !!lookKey && lookKey.split("|")[1] !== side;
+    if (animate) beginModeSwitch();
+    const before = animate && cover && cameFromCover ? frame.getBoundingClientRect() : null;
+    const appearing = [".cinema__now-playing", "#preset-chips", "#mode-tune", ".cinema__cover-caption"]
+      .map((sel) => el!.querySelector<HTMLElement>(sel)!)
+      .filter((node) => animate && !node.offsetParent);
+    lookKey = key;
+
+    el.classList.toggle("cinema--split-left", side === "left");
+    el.classList.toggle("cinema--split-right", side === "right");
+    el.classList.toggle("cinema--cover", cover);
+    el.classList.toggle("cinema--pure-black", (mode === "black" && s.blackStyle === "black") || (cover && s.coverBackdrop === "black"));
+    // Lo de la portada solo se toca mientras se ve: al salir se desvanece tal como estaba.
+    if (cover) {
+      stage.dataset.side = side;
+      el.classList.toggle("cinema--caption", s.coverCaption);
+      el.classList.toggle("cinema--plain-cover", s.coverBackdrop !== "blur");
+      frame.classList.toggle("is-round", s.coverShape === "round");
+      frame.classList.toggle("is-vinyl", s.coverShape === "vinyl");
+      frame.classList.toggle("is-spinning", s.coverShape !== "square" && s.coverSpin);
+      if (s.coverShape === "vinyl") drawVinyl(el.querySelector<HTMLCanvasElement>("#cinema-grooves")!);
+      updateTonearm();
+    } else el.classList.remove("cinema--caption");
+    el.style.setProperty("--cover-scale", String(s.coverScale));
+    el.style.setProperty("--cinema-spin", { slow: "28s", normal: "16s", fast: "9s" }[s.spinSpeed]);
+
+    if (cover && s.coverBackdrop === "gradient") syncBackdrop(BLACK_PALETTES.cover);
+    else if (mode === "black" && s.blackStyle !== "black") syncBackdrop(s.blackStyle === "custom" ? s.blackColors : BLACK_PALETTES[s.blackStyle]);
+    else syncBackdrop(null);
+
+    // En portada y negro no hay presets que elegir: en su lugar, el botón de ajustes de ese modo.
+    el.querySelector<HTMLDivElement>("#preset-chips")!.hidden = !!mode;
+    const tune = el.querySelector<HTMLButtonElement>("#mode-tune")!;
+    tune.hidden = !mode;
+    if (mode) {
+      const label = mode === "cover" ? "Ajustar portada" : "Ajustar fondo";
+      if (tune.dataset.mode !== mode) {
+        tune.dataset.mode = mode;
+        tune.innerHTML = `${icon("slidersHorizontal", 15)}<span>${label}</span>`;
+      }
+    }
+    const panel = el.querySelector<HTMLDivElement>("#mode-panel")!;
+    if (panel.classList.contains("is-visible") && panel.dataset.mode !== mode) closeModePanel();
+    if (mode) closePresetList();
+
+    if (animate) {
+      const ms = 520 * speedFactor();
+      const easing = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+      // La portada viaja de donde estaba a donde queda; si recién aparece, llega creciendo.
+      if (before?.width) {
+        const after = frame.getBoundingClientRect();
+        const dx = before.left + before.width / 2 - (after.left + after.width / 2);
+        const dy = before.top + before.height / 2 - (after.top + after.height / 2);
+        if (Math.abs(dx) + Math.abs(dy) + Math.abs(before.width - after.width) > 1) {
+          frame.animate([{ translate: `${dx}px ${dy}px`, scale: String(before.width / after.width) }, { translate: "0 0", scale: "1" }], { duration: ms, easing });
+        }
+      } else if (cover) {
+        frame.animate([{ opacity: 0, scale: "0.9" }, { opacity: 1, scale: "1" }], { duration: ms, easing });
+      }
+      if (sideChanged) el.querySelector("#cinema-lyrics")!.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], { duration: ms });
+      for (const node of appearing) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "ease-out" });
+    }
+  }
+
+  function onDocClickCloseModePanel(e: MouseEvent) {
+    const target = e.target as HTMLElement;
+    if (target.closest?.(".cinema__mode-panel, .cinema__controls")) return;
+    closeModePanel();
+  }
+  function closeModePanel() {
+    el?.querySelector("#mode-panel")?.classList.remove("is-visible");
+    document.removeEventListener("click", onDocClickCloseModePanel, { capture: true });
+  }
+  function toggleModePanel() {
+    const panel = el?.querySelector<HTMLDivElement>("#mode-panel");
+    const mode = tunableMode();
+    if (!panel || !mode) return;
+    if (panel.classList.contains("is-visible")) return closeModePanel();
+    panel.dataset.mode = mode;
+    const title = document.createElement("div");
+    title.className = "cinema__mode-title";
+    title.textContent = mode === "cover" ? "Modo portada" : "Modo negro";
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "cinema__mode-more";
+    more.innerHTML = `${icon("settings", 14)}<span>Más opciones en Configuración</span>`;
+    more.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeModePanel();
+      void api.openSettingsWindow("cinema");
+    });
+    panel.replaceChildren(title, createCinemaModeOptions(mode, "cinema"), more);
+    panel.classList.add("is-visible");
+    document.addEventListener("click", onDocClickCloseModePanel, { capture: true });
   }
 
   // Punto 6 (ronda H): el clic afuera de la lista nunca la cerraba (nada
@@ -1149,12 +1465,13 @@ export function createCinemaMode(): CinemaMode {
     // filtro/triple-clic pudiera aplicarse. Se excluye TODA la barra de
     // controles, no solo el botón de abrir/cerrar — son controles
     // pensados para usarse con la lista abierta.
-    if (list.contains(e.target as Node) || (e.target as HTMLElement).closest?.(".cinema__controls")) return;
+    if (list.contains(e.target as Node) || (e.target as HTMLElement).closest?.(".cinema__controls, .styled-select__menu")) return;
     closePresetList();
   }
 
   function closePresetList() {
     el?.querySelector<HTMLDivElement>("#preset-list")?.classList.remove("is-visible");
+    autoSwitchSelect?.destroy();
     document.removeEventListener("click", onDocClickClosePresetList, { capture: true });
     closePresetContextMenu();
   }
@@ -1198,7 +1515,7 @@ export function createCinemaMode(): CinemaMode {
     // nombre.
     if (!showingBlacklist) visibleNames = visibleNames.filter(passesReactiveFilter);
     const term = searchTerm.trim().toLowerCase();
-    if (term) visibleNames = visibleNames.filter((name) => name.toLowerCase().includes(term));
+    if (term) visibleNames = visibleNames.filter((name) => name.toLowerCase().includes(term) || tr(name).toLowerCase().includes(term));
 
     results.innerHTML =
       visibleNames.length === 0
@@ -1271,7 +1588,7 @@ export function createCinemaMode(): CinemaMode {
   }
   function openPresetContextMenu(name: string, x: number, y: number, onChanged: () => void) {
     closePresetContextMenu();
-    closeAutoSwitchModeMenu();
+    autoSwitchSelect?.destroy();
     const liked = getLikedPresets().has(name);
     const blacklisted = getBlacklistedPresets().has(name);
     const currentLevel = presetReactivity(name, getActivePresets()[name]);
@@ -1339,46 +1656,7 @@ export function createCinemaMode(): CinemaMode {
     document.addEventListener("click", closePresetContextMenu, { capture: true });
   }
 
-  // Punto 6 (reporte del usuario, continuación): el <select> nativo del
-  // modo de auto-cambio quedaba con fondo blanco y texto negro/blanco
-  // ilegible en la app real (WebView2 dibuja el popup con un control nativo
-  // de Windows que ignora el CSS de la página, incluso `color-scheme`) —
-  // reemplazado por este menú propio, mismo mecanismo que el de arriba.
-  function closeAutoSwitchModeMenu() {
-    document.querySelector<HTMLDivElement>("#preset-autoswitch-mode-menu")?.remove();
-    document.removeEventListener("click", closeAutoSwitchModeMenu, { capture: true });
-  }
-  function openAutoSwitchModeMenu(anchor: HTMLElement) {
-    closeAutoSwitchModeMenu();
-    closePresetContextMenu();
-    const current = getCinemaSettings().autoSwitchMode;
-    const menu = document.createElement("div");
-    menu.id = "preset-autoswitch-mode-menu";
-    menu.className = "cinema__preset-context-menu";
-    menu.innerHTML = (Object.keys(AUTOSWITCH_MODE_LABELS) as CinemaAutoSwitchMode[])
-      .map(
-        (value) =>
-          `<button type="button" data-value="${value}">${value === current ? icon("check", 13) : ""} ${AUTOSWITCH_MODE_LABELS[value]}</button>`
-      )
-      .join("");
-    menu.addEventListener("click", (e) => e.stopPropagation());
-    menu.querySelectorAll<HTMLButtonElement>("button[data-value]").forEach((optBtn) => {
-      optBtn.addEventListener("click", () => {
-        const mode = optBtn.dataset.value as CinemaAutoSwitchMode;
-        saveCinemaSettings({ autoSwitchMode: mode });
-        setupAutoSwitch();
-        closeAutoSwitchModeMenu();
-        renderPresetSettingsView();
-      });
-    });
-    document.body.appendChild(menu);
-    const rect = anchor.getBoundingClientRect();
-    const menuRect = menu.getBoundingClientRect();
-    const left = Math.min(rect.left, window.innerWidth - menuRect.width - 8);
-    menu.style.left = `${Math.max(8, left)}px`;
-    menu.style.top = `${rect.bottom + 4}px`;
-    document.addEventListener("click", closeAutoSwitchModeMenu, { capture: true });
-  }
+  let autoSwitchSelect: StyledSelectHandle | null = null;
 
   // Punto 126 (reporte del usuario): config general del visualizador —
   // reemplaza el tramo de resultados de la lista (mismo lugar, mismo
@@ -1404,7 +1682,7 @@ export function createCinemaMode(): CinemaMode {
 
     results.innerHTML = `
       <div class="cinema__preset-settings">
-        <div class="cinema__preset-settings-title">Colecciones</div>
+        ${cinemaS.visualizerEngine === "light" ? "" : `<div class="cinema__preset-settings-title">Colecciones</div>
         <div class="cinema__preset-settings-hint">Colecciones disponibles para ciclar.</div>
         ${ALL_VISUALIZER_PACKS.map((pack) => {
           const count = pack === "custom" ? Object.keys(customPresetsCache).length : Object.keys(PACK_SOURCES[pack]).length;
@@ -1417,13 +1695,10 @@ export function createCinemaMode(): CinemaMode {
         }).join("")}
         <button type="button" class="cinema__preset-settings-link" id="preset-settings-open-folder">
           ${icon("folderOpen", 13)} Abrir carpeta de visualizadores personalizados
-        </button>
+        </button>`}
 
         <div class="cinema__preset-settings-title">Auto-cambio de visualizador</div>
-        <button type="button" class="cinema__preset-settings-select-btn" id="preset-settings-autoswitch-mode-btn">
-          <span>${AUTOSWITCH_MODE_LABELS[cinemaS.autoSwitchMode]}</span>
-          ${icon("chevronDown", 12)}
-        </button>
+        <div id="preset-settings-autoswitch-mode-slot"></div>
         <div class="cinema__preset-settings-row" id="preset-settings-autoswitch-interval-wrap" style="${cinemaS.autoSwitchMode === "time" ? "" : "display:none;"}">
           <input type="number" id="preset-settings-autoswitch-interval" min="5" max="600" step="5" value="${cinemaS.autoSwitchIntervalSecs}" />
           <span>segundos entre cambios</span>
@@ -1441,7 +1716,7 @@ export function createCinemaMode(): CinemaMode {
           <span>${blacklisted.size} en lista negra</span>
         </div>
 
-        <div class="cinema__preset-settings-hint">Para sumar más, bajá .json de la colección de abajo y ponelos en la carpeta de personalizados.</div>
+        <div class="cinema__preset-settings-hint">Para sumar más, baja archivos .json de la colección de abajo y ponlos en la carpeta de personalizados.</div>
         <a class="cinema__preset-settings-link" href="https://github.com/ansorre/tens-of-thousands-milkdrop-presets-for-butterchurn" target="_blank" rel="noopener noreferrer">
           ${icon("externalLink", 13)} Miles de presets ya convertidos (.json)
         </a>
@@ -1470,21 +1745,26 @@ export function createCinemaMode(): CinemaMode {
     // el explorador de archivos, para que el usuario los suelte ahí a
     // mano. No hace falta refrescar nada acá — recién sirven cuando el
     // usuario vuelve a este panel (se releen del disco al abrirlo).
-    results.querySelector<HTMLButtonElement>("#preset-settings-open-folder")!.addEventListener("click", () => {
+    results.querySelector<HTMLButtonElement>("#preset-settings-open-folder")?.addEventListener("click", () => {
       void api.openVisualizerPresetsFolder();
     });
 
-    const modeBtn = results.querySelector<HTMLButtonElement>("#preset-settings-autoswitch-mode-btn")!;
     const intervalWrap = results.querySelector<HTMLDivElement>("#preset-settings-autoswitch-interval-wrap")!;
     const intervalInput = results.querySelector<HTMLInputElement>("#preset-settings-autoswitch-interval")!;
     const randomCheckbox = results.querySelector<HTMLInputElement>("#preset-settings-autoswitch-random")!;
-    modeBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      openAutoSwitchModeMenu(modeBtn);
+    autoSwitchSelect?.destroy();
+    autoSwitchSelect = createStyledSelect({
+      options: Object.entries(AUTOSWITCH_MODE_LABELS).map(([value, label]) => ({ value, label })),
+      value: cinemaS.autoSwitchMode,
+      className: "cinema__preset-settings-select-btn",
+      onChange: (value) => {
+        saveCinemaSettings({ autoSwitchMode: value as CinemaAutoSwitchMode });
+        reveal(intervalWrap, value === "time", "flex");
+      },
     });
+    results.querySelector("#preset-settings-autoswitch-mode-slot")!.appendChild(autoSwitchSelect.el);
     intervalInput.addEventListener("change", () => {
       saveCinemaSettings({ autoSwitchIntervalSecs: Math.max(5, Number(intervalInput.value) || 30) });
-      setupAutoSwitch();
     });
     randomCheckbox.addEventListener("change", () => {
       saveCinemaSettings({ autoSwitchRandom: randomCheckbox.checked });
@@ -1545,6 +1825,12 @@ export function createCinemaMode(): CinemaMode {
     });
     list.querySelector<HTMLButtonElement>("#preset-list-settings-btn")!.addEventListener("click", async (e) => {
       e.stopPropagation();
+      if (showingSettings) {
+        showingSettings = false;
+        autoSwitchSelect?.destroy();
+        renderPresetListResults(searchInput.value);
+        return;
+      }
       showingSettings = true;
       showingBlacklist = false;
       // Punto 126 (reporte del usuario): se re-lee la carpeta de
@@ -1645,85 +1931,79 @@ export function createCinemaMode(): CinemaMode {
     pollVisualizerSampleOnce();
   }
 
-  // El motor liviano no tiene "presets" de Butterchurn — se ocultan (no
-  // solo deshabilitan) los controles que no hacen nada sin ellos, para no
-  // dejar botones fantasma en la barra de controles.
-  function setPresetControlsVisible(visible: boolean) {
-    for (const id of ["preset-list-btn", "preset-prev", "preset-next", "preset-like", "preset-favonly"]) {
-      const btn = el?.querySelector<HTMLButtonElement>(`#${id}`);
-      if (btn) btn.style.display = visible ? "" : "none";
-    }
+  /** Pone a la vista el lienzo que toca (presets o ligeros) con el fondo elegido (normal, difuminado, oculto). */
+  function paintVizCanvases() {
+    el?.querySelectorAll<HTMLCanvasElement>(".cinema__viz-canvas").forEach((canvas) => {
+      canvas.classList.toggle("is-blurred", visualizerVisibility === "blurred");
+      canvas.classList.toggle("is-hidden-viz", isBackgroundHidden());
+    });
+    el?.querySelector("#cinema-light-canvas")?.classList.toggle("is-shown", !!lightViz);
   }
 
-  // Bug real (reporte del usuario: "el visualizador completo sigue
-  // lageando incluso reducido") — motor alternativo, SIN WebGL de
-  // ningún tipo: barras reactivas por Canvas2D, mismo cálculo de picos
-  // que ya usa la barra de progreso en su estilo "reactivo" (ver
-  // player-bar.ts, `reactiveFrame`/`drawReactive`) pero a pantalla
-  // completa. Canvas2D acá ni siquiera pasa por Mesa/WebGL — es
-  // composición 2D nativa, muchísimo más liviana en esta máquina
-  // (LIBGL_ALWAYS_SOFTWARE=1, ver el comentario grande en run() de
-  // lib.rs) que cualquier shader. El costo real: sin presets de verdad,
-  // solo barras — por eso es una alternativa, no un reemplazo del motor
-  // completo.
-  const LIGHT_VIZ_BAR_WIDTH_PX = 16;
-  const LIGHT_VIZ_SENSITIVITY = 2.4;
-  const LIGHT_VIZ_DECAY = 0.12;
-  let lightVizAccentColor = "#5ec8e0";
-
-  function drawLightVisualizer(canvas: HTMLCanvasElement) {
-    const ctx = lightVizCtx;
-    if (!ctx) return;
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    if (w === 0 || h === 0) return;
-
-    const barCount = Math.max(8, Math.round(w / LIGHT_VIZ_BAR_WIDTH_PX));
-    if (lightVizBars.length !== barCount) lightVizBars = new Array(barCount).fill(0);
-
-    const samples = latestPcm;
-    const perBar = samples.length > 0 ? Math.max(1, Math.floor(samples.length / barCount)) : 0;
-    for (let i = 0; i < barCount; i++) {
-      let target = 0;
-      if (perBar > 0) {
-        let peak = 0;
-        const start = i * perBar;
-        for (let j = start; j < start + perBar && j < samples.length; j++) {
-          const v = samples[j] < 0 ? -samples[j] : samples[j];
-          if (v > peak) peak = v;
-        }
-        target = Math.min(1, peak * LIGHT_VIZ_SENSITIVITY);
+  function showLightViz(viz: LightViz | null) {
+    if (viz !== lightViz) lightVizState = {};
+    lightViz = viz;
+    lightColorsReadAt = 0;
+    const canvas = el?.querySelector<HTMLCanvasElement>("#cinema-light-canvas");
+    if (viz && canvas) {
+      const size = visualizerCanvasSize();
+      if (canvas.width !== size.width || canvas.height !== size.height) {
+        canvas.width = size.width;
+        canvas.height = size.height;
       }
-      // Ataque fijo y rápido, decaimiento configurable — look de
-      // VU-metro en vez de un temblor nervioso (mismo criterio que
-      // player-bar.ts). Sin audio (pausado), decaen solas a 0 en vez de
-      // quedar congeladas en el último valor.
-      lightVizBars[i] += (target - lightVizBars[i]) * (target > lightVizBars[i] ? 0.6 : LIGHT_VIZ_DECAY);
+      // Sin transparencia: el fondo ya es negro y así cuesta menos componerlo.
+      lightVizCtx = canvas.getContext("2d", { alpha: false });
     }
-
-    ctx.fillStyle = lightVizAccentColor;
-    const midY = h / 2;
-    const slot = w / barCount;
-    const barWidth = Math.max(1, slot * 0.7);
-    for (let i = 0; i < barCount; i++) {
-      const barH = Math.max(2, lightVizBars[i] * h * 0.4);
-      ctx.fillRect(i * slot + (slot - barWidth) / 2, midY - barH, barWidth, barH * 2);
-    }
+    paintVizCanvases();
   }
 
-  function loadLightEngine(canvas: HTMLCanvasElement) {
-    // `alpha: false` (el fondo de `.cinema` ya es negro sólido detrás):
-    // le evita al navegador tener que componer con transparencia a cada
-    // cuadro, un respaldo opaco es más barato de pintar en el compositor
-    // sin DMA-BUF de esta máquina (mismo motivo que LINUX_VISUALIZER_*
-    // más arriba).
-    lightVizCtx = canvas.getContext("2d", { alpha: false });
-    lightVizBars = [];
-    const styles = getComputedStyle(document.body);
-    lightVizAccentColor = styles.getPropertyValue("--color-accent-secondary").trim() || "#5ec8e0";
-    setPresetControlsVisible(false);
-    startVisualizerSamplePolling();
+  /** Los colores de énfasis como "r, g, b" (cambian con el tema y con la portada). */
+  function readLightColors() {
+    const now = performance.now();
+    if (now - lightColorsReadAt < 500 || !el) return;
+    lightColorsReadAt = now;
+    const probe = document.createElement("i");
+    probe.style.display = "none";
+    el.appendChild(probe);
+    lightColors = (["--color-accent", "--color-accent-secondary"] as const).map((name, i) => {
+      probe.style.color = `var(${name})`;
+      const raw = getComputedStyle(probe).color;
+      const m = raw.match(/([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/);
+      if (!m) return lightColors[i];
+      const unit = raw.startsWith("color(") ? 255 : 1;
+      const rgb = [m[1], m[2], m[3]].map((v) => Number(v) * unit);
+      // El fondo es negro: un color de portada oscuro (marrón, azul noche) no se veía. Se aclara sin cambiar el tono.
+      const max = Math.max(...rgb, 1);
+      return rgb.map((v) => Math.round(v * Math.max(1, 230 / max))).join(", ");
+    }) as [string, string];
+    probe.remove();
+  }
+
+  function drawLightVisualizer() {
+    const ctx = lightVizCtx;
+    if (!ctx || !lightViz) return;
+    const { width, height } = ctx.canvas;
+    if (width === 0 || height === 0) return;
+    readLightColors();
+    ctx.globalCompositeOperation = "source-over";
+    // Los visualizadores con estela no borran del todo el cuadro anterior.
+    ctx.fillStyle = `rgba(0, 0, 0, ${lightViz.fade ?? 1})`;
+    ctx.fillRect(0, 0, width, height);
+    ctx.lineCap = "butt";
+    ctx.lineJoin = "miter";
+    lightViz.draw(ctx, width, height, analyzeLight(latestPcm, lightColors[0], lightColors[1]), lightVizState);
+  }
+
+  /** Cambiar de motor (en Configuración) con el modo cine abierto: se rearma la lista y el lienzo. */
+  function applyEngineChange() {
+    if (!el || !loadedEngine || loadedEngine === getCinemaSettings().visualizerEngine) return;
+    closePresetList();
+    visualizerEngineLoaded = false;
+    loadedEngine = null;
+    visualizer = null;
+    showLightViz(null);
+    const canvas = el.querySelector<HTMLCanvasElement>("#cinema-canvas");
+    if (canvas && !isBackgroundHidden()) ensureVisualizerEngineLoaded(canvas);
   }
 
   /** Crea el visualizador completo sobre `canvas`; `null` si WebGL no anda. */
@@ -1769,7 +2049,10 @@ export function createCinemaMode(): CinemaMode {
     canvas.width = size.width;
     canvas.height = size.height;
     const engine = createEngine(canvas);
-    if (engine) kept = { canvas, visualizer: engine };
+    if (engine) {
+      kept = { canvas, visualizer: engine };
+      releaseEngineLater(); // si solo se pasó el mouse por el botón, tampoco se queda
+    }
   }
 
   function loadFullEngine(canvas: HTMLCanvasElement) {
@@ -1786,13 +2069,8 @@ export function createCinemaMode(): CinemaMode {
       kept = visualizer ? { canvas, visualizer } : null;
     }
     if (!visualizer) {
-      // Punto (reporte del usuario, continuación): antes esto caía
-      // directo a "oculto" (solo portada) sin alternativa. Ahora que
-      // existe el motor liviano (sin WebGL de ningún tipo, prácticamente
-      // nunca falla), tiene más sentido caer ahí que dejar a alguien sin
-      // visualizador de ningún tipo solo porque WebGL no anda en esta
-      // máquina puntual.
-      loadLightEngine(canvas);
+      // Sin WebGL no hay presets: quedan los ligeros, que no lo necesitan.
+      startPresets(Object.keys(LIGHT_PRESETS));
       return;
     }
 
@@ -1802,10 +2080,12 @@ export function createCinemaMode(): CinemaMode {
     // de 1024 muestras (`currentAudioLevels`). Antes pasaba por un
     // AudioContext + ScriptProcessor que repetía y cortaba trozos de
     // audio (ruido en el análisis) y abría una salida de audio extra.
-    startVisualizerSamplePolling();
+    startPresets(Object.keys(getActivePresets()));
+  }
 
-    const presets = getActivePresets();
-    presetKeys = Object.keys(presets);
+  function startPresets(keys: string[]) {
+    startVisualizerSamplePolling();
+    presetKeys = keys;
     // Punto 42/7: recordar el último visualizador usado en vez de siempre
     // caer en uno al azar — quedó fijo (siempre activo), sin toggle.
     // Punto 6 (reporte del usuario): si ese último quedó en la lista negra
@@ -1845,12 +2125,13 @@ export function createCinemaMode(): CinemaMode {
   function ensureVisualizerEngineLoaded(canvas: HTMLCanvasElement) {
     if (visualizerEngineLoaded) return;
     visualizerEngineLoaded = true;
-    if (getCinemaSettings().visualizerEngine === "light") loadLightEngine(canvas);
+    loadedEngine = getCinemaSettings().visualizerEngine;
+    if (loadedEngine === "light") startPresets(Object.keys(LIGHT_PRESETS));
     else loadFullEngine(canvas);
   }
 
   function cyclePreset(dir: number) {
-    if (!visualizer || presetKeys.length === 0) return;
+    if (presetKeys.length === 0) return;
     const liked = getLikedPresets();
     const blacklisted = getBlacklistedPresets();
     // Punto 6 (reporte del usuario): ciclar (flechas, auto-cambio, botones
@@ -1896,7 +2177,7 @@ export function createCinemaMode(): CinemaMode {
   // colección se apagó), hay que saltar a otro válido en vez de seguir
   // mostrando un preset que ya no existe en el set activo.
   function refreshActivePresetKeys() {
-    if (!visualizer) return; // motor liviano (o sin cargar todavía): no hay presets que refrescar
+    if (!loadedEngine) return; // sin cargar todavía: no hay lista que refrescar
     const currentName = presetKeys[presetIndex];
     presetKeys = Object.keys(getActivePresets());
     const keptIdx = presetKeys.indexOf(currentName);
@@ -1942,36 +2223,31 @@ export function createCinemaMode(): CinemaMode {
   }
 
   function drawBackground() {
-    if (isBackgroundHidden()) return;
-    if (visualizer) {
-      if (vizGaveUp) return;
-      // Ver el comentario grande sobre LINUX_VISUALIZER_MIN_FRAME_MS más
-      // arriba: el freno de cuadros solo aplica en el modo seguro de Linux
-      // (todo por CPU); con GPU, cuadro completo.
-      const minFrameMs = isLinuxEnv() ? LINUX_VISUALIZER_MIN_FRAME_MS : vizMinFrameMs;
-      const now = performance.now();
-      // -2ms de tolerancia: con rAF a 60Hz (16.7ms) un tope de 33.3ms
-      // exacto se pasaba de largo por jitter y terminaba en ~20fps en vez de 30.
-      if (now - lastVisualizerRenderTime < minFrameMs - 2) return;
-      lastVisualizerRenderTime = now;
-      try {
-        visualizer.render({ audioLevels: currentAudioLevels() });
-        noteDestinationFrame();
-        // 3 segundos sanos seguidos: la racha de fallos no era sistemática.
-        if (++framesRenderedOk >= 90) {
-          presetFailStreak = 0;
-          presetFailedNames = [];
-        }
-      } catch (err) {
-        reportPresetFailure(presetKeys[presetIndex], err);
+    if (isBackgroundHidden() || !loadedEngine) return;
+    if (!lightViz && (!visualizer || vizGaveUp)) return;
+    // Ver el comentario grande sobre LINUX_VISUALIZER_MIN_FRAME_MS más arriba: en el modo seguro de Linux
+    // (todo por CPU) Butterchurn va a 30; el resto sigue la calidad elegida.
+    const minFrameMs = isLinuxEnv() && !lightViz ? LINUX_VISUALIZER_MIN_FRAME_MS : vizMinFrameMs;
+    const now = performance.now();
+    // -2ms de tolerancia: con rAF a 60Hz (16.7ms) un tope de 33.3ms
+    // exacto se pasaba de largo por jitter y terminaba en ~20fps en vez de 30.
+    if (now - lastVisualizerRenderTime < minFrameMs - 2) return;
+    lastVisualizerRenderTime = now;
+    if (lightViz) {
+      drawLightVisualizer();
+      noteDestinationFrame();
+      return;
+    }
+    try {
+      visualizer!.render({ audioLevels: currentAudioLevels() });
+      noteDestinationFrame();
+      // 3 segundos sanos seguidos: la racha de fallos no era sistemática.
+      if (++framesRenderedOk >= 90) {
+        presetFailStreak = 0;
+        presetFailedNames = [];
       }
-    } else if (lightVizCtx) {
-      // Motor liviano (Canvas2D): no necesita el freno de cuadros.
-      const canvas = el?.querySelector<HTMLCanvasElement>("#cinema-canvas");
-      if (canvas) {
-        drawLightVisualizer(canvas);
-        noteDestinationFrame();
-      }
+    } catch (err) {
+      reportPresetFailure(presetKeys[presetIndex], err);
     }
   }
 
@@ -2000,6 +2276,20 @@ export function createCinemaMode(): CinemaMode {
     if (!fill || !track || track.duration_secs <= 0) return;
     const pct = Math.min(1, Math.max(0, getInterpolatedPositionSecs() / track.duration_secs));
     fill.style.width = `${pct * 100}%`;
+    updateTonearm();
+  }
+
+  let armAngle = NaN;
+  /** El brazo del vinilo avanza con la canción y se aparta del disco en pausa. */
+  function updateTonearm() {
+    const frame = el?.querySelector<HTMLDivElement>("#cinema-cover-frame");
+    if (!frame?.classList.contains("is-vinyl")) return;
+    const { currentTrack, isPlaying } = store.get();
+    const pct = currentTrack && currentTrack.duration_secs > 0 ? Math.min(1, Math.max(0, getInterpolatedPositionSecs() / currentTrack.duration_secs)) : 0;
+    const angle = Math.round((isPlaying ? ARM_START + (ARM_END - ARM_START) * pct : ARM_REST) * 10) / 10;
+    if (angle === armAngle && frame.style.getPropertyValue("--arm")) return;
+    armAngle = angle;
+    frame.style.setProperty("--arm", `${angle}deg`);
   }
 
   async function loadLyricsForCurrentTrack() {
@@ -2025,6 +2315,7 @@ export function createCinemaMode(): CinemaMode {
     if (store.get().currentTrack?.path !== trackPathAtStart) return;
     currentLyrics = result.lyrics;
     lyricsMode = result.mode;
+    applyModeLook();
     if (currentLyrics && lyricsMode === "synced") {
       setupLyricsDom();
     } else if (currentLyrics && lyricsMode === "percent") {
@@ -2182,7 +2473,8 @@ export function createCinemaMode(): CinemaMode {
 
   /// Lleva la fila activa al centro del contenedor de la letra.
   function centerLyricRow(trackEl: HTMLDivElement, container: HTMLDivElement, activeIdx: number, instant = false) {
-    const activeRow = trackEl.children[activeIdx] as HTMLElement | undefined;
+    // Antes del primer renglón ya se centra el primero: así no hay un salto de la letra cuando le llega el turno.
+    const activeRow = trackEl.children[Math.max(0, activeIdx)] as HTMLElement | undefined;
     const centerOffset = activeRow
       ? activeRow.offsetTop + activeRow.offsetHeight / 2 - container.clientHeight / 2
       : 0;
@@ -2253,14 +2545,25 @@ export function createCinemaMode(): CinemaMode {
     }
   }
 
-  function toggleLyricsVisibility() {
+  function showLyrics(visible: boolean) {
     const container = el?.querySelector<HTMLDivElement>("#cinema-lyrics");
     const btn = el?.querySelector<HTMLButtonElement>("#lyrics-toggle");
     if (!container || !btn) return;
-    const nowHidden = container.style.display !== "none";
-    container.style.display = nowHidden ? "none" : "block";
-    btn.innerHTML = icon("music", 14);
-    btn.classList.toggle("is-active", !nowHidden);
+    container.style.display = visible ? "block" : "none";
+    btn.innerHTML = icon(visible ? "captions" : "captionsOff", 15);
+    btn.setAttribute("aria-pressed", String(visible));
+  }
+
+  function toggleLyricsVisibility() {
+    const container = el?.querySelector<HTMLDivElement>("#cinema-lyrics");
+    if (!container) return;
+    const visible = container.style.display === "none";
+    showLyrics(visible);
+    // Al apagarla, la raya se traza abriendo su hueco.
+    const toggle = el?.querySelector("#lyrics-toggle");
+    if (toggle) playIcon(toggle, visible ? 0 : 0.4);
+    saveCinemaState({ lyrics: visible });
+    applyModeLook();
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -2271,8 +2574,13 @@ export function createCinemaMode(): CinemaMode {
     // siguiente/anterior canción) también hacía ciclar el visualizador acá
     // al mismo tiempo.
     if (e.ctrlKey || e.altKey || e.metaKey) return;
+    // Con un diálogo o un editor encima (se abren desde el menú), las teclas son de ellos.
+    if ((e.target as HTMLElement).closest?.(".confirm-overlay, .lyrics-sync") || document.querySelector(".confirm-overlay")) return;
     if (e.key === "Tab") return keepFocusInside(e);
-    if (e.key === "Escape") close();
+    if (e.key === "Escape") {
+      if (el?.querySelector("#mode-panel")?.classList.contains("is-visible")) return closeModePanel();
+      close();
+    }
     if (e.key === "ArrowRight") cyclePreset(1);
     if (e.key === "ArrowLeft") cyclePreset(-1);
     // F11 ya no se maneja acá: es un atajo global (lib/fullscreen.ts) que
@@ -2305,6 +2613,12 @@ export function createCinemaMode(): CinemaMode {
       canvas.width = width;
       canvas.height = height;
       visualizer?.setRendererSize(width, height);
+    }
+    const light = el.querySelector<HTMLCanvasElement>("#cinema-light-canvas");
+    if (light && lightViz) {
+      const { width, height } = visualizerCanvasSize();
+      light.width = width;
+      light.height = height;
     }
     void syncDragRegionForFullscreen();
   }
@@ -2413,6 +2727,7 @@ export function createCinemaMode(): CinemaMode {
       return;
     }
     if (el) return;
+    window.clearTimeout(releaseTimer);
     buildDom();
     if (el) playEnter(el);
     // Punto 121: mientras el visualizador está abierto, que Windows no
@@ -2438,7 +2753,9 @@ export function createCinemaMode(): CinemaMode {
     window.removeEventListener("sonora:cinema-settings-changed", onCinemaSettingsChanged);
     document.removeEventListener("click", onDocClickClosePresetList, { capture: true });
     closePresetContextMenu();
-    closeAutoSwitchModeMenu();
+    autoSwitchSelect?.destroy();
+    closeCinemaMenu();
+    closeModePanel();
     stopMelodyDots();
     hideBackground(false);
     void api.setPreventScreensaver(false);
@@ -2448,6 +2765,7 @@ export function createCinemaMode(): CinemaMode {
 
   function finishClose(leaving: HTMLElement) {
     cancelAnimationFrame(rafId);
+    stopBackdrop();
     // Punto (auditoría): el sondeo pasó de `setInterval` a una recursión de
     // `setTimeout` (ver pollVisualizerSampleOnce) — `clearTimeout` es lo
     // que corresponde ahora para cortar la cadena.
@@ -2462,8 +2780,11 @@ export function createCinemaMode(): CinemaMode {
     cinemaUnsubscribe = null;
     if (vizGaveUp) kept = null; // falló: la próxima vez se arma de cero
     visualizer = null;
+    lightViz = null;
     lightVizCtx = null;
-    lightVizBars = [];
+    lightVizState = {};
+    loadedEngine = null;
+    presetKeys = [];
     visualizerEngineLoaded = false;
     // Los elementos de portada se recrean de cero en la próxima apertura
     // (buildDom) — sin resetear esto, si la MISMA canción sigue sonando al
@@ -2477,6 +2798,7 @@ export function createCinemaMode(): CinemaMode {
     leaving.remove();
     el = null;
     closing = false;
+    releaseEngineLater();
     void exitAppFullscreen();
     if (reopenAfterClose) {
       reopenAfterClose = false;

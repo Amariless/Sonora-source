@@ -89,22 +89,10 @@ export async function applyActiveTheme() {
   applyTheme(theme, !isSettings && theme.id !== saved);
 }
 
-/// Punto J (skins): si el usuario eligió un skin propio para el
-/// mini-reproductor (Configuración → Temas), lo pinta encima sin tocar cuál
-/// es el tema "principal" guardado. Sin elección propia, no hace nada — se
-/// queda con el tema principal que ya estaba puesto.
-export async function applyMiniPlayerTheme() {
-  const miniThemeId = localStorage.getItem("sonora:miniPlayerThemeId");
-  if (!miniThemeId) return;
-  const theme = await resolveTheme(miniThemeId);
-  if (theme) applyTheme(theme, false);
-}
-
-/// Vuelve a pintar el tema principal — para cuando se sale del
-/// mini-reproductor y hay que deshacer el skin propio que se le haya
-/// aplicado encima.
-export async function reapplyMainTheme() {
-  await applyActiveTheme();
+/** ¿El tema elegido es un skin con gráficos propios (Winamp)? Esos dibujan su propio mini reproductor. */
+export async function activeThemeHasSkin(): Promise<boolean> {
+  const theme = await resolveTheme(localStorage.getItem("sonora:lastThemeId"));
+  return !!theme && theme.assets.length > 0;
 }
 
 /// Los assets gráficos de un skin importado (botones/sliders recortados de

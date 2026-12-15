@@ -25,6 +25,7 @@
 // Elegir "Inteligente" ahora resuelve de una (con el nombre que ya se
 // haya escrito, aunque esté vacío — ese editor tiene su propio campo de
 // nombre para completarlo ahí), llevando derecho a armar las reglas.
+import { tr } from "./i18n";
 import { icon } from "./icons";
 
 export function showCreatePlaylistDialog(): Promise<{ name: string; type: "normal" | "smart" } | null> {
@@ -41,14 +42,14 @@ export function showCreatePlaylistDialog(): Promise<{ name: string; type: "norma
             <span class="playlist-type-picker__icon">${icon("listMusic", 18)}</span>
             <span>
               <span class="playlist-type-picker__label">Normal</span>
-              <span class="playlist-type-picker__desc">La armás vos a mano, canción por canción.</span>
+              <span class="playlist-type-picker__desc">La armas tú a mano, canción por canción.</span>
             </span>
           </button>
           <button type="button" class="playlist-type-picker__option" data-type="smart">
             <span class="playlist-type-picker__icon">${icon("slidersHorizontal", 18)}</span>
             <span>
               <span class="playlist-type-picker__label">Inteligente</span>
-              <span class="playlist-type-picker__desc">Elegí esto para armar las reglas (género, calificación, más escuchadas...) en el próximo paso.</span>
+              <span class="playlist-type-picker__desc">Elige esto para armar las reglas (género, calificación, más escuchadas...) en el próximo paso.</span>
             </span>
           </button>
         </div>
@@ -80,7 +81,7 @@ export function showCreatePlaylistDialog(): Promise<{ name: string; type: "norma
     // "no hay nada pendiente", ver checkPendingNewSmartPlaylist en
     // settings.ts).
     overlay.querySelector('[data-type="smart"]')!.addEventListener("click", () => {
-      finish({ name: input.value.trim() || "Playlist inteligente", type: "smart" });
+      finish({ name: input.value.trim() || tr("Playlist inteligente"), type: "smart" });
     });
 
     // "Normal" sí necesita el botón "Crear normal" — un nombre es todo lo

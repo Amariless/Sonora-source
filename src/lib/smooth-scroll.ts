@@ -11,6 +11,8 @@ export const smoothScrollWanted = () => isLinux && localStorage.getItem(KEY) !==
 
 interface Anim {
   target: number;
+  /** Posición con decimales: `scrollTop` guarda enteros y releerlo tiraba los avances de menos de un píxel. */
+  x: number;
   last: number;
   raf: number;
 }
@@ -29,17 +31,26 @@ function scrollerFor(node: EventTarget | null, dy: number): HTMLElement | null {
   return null;
 }
 
+/** Alguien más movió la lista (barra de desplazamiento, teclado, la propia app). */
+const movedElsewhere = (el: HTMLElement, a: Anim) => Math.abs(el.scrollTop - a.x) > 1.5;
+
 function step(el: HTMLElement, a: Anim, now: number) {
   const dt = Math.min(64, now - a.last);
   a.last = now;
-  const diff = a.target - el.scrollTop;
+  // Se suelta: si no, la rueda "tiraba" la lista de vuelta a su objetivo (un rebote).
+  if (movedElsewhere(el, a)) {
+    a.raf = 0;
+    return;
+  }
+  const diff = a.target - a.x;
   if (Math.abs(diff) < 0.6) {
     el.scrollTop = a.target;
     a.raf = 0;
     return;
   }
   // Constante de tiempo ~85 ms: arranca rápido y frena suave.
-  el.scrollTop += diff * (1 - Math.exp(-dt / 85));
+  a.x += diff * (1 - Math.exp(-dt / 85));
+  el.scrollTop = a.x;
   a.raf = requestAnimationFrame((t) => step(el, a, t));
 }
 
@@ -57,8 +68,8 @@ export function installSmoothScroll() {
       if (!el) return;
       e.preventDefault();
       let a = anims.get(el);
-      if (!a) anims.set(el, (a = { target: el.scrollTop, last: 0, raf: 0 }));
-      if (!a.raf) a.target = el.scrollTop;
+      if (!a) anims.set(el, (a = { target: el.scrollTop, x: el.scrollTop, last: 0, raf: 0 }));
+      if (!a.raf || movedElsewhere(el, a)) a.target = a.x = el.scrollTop;
       a.target = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, a.target + dy));
       if (!a.raf) {
         a.last = performance.now();
@@ -85,6 +96,8 @@ export interface Follower {
 
 const OMEGA = 9.5; // rad/s: se asienta en ~0,5 s sin pasarse
 const MAX_STEP_S = 0.032;
+// Tope de una animación: pase lo que pase (contenido que se acorta, redondeos del navegador) el bucle termina.
+const MAX_GLIDE_MS = 2500;
 
 export function createFollower(apply: (value: number) => void, read?: () => number): Follower {
   let x = 0;
@@ -93,14 +106,20 @@ export function createFollower(apply: (value: number) => void, read?: () => numb
   let raf = 0;
   let last = 0;
   let started = false;
+  let deadline = 0;
   const tick = (now: number) => {
     raf = 0;
     const dt = Math.min(MAX_STEP_S, Math.max(0.001, (now - last) / 1000));
     last = now;
-    if (read) x = read(); // el valor puede haber cambiado desde fuera (el usuario movió el scroll)
+    // Solo se vuelve a leer si alguien movió el valor desde fuera (el usuario movió el scroll). `scrollTop` guarda
+    // enteros: releerlo siempre tiraba los avances de menos de un píxel y el bucle no terminaba nunca.
+    if (read) {
+      const real = read();
+      if (Math.abs(real - x) > 1.5) x = real;
+    }
     v += (OMEGA * OMEGA * (target - x) - 2 * OMEGA * v) * dt;
     x += v * dt;
-    if (Math.abs(target - x) < 0.15 && Math.abs(v) < 2) {
+    if ((Math.abs(target - x) < 0.15 && Math.abs(v) < 2) || now > deadline) {
       x = target;
       v = 0;
       apply(x);
@@ -112,6 +131,7 @@ export function createFollower(apply: (value: number) => void, read?: () => numb
   return {
     to(t) {
       target = t;
+      deadline = performance.now() + MAX_GLIDE_MS;
       if (!started) {
         started = true;
         x = t;

@@ -1,33 +1,62 @@
-// Punto 10: el mini-reproductor (el modo compacto al que se entra desde
-// "minimizar a mini-reproductor" en la barra de título) antes era fijo —
-// solo mostraba los botones de transporte, sin portada ni info. Esto lo
-// hace configurable.
+// Cómo es el mini reproductor: diseño, tamaño, en qué esquina aparece, qué botones tiene y qué muestra.
+// Los colores y las letras salen del tema principal.
+
+export type MiniLayout = "card" | "cover" | "strip";
+export type MiniSize = "s" | "m" | "l";
+export type MiniCorner = "free" | "tl" | "tr" | "bl" | "br";
+export type MiniButtonId = "shuffle" | "prev" | "play" | "next" | "repeat" | "volume";
 
 export interface MiniPlayerConfig {
+  layout: MiniLayout;
+  size: MiniSize;
+  corner: MiniCorner;
+  onTop: boolean;
+  /** Todos los botones en el orden elegido; los de `hiddenButtons` no se muestran. */
+  buttonOrder: MiniButtonId[];
+  hiddenButtons: MiniButtonId[];
+  align: "center" | "left";
   showCover: boolean;
   showTitle: boolean;
   showArtist: boolean;
   showAlbum: boolean;
-  /// Punto J: la línea de álbum/año/género/calidad (compartida con la barra
-  /// normal) también aparece en el mini-reproductor — con la portada grande
-  /// y todo centrado, a veces sobra. Se puede apagar acá sin afectar la
-  /// barra normal.
+  showRating: boolean;
+  showProgress: boolean;
+  showTimes: boolean;
+  /** El renglón de la letra que está sonando. */
+  showLyric: boolean;
+  /** Línea de álbum/año/género/calidad; solo la usa el mini de un skin de Winamp. */
   showExtra: boolean;
 }
 
 const KEY = "sonora:miniPlayerConfig";
 
+export const MINI_BUTTONS: MiniButtonId[] = ["shuffle", "prev", "play", "next", "repeat", "volume"];
+
 export const DEFAULT_MINI_PLAYER_CONFIG: MiniPlayerConfig = {
+  layout: "card",
+  size: "m",
+  corner: "br",
+  onTop: true,
+  buttonOrder: [...MINI_BUTTONS],
+  hiddenButtons: ["volume"],
+  align: "center",
   showCover: true,
   showTitle: true,
   showArtist: true,
   showAlbum: false,
+  showRating: false,
+  showProgress: true,
+  showTimes: true,
+  showLyric: false,
   showExtra: true,
 };
 
 export function getMiniPlayerConfig(): MiniPlayerConfig {
   try {
-    return { ...DEFAULT_MINI_PLAYER_CONFIG, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    const merged: MiniPlayerConfig = { ...DEFAULT_MINI_PLAYER_CONFIG, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    const order = merged.buttonOrder.filter((id) => MINI_BUTTONS.includes(id));
+    merged.buttonOrder = [...order, ...MINI_BUTTONS.filter((id) => !order.includes(id))];
+    return merged;
   } catch {
     return { ...DEFAULT_MINI_PLAYER_CONFIG };
   }

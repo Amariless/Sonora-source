@@ -1,6 +1,7 @@
 import { api, type TrackRow } from "./invoke";
 import { addPlaylist, removePlaylist, getVisiblePlaylists } from "./playlists-store";
 import { getAllTracksCached } from "./track-cache";
+import { getRating } from "./ratings";
 
 // Punto (ronda E/F): playlists inteligentes DE VERDAD — a diferencia de
 // las 3 auto-playlists fijas del sidebar (calculadas al vuelo, sin
@@ -18,7 +19,13 @@ import { getAllTracksCached } from "./track-cache";
 // — así se arma, por ejemplo, "primero nunca reproducidas (peso 1),
 // después las que no sonaron hace tiempo (peso 2)".
 
-export type SmartRule =
+/** Cómo se combinan las condiciones de un grupo: todas (Y) o alguna (O). */
+export type SmartMatch = "all" | "any";
+
+/** Profundidad máxima de subgrupos dentro de un grupo (el grupo de primer nivel no cuenta). */
+export const MAX_SUBGROUP_DEPTH = 3;
+
+type SmartRuleCore =
   | { kind: "min_plays"; count: number }
   | { kind: "max_plays"; count: number }
   | { kind: "added_within_days"; days: number }
@@ -35,7 +42,21 @@ export type SmartRule =
   | { kind: "duration_under_mins"; value: number }
   | { kind: "duration_over_mins"; value: number }
   | { kind: "min_bitrate_kbps"; value: number }
-  | { kind: "lyrics_status"; value: LyricsStatusFilter };
+  | { kind: "lyrics_status"; value: LyricsStatusFilter }
+  | { kind: "rating_min"; value: number }
+  | { kind: "rating_max"; value: number }
+  | { kind: "played_within_days"; days: number }
+  | { kind: "genre_contains"; value: string }
+  | { kind: "artist_contains"; value: string }
+  | { kind: "album_contains"; value: string }
+  | { kind: "format_is"; value: string }
+  | { kind: "in_playlist"; value: string }
+  /** Subgrupo anidado: sus condiciones se combinan con Y (all) u O (any). */
+  | { kind: "group"; match: SmartMatch; rules: SmartRule[] };
+
+/** Cualquier condición se puede invertir (`negate`): "NO cumple esta regla". */
+export type SmartRule = SmartRuleCore & { negate?: boolean };
+export type SmartLeafKind = Exclude<SmartRule["kind"], "group">;
 
 /** Estado de la letra de una canción (lo calcula Rust: `lyrics_status`). `needs_sync` junta los que
  * todavía necesitan trabajo: sin letra, texto sin marcas, sincronizada a medias y sincronía automática. */
@@ -50,7 +71,7 @@ export const LYRICS_STATUS_LABELS: Record<LyricsStatusFilter, string> = {
   synced: "Sincronizada de verdad",
 };
 
-export const RULE_LABELS: Record<SmartRule["kind"], string> = {
+export const RULE_LABELS: Record<SmartLeafKind, string> = {
   min_plays: "Mínimo de reproducciones",
   max_plays: "Máximo de reproducciones",
   added_within_days: "Agregadas en los últimos... días",
@@ -68,6 +89,14 @@ export const RULE_LABELS: Record<SmartRule["kind"], string> = {
   duration_over_mins: "Duración mayor a... minutos",
   min_bitrate_kbps: "Calidad mínima (kbps)",
   lyrics_status: "Letra",
+  rating_min: "Valoración mínima (estrellas)",
+  rating_max: "Valoración máxima (estrellas)",
+  played_within_days: "Sonaron en los últimos... días",
+  genre_contains: "Género contiene",
+  artist_contains: "Artista contiene",
+  album_contains: "Álbum contiene",
+  format_is: "Formato de archivo es",
+  in_playlist: "Está en la playlist",
 };
 
 export function defaultRuleFor(kind: SmartRule["kind"]): SmartRule {
@@ -101,6 +130,22 @@ export function defaultRuleFor(kind: SmartRule["kind"]): SmartRule {
       return { kind, value: 256 };
     case "lyrics_status":
       return { kind, value: "needs_sync" };
+    case "rating_min":
+      return { kind, value: 4 };
+    case "rating_max":
+      return { kind, value: 2 };
+    case "played_within_days":
+      return { kind, days: 14 };
+    case "genre_contains":
+    case "artist_contains":
+    case "album_contains":
+      return { kind, value: "" };
+    case "format_is":
+      return { kind, value: "flac" };
+    case "in_playlist":
+      return { kind, value: "" };
+    case "group":
+      return { kind, match: "any", rules: [{ kind: "min_plays", count: 5 }] };
   }
 }
 
@@ -111,9 +156,13 @@ export interface SmartRuleGroup {
   /** Menor peso = aparece antes en la playlist. Grupos con el mismo peso
    * se mezclan (unión) en vez de quedar en bloques separados. */
   weight: number;
-  /** Condiciones combinadas con Y dentro de este grupo. */
+  /** Cómo se combinan las condiciones de este grupo (por defecto todas, con Y). */
+  match?: SmartMatch;
   rules: SmartRule[];
 }
+
+/** Con qué unidad se lee `limit`: canciones, % de lo que cumple las reglas o minutos de música. */
+export type SmartLimitUnit = "songs" | "percent" | "minutes";
 
 export interface SmartPlaylistDef {
   id: string;
@@ -127,6 +176,7 @@ export interface SmartPlaylistDef {
   sortField: SmartSortField;
   sortDir: "asc" | "desc";
   limit: number; // 0 = sin límite
+  limitUnit?: SmartLimitUnit; // por defecto "songs"
 }
 
 const KEY = "sonora:smartPlaylistDefs";
@@ -203,7 +253,17 @@ export async function deleteSmartPlaylistDef(id: string): Promise<void> {
   }
 }
 
-function matchesRule(t: TrackRow, rule: SmartRule, lyrics: Map<string, string>): boolean {
+/** Datos que algunas reglas necesitan además de la canción (se piden una vez por cálculo). */
+interface EvalContext {
+  lyrics: Map<string, string>;
+  /** Rutas de cada playlist usada por una regla "está en la playlist" (por id). */
+  playlists: Map<string, Set<string>>;
+}
+
+const has = (a: string | null | undefined, b: string) => (a ?? "").toLowerCase().includes(b.toLowerCase());
+const same = (a: string | null | undefined, b: string) => (a ?? "").toLowerCase() === b.toLowerCase();
+
+function matchesLeaf(t: TrackRow, rule: Exclude<SmartRule, { kind: "group" }>, ctx: EvalContext): boolean {
   const nowSecs = Date.now() / 1000;
   switch (rule.kind) {
     case "min_plays":
@@ -216,20 +276,28 @@ function matchesRule(t: TrackRow, rule: SmartRule, lyrics: Map<string, string>):
       // "Hace tiempo que no suena" solo tiene sentido si alguna vez sonó
       // — si nunca se reprodujo, eso lo cubre "never_played" aparte.
       return t.last_played_at !== null && nowSecs - t.last_played_at > rule.days * DAY_SECS;
+    case "played_within_days":
+      return t.last_played_at !== null && nowSecs - t.last_played_at <= rule.days * DAY_SECS;
     case "never_played":
       return t.play_count === 0;
     case "genre_is":
-      return (t.genre ?? "").toLowerCase() === rule.value.toLowerCase();
+      return same(t.genre, rule.value);
     case "artist_is":
-      return (t.artist ?? "").toLowerCase() === rule.value.toLowerCase();
+      return same(t.artist, rule.value);
     case "album_is":
-      return (t.album ?? "").toLowerCase() === rule.value.toLowerCase();
+      return same(t.album, rule.value);
     case "album_artist_is":
-      return (t.album_artist ?? "").toLowerCase() === rule.value.toLowerCase();
+      return same(t.album_artist, rule.value);
     case "title_contains":
-      return (t.title ?? "").toLowerCase().includes(rule.value.toLowerCase());
+      return has(t.title, rule.value);
+    case "genre_contains":
+      return has(t.genre, rule.value);
+    case "artist_contains":
+      return has(t.artist, rule.value);
+    case "album_contains":
+      return has(t.album, rule.value);
     case "folder_contains":
-      return t.path.toLowerCase().includes(rule.value.toLowerCase());
+      return has(t.path, rule.value);
     case "year_from":
       return (t.year ?? 0) >= rule.value;
     case "year_to":
@@ -240,25 +308,79 @@ function matchesRule(t: TrackRow, rule: SmartRule, lyrics: Map<string, string>):
       return t.duration_secs > rule.value * 60;
     case "min_bitrate_kbps":
       return (t.bitrate_kbps ?? 0) >= rule.value;
+    case "rating_min":
+      return getRating(t) >= rule.value;
+    case "rating_max":
+      return getRating(t) <= rule.value;
+    case "format_is": {
+      const ext = (t.path.split(".").pop() ?? "").toLowerCase();
+      return ext === rule.value.trim().replace(/^\./, "").toLowerCase();
+    }
+    case "in_playlist":
+      return ctx.playlists.get(rule.value)?.has(t.path) ?? false;
     case "lyrics_status": {
-      const status = lyrics.get(t.path) ?? "none";
+      const status = ctx.lyrics.get(t.path) ?? "none";
       return rule.value === "needs_sync" ? status !== "synced" : status === rule.value;
     }
   }
 }
 
-function matchesGroup(t: TrackRow, group: SmartRuleGroup, lyrics: Map<string, string>): boolean {
-  return group.rules.length > 0 && group.rules.every((r) => matchesRule(t, r, lyrics));
+function matchesRule(t: TrackRow, rule: SmartRule, ctx: EvalContext): boolean {
+  const ok = rule.kind === "group" ? matchesAll(t, rule.rules, rule.match ?? "all", ctx) : matchesLeaf(t, rule, ctx);
+  return rule.negate ? !ok : ok;
+}
+
+/** Un conjunto de condiciones: vacío no cumple nada; "all" = todas, "any" = alguna. */
+function matchesAll(t: TrackRow, rules: SmartRule[], match: SmartMatch, ctx: EvalContext): boolean {
+  if (rules.length === 0) return false;
+  return match === "any" ? rules.some((r) => matchesRule(t, r, ctx)) : rules.every((r) => matchesRule(t, r, ctx));
+}
+
+function matchesGroup(t: TrackRow, group: SmartRuleGroup, ctx: EvalContext): boolean {
+  return matchesAll(t, group.rules, group.match ?? "all", ctx);
+}
+
+/** Recorre todas las condiciones, también las de los subgrupos. */
+function walkRules(rules: SmartRule[], visit: (r: SmartRule) => void) {
+  for (const r of rules) {
+    visit(r);
+    if (r.kind === "group") walkRules(r.rules, visit);
+  }
+}
+
+function usesRule(def: SmartPlaylistDef, kind: SmartRule["kind"]): boolean {
+  let found = false;
+  for (const g of def.groups) walkRules(g.rules, (r) => (found ||= r.kind === kind));
+  return found;
 }
 
 /** Estado de la letra de cada canción, pedido a Rust por tandas (solo si alguna regla lo usa). */
 async function loadLyricsStatuses(def: SmartPlaylistDef, tracks: TrackRow[]): Promise<Map<string, string>> {
   const map = new Map<string, string>();
-  if (!def.groups.some((g) => g.rules.some((r) => r.kind === "lyrics_status"))) return map;
+  if (!usesRule(def, "lyrics_status")) return map;
   const CHUNK = 400;
   for (let i = 0; i < tracks.length; i += CHUNK) {
     const part = await api.getLyricsStatuses(tracks.slice(i, i + CHUNK).map((t) => t.path)).catch(() => ({}) as Record<string, string>);
     for (const [path, status] of Object.entries(part)) map.set(path, status);
+  }
+  return map;
+}
+
+/** Canciones de las playlists que usa alguna regla "está en la playlist" (nunca la propia: no se puede citar a sí misma). */
+async function loadReferencedPlaylists(def: SmartPlaylistDef): Promise<Map<string, Set<string>>> {
+  const ids = new Set<string>();
+  for (const g of def.groups) walkRules(g.rules, (r) => r.kind === "in_playlist" && r.value && r.value !== def.id && ids.add(r.value));
+  const map = new Map<string, Set<string>>();
+  const known = getVisiblePlaylists();
+  for (const id of ids) {
+    const ref = known.find((p) => p.id === id);
+    if (!ref) continue;
+    try {
+      const parsed = (await api.loadPlaylistFile(ref.path)) as { entries?: { path: string }[] };
+      map.set(id, new Set((parsed.entries ?? []).map((e) => e.path)));
+    } catch {
+      /* playlist que ya no se puede leer: la regla no coincide con nada */
+    }
   }
   return map;
 }
@@ -288,17 +410,40 @@ export async function evaluateSmartPlaylist(def: SmartPlaylistDef): Promise<Trac
   // reescaneo, con "Actualizar ahora") repetía el viaje de IPC completo aun
   // cuando otra vista ya lo había pedido segundos antes.
   const allTracks = await getAllTracksCached();
-  const lyrics = await loadLyricsStatuses(def, allTracks);
+  const ctx: EvalContext = { lyrics: await loadLyricsStatuses(def, allTracks), playlists: await loadReferencedPlaylists(def) };
   const weights = [...new Set(def.groups.map((g) => g.weight))].sort((a, b) => a - b);
   const seen = new Set<string>();
   const blocks: TrackRow[] = [];
   for (const w of weights) {
     const groupsAtWeight = def.groups.filter((g) => g.weight === w);
-    const matched = allTracks.filter((t) => !seen.has(t.path) && groupsAtWeight.some((g) => matchesGroup(t, g, lyrics)));
+    const matched = allTracks.filter((t) => !seen.has(t.path) && groupsAtWeight.some((g) => matchesGroup(t, g, ctx)));
     matched.forEach((t) => seen.add(t.path));
     blocks.push(...sortTracks(matched, def.sortField, def.sortDir));
   }
-  return def.limit > 0 ? blocks.slice(0, def.limit) : blocks;
+  return applyLimit(blocks, def.limit, def.limitUnit ?? "songs");
+}
+
+/** Recorta la lista final: N canciones, un % de lo que cumplió las reglas, o tantos minutos de música como quepan. */
+export function applyLimit(tracks: TrackRow[], limit: number, unit: SmartLimitUnit): TrackRow[] {
+  if (!(limit > 0)) return tracks;
+  if (unit === "percent") {
+    if (limit >= 100) return tracks;
+    return tracks.slice(0, Math.max(1, Math.ceil((tracks.length * limit) / 100)));
+  }
+  if (unit === "minutes") {
+    const out: TrackRow[] = [];
+    let total = 0;
+    for (const t of tracks) {
+      if (total + t.duration_secs > limit * 60) {
+        if (out.length === 0) out.push(t); // una sola canción más larga que el tope: mejor eso que una lista vacía
+        break;
+      }
+      out.push(t);
+      total += t.duration_secs;
+    }
+    return out;
+  }
+  return tracks.slice(0, Math.floor(limit));
 }
 
 /** Recalcula y reescribe el archivo .m3u8 real de una playlist inteligente. */
@@ -339,13 +484,14 @@ export async function createSmartPlaylist(
   sortField: SmartSortField,
   sortDir: "asc" | "desc",
   limit: number,
-  description?: string
+  description?: string,
+  limitUnit: SmartLimitUnit = "songs"
 ): Promise<SmartPlaylistDef> {
   const dir = await api.getSmartPlaylistsDir();
   const safeName = name.replace(/[^a-zA-Z0-9_\-áéíóúÁÉÍÓÚñÑ ]+/g, "_").trim() || "playlist";
   const path = `${dir.replace(/[\\/]+$/, "")}/${safeName}-${Date.now()}.m3u8`;
   const id = addPlaylist(name, path);
-  const def: SmartPlaylistDef = { id, name, description: description || undefined, path, groups, sortField, sortDir, limit };
+  const def: SmartPlaylistDef = { id, name, description: description || undefined, path, groups, sortField, sortDir, limit, limitUnit };
   saveSmartPlaylistDef(def);
   try {
     await refreshSmartPlaylistFile(def);
