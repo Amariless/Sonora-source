@@ -111,7 +111,8 @@ function begin(host: Element, svg: SVGSVGElement, from = 0): Run | null {
     draw: () => {},
   };
   svg.style.overflow = "visible";
-  svg.style.setProperty("--acc", "var(--color-accent)");
+  // Los movimientos no cambian de color: el «énfasis» es el mismo color del icono (así respeta el de cada playlist).
+  svg.style.setProperty("--acc", "currentColor");
   svg.style.setProperty("--ico-bg", backdrop(svg));
   run.draw = make(svg, [...svg.children] as SVGElement[]);
   run.draw(from);

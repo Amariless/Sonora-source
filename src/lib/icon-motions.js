@@ -107,7 +107,6 @@ function repeatLikeApp(svg, e, one) {
     const on = seg(k, 0.1, 0.55);
     const off = seg(k, 0.74, 0.96);
     const lit = k >= 0.1 && k < 0.85;
-    svg.style.color = lit ? "var(--acc)" : "";
     op(dot, pulse(k, 0.1, 0.9) > 0 ? cl(seg(k, 0.12, 0.22) - seg(k, 0.76, 0.86)) : 0);
     const r = k < 0.74 ? keys(on, [[0, 0], [0.18, -30], [0.7, 380], [1, 360]]) : keys(off, [[0, 0], [0.55, -180], [1, -360]]);
     const s = k < 0.74 ? keys(on, [[0, 1], [0.18, 0.8], [0.7, 1.18], [1, 1]]) : keys(off, [[0, 1], [0.55, 0.78], [1, 1]]);
@@ -212,24 +211,13 @@ const PLAYBACK = {
     for (const [el, start] of [[a, 0.3], [b, 0.46]]) trim(el, k < 0.25 ? io(seg(k, 0, 0.18)) : 0, k < 0.25 ? 1 : out(seg(k, start, start + 0.16)));
     tf(cone, { x: -1.8 * pulse(k, 0.28, 0.75) });
   },
-  heart: (svg, [heart]) => {
-    const ring = extra(svg, "circle", { cx: 12, cy: 12, r: 10, style: "stroke:var(--acc)" });
-    set(heart, { fill: "currentColor", "fill-opacity": 0 });
-    return (k) => {
-      tf(heart, { s: keys(k, [[0, 1], [0.1, 0.75], [0.22, 1.25], [0.32, 0.95], [0.42, 1.1], [0.52, 1], [0.76, 1], [0.86, 0.9], [0.98, 1]]) });
-      set(heart, { "fill-opacity": keys(k, [[0.08, 0], [0.2, 1], [0.74, 1], [0.92, 0]]) });
-      svg.style.color = k > 0.1 && k < 0.86 ? "var(--acc)" : "";
-      set(ring, { r: 6 + 11 * out(seg(k, 0.2, 0.55)) });
-      op(ring, 0.9 * pulse(k, 0.18, 0.55));
-    };
+  heart: (svg, [heart]) => (k) => {
+    tf(heart, { s: keys(k, [[0, 1], [0.1, 0.75], [0.22, 1.25], [0.32, 0.95], [0.42, 1.1], [0.52, 1], [0.76, 1], [0.86, 0.9], [0.98, 1]]) });
   },
   star: (svg, [star]) => {
     const sparks = Array.from({ length: 8 }, () => extra(svg, "path", { style: "stroke:var(--acc)" }));
-    set(star, { fill: "currentColor", "fill-opacity": 0 });
     return (k) => {
       tf(star, { s: keys(k, [[0, 1], [0.16, 0.6], [0.36, 1.2], [0.5, 1]]), r: keys(k, [[0, 0], [0.16, -72], [0.36, 8], [0.5, 0]]) });
-      set(star, { "fill-opacity": keys(k, [[0.14, 0], [0.3, 1], [0.72, 1], [0.92, 0]]) });
-      svg.style.color = k > 0.18 && k < 0.84 ? "var(--acc)" : "";
       const p = out(seg(k, 0.3, 0.66));
       sparks.forEach((s, i) => {
         const a = (i / 8) * PI * 2;
@@ -769,13 +757,10 @@ M["activity"] = (svg, [line]) => {
 };
 M["zap"] = (svg, [bolt]) => {
   const rays = Array.from({ length: 6 }, () => extra(svg, "path", { style: "stroke:var(--acc)" }));
-  set(bolt, { fill: "currentColor", "fill-opacity": 0 });
   return (k) => {
     const away = io(seg(k, 0.04, 0.22));
     const hit = seg(k, 0.26, 0.36);
     tf(bolt, { y: k < 0.26 ? -5 * away : -5 * (1 - hit * hit), sy: 1 - 0.2 * pulse(k, 0.35, 0.48), cy: 22 });
-    set(bolt, { "fill-opacity": pulse(k, 0.33, 0.5) + pulse(k, 0.52, 0.74) * 0.9 });
-    svg.style.color = (k > 0.34 && k < 0.48) || (k > 0.53 && k < 0.7) ? "var(--acc)" : "";
     const p = out(seg(k, 0.34, 0.62));
     rays.forEach((ray, i) => {
       const a = (i / 6) * PI * 2 + 0.500;
@@ -998,7 +983,7 @@ M["car"] = (svg, [body, w1, axle, w2]) => {
   };
 };
 M["tent"] = (svg, [p1, p2, door, ground]) => {
-  const light = extra(svg, "path", { style: "fill:var(--acc);stroke:none" }, door);
+  const light = extra(svg, "path", { style: "fill:none;stroke:none" }, door);
   const smoke = [0, 1, 2].map(() => extra(svg, "circle", { r: 1 }));
   return (k) => {
     const w = keys(k, [[0, 3.500], [0.3, 5.500], [0.72, 5.500], [0.94, 3.500]], back);
@@ -1016,7 +1001,7 @@ M["tent"] = (svg, [p1, p2, door, ground]) => {
 };
 M["mountain"] = (svg, [hill]) => {
   const pole = extra(svg, "path", { d: "M8 3v-6" });
-  const flag = extra(svg, "path", { style: "fill:var(--acc);stroke:var(--acc)" });
+  const flag = extra(svg, "path", { style: "fill:none" });
   const sun = extra(svg, "circle", { r: 2.500 }, hill);
   return (k) => {
     const up = keys(k, [[0.08, 0], [0.34, 1], [0.76, 1], [0.94, 0]]);
@@ -1073,7 +1058,7 @@ M["film"] = (svg, e) => {
   };
 };
 M["flame"] = (svg, [flame]) => {
-  const core = extra(svg, "path", { style: "fill:var(--acc);stroke:none" });
+  const core = extra(svg, "path", { style: "fill:none", "stroke-width": 1.4 });
   return (k) => {
     const e = Math.sin(PI * k);
     const dx = 2.200 * e * Math.sin(2 * PI * 4 * k);
@@ -1114,9 +1099,9 @@ M["download"] = (svg, [stem, tray, head]) => {
   const clip = mk(svg, "clipPath", { id });
   mk(clip, "rect", { x: 3, y: 3, width: 18, height: 18, rx: 2 });
   const holder = mk(svg, "g", { "clip-path": `url(#${id})` });
-  const water = extra(holder, "path", { fill: "currentColor", stroke: "none" });
+  const water = extra(holder, "path", { fill: "none" });
   const box = extra(svg, "rect", { x: 3, y: 3, width: 18, height: 18, rx: 2 });
-  const done = extra(svg, "path", { d: "m8 12 3 3 5-6", style: "stroke:var(--ico-bg)" });
+  const done = extra(svg, "path", { d: "m8 12 3 3 5-6", style: "stroke:currentColor" });
   return (k) => {
     // La flecha cae en la bandeja, la caja se llena, marca «hecho» y vuelve.
     const fall = io(seg(k, 0.06, 0.22));
@@ -1205,7 +1190,6 @@ M["circle-dot"] = (svg, [ring, dot]) => (k) => {
 M["toggle-left"] = (svg, [knob, track]) => (k) => {
   const x = keys(k, [[0.06, 0], [0.34, 6], [0.58, 6], [0.86, 0]]);
   set(knob, { cx: 9 + x });
-  svg.style.color = x > 3 ? "var(--acc)" : "";
 };
 /** Las flechas se voltean: de ampliar a reducir y de vuelta, sin desaparecer. */
 M["maximize-2"] = (svg, [h1, l1, l2, h2]) => (k) => {
