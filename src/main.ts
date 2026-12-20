@@ -904,7 +904,9 @@ async function bootstrap() {
   // Menú de la bandeja → modo cine (solo abre; si ya estaba abierto no lo cierra).
   // "Salir de Sonora" desde la bandeja: animación de salida propia y después cierra.
   void listen("quit-requested", () => {
-    void playQuitAnimation().then(() => api.quitApp());
+    // Con la ventana tapada o minimizada no hay cuadros de animación: esperarla era lo que hacía lenta la salida.
+    const anim = document.hidden || document.visibilityState !== "visible" ? Promise.resolve() : playQuitAnimation();
+    void Promise.race([anim, new Promise((r) => window.setTimeout(r, 700))]).then(() => api.quitApp());
   });
   // Configuración (otra ventana) pide abrir el Unwrapped en esta.
   void listen("open-welcome", () => void openWelcome());
