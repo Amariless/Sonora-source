@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { api } from "./invoke";
+import { api, scansRunning } from "./invoke";
 
 // Carpetas de la biblioteca guardadas — un valor dañado en localStorage no
 // puede impedir que arranque el resto de la app.
@@ -38,7 +38,7 @@ listen();
 
 export function scanState(): { active: boolean; checked: number; total: number } {
   const waitingFirst = !scanSeen && readLibraryRoots().length > 0 && performance.now() - startedAt < 8000;
-  return { active: scanning || waitingFirst, checked: scanChecked, total: scanTotal };
+  return { active: scanning || waitingFirst || scansRunning(), checked: scanChecked, total: scanTotal };
 }
 
 /** Pregunta por una carpeta de música, la guarda y la escanea. Devuelve false si se canceló. */

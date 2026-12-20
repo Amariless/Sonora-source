@@ -202,9 +202,15 @@ export interface WaveformData {
 /** "Sin tope" para `listTracks`: la biblioteca muestra TODAS las canciones (antes pedía solo 200). */
 export const ALL_TRACKS = 1_000_000;
 
+/** Cuántos escaneos pedidos desde esta ventana siguen en marcha (la biblioteca vacía los usa para decir «Buscando…»). */
+let scansInFlight = 0;
+export const scansRunning = () => scansInFlight > 0;
+
 export const api = {
-  scanLibrary: (roots: string[], forceFullReread = false, minFileSizeKb = getMinFileSizeKb()) =>
-    invoke<void>("scan_library", { roots, forceFullReread, minFileSizeKb }),
+  scanLibrary: (roots: string[], forceFullReread = false, minFileSizeKb = getMinFileSizeKb()) => {
+    scansInFlight++;
+    return invoke<void>("scan_library", { roots, forceFullReread, minFileSizeKb }).finally(() => scansInFlight--);
+  },
   onScanProgress: (cb: (p: ScanProgressEvent) => void) =>
     listen<ScanProgressEvent>("scan-progress", (e) => cb(e.payload)),
   getTrackByPath: (path: string) => invoke<TrackRow | null>("get_track_by_path", { path }),
