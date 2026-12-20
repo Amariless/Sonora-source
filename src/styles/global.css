@@ -11470,7 +11470,8 @@ div.sharing__option {
   color: var(--color-text-secondary);
   cursor: pointer;
 }
-.np-heart[hidden] {
+.np-heart[hidden],
+.np-heart.is-squeezed {
   display: none;
 }
 .np-heart:hover {

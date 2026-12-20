@@ -672,6 +672,12 @@ export function createPlayerBar(): HTMLElement {
     setFavorite(track.path, on);
     if (on) playIcon(npHeart, 0, 0.72);
   });
+  // Con la barra angosta (ventana mínima o escala grande) la columna de la portada se achica y el corazón, que no
+  // se encoge, se montaba sobre el botón de aleatorio: se esconde mientras no quepa (sigue en el menú y el modo cine).
+  const miniEl = el.querySelector<HTMLElement>(".now-playing-mini");
+  if (miniEl && typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => npHeart.classList.toggle("is-squeezed", miniEl.getBoundingClientRect().width < 150)).observe(miniEl);
+  }
   window.addEventListener("sonora:favorite-changed", paintHeart);
   window.addEventListener("storage", (e) => e.key?.startsWith("sonora:favorite") && paintHeart());
   let heartPath: string | undefined | null = null;
