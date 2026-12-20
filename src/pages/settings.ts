@@ -16,7 +16,7 @@ import { confirmDestructiveAction } from "../components/confirm-dialog";
 import { deferEffect } from "../lib/settings-pending";
 import { buildCurrentFile, buildTemplate, currentLanguage, listLanguages, reloadLanguages, setLanguage, t, tr } from "../lib/i18n";
 import { createCommandBox } from "../lib/command-box";
-import { getLyricsOnline, setLyricsOnline, getLyricsSearch, setLyricsSearch } from "../lib/lyrics-online-config";
+import { getLyricsOnline, setLyricsOnline, getLyricsSearch, setLyricsSearch, getShareLyricsChoice, setShareLyricsChoice } from "../lib/lyrics-online-config";
 import {
   getRememberSession,
   setRememberSession,
@@ -457,6 +457,15 @@ export function renderSettingsPage(container: HTMLElement) {
           </div>
         </div>
         <label class="switch"><input type="checkbox" id="lyrics-online" /><span></span></label>
+      </div>
+      <div class="panel" id="lyrics-share-panel" style="margin-top:16px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+        <div style="min-width:0;">
+          <div style="font-weight:600;">Compartir las letras con otros programas</div>
+          <div class="settings-desc" style="margin-top:4px;">
+            Deja una copia de la letra sincronizada en la carpeta Lyrics de tu carpeta de música, para que otros programas (por ejemplo el panel del escritorio) la encuentren.
+          </div>
+        </div>
+        <label class="switch"><input type="checkbox" id="lyrics-share" /><span></span></label>
       </div>
       <div class="panel" id="lyrics-sync-all-panel" style="margin-top:16px; display:none; align-items:center; justify-content:space-between; gap:16px;">
         <div style="min-width:0;">
@@ -2005,6 +2014,19 @@ export function renderSettingsPage(container: HTMLElement) {
   registerReset("playback", () => {
     lyricsSearchToggle.checked = true;
     lyricsSearchToggle.dispatchEvent(new Event("change"));
+  });
+
+  const lyricsSharePanel = container.querySelector<HTMLDivElement>("#lyrics-share-panel")!;
+  if (!/linux/i.test(navigator.userAgent)) lyricsSharePanel.style.display = "none";
+  const lyricsShareToggle = container.querySelector<HTMLInputElement>("#lyrics-share")!;
+  void api.setShareLyrics(getShareLyricsChoice()).then((on) => (lyricsShareToggle.checked = on));
+  lyricsShareToggle.addEventListener("change", () => {
+    setShareLyricsChoice(lyricsShareToggle.checked);
+    void api.setShareLyrics(lyricsShareToggle.checked);
+  });
+  registerReset("playback", () => {
+    setShareLyricsChoice(null);
+    void api.setShareLyrics(null).then((on) => (lyricsShareToggle.checked = on));
   });
 
   const lyricsOnlineToggle = container.querySelector<HTMLInputElement>("#lyrics-online")!;

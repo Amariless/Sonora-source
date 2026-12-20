@@ -28,3 +28,18 @@ export function getLyricsSearch(): boolean {
 export function setLyricsSearch(on: boolean) {
   localStorage.setItem(SEARCH_KEY, String(on));
 }
+
+// Copia de las letras en <Música>/Lyrics para otros programas (solo Linux; p. ej. el panel del escritorio).
+// Sin elegir: se activa sola solo si esa carpeta ya existe (Rust decide), así una instalación nueva no
+// crea nada. Rust necesita saber la elección al arrancar: `applyShareLyrics` la manda.
+const SHARE_KEY = "sonora:shareLyrics";
+
+export function getShareLyricsChoice(): boolean | null {
+  const v = localStorage.getItem(SHARE_KEY);
+  return v === null ? null : v === "true";
+}
+
+export function setShareLyricsChoice(on: boolean | null) {
+  if (on === null) localStorage.removeItem(SHARE_KEY);
+  else localStorage.setItem(SHARE_KEY, String(on));
+}

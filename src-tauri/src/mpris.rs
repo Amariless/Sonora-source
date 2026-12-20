@@ -71,8 +71,29 @@ fn shared_lrc_path(info: &ExternalInfo) -> Option<std::path::PathBuf> {
     Some(music_dir()?.join("Lyrics").join(format!("{} - {}.lrc", clean(artist), clean(title))))
 }
 
+/// Copiar las letras a `<Música>/Lyrics` es opcional. 0 = sin elegir (se activa solo si esa carpeta ya existe: así
+/// quien ya la usa con otro programa sigue igual y una instalación nueva no crea nada), 1 = sí, 2 = no.
+static SHARE_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub fn set_share_lyrics(choice: Option<bool>) {
+    let v = match choice {
+        None => 0,
+        Some(true) => 1,
+        Some(false) => 2,
+    };
+    SHARE_MODE.store(v, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn share_lyrics_enabled() -> bool {
+    match SHARE_MODE.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => true,
+        2 => false,
+        _ => music_dir().map(|d| d.join("Lyrics").is_dir()).unwrap_or(false),
+    }
+}
+
 fn write_shared_lrc(info: &ExternalInfo, lrc: &str) {
-    if lrc.trim().is_empty() {
+    if lrc.trim().is_empty() || !share_lyrics_enabled() {
         return;
     }
     let Some(dest) = shared_lrc_path(info) else { return };

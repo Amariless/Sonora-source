@@ -1544,5 +1544,7 @@
  "El modo ligero quita desenfoques y animaciones continuas para que Sonora gaste menos en equipos modestos. Automático lo activa solo cuando hace falta.": "La modalità leggera toglie sfocature e animazioni continue così Sonora consuma meno sui computer modesti. Automatico la attiva solo quando serve.",
  "Automático": "Automatico",
  "Ligero": "Leggero",
- "Completo": "Completo"
+ "Completo": "Completo",
+ "Compartir las letras con otros programas": "Condividi i testi con altri programmi",
+ "Deja una copia de la letra sincronizada en la carpeta Lyrics de tu carpeta de música, para que otros programas (por ejemplo el panel del escritorio) la encuentren.": "Lascia una copia del testo sincronizzato nella cartella Lyrics dentro la cartella della musica, così altri programmi (per esempio il pannello del desktop) lo trovano."
 }

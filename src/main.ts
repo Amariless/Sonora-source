@@ -6,6 +6,7 @@ import { maybeShowWhatsNew } from "./lib/whats-new";
 import { startUpdateWatch } from "./lib/update-prompt";
 import { installErrorReporter } from "./lib/error-reporter";
 import { api, type TrackRow } from "./lib/invoke";
+import { getShareLyricsChoice } from "./lib/lyrics-online-config";
 import { escapeHtml } from "./lib/escape-html";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -215,6 +216,7 @@ function migrateLegacySettings() {
 // Windows sin tarjeta gráfica útil (máquina virtual, escritorio remoto, sin controlador): versión liviana
 // del modo cine y de los fondos animados.
 installPerformanceMode();
+void api.setShareLyrics(getShareLyricsChoice());
 
 if (navigator.userAgent.includes("Linux")) {
   document.body.classList.add("is-linux");

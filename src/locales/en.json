@@ -1544,5 +1544,7 @@
  "El modo ligero quita desenfoques y animaciones continuas para que Sonora gaste menos en equipos modestos. Automático lo activa solo cuando hace falta.": "Light mode removes blur and continuous animations so Sonora uses less on modest computers. Automatic turns it on only when needed.",
  "Automático": "Automatic",
  "Ligero": "Light",
- "Completo": "Full"
+ "Completo": "Full",
+ "Compartir las letras con otros programas": "Share lyrics with other programs",
+ "Deja una copia de la letra sincronizada en la carpeta Lyrics de tu carpeta de música, para que otros programas (por ejemplo el panel del escritorio) la encuentren.": "Leaves a copy of the synced lyrics in the Lyrics folder inside your music folder, so other programs (for example your desktop panel) can find them."
 }

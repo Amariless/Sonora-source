@@ -2598,6 +2598,22 @@ fn media_job(job: impl FnOnce() + Send + 'static) {
     let _ = queue.lock().unwrap_or_else(|e| e.into_inner()).send(Box::new(job));
 }
 
+/// Copia de las letras en `<Música>/Lyrics` para otros programas (solo Linux). `choice`: `None` = sin elegir.
+/// Devuelve si queda activa (sin elegir, depende de que esa carpeta ya exista).
+#[tauri::command]
+pub fn set_share_lyrics(choice: Option<bool>) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        crate::mpris::set_share_lyrics(choice);
+        crate::mpris::share_lyrics_enabled()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = choice;
+        false
+    }
+}
+
 /// La interfaz cuenta qué suena (pista, letra, modos, volumen) para que otros programas lo vean: MPRIS en
 /// Linux, los controles multimedia en Windows y el archivo `now-playing.json` en los dos.
 #[tauri::command]

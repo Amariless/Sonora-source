@@ -514,6 +514,7 @@ pub fn run() {
             updater::update_install,
             commands::save_local_lyrics,
             commands::set_external_media_info,
+            commands::set_share_lyrics,
             commands::set_device_behavior,
             commands::import_theme_skin,
             commands::get_builtin_themes,
