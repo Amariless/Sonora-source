@@ -1121,6 +1121,13 @@ h2 {
   min-width: 0;
 }
 
+/* Barra angosta en el diseño clásico: la portada con el título tiene un mínimo y el volumen se va. */
+body:not([data-bar-layout]):not(.compact-mode) .player-bar.is-tight {
+  grid-template-columns: minmax(150px, 240px) minmax(min-content, 1fr);
+}
+body:not([data-bar-layout]):not(.compact-mode) .player-bar.is-tight .bar-volume {
+  display: none;
+}
 .now-playing-mini {
   display: flex;
   align-items: center;
