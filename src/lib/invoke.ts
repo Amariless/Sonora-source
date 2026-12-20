@@ -373,7 +373,11 @@ export const api = {
     year: number | null,
     genre: string | null
   ) => invoke<void>("update_track_metadata", { path, title, artist, album, year, genre }),
-  scanPlaylistsFolder: (dir: string) => invoke<{ name: string; path: string }[]>("scan_playlists_folder", { dir }),
+  scanPlaylistsFolder: (dir: string) =>
+    invoke<{ name: string; path: string; icon: string | null; color: string | null }[]>("scan_playlists_folder", { dir }),
+  /** Guarda ícono/color dentro de los archivos de la playlist ("" = quitar, null = no tocar). */
+  writePlaylistMeta: (paths: string[], icon: string | null, color: string | null) =>
+    invoke<void>("write_playlist_meta", { paths, icon, color }),
   savePlaylistFile: (playlistData: unknown, path: string) =>
     invoke<void>("save_playlist_file", { playlistData, path }),
   getSmartPlaylistsDir: () => invoke<string>("get_smart_playlists_dir"),

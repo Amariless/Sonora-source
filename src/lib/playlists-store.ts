@@ -115,12 +115,21 @@ export function removePlaylist(id: string) {
   save(getStoredPlaylistsRaw().filter((p) => p.id !== id));
 }
 
+/** El color y el ícono también viajan dentro del archivo de la playlist (pasa a leerse en otro equipo o al reinstalar). */
+function writeMetaToFiles(id: string, icon: string | null, color: string | null) {
+  const pl = getStoredPlaylistsRaw().find((p) => p.id === id);
+  if (!pl) return;
+  void api.writePlaylistMeta(getPlaylistWritePaths(pl), icon, color).catch(() => {});
+}
+
 export function setPlaylistColor(id: string, color: string) {
   save(getStoredPlaylistsRaw().map((p) => (p.id === id ? { ...p, color } : p)));
+  writeMetaToFiles(id, null, color);
 }
 
 export function setPlaylistIcon(id: string, iconName: PlaylistIconName | "") {
   save(getStoredPlaylistsRaw().map((p) => (p.id === id ? { ...p, iconName: iconName || undefined } : p)));
+  writeMetaToFiles(id, iconName, null);
 }
 
 export function setPlaylistDescription(id: string, description: string) {
@@ -138,6 +147,7 @@ export function resetPlaylistCustomization(id: string) {
   save(
     getStoredPlaylistsRaw().map((p) => (p.id === id ? { ...p, color: undefined, iconName: undefined } : p))
   );
+  writeMetaToFiles(id, "", "");
 }
 
 // Punto 1: qué carpeta usar como "fuente primaria" (la que se lee para
@@ -449,10 +459,19 @@ export async function importPlaylistsFromFolders(): Promise<void> {
     const match = byExternal.get(lf.name.toLowerCase());
     if (match) paired.add(match.name.toLowerCase());
     if (known.has(lf.path)) continue;
-    addPlaylist(lf.name, lf.path, undefined, match?.path);
+    const id = addPlaylist(lf.name, lf.path, lf.color ?? match?.color ?? undefined, match?.path);
+    applyFileIcon(id, lf.icon ?? match?.icon);
   }
   for (const ef of externalFiles) {
     if (paired.has(ef.name.toLowerCase()) || known.has(ef.path)) continue;
-    addPlaylist(ef.name, ef.path);
+    const id = addPlaylist(ef.name, ef.path, ef.color ?? undefined);
+    applyFileIcon(id, ef.icon);
+  }
+}
+
+/** Ícono que traía el archivo de la playlist (solo si es uno de los que Sonora conoce). */
+function applyFileIcon(id: string, icon: string | null | undefined) {
+  if (icon && (PLAYLIST_ICON_OPTIONS as readonly string[]).includes(icon)) {
+    save(getStoredPlaylistsRaw().map((p) => (p.id === id ? { ...p, iconName: icon as PlaylistIconName } : p)));
   }
 }

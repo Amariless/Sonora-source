@@ -1686,6 +1686,28 @@ pub fn delete_playlist_file(path: String) -> Result<(), String> {
 pub struct PlaylistFileInfo {
     pub name: String,
     pub path: String,
+    /// Ícono y color que la playlist trae escritos en su archivo (ver `playlist::PlaylistMeta`).
+    pub icon: Option<String>,
+    pub color: Option<String>,
+}
+
+/// Escribe el ícono y el color dentro de los archivos de una playlist (vacío = quitarlo).
+#[tauri::command(async)]
+pub fn write_playlist_meta(paths: Vec<String>, icon: Option<String>, color: Option<String>) {
+    for p in paths {
+        let path = PathBuf::from(&p);
+        // Solo se completa lo que se pasó: el otro valor se conserva tal como está en el archivo.
+        let mut meta = playlist::read_meta(&path);
+        if let Some(i) = &icon {
+            meta.icon = if i.is_empty() { None } else { Some(i.clone()) };
+        }
+        if let Some(c) = &color {
+            meta.color = if c.is_empty() { None } else { Some(c.clone()) };
+        }
+        if let Err(e) = playlist::write_meta(&path, &meta) {
+            log::warn!("No se pudo guardar el ícono/color en {p}: {e}");
+        }
+    }
 }
 
 /// Escanea una carpeta buscando .m3u8/.m3u/.mbp ya existentes — pensado
@@ -1697,9 +1719,12 @@ pub fn scan_playlists_folder(dir: String) -> Vec<PlaylistFileInfo> {
         .into_iter()
         .filter_map(|p| {
             let name = p.file_stem()?.to_string_lossy().to_string();
+            let meta = playlist::read_meta(&p);
             Some(PlaylistFileInfo {
                 name,
                 path: p.to_string_lossy().to_string(),
+                icon: meta.icon,
+                color: meta.color,
             })
         })
         .collect()
