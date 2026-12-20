@@ -39,6 +39,9 @@ use std::sync::{Mutex, OnceLock};
 /// "gpu" (WebKitGTK con aceleración de verdad) o "software" (modo seguro de
 /// Linux, todo dibujado por CPU). En Windows siempre "gpu". Ver `run()`.
 pub static RENDER_MODE: OnceLock<&'static str> = OnceLock::new();
+/// ¿Hay compositor (transparencia real)? Sin él las ventanas transparentes se ven como una caja negra.
+/// Linux lo mira al arrancar (en el hilo principal); en Windows siempre hay.
+pub static COMPOSITED: OnceLock<bool> = OnceLock::new();
 use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -139,6 +142,13 @@ pub fn run() {
                 .app_data_dir()
                 .expect("no se pudo resolver el directorio de datos de la app");
             std::fs::create_dir_all(&data_dir)?;
+            #[cfg(target_os = "linux")]
+            {
+                use gtk::prelude::*;
+                let composited = gtk::gdk::Screen::default().map(|screen| screen.is_composited()).unwrap_or(true);
+                let _ = COMPOSITED.set(composited);
+            }
+            commands::fit_window_to_screen(app.handle());
             commands::apply_saved_ui_scale(app.handle(), &data_dir);
 
             let db_path = data_dir.join("library.sqlite3");
@@ -491,6 +501,8 @@ pub fn run() {
             commands::get_smart_playlists_dir,
             commands::get_user_playlists_dir,
             commands::get_render_mode,
+            commands::get_machine_info,
+            commands::get_compositing,
             open_files::take_launch_files,
             open_files::get_track_for_file,
             open_files::classify_dropped,

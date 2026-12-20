@@ -26,7 +26,11 @@ const TRANSPORT_H = 76; // botones + fila de tiempo/progreso
 const MIN_HEIGHT = 160;
 // El mínimo de la ventana normal (el mismo de tauri.conf.json): en modo mini hay que quitarlo, o la
 // ventana no puede achicarse.
-const NORMAL_MIN = { width: 1040, height: 700 };
+// El mínimo normal, recortado a la pantalla (en un portátil de 1366x768 el de 1040x700 no deja ver la barra de título entera).
+const NORMAL_MIN = {
+  width: Math.min(1040, Math.max(640, window.screen.availWidth - 24)),
+  height: Math.min(700, Math.max(480, window.screen.availHeight - 24)),
+};
 
 function compactSizeForConfig(): { width: number; height: number } {
   const cfg = getMiniPlayerConfig();

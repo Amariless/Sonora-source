@@ -1729,6 +1729,82 @@ pub fn get_render_mode() -> String {
     crate::RENDER_MODE.get().copied().unwrap_or("gpu").to_string()
 }
 
+/// Memoria total del equipo (MB), para decidir si conviene el modo ligero. `None` si no se puede leer.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MachineInfo {
+    cores: usize,
+    ram_mb: Option<u64>,
+}
+
+/// `false` cuando no hay compositor y las ventanas transparentes no se pueden mostrar bien.
+#[tauri::command]
+pub fn get_compositing() -> bool {
+    crate::COMPOSITED.get().copied().unwrap_or(true)
+}
+
+#[tauri::command]
+pub fn get_machine_info() -> MachineInfo {
+    MachineInfo { cores: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4), ram_mb: total_ram_mb() }
+}
+
+#[cfg(target_os = "linux")]
+fn total_ram_mb() -> Option<u64> {
+    let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let kb: u64 = text.lines().find(|l| l.starts_with("MemTotal:"))?.split_whitespace().nth(1)?.parse().ok()?;
+    let total = kb / 1024;
+    // Una máquina virtual, un contenedor o un servicio con límite de memoria: manda el límite.
+    Some(cgroup_memory_limit_mb().map_or(total, |limit| limit.min(total)))
+}
+
+/// Límite de memoria del grupo de control actual (el más estricto entre él y sus padres), si hay.
+#[cfg(target_os = "linux")]
+fn cgroup_memory_limit_mb() -> Option<u64> {
+    let own = std::fs::read_to_string("/proc/self/cgroup").ok()?;
+    let rel = own.lines().find_map(|l| l.strip_prefix("0::"))?.trim().to_string();
+    let mut dir = std::path::PathBuf::from("/sys/fs/cgroup").join(rel.trim_start_matches('/'));
+    let mut best: Option<u64> = None;
+    loop {
+        if let Ok(text) = std::fs::read_to_string(dir.join("memory.max")) {
+            if let Ok(bytes) = text.trim().parse::<u64>() {
+                best = Some(best.map_or(bytes, |b| b.min(bytes)));
+            }
+        }
+        if dir == std::path::Path::new("/sys/fs/cgroup") || !dir.pop() {
+            break;
+        }
+    }
+    best.map(|b| b / (1024 * 1024))
+}
+
+#[cfg(windows)]
+fn total_ram_mb() -> Option<u64> {
+    #[repr(C)]
+    struct MemoryStatusEx {
+        length: u32,
+        load: u32,
+        total_phys: u64,
+        avail_phys: u64,
+        total_page: u64,
+        avail_page: u64,
+        total_virtual: u64,
+        avail_virtual: u64,
+        avail_extended: u64,
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GlobalMemoryStatusEx(buffer: *mut MemoryStatusEx) -> i32;
+    }
+    let mut status = MemoryStatusEx { length: std::mem::size_of::<MemoryStatusEx>() as u32, load: 0, total_phys: 0, avail_phys: 0, total_page: 0, avail_page: 0, total_virtual: 0, avail_virtual: 0, avail_extended: 0 };
+    // SAFETY: `length` está puesto y el búfer es del tamaño que pide la función.
+    (unsafe { GlobalMemoryStatusEx(&mut status) } != 0).then(|| status.total_phys / (1024 * 1024))
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn total_ram_mb() -> Option<u64> {
+    None
+}
+
 /// Punto (ronda E): igual que get_smart_playlists_dir, pero para playlists
 /// normales creadas desde cero dentro de Sonora ("Crear playlist nueva",
 /// Configuración → Playlists) — hasta ahora la única forma de tener una
@@ -2196,9 +2272,56 @@ pub fn apply_saved_ui_scale(app: &tauri::AppHandle, data_dir: &std::path::Path) 
     if window.set_zoom(factor).is_err() {
         return;
     }
-    let _ = window.set_size(tauri::LogicalSize::new(BASE_WINDOW_SIZE.0 * factor, BASE_WINDOW_SIZE.1 * factor));
-    let _ = window.center();
+    let (w, h) = fit_to_screen(&window, BASE_WINDOW_SIZE.0 * factor, BASE_WINDOW_SIZE.1 * factor);
+    let _ = window.set_size(tauri::LogicalSize::new(w, h));
+    place_centered(&window, w, h);
     BOOT_UI_ZOOM_BITS.store(factor.to_bits(), Ordering::SeqCst);
+}
+
+/// Espacio libre de la pantalla (sin barras del sistema) en píxeles lógicos. `None` si no se puede saber.
+fn available_logical(window: &tauri::WebviewWindow) -> Option<(f64, f64)> {
+    let monitor = window.current_monitor().ok().flatten().or_else(|| window.primary_monitor().ok().flatten())?;
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor().max(0.5);
+    Some((area.size.width as f64 / scale, area.size.height as f64 / scale))
+}
+
+/// Pone la ventana (de `w`x`h` lógicos) en el centro del espacio útil de su pantalla. `center()` lee el tamaño
+/// ANTES de que el cambio de tamaño se aplique y la dejaba fuera de la pantalla.
+fn place_centered(window: &tauri::WebviewWindow, w: f64, h: f64) {
+    let Some(monitor) = window.current_monitor().ok().flatten().or_else(|| window.primary_monitor().ok().flatten()) else {
+        let _ = window.center();
+        return;
+    };
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor().max(0.5);
+    let x = area.position.x as f64 / scale + ((area.size.width as f64 / scale) - w) / 2.0;
+    let y = area.position.y as f64 / scale + ((area.size.height as f64 / scale) - h) / 2.0;
+    let _ = window.set_position(tauri::LogicalPosition::new(x.max(0.0), y.max(0.0)));
+}
+
+/// Margen que se deja alrededor de la ventana para que no toque los bordes de la pantalla.
+const SCREEN_MARGIN: f64 = 24.0;
+
+/// Recorta un tamaño pedido para que la ventana entera quepa en la pantalla (en 1366x768 la de 1280x800 salía por arriba).
+fn fit_to_screen(window: &tauri::WebviewWindow, w: f64, h: f64) -> (f64, f64) {
+    match available_logical(window) {
+        Some((aw, ah)) => (w.min((aw - SCREEN_MARGIN).max(640.0)), h.min((ah - SCREEN_MARGIN).max(480.0))),
+        None => (w, h),
+    }
+}
+
+/// Al abrir: tamaño y tamaño mínimo de la ventana principal según la pantalla, centrada. El mínimo de la
+/// configuración (1040x700) es mayor que algunas pantallas de portátil.
+pub fn fit_window_to_screen(app: &tauri::AppHandle) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    let (w, h) = fit_to_screen(&window, BASE_WINDOW_SIZE.0, BASE_WINDOW_SIZE.1);
+    let (min_w, min_h) = fit_to_screen(&window, 1040.0, 700.0);
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
+    if (w, h) != BASE_WINDOW_SIZE {
+        let _ = window.set_size(tauri::LogicalSize::new(w, h));
+        place_centered(&window, w, h);
+    }
 }
 
 /// El zoom que ya se aplicó al arrancar (1.0 si no hubo), para que la interfaz no lo repita.
