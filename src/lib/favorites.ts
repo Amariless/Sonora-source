@@ -1,15 +1,12 @@
 // Favoritas: el corazón de cada canción, aparte de las estrellas. Se guarda por ruta de archivo.
-import { getSmartNavItems, saveSmartNavItems } from "./smart-nav-config";
+import { isFavoritesNavShown } from "./smart-nav-config";
 
 const PREFIX = "sonora:favorite:path:";
 
-// La vista «Favoritas» viene oculta del menú: aparece sola con la primera favorita (si luego se quita, no vuelve).
+// La vista «Favoritas» (junto a «Biblioteca» en el menú) aparece sola con la primera favorita; si luego se quitan todas, se queda.
 function revealFavoritesView() {
-  if (localStorage.getItem("sonora:favoritesNavShown")) return;
+  if (isFavoritesNavShown()) return;
   localStorage.setItem("sonora:favoritesNavShown", "1");
-  const items = getSmartNavItems();
-  if (items.includes("favorites")) return;
-  saveSmartNavItems(["favorites", ...items]);
   window.dispatchEvent(new Event("sonora:smart-nav-changed"));
 }
 

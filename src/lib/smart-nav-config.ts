@@ -14,17 +14,37 @@ export const AVAILABLE_SMART_NAV: SmartNavDef[] = [
   { id: "top", label: "Más escuchadas", icon: "flame" },
   { id: "recent", label: "Recientes", icon: "clock" },
   { id: "forgotten", label: "Redescubrimientos", icon: "sunrise" },
-  // Punto (ronda H, continuación): dos auto-playlists nuevas, mismo
-  // criterio que las 3 de arriba (se calculan solas, sin archivo).
-  { id: "favorites", label: "Favoritas", icon: "heart" },
+  // Favoritas ya no es una inteligente: vive en el grupo de la Biblioteca (ver FAVORITES_NAV).
   { id: "unplayed", label: "Nunca escuchadas", icon: "eyeOff" },
 ];
+
+/** Favoritas: aparece en el menú junto a «Biblioteca» (no entre las inteligentes). */
+export const FAVORITES_NAV: SmartNavDef = { id: "favorites", label: "Favoritas", icon: "heart" };
 
 export const DEFAULT_IDS = ["top", "recent", "forgotten"];
 const STORAGE_KEY = "sonora:smartNavItems";
 
 export function getSmartNavDef(id: string): SmartNavDef | undefined {
   return AVAILABLE_SMART_NAV.find((d) => d.id === id);
+}
+
+const FAV_SHOWN_KEY = "sonora:favoritesNavShown";
+
+/** Quien ya tenía «Favoritas» entre las inteligentes la conserva, ahora junto a la Biblioteca. */
+export function migrateFavoritesNav(): void {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+    if (Array.isArray(raw) && raw.includes("favorites")) {
+      localStorage.setItem(FAV_SHOWN_KEY, "1");
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(raw.filter((x) => x !== "favorites")));
+    }
+  } catch {
+    /* valor dañado: getSmartNavItems ya lo trata */
+  }
+}
+
+export function isFavoritesNavShown(): boolean {
+  return localStorage.getItem(FAV_SHOWN_KEY) === "1";
 }
 
 export function getSmartNavItems(): string[] {

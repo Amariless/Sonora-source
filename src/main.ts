@@ -38,7 +38,7 @@ import { startSessionAutoSave, loadSession, getRememberSession, getAutoResumePla
 import { loadCurrentTrack } from "./lib/resume-track";
 import { reapplyPersistedEq } from "./lib/eq-store";
 import { getBrowseCategories, getBrowseFieldDef } from "./lib/browse-categories-config";
-import { getSmartNavItems, getSmartNavDef } from "./lib/smart-nav-config";
+import { getSmartNavItems, getSmartNavDef, FAVORITES_NAV, isFavoritesNavShown, migrateFavoritesNav } from "./lib/smart-nav-config";
 import { refreshAllSmartPlaylists } from "./lib/smart-playlist-store";
 import { setupMouseNavTracker } from "./lib/mouse-nav-tracker";
 import { initCoverColor, followCoverColor } from "./lib/cover-color";
@@ -635,6 +635,21 @@ async function bootstrap() {
   libraryBtn.innerHTML = `${icon("layoutGrid", 18)}<span>Biblioteca</span>`;
   libraryBtn.addEventListener("click", () => navigateFromNav("library"));
   navContainer.appendChild(libraryBtn);
+
+  // Favoritas vive aquí, en el grupo de la Biblioteca, y aparece con la primera favorita.
+  migrateFavoritesNav();
+  const favoritesBtn = document.createElement("button");
+  favoritesBtn.className = "nav-item";
+  favoritesBtn.dataset.navId = "smart:favorites";
+  favoritesBtn.innerHTML = `${icon(FAVORITES_NAV.icon, 18)}<span>${FAVORITES_NAV.label}</span>`;
+  favoritesBtn.addEventListener("click", () => navigateFromNav("smart:favorites"));
+  navContainer.appendChild(favoritesBtn);
+  const syncFavoritesBtn = () => {
+    favoritesBtn.style.display = isFavoritesNavShown() ? "" : "none";
+    syncNavIndicator(false);
+  };
+  syncFavoritesBtn();
+  window.addEventListener("sonora:smart-nav-changed", syncFavoritesBtn);
 
   const settingsBtn = document.createElement("button");
   settingsBtn.className = "nav-item";
