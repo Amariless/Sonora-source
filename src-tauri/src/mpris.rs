@@ -341,6 +341,8 @@ async fn status_loop(player: &Player, app_handle: &AppHandle) {
         last_pos = pos;
         last_tick = std::time::Instant::now();
         player.set_position(Time::from_micros((pos * 1_000_000.0) as i64));
-        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        // En pausa nada avanza solo: se revisa más despacio (menos despertares en reposo).
+        let idle = status != PlaybackStatus::Playing;
+        tokio::time::sleep(std::time::Duration::from_millis(if idle { 800 } else { 250 })).await;
     }
 }

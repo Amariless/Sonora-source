@@ -1021,6 +1021,13 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
       <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
         <div>
+          <div style="font-weight:600;">Reproductor predeterminado</div>
+          <div class="settings-desc" style="margin-top:4px;" id="default-player-status">Que los archivos de audio se abran con Sonora al hacerles doble clic.</div>
+        </div>
+        <button id="btn-default-player" class="btn-secondary" style="flex:none;">Usar Sonora</button>
+      </div>
+      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+        <div>
           <div style="font-weight:600;">Registro de la aplicación</div>
           <div class="settings-desc" style="margin-top:4px;">Si algo falla, Sonora deja el detalle (y el motivo de un cierre inesperado) en un archivo. Es chico y se renueva solo.</div>
         </div>
@@ -3144,6 +3151,10 @@ export function renderSettingsPage(container: HTMLElement) {
 
   container.querySelector("#btn-open-welcome")?.addEventListener("click", () => void emit("open-welcome"));
   mountSharingPanel(container.querySelector<HTMLDivElement>("#sharing-panel")!);
+  container.querySelector("#btn-default-player")?.addEventListener("click", () => {
+    const status = container.querySelector<HTMLElement>("#default-player-status")!;
+    api.setDefaultPlayer().then((m) => (status.textContent = m), (e) => (status.textContent = String(e)));
+  });
   container.querySelector("#btn-open-logs")?.addEventListener("click", () => void api.openLogsFolder().catch(() => {}));
   container.querySelector("#btn-export-settings")?.addEventListener("click", async () => {
     try {

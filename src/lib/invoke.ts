@@ -408,6 +408,7 @@ export const api = {
   readUserLanguages: () => invoke<{ file: string; text: string }[]>("read_user_languages"),
   writeUserLanguage: (file: string, text: string) => invoke<string>("write_user_language", { file, text }),
   openLanguagesFolder: () => invoke<string>("open_languages_folder"),
+  setDefaultPlayer: () => invoke<string>("set_default_player"),
   openLogsFolder: () => invoke<string>("open_logs_folder"),
   revealInFolder: (path: string) => invoke<void>("reveal_in_folder", { path }),
   searchLyrics: (audioPath: string, artist: string | null, title: string | null, album: string | null, durationSecs: number | null) =>

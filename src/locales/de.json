@@ -1546,5 +1546,8 @@
  "Ligero": "Leicht",
  "Completo": "Voll",
  "Compartir las letras con otros programas": "Liedtexte mit anderen Programmen teilen",
- "Deja una copia de la letra sincronizada en la carpeta Lyrics de tu carpeta de música, para que otros programas (por ejemplo el panel del escritorio) la encuentren.": "Legt eine Kopie des synchronisierten Liedtexts im Ordner Lyrics deines Musikordners ab, damit andere Programme (z. B. das Desktop-Panel) ihn finden."
+ "Deja una copia de la letra sincronizada en la carpeta Lyrics de tu carpeta de música, para que otros programas (por ejemplo el panel del escritorio) la encuentren.": "Legt eine Kopie des synchronisierten Liedtexts im Ordner Lyrics deines Musikordners ab, damit andere Programme (z. B. das Desktop-Panel) ihn finden.",
+ "Reproductor predeterminado": "Standard-Player",
+ "Que los archivos de audio se abran con Sonora al hacerles doble clic.": "Audiodateien per Doppelklick mit Sonora öffnen.",
+ "Usar Sonora": "Sonora verwenden"
 }

@@ -131,7 +131,10 @@ function begin(host: Element, svg: SVGSVGElement, from = 0): Run | null {
 
 function iconOf(host: Element): SVGSVGElement | null {
   if (host.matches("[data-no-anim]")) return null;
-  return host.querySelector<SVGSVGElement>("svg[data-anim]");
+  const svg = host.querySelector<SVGSVGElement>("svg[data-anim]");
+  // Con menos de 16 px el movimiento deforma el dibujo y no se entiende: queda quieto.
+  if (svg && (svg.width.baseVal.value || 16) < 16) return null;
+  return svg;
 }
 
 function enter(host: Element) {

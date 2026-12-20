@@ -1989,6 +1989,45 @@ pub fn open_logs_folder(state: State<'_, AppState>) -> Result<String, String> {
     Ok(dir.to_string_lossy().to_string())
 }
 
+/// Tipos de audio que Sonora declara abrir (los mismos de `fileAssociations` en tauri.conf.json).
+#[cfg(all(unix, not(target_os = "macos")))]
+const AUDIO_MIMES: &[&str] = &[
+    "audio/mpeg", "audio/x-flac", "audio/flac", "audio/ogg", "audio/mp4", "audio/x-wav", "audio/x-ms-wma",
+    "audio/x-mpegurl", "audio/x-scpls",
+];
+
+/// «Usar Sonora como reproductor predeterminado». Windows: abre la página de aplicaciones predeterminadas
+/// (el sistema no deja que una app se ponga sola). Linux: `xdg-mime default sonora.desktop` para cada tipo de
+/// audio; si Sonora no está instalada como aplicación (no hay `sonora.desktop`) lo dice en vez de fingir.
+#[tauri::command(async)]
+pub fn set_default_player() -> Result<String, String> {
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", "ms-settings:defaultapps"])
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir la configuración de Windows: {e}"))?;
+        return Ok("Elige Sonora en la lista de aplicaciones predeterminadas de Windows.".into());
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        let dirs = [home.join(".local/share/applications"), PathBuf::from("/usr/share/applications"), PathBuf::from("/usr/local/share/applications")];
+        let Some(desktop) = ["sonora.desktop", "Sonora.desktop"].into_iter().find(|n| dirs.iter().any(|d| d.join(n).is_file())) else {
+            return Err("Sonora no está instalada como aplicación (falta su acceso directo), así que el sistema no la puede ofrecer. Instala el paquete .deb o el AppImage con integración.".into());
+        };
+        for mime in AUDIO_MIMES {
+            let ok = std::process::Command::new("xdg-mime").args(["default", desktop, mime]).status().map(|s| s.success()).unwrap_or(false);
+            if !ok {
+                return Err("No se pudo cambiar el programa predeterminado (falta el comando xdg-mime).".into());
+            }
+        }
+        return Ok("Listo: Sonora abrirá tus archivos de audio.".into());
+    }
+    #[allow(unreachable_code)]
+    Err("Esta opción no está disponible en este sistema.".into())
+}
+
 /// Codifica una ruta como URI `file://` (para pedirle al administrador de archivos que la señale).
 #[cfg(all(unix, not(target_os = "macos")))]
 fn file_uri(path: &std::path::Path) -> String {
@@ -2208,7 +2247,36 @@ pub fn startup_log(stage: String) {
 /// hace la propia interfaz, que sabe cuándo empezó.
 #[tauri::command]
 pub fn app_ready(app: tauri::AppHandle) {
+    grow_after_boot(&app);
     show_main(&app);
+}
+
+/// Tamaño (lógico) que la ventana tendrá al terminar de cargar, si arrancó achicada (equipos sin compositor).
+static BOOT_FINAL_SIZE: Mutex<Option<(f64, f64)>> = Mutex::new(None);
+
+/// Sin compositor la ventana no puede ser transparente: arrancar a pantalla completa sería un cuadrado opaco enorme
+/// con la animación de carga en el medio. Se arranca chica (solo la tarjeta de carga) y `grow_after_boot` la agranda.
+pub fn shrink_for_boot(app: &tauri::AppHandle) {
+    if get_compositing() {
+        return;
+    }
+    let Some(window) = app.get_webview_window("main") else { return };
+    let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
+    let Ok(inner) = window.inner_size() else { return };
+    let (w, h) = (inner.width as f64 / scale, inner.height as f64 / scale);
+    *BOOT_FINAL_SIZE.lock().unwrap_or_else(|e| e.into_inner()) = Some((w, h));
+    let _ = window.set_min_size(None::<tauri::LogicalSize<f64>>);
+    let _ = window.set_size(tauri::LogicalSize::new(560.0, 340.0));
+    place_centered(&window, 560.0, 340.0);
+}
+
+fn grow_after_boot(app: &tauri::AppHandle) {
+    let Some((w, h)) = BOOT_FINAL_SIZE.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
+    let Some(window) = app.get_webview_window("main") else { return };
+    let (min_w, min_h) = fit_to_screen(&window, 1040.0, 700.0);
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
+    let _ = window.set_size(tauri::LogicalSize::new(w, h));
+    place_centered(&window, w, h);
 }
 
 /// Dónde poner (y de qué tamaño) una ventana para que quede centrada en `center` sin salirse del área

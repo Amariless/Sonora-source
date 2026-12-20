@@ -150,6 +150,7 @@ pub fn run() {
             }
             commands::fit_window_to_screen(app.handle());
             commands::apply_saved_ui_scale(app.handle(), &data_dir);
+            commands::shrink_for_boot(app.handle());
 
             let db_path = data_dir.join("library.sqlite3");
             let conn = db::open(&db_path)?;
@@ -474,6 +475,7 @@ pub fn run() {
             commands::write_user_language,
             commands::open_languages_folder,
             commands::open_logs_folder,
+            commands::set_default_player,
             commands::reveal_in_folder,
             commands::set_ui_scale,
             commands::cancel_lyrics_sync,

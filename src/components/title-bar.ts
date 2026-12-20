@@ -70,9 +70,9 @@ export function createTitleBar(): HTMLElement {
     <div class="titlebar__spacer" data-tauri-drag-region></div>
     <div class="titlebar__controls">
       ${extrasHtml}
-      <button class="titlebar__btn" id="tb-minimize" title="Minimizar" aria-label="Minimizar">${icon("minus", 14)}</button>
-      <button class="titlebar__btn" id="tb-maximize" title="Maximizar" aria-label="Maximizar">${icon("square", 13)}</button>
-      <button class="titlebar__btn titlebar__btn--close" id="tb-close" title="Cerrar" aria-label="Cerrar">${icon("x", 14)}</button>
+      <button class="titlebar__btn" id="tb-minimize" data-no-anim title="Minimizar" aria-label="Minimizar">${icon("minus", 16)}</button>
+      <button class="titlebar__btn" id="tb-maximize" data-no-anim title="Maximizar" aria-label="Maximizar">${icon("square", 14)}</button>
+      <button class="titlebar__btn titlebar__btn--close" id="tb-close" data-no-anim title="Cerrar" aria-label="Cerrar">${icon("x", 16)}</button>
     </div>
   `;
 
@@ -88,7 +88,7 @@ export function createTitleBar(): HTMLElement {
 
   async function updateMaximizeIcon() {
     const isMax = await appWindow.isMaximized();
-    maximizeBtn.innerHTML = icon(isMax ? "copy" : "square", 13);
+    maximizeBtn.innerHTML = icon(isMax ? "copy" : "square", 14);
     // Restaurar usa el dibujo de «copiar»: su animación no tiene sentido en un botón de ventana.
     maximizeBtn.toggleAttribute("data-no-anim", isMax);
     maximizeBtn.title = isMax ? "Restaurar" : "Maximizar";
