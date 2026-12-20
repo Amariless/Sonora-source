@@ -5921,32 +5921,49 @@ body .grouped-browser__list::-webkit-scrollbar-thumb:hover {
    para ESA playlist puntual (ver playlist-edit-dialog.ts), sin pasar por
    Configuración para nada. */
 .playlist-edit-dialog {
-  width: 360px;
+  width: 400px;
+  --ped-control: 40px;
 }
+/* Tres controles de la misma altura (ícono, color, nombre) en una sola fila. */
 .playlist-edit-dialog__row {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 14px 0 10px;
+  margin: 16px 0 14px;
 }
 .playlist-edit-dialog__row #ped-name {
   flex: 1;
   min-width: 0;
-  padding: 8px;
+  height: var(--ped-control);
+  padding: 0 12px;
+  font-size: 13.5px;
   background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   color: var(--color-text-primary);
 }
 .playlist-edit-dialog__row #ped-color {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: none;
+  width: var(--ped-control);
+  height: var(--ped-control);
+  padding: 3px;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: none;
+  background: var(--color-bg);
   cursor: pointer;
   flex-shrink: 0;
+}
+.playlist-edit-dialog__row .playlist-icon-picker__trigger {
+  width: var(--ped-control);
+  height: var(--ped-control);
+  background: var(--color-bg);
+  flex-shrink: 0;
+}
+.playlist-edit-dialog__row .playlist-icon-picker__trigger svg {
+  width: 18px;
+  height: 18px;
+}
+.playlist-edit-dialog .playlist-export-toggle {
+  margin: 4px 0 20px;
 }
 .playlist-edit-dialog__description {
   width: 100%;

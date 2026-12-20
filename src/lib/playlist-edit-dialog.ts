@@ -83,13 +83,11 @@ export function openPlaylistEditDialog(pl: PlaylistRef) {
     <div class="confirm-dialog playlist-edit-dialog" role="dialog" aria-modal="true">
       <div class="confirm-dialog__title">Editar playlist</div>
       <div class="playlist-edit-dialog__row">
-        <input type="text" id="ped-name" value="${escapeAttr(pl.name)}" maxlength="80" placeholder="Nombre..." autocomplete="off" />
-        <input type="color" id="ped-color" value="${pl.color ?? currentAccentHex()}" title="Color" />
         <div class="playlist-icon-picker" id="ped-icon-picker">
           <button type="button" class="playlist-icon-picker__trigger" id="ped-icon-trigger" title="Elegir ícono">
             ${
               pl.iconName
-                ? icon(pl.iconName, 15)
+                ? icon(pl.iconName, 18)
                 : `<span class="playlist-icon-picker__dot" style="background:${pl.color ?? currentAccentHex()}"></span>`
             }
           </button>
@@ -103,6 +101,8 @@ export function openPlaylistEditDialog(pl: PlaylistRef) {
             ).join("")}
           </div>
         </div>
+        <input type="color" id="ped-color" value="${pl.color ?? currentAccentHex()}" title="Color" />
+        <input type="text" id="ped-name" value="${escapeAttr(pl.name)}" maxlength="80" placeholder="Nombre" autocomplete="off" />
       </div>
       ${exportToggleHtml(pl)}
       <div class="confirm-dialog__actions" style="justify-content:space-between;">
@@ -178,7 +178,7 @@ export function openPlaylistEditDialog(pl: PlaylistRef) {
       const chosen = (btn.dataset.iconChoice ?? "") as PlaylistIconName | "";
       setPlaylistIcon(pl.id, chosen);
       iconTrigger.innerHTML = chosen
-        ? icon(chosen, 15)
+        ? icon(chosen, 18)
         : `<span class="playlist-icon-picker__dot" style="background:${colorInput.value}"></span>`;
       iconPopover.querySelectorAll<HTMLButtonElement>("[data-icon-choice]").forEach((b) => {
         b.classList.toggle("is-active", b.dataset.iconChoice === chosen);
