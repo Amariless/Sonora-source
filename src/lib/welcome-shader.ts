@@ -1,5 +1,6 @@
 import { speedFactor } from "./motion";
 import { isSoftwareGpu } from "./gpu";
+import { isLightMode } from "./perf-mode";
 
 /**
  * Fondo animado de la bienvenida: manchas de color del tema que derivan despacio, dibujadas con un
@@ -102,6 +103,11 @@ export interface BlobBackgroundOptions {
 
 /** También lo usa el modo cine (fondos de color de los modos portada y negro). */
 export function createWelcomeBackground(host: HTMLElement, options: BlobBackgroundOptions = {}): () => void {
+  // Modo ligero: fondo fijo de CSS (sin WebGL; con dibujo por software costaba el 90 % del equipo).
+  if (isLightMode()) {
+    host.classList.add("no-gl");
+    return () => {};
+  }
   const canvas = document.createElement("canvas");
   canvas.className = "welcome__canvas";
   const gl = canvas.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "low-power" });
@@ -215,6 +221,7 @@ export function createWelcomeBackground(host: HTMLElement, options: BlobBackgrou
   const loop = (now: number) => {
     if (stopped) return;
     raf = requestAnimationFrame(loop);
+    if (document.hidden) return; // ventana oculta o minimizada: nada que dibujar
     // 30 cuadros por segundo: el movimiento es muy lento y así casi no gasta GPU.
     if (now - last < (frozen() ? 120 : 31)) return;
     last = now;

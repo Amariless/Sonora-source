@@ -1539,5 +1539,10 @@
  "Añadir a favoritas": "Zu Favoriten hinzufügen",
  "Quitar de favoritas": "Aus Favoriten entfernen",
  "Marca canciones con el corazón o dales estrellas y aparecerán aquí.": "Markiere Titel mit dem Herz oder gib ihnen Sterne, dann erscheinen sie hier.",
- "Tus canciones con corazón o con estrellas.": "Deine Titel mit Herz oder Sternen."
+ "Tus canciones con corazón o con estrellas.": "Deine Titel mit Herz oder Sternen.",
+ "Rendimiento": "Leistung",
+ "El modo ligero quita desenfoques y animaciones continuas para que Sonora gaste menos en equipos modestos. Automático lo activa solo cuando hace falta.": "Der Leichtmodus entfernt Unschärfe und Dauer-Animationen, damit Sonora auf schwächeren Rechnern weniger verbraucht. Automatisch schaltet ihn nur bei Bedarf ein.",
+ "Automático": "Automatisch",
+ "Ligero": "Leicht",
+ "Completo": "Voll"
 }

@@ -186,6 +186,7 @@ import {
 } from "../lib/appearance-store";
 import { getCoverColorMode, setCoverColorMode, DEFAULT_COVER_COLOR_MODE, type CoverColorMode } from "../lib/cover-color";
 import { createStyledSelect, type StyledSelectOption } from "../lib/styled-select";
+import { getPerformanceSetting, setPerformanceSetting, type PerformanceSetting } from "../lib/perf-mode";
 import { clearSettingsSearch, searchSettings } from "../lib/settings-search";
 
 /** Los temas importados viven en localStorage; si ese texto se dañó, la página no puede romperse: se ignora. */
@@ -731,6 +732,13 @@ export function renderSettingsPage(container: HTMLElement) {
             <div class="settings-desc" style="margin-top:2px;">Muestra una portada pequeña al lado del título de cada canción de la lista. Usa miniaturas livianas.</div>
           </div>
           <label class="switch"><input type="checkbox" id="title-cover-toggle" /><span></span></label>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; gap:16px;">
+          <div>
+            <span style="font-size:12.5px;">Rendimiento</span>
+            <div class="settings-desc" style="margin-top:2px;">El modo ligero quita desenfoques y animaciones continuas para que Sonora gaste menos en equipos modestos. Automático lo activa solo cuando hace falta.</div>
+          </div>
+          <div id="performance-mode-slot"></div>
         </div>
         <div id="smooth-scroll-row" style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
           <div>
@@ -3182,6 +3190,21 @@ export function renderSettingsPage(container: HTMLElement) {
     return `Guardado en: ${await api.writeUserLanguage(f.file, f.text)} (edítalo y pulsa "Recargar idiomas")`;
   });
   langRun("#btn-lang-template", async () => `Guardada en: ${await api.writeUserLanguage("_plantilla.json", await buildTemplate())}`);
+  const performanceMode = createStyledSelect({
+    options: [
+      { value: "auto", label: "Automático" },
+      { value: "light", label: "Ligero" },
+      { value: "full", label: "Completo" },
+    ],
+    value: getPerformanceSetting(),
+    onChange: (value) => setPerformanceSetting(value as PerformanceSetting),
+  });
+  container.querySelector<HTMLDivElement>("#performance-mode-slot")!.appendChild(performanceMode.el);
+  registerReset("appearance", () => {
+    performanceMode.setValue("auto");
+    setPerformanceSetting("auto");
+  });
+
   const smoothScrollToggle = container.querySelector<HTMLInputElement>("#smooth-scroll-toggle")!;
   // En Windows el navegador interno ya desplaza suave y no deja cambiarlo en caliente.
   if (!/linux/i.test(navigator.userAgent)) container.querySelector<HTMLElement>("#smooth-scroll-row")!.style.display = "none";

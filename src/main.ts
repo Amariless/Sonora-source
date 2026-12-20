@@ -47,10 +47,10 @@ import { installExternalMedia } from "./lib/external-media";
 import { installDeviceBehaviorSync } from "./lib/device-behavior";
 import { snapshotView, armViewEnter, playViewEnter, discardSnapshot } from "./lib/view-transition";
 import { markAppShown, firstContentReady, appShown } from "./lib/boot";
-import { isSoftwareGpu } from "./lib/gpu";
 import { readLibraryRoots } from "./lib/library-folders";
 import { installSearchBarBehavior } from "./lib/search-bar";
 import { installIconAnimations } from "./lib/icon-anim";
+import { installPerformanceMode } from "./lib/perf-mode";
 import { installShortcutsSheet } from "./components/shortcuts-sheet";
 import { installThemeAnimationGate } from "./lib/theme-animations";
 import { speedFactor } from "./lib/motion";
@@ -214,15 +214,12 @@ function migrateLegacySettings() {
 // nomás — ver ".is-linux .track-row" en global.css.
 // Windows sin tarjeta gráfica útil (máquina virtual, escritorio remoto, sin controlador): versión liviana
 // del modo cine y de los fondos animados.
-if (isSoftwareGpu()) document.body.classList.add("is-software-render");
+installPerformanceMode();
 
 if (navigator.userAgent.includes("Linux")) {
   document.body.classList.add("is-linux");
   // Si Rust cayó al modo seguro (todo por software, ver run() en lib.rs) el
   // visualizador necesita bajar resolución/cuadros; con GPU de verdad no.
-  void api.getRenderMode().then((mode) => {
-    document.body.classList.toggle("is-software-render", mode === "software");
-  });
   // Bug real (reporte del usuario): el `user-select: none` de CSS (global.css)
   // no bloquea la selección acá — probamos sumarle `-webkit-user-select:
   // none` (lo que suele hacer falta en WebKitGTK viejo) y empeoró: la

@@ -379,6 +379,7 @@ export const api = {
   takeLaunchFiles: () => invoke<string[]>("take_launch_files"),
   getTrackForFile: (path: string) => invoke<TrackRow | null>("get_track_for_file", { path }),
   getRenderMode: () => invoke<"gpu" | "software">("get_render_mode"),
+  getMachineInfo: () => invoke<{ cores: number; ramMb: number | null }>("get_machine_info"),
   deletePlaylistFile: (path: string) => invoke<void>("delete_playlist_file", { path }),
 
   // Importación de skins .wsz de Winamp.

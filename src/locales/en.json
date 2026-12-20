@@ -1539,5 +1539,10 @@
  "Añadir a favoritas": "Add to favorites",
  "Quitar de favoritas": "Remove from favorites",
  "Marca canciones con el corazón o dales estrellas y aparecerán aquí.": "Mark songs with the heart or give them stars and they will appear here.",
- "Tus canciones con corazón o con estrellas.": "Your songs with a heart or stars."
+ "Tus canciones con corazón o con estrellas.": "Your songs with a heart or stars.",
+ "Rendimiento": "Performance",
+ "El modo ligero quita desenfoques y animaciones continuas para que Sonora gaste menos en equipos modestos. Automático lo activa solo cuando hace falta.": "Light mode removes blur and continuous animations so Sonora uses less on modest computers. Automatic turns it on only when needed.",
+ "Automático": "Automatic",
+ "Ligero": "Light",
+ "Completo": "Full"
 }

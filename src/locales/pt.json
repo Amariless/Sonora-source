@@ -1539,5 +1539,10 @@
  "Añadir a favoritas": "Adicionar às favoritas",
  "Quitar de favoritas": "Remover das favoritas",
  "Marca canciones con el corazón o dales estrellas y aparecerán aquí.": "Marque músicas com o coração ou dê estrelas e elas aparecerão aqui.",
- "Tus canciones con corazón o con estrellas.": "Suas músicas com coração ou estrelas."
+ "Tus canciones con corazón o con estrellas.": "Suas músicas com coração ou estrelas.",
+ "Rendimiento": "Desempenho",
+ "El modo ligero quita desenfoques y animaciones continuas para que Sonora gaste menos en equipos modestos. Automático lo activa solo cuando hace falta.": "O modo leve remove desfoques e animações contínuas para que o Sonora gaste menos em computadores modestos. O automático só o ativa quando necessário.",
+ "Automático": "Automático",
+ "Ligero": "Leve",
+ "Completo": "Completo"
 }

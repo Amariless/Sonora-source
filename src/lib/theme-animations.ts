@@ -5,7 +5,7 @@ import { store } from "./store";
 export function installThemeAnimationGate() {
   let live: boolean | null = null;
   const sync = () => {
-    const next = store.get().isPlaying && document.hasFocus() && document.visibilityState === "visible";
+    const next = !document.body.classList.contains("is-light") && store.get().isPlaying && document.hasFocus() && document.visibilityState === "visible";
     if (next === live) return; // el store avisa varias veces por segundo: solo se toca al cambiar
     live = next;
     document.body.classList.toggle("anim-live", next);
@@ -14,5 +14,6 @@ export function installThemeAnimationGate() {
   window.addEventListener("focus", sync);
   window.addEventListener("blur", sync);
   document.addEventListener("visibilitychange", sync);
+  window.addEventListener("sonora:performance-changed", sync);
   sync();
 }
