@@ -6,6 +6,12 @@ const SCROLLERS = ".main-view,.grouped-browser__scroll,.grouped-browser__list,.s
 export function installScrollbarHoverFix() {
   // Solo Linux: en Windows el navegador interno sí se entera, y recrear las barras sobraría.
   if (!/linux/i.test(navigator.userAgent)) return;
+  // Apagado de fábrica (dic-2026): alternar `overflow` en las listas grandes al salir el mouse obliga a re-maquetar la
+  // tabla justo cuando la ventana pasa a segundo plano, y coincide con los informes de «la lista queda invisible
+  // después de tapar la ventana» y «la ventana parece recargarse al volver el mouse». Es una sospecha, no un hecho
+  // comprobado. El costo de apagarlo: la barra puede quedar con el aspecto de «mouse encima» hasta que el mouse vuelve.
+  // Para probarlo encendido: localStorage["sonora:scrollbarFix"] = "1".
+  if (localStorage.getItem("sonora:scrollbarFix") !== "1") return;
   document.documentElement.addEventListener("mouseleave", (e) => {
     if (e.buttons !== 0) return; // arrastrando una barra: no se toca
     document.querySelectorAll<HTMLElement>(SCROLLERS).forEach((el) => {
