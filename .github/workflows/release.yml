@@ -64,6 +64,16 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri build
 
+      # El AppImage no debe llevar libwayland-client (si lo lleva, abre negro en equipos con otro Mesa);
+      # el script lo quita, lo vuelve a armar, comprueba el resultado y lo firma de nuevo.
+      - name: Quitar libwayland-client del AppImage (Linux)
+        if: matrix.os == 'ubuntu-22.04'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          for f in src-tauri/target/release/bundle/appimage/*.AppImage; do bash scripts/fix-appimage.sh "$f"; done
+
       # Los instaladores pasan al trabajo de publicación por una caché propia de la corrida, que se
       # borra en cuanto están publicados.
       - name: Reunir los instaladores
