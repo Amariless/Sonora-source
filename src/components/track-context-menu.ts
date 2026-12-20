@@ -135,9 +135,18 @@ function onMenuKeydown(e: KeyboardEvent) {
   items[next].focus();
 }
 
+// Un clic fuera del menú lo cierra YA, en captura: antes dependía de que el clic subiera hasta `document`, y la
+// fila de otra canción lo consume (selección, doble clic) y el menú se quedaba abierto.
+function onOutsidePointer(e: PointerEvent) {
+  const t = e.target as Node | null;
+  if (openMenuEl && t && !openMenuEl.contains(t) && !(t as HTMLElement).closest?.(".ctx-menu")) closeMenu();
+}
+
 function closeMenu() {
   openMenuEl?.remove();
   openMenuEl = null;
+  document.removeEventListener("pointerdown", onOutsidePointer, true);
+  window.removeEventListener("blur", closeMenu);
   document.removeEventListener("click", closeMenu);
   document.removeEventListener("keydown", onMenuKeydown, true);
 }
@@ -490,6 +499,8 @@ export function showTrackContextMenu(x: number, y: number, opts: TrackContextMen
   if (rect.bottom > window.innerHeight) menu.style.top = `${Math.max(0, y - rect.height)}px`;
 
   setTimeout(() => document.addEventListener("click", closeMenu), 0);
+  document.addEventListener("pointerdown", onOutsidePointer, true);
+  window.addEventListener("blur", closeMenu);
   document.addEventListener("keydown", onMenuKeydown, true);
   if (fromKeyboard) menu.querySelector<HTMLButtonElement>(":scope > .ctx-menu__item")?.focus();
 }
