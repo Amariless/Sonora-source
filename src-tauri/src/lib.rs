@@ -150,7 +150,7 @@ pub fn run() {
             }
             commands::fit_window_to_screen(app.handle());
             commands::apply_saved_ui_scale(app.handle(), &data_dir);
-            commands::shrink_for_boot(app.handle());
+            commands::shrink_for_boot(app.handle(), &data_dir);
 
             let db_path = data_dir.join("library.sqlite3");
             let conn = db::open(&db_path)?;

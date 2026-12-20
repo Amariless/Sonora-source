@@ -2256,14 +2256,18 @@ static BOOT_FINAL_SIZE: Mutex<Option<(f64, f64)>> = Mutex::new(None);
 
 /// Sin compositor la ventana no puede ser transparente: arrancar a pantalla completa sería un cuadrado opaco enorme
 /// con la animación de carga en el medio. Se arranca chica (solo la tarjeta de carga) y `grow_after_boot` la agranda.
-pub fn shrink_for_boot(app: &tauri::AppHandle) {
+pub fn shrink_for_boot(app: &tauri::AppHandle, data_dir: &std::path::Path) {
     if get_compositing() {
         return;
     }
     let Some(window) = app.get_webview_window("main") else { return };
-    let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
-    let Ok(inner) = window.inner_size() else { return };
-    let (w, h) = (inner.width as f64 / scale, inner.height as f64 / scale);
+    // El tamaño final se calcula (no se lee de la ventana: un cambio de tamaño recién pedido todavía no se refleja).
+    let factor = std::fs::read_to_string(data_dir.join("ui_zoom.txt"))
+        .ok()
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .map(|f| f.clamp(0.5, 3.0))
+        .unwrap_or(1.0);
+    let (w, h) = fit_to_screen(&window, BASE_WINDOW_SIZE.0 * factor, BASE_WINDOW_SIZE.1 * factor);
     *BOOT_FINAL_SIZE.lock().unwrap_or_else(|e| e.into_inner()) = Some((w, h));
     let _ = window.set_min_size(None::<tauri::LogicalSize<f64>>);
     let _ = window.set_size(tauri::LogicalSize::new(560.0, 340.0));
