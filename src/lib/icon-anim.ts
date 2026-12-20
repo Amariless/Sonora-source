@@ -1,5 +1,7 @@
-// Iconos animados: al pasar el puntero (o llegar con el teclado) por un control, su icono hace su movimiento en
-// bucle; al salir termina la vuelta y queda como estaba. Las animaciones están en icon-motions.js (una por dibujo
+// Iconos animados: al pasar el puntero (o llegar con el teclado) por un control, su icono hace su movimiento UNA
+// vez y queda como estaba; no se repite hasta que pasa una pausa (COOLDOWN_MS), así nunca queda en bucle.
+// Los botones del transporte (aleatorio, anterior, siguiente, reproducir, repetir) no se animan al pasar el
+// puntero: se mueven al pulsarlos (transport-motion.ts). Las animaciones están en icon-motions.js (una por dibujo
 // de lucide) y se enganchan solas a cualquier `icon()` metido en un botón: no hay que tocar nada más.
 // En reposo no corre ningún bucle de cuadros.
 import { ANIMS } from "./icon-motions";
@@ -10,6 +12,10 @@ const HOST =
 
 // Reproducir/pausa y repetir tienen su propia animación al pulsar (transport-motion.ts) y su dibujo dice el estado.
 const NEVER = new Set(["play", "pause", "repeat", "repeat-1"]);
+// Botones del transporte: solo se mueven al pulsarlos.
+const CLICK_ONLY = ".transport__secondary, .transport__play, .cinema__transport-btn, #btn-shuffle, #btn-prev, #btn-next";
+const COOLDOWN_MS = 1400;
+const cooldown = new WeakMap<Element, number>();
 // Corazón y estrellas se rellenan al moverse: en un control que marca algo, hacerlo solo al pasar por encima engaña.
 const STATEFUL = new Set(["heart", "star"]);
 const STATE_HOST = "[aria-pressed], [data-star], .cinema-menu__star, .star-btn";
@@ -86,8 +92,10 @@ function tick(now: number) {
         restore(run);
         continue;
       }
-      run.start = now;
-      k = 0;
+      // Una sola vuelta con el puntero encima; se vuelve a permitir tras una pausa.
+      cooldown.set(run.host, now + COOLDOWN_MS);
+      restore(run);
+      continue;
     }
     run.draw(k);
   }
@@ -135,6 +143,8 @@ function enter(host: Element) {
   const svg = iconOf(host);
   const name = svg?.dataset.anim;
   if (!svg || !name || NEVER.has(name) || (STATEFUL.has(name) && host.matches(STATE_HOST))) return;
+  if (host.matches(CLICK_ONLY)) return;
+  if ((cooldown.get(host) ?? 0) > performance.now()) return;
   begin(host, svg);
 }
 
