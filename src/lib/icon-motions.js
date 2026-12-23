@@ -570,7 +570,7 @@ M["monitor"] = (svg) => {
   };
 };
 M["palette"] = (svg, e) => (k) => {
-  [1, 2, 3, 4].forEach((n, i) => tf(e[n], { s: 1 + 2.4 * pulse(k, 0.1 + i * 0.14, 0.38 + i * 0.14), cx: e[n].cx.baseVal.value, cy: e[n].cy.baseVal.value }));
+  [1, 2, 3, 4].forEach((n, i) => tf(e[n], { s: 1 + 0.9 * pulse(k, 0.1 + i * 0.14, 0.38 + i * 0.14), cx: e[n].cx.baseVal.value, cy: e[n].cy.baseVal.value }));
   const r = keys(k, [[0, 0], [0.2, -8], [0.55, 6], [0.85, 0]]);
   e.forEach((el, i) => i === 0 && tf(el, { r }));
 };
