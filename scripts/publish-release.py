@@ -46,6 +46,19 @@ def run(cmd, check=True):
     return subprocess.run(cmd, check=check)
 
 
+def notes_for(root, version):
+    """Las notas de esa versión en docs/release-notes.md (el bloque «## X.Y.Z»)."""
+    path = os.path.join(root, "docs", "release-notes.md")
+    if not os.path.exists(path):
+        return ""
+    with open(path, encoding="utf-8") as f:
+        for block in f.read().split("## "):
+            title, _, body = block.partition("\n")
+            if title.strip() == version:
+                return body.strip()
+    return ""
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", required=True, help="repo público, ej. Amariless/Sonora")
@@ -91,6 +104,9 @@ def main():
         stage(deb, STABLE_NAMES["linux-deb"])
     if binary:
         stage(binary, STABLE_NAMES["linux-bin"], "linux-x86_64-bin")
+
+    if not args.notes:
+        args.notes = notes_for(root, version)
 
     latest = {
         "version": version,

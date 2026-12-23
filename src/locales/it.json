@@ -1,5 +1,10 @@
 {
- "Sistema": "Sistema",
+ "whatsnew.v030.system": "Nuovo tema Sistema: prende i colori del desktop e cambia insieme a loro.",
+  "whatsnew.v030.scan": "La libreria si analizza molto più in fretta e le copertine occupano molto meno spazio.",
+  "whatsnew.v030.light": "Più leggera su computer modesti e macchine virtuali, e si adatta agli schermi piccoli.",
+  "whatsnew.v030.library": "I brani di una cartella di rete restano nella libreria quando è scollegata, e le cartelle collegate vengono lette.",
+  "whatsnew.v030.fixes": "I Preferiti sono accanto alla Libreria, con correzioni a benvenuto, icone e barra.",
+  "Sistema": "Sistema",
   "lang.auto": "Automatico ({name})",
   "_meta": {
   "name": "Italiano",

@@ -1,5 +1,10 @@
 {
- "Sistema": "Système",
+ "whatsnew.v030.system": "Nouveau thème Système : il reprend les couleurs de votre bureau et change avec elles.",
+  "whatsnew.v030.scan": "La bibliothèque est analysée bien plus vite et les pochettes prennent beaucoup moins de place.",
+  "whatsnew.v030.light": "Plus légère sur les ordinateurs modestes et les machines virtuelles, et adaptée aux petits écrans.",
+  "whatsnew.v030.library": "Les titres d’un dossier réseau restent dans la bibliothèque quand il est déconnecté, et les dossiers liés sont analysés.",
+  "whatsnew.v030.fixes": "Les Favoris sont à côté de la Bibliothèque, avec des corrections à l’accueil, aux icônes et à la barre.",
+  "Sistema": "Système",
   "lang.auto": "Automatique ({name})",
   "_meta": {
   "name": "Français",

@@ -1,5 +1,10 @@
 {
- "Sistema": "System",
+ "whatsnew.v030.system": "Neues Design „System“: Es übernimmt die Farben deines Desktops und ändert sich mit ihnen.",
+  "whatsnew.v030.scan": "Die Bibliothek wird viel schneller eingelesen und Cover brauchen viel weniger Speicherplatz.",
+  "whatsnew.v030.light": "Leichter auf schwächeren Rechnern und virtuellen Maschinen, und passt auf kleine Bildschirme.",
+  "whatsnew.v030.library": "Titel aus einem Netzwerkordner bleiben in der Bibliothek, wenn er getrennt ist, und verknüpfte Ordner werden mit eingelesen.",
+  "whatsnew.v030.fixes": "Favoriten stehen jetzt neben der Bibliothek, dazu Korrekturen an Begrüßung, Symbolen und Leiste.",
+  "Sistema": "System",
   "lang.auto": "Automatisch ({name})",
   "_meta": {
   "name": "Deutsch",

@@ -1,5 +1,10 @@
 {
- "Sistema": "System",
+ "whatsnew.v030.system": "New System theme: it takes your desktop colors and changes with them.",
+  "whatsnew.v030.scan": "Your library scans much faster and album covers take far less disk space.",
+  "whatsnew.v030.light": "Lighter on modest computers and virtual machines, and it fits small screens.",
+  "whatsnew.v030.library": "Songs on a network folder stay in your library while it is disconnected, and linked folders are now scanned.",
+  "whatsnew.v030.fixes": "Favorites now sits next to your Library, with fixes to the welcome screen, icons and player bar.",
+  "Sistema": "System",
   "lang.auto": "Automatic ({name})",
   "_meta": {
   "name": "English",

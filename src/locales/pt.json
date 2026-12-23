@@ -1,5 +1,10 @@
 {
- "Sistema": "Sistema",
+ "whatsnew.v030.system": "Novo tema Sistema: usa as cores do seu ambiente de trabalho e muda com ele.",
+  "whatsnew.v030.scan": "A biblioteca é analisada muito mais depressa e as capas ocupam muito menos disco.",
+  "whatsnew.v030.light": "Mais leve em computadores modestos e máquinas virtuais, e cabe em ecrãs pequenos.",
+  "whatsnew.v030.library": "As músicas de uma pasta de rede continuam na biblioteca enquanto ela está desligada, e as pastas ligadas passam a ser lidas.",
+  "whatsnew.v030.fixes": "Favoritas fica junto da Biblioteca, com correções nas boas-vindas, nos ícones e na barra.",
+  "Sistema": "Sistema",
   "lang.auto": "Automático ({name})",
   "_meta": {
   "name": "Português",
