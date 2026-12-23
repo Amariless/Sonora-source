@@ -14,7 +14,7 @@ import { getTaskbarExtraButtons, setTaskbarExtraButtons } from "../lib/taskbar-b
 import { getConfirmDestructiveActions, setConfirmDestructiveActions } from "../lib/confirmations-config";
 import { confirmDestructiveAction } from "../components/confirm-dialog";
 import { deferEffect } from "../lib/settings-pending";
-import { buildCurrentFile, buildTemplate, currentLanguage, listLanguages, reloadLanguages, setLanguage, t, tr } from "../lib/i18n";
+import { buildCurrentFile, buildTemplate, currentLanguage, languageChoice, languageOptions, listLanguages, reloadLanguages, setLanguage, t, tr } from "../lib/i18n";
 import { createCommandBox } from "../lib/command-box";
 import { getLyricsOnline, setLyricsOnline, getLyricsSearch, setLyricsSearch, getShareLyricsChoice, setShareLyricsChoice } from "../lib/lyrics-online-config";
 import {
@@ -3184,7 +3184,7 @@ export function renderSettingsPage(container: HTMLElement) {
   });
 
   // --- Idioma ---
-  const langSelect = createStyledSelect({ options: [], value: currentLanguage(), onChange: (v) => void setLanguage(v) });
+  const langSelect = createStyledSelect({ options: [], value: languageChoice(), onChange: (v) => void setLanguage(v).then(() => fillLanguages()) });
   container.querySelector<HTMLDivElement>("#language-select-slot")!.appendChild(langSelect.el);
   const langStatus = container.querySelector<HTMLDivElement>("#language-status")!;
   const langCustomToggle = container.querySelector<HTMLInputElement>("#lang-custom-toggle")!;
@@ -3194,10 +3194,11 @@ export function renderSettingsPage(container: HTMLElement) {
     if (!langCustomToggle.checked) langStatus.textContent = "";
   });
   const fillLanguages = async () => {
-    const langs = await listLanguages();
+    const langs = await languageOptions();
+    const custom = new Set((await listLanguages()).filter((l) => l.custom).map((l) => l.code));
     langSelect.setOptions(
-      langs.map((l) => ({ value: l.code, label: l.custom ? `${l.name} ✎` : l.name })),
-      currentLanguage()
+      langs.map((l) => ({ value: l.code, label: custom.has(l.code) ? `${l.name} ✎` : l.name })),
+      languageChoice()
     );
   };
   void fillLanguages();

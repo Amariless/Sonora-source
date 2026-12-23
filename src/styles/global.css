@@ -10103,7 +10103,8 @@ body.is-panel-resizing .grouped-browser__scroll {
 /* ---------- Asistente de bienvenida ---------- */
 .welcome {
   position: fixed;
-  inset: 0;
+  /* Debajo de la barra de título: la ventana se sigue pudiendo arrastrar, minimizar, maximizar y cerrar. */
+  inset: var(--titlebar-height) 0 0;
   z-index: 3000;
   display: flex;
   flex-direction: column;
@@ -10111,6 +10112,10 @@ body.is-panel-resizing .grouped-browser__scroll {
   color: var(--color-text-primary);
   overflow: hidden;
   transition: opacity 0.32s ease, background-color 0.4s ease;
+}
+/* Durante la bienvenida la barra de título solo lleva los controles de la ventana. */
+body:has(> .welcome) .titlebar__controls > :not(#tb-minimize, #tb-maximize, #tb-close) {
+  visibility: hidden;
 }
 .welcome.is-leaving {
   opacity: 0;

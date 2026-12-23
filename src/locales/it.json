@@ -1,5 +1,6 @@
 {
- "_meta": {
+ "lang.auto": "Automatico ({name})",
+  "_meta": {
   "name": "Italiano",
   "native": "Italiano",
   "author": "Sonora",

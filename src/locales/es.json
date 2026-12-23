@@ -1,5 +1,6 @@
 {
- "_meta": {
+ "lang.auto": "Automático ({name})",
+  "_meta": {
   "name": "Spanish",
   "native": "Español",
   "comment": "Idioma base. Aquí van los textos con clave (t('clave')). Los textos fijos de la interfaz se traducen por su texto en español."

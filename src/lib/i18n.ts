@@ -175,6 +175,26 @@ export async function listLanguages(): Promise<LangInfo[]> {
   return [...out.values()].sort((a, b) => (a.code === BASE_LANG ? -1 : b.code === BASE_LANG ? 1 : a.name.localeCompare(b.name)));
 }
 
+/** Elección «automática»: no se guarda idioma y se sigue al del sistema. */
+export const AUTO_LANG = "auto";
+
+/** Lo que eligió la persona: un código de idioma o «automático». */
+export function languageChoice(): string {
+  try {
+    return localStorage.getItem(KEY) ?? AUTO_LANG;
+  } catch {
+    return AUTO_LANG;
+  }
+}
+
+/** Las opciones para elegir idioma: primero «Automático (el que de verdad se usaría)». */
+export async function languageOptions(): Promise<{ code: string; name: string }[]> {
+  const langs = await listLanguages();
+  const detected = await detectLanguage();
+  const name = langs.find((l) => l.code === detected)?.name ?? "Español";
+  return [{ code: AUTO_LANG, name: t("lang.auto", { name }) }, ...langs];
+}
+
 /** El idioma del sistema, si Sonora lo tiene (para la primera vez). */
 export async function detectLanguage(): Promise<string> {
   const have = new Set((await listLanguages()).map((l) => l.code));
@@ -202,7 +222,11 @@ export async function initI18n(): Promise<void> {
   await apply(saved ?? (await detectLanguage()), false);
   // Otra ventana (Configuración ↔ principal) cambió el idioma.
   window.addEventListener("storage", (e) => {
-    if (e.key === KEY && e.newValue && e.newValue !== code) void apply(e.newValue, false);
+    if (e.key !== KEY) return;
+    void (async () => {
+      const next = e.newValue ?? (await detectLanguage());
+      if (next !== code) await apply(next, false);
+    })();
   });
 }
 
@@ -225,7 +249,15 @@ async function apply(c: string, persist: boolean): Promise<void> {
 }
 
 /** Cambia de idioma en vivo (y lo recuerda). */
-export const setLanguage = (c: string) => apply(c, true);
+export async function setLanguage(c: string): Promise<void> {
+  if (c !== AUTO_LANG) return apply(c, true);
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* sin almacenamiento */
+  }
+  await apply(await detectLanguage(), false);
+}
 
 /** Vuelve a leer los archivos del usuario y aplica el idioma actual (por si se editaron a mano). */
 export async function reloadLanguages(): Promise<void> {

@@ -9,7 +9,7 @@ import { transitionUiScale } from "../lib/ui-scale-apply";
 import { UI_SCALE_OPTIONS, getUiScale, setUiScale, type UiScale } from "../lib/ui-scale-config";
 import { getOutputDevice, setOutputDevice } from "../lib/output-device-config";
 import { getLyricsOnline, setLyricsOnline, getLyricsSearch, setLyricsSearch } from "../lib/lyrics-online-config";
-import { currentLanguage, listLanguages, onLanguageChange, setLanguage, t, tr } from "../lib/i18n";
+import { languageChoice, languageOptions, onLanguageChange, setLanguage, t, tr } from "../lib/i18n";
 import { applyPlaylistsMode, importPlaylistsFromFolders, setPlaylistsMode } from "../lib/playlists-store";
 import { createStyledSelect } from "../lib/styled-select";
 import { speedFactor } from "../lib/motion";
@@ -94,12 +94,11 @@ export async function openWelcome() {
   const overlay = document.createElement("div");
   overlay.className = "welcome";
   overlay.setAttribute("role", "dialog");
-  overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", "Bienvenida a Sonora");
   overlay.innerHTML = `
     <div class="welcome__bg" aria-hidden="true" data-tauri-drag-region></div>
     <header class="welcome__top" data-tauri-drag-region>
-      <span class="welcome__logo" data-no-i18n>${icon("audioWaveform", 18)} Sonora</span>
+      <span></span>
       <div class="welcome__progress">
         <div class="welcome__segs">${STEPS.map((st, i) => `<button class="welcome__seg" data-go="${i}" title="${escapeHtml(st.label)}" aria-label="${escapeHtml(st.label)}"></button>`).join("")}</div>
         <div class="welcome__crumb"><span></span> · <b></b></div>
@@ -207,20 +206,18 @@ export async function openWelcome() {
       <p class="welcome__lead welcome__lead--big">Tu música, en tu equipo y sin cuentas. En un minuto la dejamos lista.</p>
       <div class="welcome__langs" role="radiogroup" aria-label="Idioma / Language" data-no-i18n></div>`;
     const wrap = page.querySelector<HTMLElement>(".welcome__langs")!;
-    void listLanguages().then((ls) => {
-      wrap.innerHTML = ls
-        .map((l) => `<button role="radio" aria-checked="${l.code === currentLanguage()}" class="welcome__lang${l.code === currentLanguage() ? " is-on" : ""}" data-code="${escapeHtml(l.code)}">${escapeHtml(l.name)}</button>`)
-        .join("");
-      wrap.querySelectorAll<HTMLButtonElement>("[data-code]").forEach((b) =>
-        b.addEventListener("click", () => {
-          wrap.querySelectorAll<HTMLButtonElement>("[data-code]").forEach((o) => {
-            o.classList.toggle("is-on", o === b);
-            o.setAttribute("aria-checked", String(o === b));
-          });
-          void setLanguage(b.dataset.code!);
-        })
-      );
-    });
+    // Se vuelve a armar al cambiar: «Automático» se escribe en el idioma que quede puesto.
+    const paint = () =>
+      languageOptions().then((ls) => {
+        const chosen = languageChoice();
+        wrap.innerHTML = ls
+          .map((l) => `<button role="radio" aria-checked="${l.code === chosen}" class="welcome__lang${l.code === chosen ? " is-on" : ""}" data-code="${escapeHtml(l.code)}">${escapeHtml(l.name)}</button>`)
+          .join("");
+        wrap.querySelectorAll<HTMLButtonElement>("[data-code]").forEach((btn) =>
+          btn.addEventListener("click", () => void setLanguage(btn.dataset.code!).then(paint))
+        );
+      });
+    void paint();
   }
 
   // --- 2. carpetas de música ------------------------------------------------------------------------
