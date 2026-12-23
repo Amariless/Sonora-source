@@ -373,3 +373,82 @@ mod bench {
         eprintln!("canciones: {n}; portadas: {files} archivos, {} MB", bytes / 1_000_000);
     }
 }
+
+#[cfg(test)]
+mod casos_raros {
+    use std::path::{Path, PathBuf};
+    use std::sync::Mutex;
+
+    fn wav(path: &Path) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let spec = hound::WavSpec { channels: 1, sample_rate: 8000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut w = hound::WavWriter::create(path, spec).unwrap();
+        for _ in 0..800 {
+            w.write_sample(0i16).unwrap();
+        }
+        w.finalize().unwrap();
+    }
+
+    fn scan(db: &Mutex<rusqlite::Connection>, covers: &Path, roots: &[PathBuf]) -> Vec<String> {
+        super::scan_library(db, roots, covers, false, 0, |_| {}).unwrap();
+        let conn = db.lock().unwrap();
+        let mut stmt = conn.prepare("SELECT path FROM tracks ORDER BY path").unwrap();
+        let paths = stmt.query_map([], |r| r.get::<_, String>(0)).unwrap().filter_map(|r| r.ok()).collect();
+        paths
+    }
+
+    fn setup() -> (PathBuf, Mutex<rusqlite::Connection>) {
+        let dir = std::env::temp_dir().join(format!("sonora-casos-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Mutex::new(crate::db::open(&dir.join("library.sqlite3")).unwrap());
+        (dir, db)
+    }
+
+    #[test]
+    fn una_carpeta_de_red_desmontada_no_borra_sus_canciones() {
+        let (dir, db) = setup();
+        let (local, red) = (dir.join("local"), dir.join("red"));
+        wav(&local.join("a.wav"));
+        wav(&red.join("Disco/b.wav"));
+        let roots = [local.clone(), red.clone()];
+        assert_eq!(scan(&db, &dir.join("covers"), &roots).len(), 2);
+        // Desmontada: queda la carpeta vacía (el punto de montaje).
+        std::fs::remove_dir_all(red.join("Disco")).unwrap();
+        assert_eq!(scan(&db, &dir.join("covers"), &roots).len(), 2);
+        // O desaparece del todo.
+        std::fs::remove_dir(&red).unwrap();
+        assert_eq!(scan(&db, &dir.join("covers"), &roots).len(), 2);
+        // En una carpeta que sí tiene música, lo borrado se quita como siempre.
+        wav(&red.join("c.wav"));
+        let after = scan(&db, &dir.join("covers"), &roots);
+        assert!(after.iter().any(|p| p.ends_with("c.wav")) && !after.iter().any(|p| p.ends_with("b.wav")), "{after:?}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn enlaces_nombres_raros_y_bucles() {
+        use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::fs::symlink;
+        let (dir, db) = setup();
+        let (music, outside) = (dir.join("music"), dir.join("outside"));
+        for name in ["100% #1?.wav", "🎵 日本.wav", "con\nsalto.wav", ".oculta.wav", "MAYUS.WAV"] {
+            wav(&music.join(name));
+        }
+        wav(&music.join(std::ffi::OsStr::from_bytes(b"latin1-\xe9.wav")));
+        wav(&outside.join("enlazada.wav"));
+        symlink(&outside, music.join("enlace")).unwrap(); // carpeta de fuera: entra
+        symlink(&music, music.join("bucle")).unwrap(); // bucle y duplicado: no
+        symlink(music.join("MAYUS.WAV"), music.join("copia.wav")).unwrap(); // mismo archivo: una vez
+        symlink(dir.join("no-existe"), music.join("roto")).unwrap();
+        std::fs::write(music.join("vacio.mp3"), b"").unwrap();
+        std::fs::write(music.join("texto.mp3"), b"esto no es audio\n").unwrap();
+        let roots = [music.clone()];
+        let found = scan(&db, &dir.join("covers"), &roots);
+        assert_eq!(found.len(), 7, "{found:?}");
+        // Un enlace roto no impide quitar lo que de verdad se borró.
+        std::fs::remove_file(music.join(".oculta.wav")).unwrap();
+        assert_eq!(scan(&db, &dir.join("covers"), &roots).len(), 6);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
