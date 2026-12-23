@@ -1,162 +1,95 @@
-# Sonora
+<p align="center">
+  <img src="docs/banner.png" alt="Sonora" width="100%">
+</p>
 
-Reproductor de música de escritorio para Windows. Backend en Rust sobre
-Tauri 2, frontend en TypeScript sin framework (DOM armado a mano, sin
-React/Vue/Svelte/etc).
+> **Looking for the app?** Download it from **[Amariless/Sonora](https://github.com/Amariless/Sonora/releases/latest)**. This repository holds the source code.
 
-## Stack y arranque
+<p>
+  <img src="https://img.shields.io/badge/license-MIT-e8a33d" alt="MIT license">
+  <img src="https://img.shields.io/badge/Tauri-2-3d444d" alt="Tauri 2">
+  <img src="https://img.shields.io/badge/Rust-audio_engine-3d444d" alt="Rust">
+  <img src="https://img.shields.io/badge/TypeScript-no_framework-3d444d" alt="TypeScript">
+</p>
+
+Sonora is a desktop music player for local files, for Windows and Linux. The backend is Rust on Tauri 2: audio engine, library database, tags, lyrics and playlists. The interface is TypeScript with no framework: every component is a function that builds its own DOM.
+
+## How it works
+
+```mermaid
+flowchart LR
+  UI["src/<br/>TypeScript interface<br/>(components, pages, store)"]
+  CMD["commands.rs<br/>Tauri commands"]
+  ENG["audio/<br/>engine, decoder, EQ,<br/>WASAPI exclusive"]
+  DB["db/<br/>SQLite library,<br/>incremental scan"]
+  LIB["library/<br/>tags, covers (lofty)"]
+  LY["lyrics/<br/>.lrc and LRCLIB"]
+  PL["playlist/<br/>.m3u8 .pls .mbp"]
+  TH["themes/<br/>theme schema,<br/>.wsz importer"]
+  UI -- "invoke / events" --> CMD
+  CMD --> ENG & DB & LIB & LY & PL & TH
+  DB --> LIB
+```
+
+- **Audio engine.** A dedicated audio thread owns the output stream (`cpal`). A decoder thread (`symphonia`) pushes `f32` samples into a lock-free ring buffer that the audio callback reads without locks or I/O. Everything the rest of the app touches (volume, pause, position) is atomic. Seeks reposition the decoder and tell the callback to drop the old buffer.
+- **Resampling** with `rubato` only when the device can't take the file's sample rate.
+- **Bit-perfect output on Windows.** A second output path opens WASAPI in exclusive mode directly, for 16- and 24-bit lossless files. EQ and software volume are off while it is active, and it falls back to shared mode for a song the device can't take as is.
+- **Library.** SQLite (`rusqlite`, bundled) with an incremental scan by modification time and size, so unchanged files are not read again.
+- **Windows extras.** System media controls (SMTC), buttons on the taskbar preview and a native fullscreen, all behind `#[cfg(windows)]`.
+- **Visualizer.** Cinema mode uses Butterchurn, the WebGL port of MilkDrop, with its community presets.
+
+## Build it
+
+You need Node.js, a stable Rust toolchain and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/). On Ubuntu or Debian:
+
+```bash
+sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+  patchelf libasound2-dev libssl-dev libgtk-3-dev libxdo-dev
+```
+
+Then:
 
 ```bash
 npm install
-npm run tauri dev      # dev, con hot-reload del frontend
-npm run tauri build    # build de release (instalador NSIS)
+npm run tauri dev      # run with hot reload of the interface
+npm run tauri build    # release build: NSIS installer on Windows; AppImage, .deb and .rpm on Linux
 ```
 
-Requiere Rust (rustup) y las dependencias nativas de Tauri 2
-(https://v2.tauri.app/start/prerequisites/). La primera compilación de Rust
-tarda varios minutos (symphonia, cpal, rusqlite con sqlite bundled, etc.).
-
-Verificación básica antes de cualquier cambio (no hay tests automatizados —
-ver "Cómo se verifica" más abajo):
+The first Rust build takes several minutes. There are no automated tests; before a change, check the types:
 
 ```bash
-npx tsc --noEmit              # tipos del frontend
-cd src-tauri && cargo check   # tipos de Rust, rápido, sin generar el .exe
+npx tsc --noEmit                  # interface
+cd src-tauri && cargo check       # Rust
 ```
 
-## Arquitectura
+`npm run compilar` builds only the program, without installers, and cleans up the build folder afterwards. Release AppImages also go through `scripts/fix-appimage.sh`, which removes the bundled `libwayland-client` so the window doesn't open black with other Mesa versions.
+
+## Project layout
 
 ```
-src-tauri/
-├── src/
-│   ├── audio/
-│   │   ├── engine.rs            # motor de reproducción (ver abajo)
-│   │   ├── decoder.rs           # symphonia: archivo -> f32 intercalado
-│   │   ├── wasapi_exclusive.rs  # salida bit-perfecta (WASAPI modo exclusivo)
-│   │   ├── eq.rs                # ecualizador + normalización de volumen
-│   │   ├── device_manager.rs    # detección nativa de cambio de dispositivo
-│   │   └── device_profiles.rs   # perfiles EQ por auricular (AutoEq)
-│   ├── db/               # SQLite + escaneo incremental de biblioteca
-│   ├── library/          # lectura de metadata (lofty), portada, letra
-│   ├── lyrics/            # LRC local + LRCLIB
-│   ├── playlist/          # lectura/escritura .m3u8, .mbp (MusicBee), .pls
-│   ├── themes/             # esquema de tema + importador de skins .wsz
-│   ├── native_fullscreen.rs # pantalla completa vía Win32 puro
-│   ├── smtc.rs             # System Media Transport Controls (Windows)
-│   ├── taskbar_media.rs    # botones sobre la vista previa de la barra de tareas
-│   └── commands.rs        # todos los comandos invocables desde el frontend
-├── eq_profiles/           # presets de fábrica + perfiles AutoEq
-└── tools/fetch_autoeq_profiles.py  # baja curvas reales desde AutoEq (GitHub)
-
-src/
-├── components/    # UI armada a mano (`createXxx(): HTMLElement`)
-├── pages/         # vistas de nivel superior (Configuración, Ecualizador...)
-├── lib/           # estado (store.ts), wrappers de invoke, config persistida
-└── styles/        # CSS
+src/                     TypeScript interface
+├── components/          UI pieces, each a createXxx(): HTMLElement
+├── pages/               top-level views (settings, equalizer, …)
+├── lib/                 state (store.ts), invoke wrappers, saved settings
+├── locales/             translations: en, es, pt, fr, it, de
+└── styles/              CSS
+src-tauri/               Rust backend
+├── src/audio/           engine, decoder, resampler, EQ, WASAPI exclusive, device profiles
+├── src/db/              SQLite and library scan
+├── src/library/         tags, covers, embedded lyrics
+├── src/lyrics/          .lrc files and LRCLIB
+├── src/playlist/        .m3u8, .pls and MusicBee .mbp
+├── src/themes/          theme schema and the Winamp .wsz importer
+├── src/updater.rs       signed updates from the downloads repository
+└── eq_profiles/         EQ presets and AutoEq headphone profiles
+scripts/                 release, publishing, licenses and translation checks
+tools/                   fetch_autoeq_profiles.py, to refresh the headphone profiles
+.github/workflows/       CI and release builds for Windows and Linux
 ```
 
-Ventana normal vs. modo compacto/mini-reproductor: la clase `compact-mode`
-en `<body>` controla el CSS relevante en `src/styles/global.css`.
+## Releases
 
-### Motor de audio (`audio/engine.rs`)
+`scripts/release.sh <version>` bumps the version in `package.json`, `Cargo.toml` and `tauri.conf.json`, tags it and pushes the tag. GitHub Actions builds Windows and Linux, and `scripts/publish-release.py` signs the files on your own machine (the key never goes to GitHub) and uploads them to [Amariless/Sonora](https://github.com/Amariless/Sonora) under fixed names, with a signed `latest.json` for the updater.
 
-Un hilo "de audio" dedicado abre el dispositivo de salida (vía `cpal`, modo
-WASAPI compartido en Windows) y mantiene el `cpal::Stream` vivo en su propia
-pila hasta que se pide detener — necesario porque los objetos de audio de
-bajo nivel (Windows/WASAPI usa apartments de COM) no implementan `Send`.
-Dentro de ese hilo corre un hilo hijo de decodificación (productor) que
-empuja samples f32 a un ring buffer lock-free (`rtrb`, ~90ms de capacidad);
-el callback de audio (consumidor) lee de ahí en tiempo real, sin locks ni
-I/O.
+## License
 
-Todo lo que cruza hacia el resto de la app (`PlaybackHandle`) son
-primitivas atómicas (`Arc<AtomicXxx>`) — volumen, pausa, posición, EQ
-(detrás de un `Mutex`), todo Send+Sync.
-
-**Seek**: se implementa reposicionando el decoder de symphonia. Un
-`seek_epoch: AtomicU64` le avisa al callback de audio que vacíe el ring
-buffer de una (sin esto, en pausa, el buffer quedaba lleno de audio VIEJO
-que sonaba antes que el nuevo al reanudar). Además, `decoder.rs` pide el
-seek con un margen de 1s ANTES del punto exacto y descarta a mano las
-muestras de más hasta llegar al segundo pedido — symphonia solo promete
-llegar "tan cerca como el contenedor lo permita" (en MP3 sin tabla de
-búsqueda precisa puede pasarse de largo, no solo quedarse corto).
-
-**Remuestreo** (`resampler.rs`, poco común — la mayoría de los DACs
-soportan 44.1/48kHz nativo): si el dispositivo de salida no soporta el
-sample rate nativo del archivo, se remuestrea con `rubato::SincFixedIn`
-(sinc-windowed, calidad de estudio) antes de empujar al ring buffer.
-
-**Salida bit-perfecta** (`wasapi_exclusive.rs`): además del camino de
-siempre (`cpal`, modo compartido), hay un segundo camino completo que abre
-WASAPI en modo EXCLUSIVO directo sobre `IAudioClient`/`IAudioRenderClient`
-del crate `windows`, sin pasar por `cpal` (que en Windows solo soporta modo
-compartido). Se activa con la opción "Salida bit-perfecta" en Configuración
-→ Sonido, y solo aplica a archivos sin pérdida (FLAC/WAV/ALAC/AIFF) de 16 o
-24 bit — el dispositivo tiene que soportar el formato EXACTO del archivo o
-se cae de vuelta al modo compartido para esa canción puntual (sin cortar la
-reproducción). Mientras está activo: nada de EQ ni normalización de volumen
-por software (dejarían de ser bit-perfecto por definición), y el volumen lo
-maneja el hardware. No es compatible con crossfade (mezclar dos streams
-tampoco es bit-perfecto). Advertencia honesta: es el código más nuevo y
-menos probado en hardware real de todo el proyecto — cada firma de la API
-de Windows se verificó contra el código fuente del crate, pero conviene
-probarlo con atención (una canción sola, atento a chicharra/silencio) antes
-de dejarlo prendido siempre.
-
-### Skins de Winamp (.wsz)
-
-Formato bien documentado (spec clásico de Winamp 2.x), `themes/winamp_wsz.rs`
-extrae botones/sliders de coordenadas fijas y conocidas.
-
-### Otras piezas nativas de Windows (todas en `src-tauri/src/`, `#[cfg(windows)]`)
-
-- `native_fullscreen.rs`: pantalla completa manual vía `SetWindowPlacement`
-  (no `ShowWindow`, que dispara una animación asíncrona del compositor DWM
-  que puede pisar el tamaño ya aplicado un instante después).
-- `smtc.rs`: System Media Transport Controls — integra los controles
-  multimedia del sistema (incluye lo que llega desde gestos de audífonos
-  Bluetooth, que Windows ya traduce a botones SMTC antes de que lleguen acá).
-- `taskbar_media.rs`: botones dibujados a mano (glyphs propios, sin librería
-  de íconos) sobre la vista previa de la app en la barra de tareas
-  (`ITaskbarList3`).
-
-## Base de datos y escaneo
-
-SQLite (rusqlite, bundled) con escaneo incremental por mtime+tamaño
-(`db/scanner.rs`) — no relee metadata de archivos sin cambios. Migraciones
-de esquema simples vía `PRAGMA table_info` + `ALTER TABLE` en `db/mod.rs`.
-
-## Metadata y rating embebido
-
-`library/metadata.rs` usa `lofty` para tags/portada/letra embebida. Nota
-real de esta librería: los frames POPM (rating) de ID3v2 en MP3 **nunca**
-llegan a la API genérica `Tag` de lofty 0.21 (a pesar de que su propio
-comentario de código dice lo contrario) — hay que releer el archivo como
-`MpegFile` concreto y sacar `Frame::Popularimeter` directo. Vorbis comments
-(FLAC/OGG) y MP4 sí exponen el rating vía la API genérica normal.
-
-## Visualizador
-
-Butterchurn (puerto en WebGL de MilkDrop) con los presets libres de la
-comunidad Winamp/MilkDrop — alternativa abierta, no una copia de
-visualizadores de apps cerradas.
-
-## Cómo se verifica
-
-No hay suite de tests automatizados. El ciclo real de verificación es:
-compilar, instalar la build nueva sobre el .exe que el usuario usa a diario,
-y probarla ahí (hardware de audio real, etc. — cosas que no existen en un
-entorno de desarrollo en la nube). Ver
-`CLAUDE.md` para el ciclo completo paso a paso si estás iterando con
-asistencia de un agente.
-
-## Limitaciones conocidas
-
-- **.mbp (MusicBee)**: MusicBee no publica spec oficial — el parser es
-  tolerante (busca cualquier ruta con extensión de audio en el XML) en vez
-  de asumir nombres de etiqueta exactos.
-- **Perfiles de auricular (AutoEq)**: la base completa no viene incluida —
-  `tools/fetch_autoeq_profiles.py` la baja desde el repo de AutoEq.
-- **Salida bit-perfecta**: solo mono/estéreo, 16/24 bit, formatos sin
-  pérdida — ver la sección de arriba.
+Sonora's own code is under the [MIT license](LICENSE). Libraries, the MilkDrop presets and the AutoEq profiles keep their own licenses. `python3 scripts/gen-licenses.py` gathers every notice into `src/assets/licenses.txt`, which the app shows in *Settings → Credits*.

@@ -1,24 +1,19 @@
 name: Release
 
-# Compila Sonora para Windows y Linux, firma los paquetes y los deja como artefactos de la corrida (5 días).
-# No publica nada y no necesita ningún token de otro repositorio. Se dispara al subir una etiqueta v* o a mano
-# desde la pestaña Actions.
+# Compila Sonora para Windows y Linux y deja los paquetes, sin firmar, como artefactos de la corrida (5 días).
+# No publica nada ni usa ninguna clave ni token. Se dispara al subir una etiqueta v* o a mano desde Actions.
 #
-# Secrets que usa (Settings → Secrets and variables → Actions):
-#   TAURI_SIGNING_PRIVATE_KEY           clave que firma las actualizaciones
-#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  (vacía: la clave no tiene contraseña)
-#
-# Para publicar, desde un equipo con `gh` autenticado:
-#   gh run download <id> -R <dueño/repo> -D release-files
+# Para publicar, desde el equipo que tiene la clave de las actualizaciones (nunca sube a GitHub):
+#   gh run download <id> -D release-files
 #   python3 scripts/publish-release.py --repo Amariless/Sonora --dir release-files
-#
-# Los artefactos solo se suben si el repositorio es PÚBLICO: ahí no ocupan cupo. En uno privado cuentan contra el
-# espacio de toda la cuenta (llegó a llenarse y bloquear una publicación).
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -50,29 +45,20 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
             patchelf libasound2-dev libssl-dev libgtk-3-dev libxdo-dev rpm
 
-      - name: Comprobar la clave de firma
-        shell: bash
-        env:
-          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: |
-          [ -n "$KEY" ] || { echo "::error::Falta el secret TAURI_SIGNING_PRIVATE_KEY: sin él las apps instaladas no pueden actualizarse."; exit 1; }
-
       - run: npm ci
       - run: npx tsc --noEmit
 
       - name: Compilar y empaquetar
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npm run tauri build
+        shell: bash
+        run: |
+          # Sin firmar aquí: la clave de las actualizaciones no está en GitHub.
+          echo '{"bundle":{"createUpdaterArtifacts":false}}' > sin-firma.json
+          npm run tauri build -- --config sin-firma.json
 
       # El AppImage no debe llevar libwayland-client (si lo lleva, abre negro en equipos con otro Mesa);
-      # el script lo quita, lo vuelve a armar, comprueba el resultado y lo firma de nuevo.
+      # el script lo quita, lo vuelve a armar, y comprueba el resultado.
       - name: Quitar libwayland-client del AppImage (Linux)
         if: matrix.os == 'ubuntu-22.04'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           for f in src-tauri/target/release/bundle/appimage/*.AppImage; do bash scripts/fix-appimage.sh "$f"; done
 
@@ -82,25 +68,20 @@ jobs:
           mkdir -p release-files
           cd src-tauri/target/release/bundle
           shopt -s nullglob
-          files=(nsis/*-setup.exe nsis/*-setup.exe.sig appimage/*.AppImage appimage/*.AppImage.sig deb/*.deb rpm/*.rpm)
+          files=(nsis/*-setup.exe appimage/*.AppImage deb/*.deb rpm/*.rpm)
           [ ${#files[@]} -gt 0 ] || { echo "No se generó ningún instalador"; exit 1; }
           cp "${files[@]}" "$GITHUB_WORKSPACE/release-files/"
           ls -l "$GITHUB_WORKSPACE/release-files"
 
-      # Además del AppImage y los paquetes, el programa suelto firmado: así se actualizan solas las copias de
+      # Además del AppImage y los paquetes, el programa suelto: así se actualizan solas las copias de
       # Linux que no son AppImage.
-      - name: Firmar el programa suelto de Linux
+      - name: Programa suelto de Linux
         if: matrix.os == 'ubuntu-22.04'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           cp src-tauri/target/release/sonora release-files/Sonora-Linux-x86_64
           ./release-files/Sonora-Linux-x86_64 --version
-          npx tauri signer sign release-files/Sonora-Linux-x86_64
 
-      - name: Subir los instaladores (solo en repositorio público)
-        if: ${{ !github.event.repository.private }}
+      - name: Subir los instaladores
         uses: actions/upload-artifact@v4
         with:
           name: sonora-${{ runner.os }}
@@ -108,8 +89,3 @@ jobs:
           retention-days: 5
           if-no-files-found: error
           compression-level: 0
-
-      - name: Aviso en repositorio privado
-        if: ${{ github.event.repository.private }}
-        shell: bash
-        run: echo "::warning::El repositorio es privado y no se suben artefactos (ocupan el cupo de la cuenta)."

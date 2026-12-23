@@ -12,7 +12,7 @@ público (variable GH_TOKEN, o una sesión de `gh auth login`).
 
 Qué hace:
   1. Lee la versión de src-tauri/tauri.conf.json -> etiqueta v<versión>.
-  2. Junta los archivos (Windows .exe, Linux .AppImage/.deb/.rpm y sus firmas .sig)
+  2. Junta los archivos (Windows .exe, Linux .AppImage/.deb/.rpm), los firma aquí
      y los sube con NOMBRES FIJOS (Sonora-Windows-Setup.exe, etc.) — así el
      enlace .../releases/latest/download/Sonora-Windows-Setup.exe siempre baja
      la última versión.
@@ -22,6 +22,7 @@ Qué hace:
 import argparse
 import datetime
 import glob
+import hashlib
 import json
 import os
 import subprocess
@@ -65,6 +66,7 @@ def main():
     ap.add_argument("--repo", required=True, help="repo público, ej. Amariless/Sonora")
     ap.add_argument("--dir", required=True, help="carpeta con los archivos compilados")
     ap.add_argument("--notes", default="", help="notas de la versión (opcional)")
+    ap.add_argument("--draft", action="store_true", help="dejarla en borrador, para probarla antes")
     args = ap.parse_args()
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -86,6 +88,16 @@ def main():
     platforms = {}
     base_url = f"https://github.com/{args.repo}/releases/download/{tag}"
 
+    key = os.environ.get("TAURI_SIGNING_KEY_FILE", os.path.expanduser("~/.tauri/sonora-updater.key"))
+
+    def sign(path):
+        """Firma en este equipo; la clave se pasa por ruta y no se lee aquí."""
+        if not os.path.exists(key):
+            sys.exit(f"Falta la clave de las actualizaciones: {key}")
+        env = {**os.environ, "TAURI_SIGNING_PRIVATE_KEY_PASSWORD": os.environ.get("TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "")}
+        subprocess.run(["npx", "tauri", "signer", "sign", "-f", key, os.path.abspath(path)], check=True, cwd=root, env=env,
+                       stdout=subprocess.DEVNULL)
+
     def stage(src, stable, platform_key=None):
         dst = os.path.join(staging, stable)
         with open(src, "rb") as a, open(dst, "wb") as b:
@@ -93,8 +105,7 @@ def main():
         uploads.append(dst)
         if platform_key:
             sig_path = src + ".sig"
-            if not os.path.exists(sig_path):
-                sys.exit(f"Falta la firma {sig_path} (¿faltó TAURI_SIGNING_PRIVATE_KEY al compilar?)")
+            sign(src)
             with open(sig_path, encoding="utf-8") as sf:
                 platforms[platform_key] = {"signature": sf.read().strip(), "url": f"{base_url}/{stable}"}
 
@@ -123,13 +134,21 @@ def main():
         json.dump(latest, f, indent=2)
     uploads.append(latest_path)
 
+    sums_path = os.path.join(staging, "SHA256SUMS")
+    with open(sums_path, "w", encoding="utf-8") as f:
+        for path in uploads:
+            if path != latest_path:
+                with open(path, "rb") as h:
+                    f.write(f"{hashlib.file_digest(h, 'sha256').hexdigest()}  {os.path.basename(path)}\n")
+    uploads.append(sums_path)
+
     exists = subprocess.run(["gh", "release", "view", tag, "--repo", args.repo],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
     if exists:
         run(["gh", "release", "upload", tag, "--repo", args.repo, "--clobber", *uploads])
     else:
         run(["gh", "release", "create", tag, "--repo", args.repo, "--title", f"Sonora {version}",
-             "--notes", args.notes or f"Sonora {version}", *uploads])
+             "--notes", args.notes or f"Sonora {version}", *(["--draft"] if args.draft else []), *uploads])
     print(f"Publicado {tag} en {args.repo}")
 
 
