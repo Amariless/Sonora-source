@@ -1770,8 +1770,6 @@ pub fn get_compositing() -> bool {
     crate::COMPOSITED.get().copied().unwrap_or(true)
 }
 
-/// Máquina modesta: pocos núcleos o poca memoria (los mismos umbrales que `lib/perf-mode.ts`).
-#[cfg(target_os = "linux")]
 /// Linux sin tarjeta gráfica utilizable (máquina virtual sin 3D, escritorio remoto): todo se dibuja en el procesador.
 /// WebKitGTK no lo dice a la página, así que se mira aquí: no hay nodo de dibujo en /dev/dri, o está forzado.
 #[cfg(target_os = "linux")]
@@ -1782,6 +1780,8 @@ fn no_gpu() -> bool {
     !std::fs::read_dir("/dev/dri").is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD")))
 }
 
+/// Máquina modesta: pocos núcleos o poca memoria (los mismos umbrales que `lib/perf-mode.ts`).
+#[cfg(target_os = "linux")]
 fn modest_machine() -> bool {
     let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
     cores <= 2 || total_ram_mb().is_some_and(|mb| mb <= 4096)

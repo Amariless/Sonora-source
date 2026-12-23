@@ -23,3 +23,6 @@ docs/borradores/
 docs/propuestas/
 docs/propuesta-temas.md
 docs/investigacion-visual.md
+
+# Caché de Python (guarda rutas del equipo)
+__pycache__/
