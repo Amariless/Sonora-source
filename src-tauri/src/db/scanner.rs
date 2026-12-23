@@ -428,6 +428,7 @@ mod casos_raros {
         wav(&red.join("c.wav"));
         let after = scan(&db, &dir.join("covers"), &roots);
         assert!(after.iter().any(|p| p.ends_with("c.wav")) && !after.iter().any(|p| p.ends_with("b.wav")), "{after:?}");
+        drop(db); // Windows no borra un archivo abierto
         std::fs::remove_dir_all(dir).unwrap();
     }
 
