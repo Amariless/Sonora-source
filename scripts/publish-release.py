@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Publica los instaladores ya compilados en el repo PÚBLICO de releases.
 
-Lo usa el workflow de GitHub Actions (.github/workflows/release.yml) y también
-se puede correr a mano con los archivos descargados de una corrida:
+Se corre a mano con los archivos descargados de una corrida de
+.github/workflows/release.yml (que compila pero no publica):
 
-    gh run download <id> -D release-files -n sonora-Windows -n sonora-Linux
+    gh run download <id> -R <dueño/repo> -D release-files
     python3 scripts/publish-release.py --repo Amariless/Sonora --dir release-files
 
 Necesita la CLI `gh` autenticada con permiso de escritura sobre el repo
@@ -12,7 +12,7 @@ público (variable GH_TOKEN, o una sesión de `gh auth login`).
 
 Qué hace:
   1. Lee la versión de src-tauri/tauri.conf.json -> etiqueta v<versión>.
-  2. Junta los archivos (Windows .exe, Linux .AppImage/.deb y sus firmas .sig)
+  2. Junta los archivos (Windows .exe, Linux .AppImage/.deb/.rpm y sus firmas .sig)
      y los sube con NOMBRES FIJOS (Sonora-Windows-Setup.exe, etc.) — así el
      enlace .../releases/latest/download/Sonora-Windows-Setup.exe siempre baja
      la última versión.
@@ -31,6 +31,7 @@ STABLE_NAMES = {
     "windows": "Sonora-Windows-Setup.exe",
     "linux-appimage": "Sonora-Linux-x86_64.AppImage",
     "linux-deb": "Sonora-Linux-amd64.deb",
+    "linux-rpm": "Sonora-Linux-x86_64.rpm",
     # El programa suelto: con él se actualizan solas las copias que no son AppImage (ver updater.rs).
     "linux-bin": "Sonora-Linux-x86_64",
 }
@@ -74,6 +75,7 @@ def main():
     exe = find_one(args.dir, "*-setup.exe")
     appimage = find_one(args.dir, "*.AppImage")
     deb = find_one(args.dir, "*.deb")
+    rpm = find_one(args.dir, "*.rpm")
     binary = find_one(args.dir, STABLE_NAMES["linux-bin"])
     if not exe and not appimage:
         sys.exit("No se encontró ningún instalador en " + args.dir)
@@ -102,6 +104,8 @@ def main():
         stage(appimage, STABLE_NAMES["linux-appimage"], "linux-x86_64")
     if deb:
         stage(deb, STABLE_NAMES["linux-deb"])
+    if rpm:
+        stage(rpm, STABLE_NAMES["linux-rpm"])
     if binary:
         stage(binary, STABLE_NAMES["linux-bin"], "linux-x86_64-bin")
 

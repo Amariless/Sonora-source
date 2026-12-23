@@ -44,6 +44,7 @@
     "targets": [
       "nsis",
       "deb",
+      "rpm",
       "appimage"
     ],
     "icon": [
@@ -56,6 +57,9 @@
     "createUpdaterArtifacts": true,
     "linux": {
       "deb": {
+        "desktopTemplate": "sonora.desktop"
+      },
+      "rpm": {
         "desktopTemplate": "sonora.desktop"
       }
     },

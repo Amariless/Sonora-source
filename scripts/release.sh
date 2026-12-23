@@ -4,10 +4,10 @@
 #   bash scripts/release.sh 0.2.0
 #
 # Sube la versión en package.json / Cargo.toml / tauri.conf.json, hace commit,
-# crea la etiqueta v0.2.0 y la sube al repo privado. Eso dispara
-# .github/workflows/release.yml, que compila para Windows y Linux y publica
-# los instaladores en el repo público (Amariless/Sonora). Las apps ya
-# instaladas se enteran solas desde Configuración → Actualizaciones.
+# crea la etiqueta y la sube. Eso dispara .github/workflows/release.yml, que
+# compila para Windows y Linux y deja los instaladores como artefactos; se
+# publican con scripts/publish-release.py (ver la cabecera del workflow). Las
+# apps instaladas se enteran solas desde Configuración → Actualizaciones.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -17,7 +17,7 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 if [ -n "$(git status --porcelain)" ]; then
-    echo "Hay cambios sin guardar en git. Hacé commit (o guardalos) antes de publicar."
+    echo "Hay cambios sin guardar en git. Haz commit (o guárdalos) antes de publicar."
     exit 1
 fi
 
@@ -47,5 +47,5 @@ git commit -m "Versión $VERSION"
 git tag "v$VERSION"
 git push origin HEAD "v$VERSION"
 echo
-echo "Listo: la etiqueta v$VERSION está en GitHub. Seguí el progreso en:"
-echo "  https://github.com/Amariless/Sonora-source/actions"
+echo "Listo: la etiqueta v$VERSION está en GitHub. Sigue el progreso en la pestaña Actions y después publica con:"
+echo "  gh run download <id> -D release-files && python3 scripts/publish-release.py --repo Amariless/Sonora --dir release-files"
