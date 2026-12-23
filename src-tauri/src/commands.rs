@@ -1760,6 +1760,8 @@ pub fn get_render_mode() -> String {
 pub struct MachineInfo {
     cores: usize,
     ram_mb: Option<u64>,
+    /// Sin tarjeta gráfica (solo se detecta en Linux; en Windows lo mira la página).
+    software_gpu: bool,
 }
 
 /// `false` cuando no hay compositor y las ventanas transparentes no se pueden mostrar bien.
@@ -1770,6 +1772,16 @@ pub fn get_compositing() -> bool {
 
 /// Máquina modesta: pocos núcleos o poca memoria (los mismos umbrales que `lib/perf-mode.ts`).
 #[cfg(target_os = "linux")]
+/// Linux sin tarjeta gráfica utilizable (máquina virtual sin 3D, escritorio remoto): todo se dibuja en el procesador.
+/// WebKitGTK no lo dice a la página, así que se mira aquí: no hay nodo de dibujo en /dev/dri, o está forzado.
+#[cfg(target_os = "linux")]
+fn no_gpu() -> bool {
+    if std::env::var("LIBGL_ALWAYS_SOFTWARE").is_ok_and(|v| v == "1" || v.eq_ignore_ascii_case("true")) {
+        return true;
+    }
+    !std::fs::read_dir("/dev/dri").is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD")))
+}
+
 fn modest_machine() -> bool {
     let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
     cores <= 2 || total_ram_mb().is_some_and(|mb| mb <= 4096)
@@ -1793,7 +1805,7 @@ pub fn wants_light_render() -> bool {
     match setting.trim() {
         "light" => true,
         "full" => false,
-        _ => modest_machine(),
+        _ => modest_machine() || no_gpu(),
     }
 }
 
@@ -1804,9 +1816,16 @@ pub fn set_performance_mode(state: State<'_, AppState>, mode: String) {
     let _ = std::fs::write(state.data_dir.join("perf_mode.txt"), mode);
 }
 
+fn software_gpu() -> bool {
+    #[cfg(target_os = "linux")]
+    return no_gpu();
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
 #[tauri::command]
 pub fn get_machine_info() -> MachineInfo {
-    MachineInfo { cores: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4), ram_mb: total_ram_mb() }
+    MachineInfo { cores: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4), ram_mb: total_ram_mb(), software_gpu: software_gpu() }
 }
 
 #[cfg(target_os = "linux")]

@@ -43,7 +43,7 @@ async function probe(): Promise<Probe> {
   let why = "";
   if (cores <= 2) why = `${cores} núcleos`;
   else if (info?.ramMb && info.ramMb <= 4096) why = `${info.ramMb} MB de memoria`;
-  else if (isSoftwareGpu()) why = "dibujo sin tarjeta gráfica";
+  else if (info?.softwareGpu || isSoftwareGpu()) why = "dibujo sin tarjeta gráfica";
   const result = { light: !!why, why, at: Date.now() };
   try {
     localStorage.setItem(PROBE_KEY, JSON.stringify(result));

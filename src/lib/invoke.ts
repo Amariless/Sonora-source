@@ -391,7 +391,7 @@ export const api = {
   getRenderMode: () => invoke<"gpu" | "software">("get_render_mode"),
   setShareLyrics: (choice: boolean | null) => invoke<boolean>("set_share_lyrics", { choice }),
   setPerformanceMode: (mode: string) => invoke<void>("set_performance_mode", { mode }),
-  getMachineInfo: () => invoke<{ cores: number; ramMb: number | null }>("get_machine_info"),
+  getMachineInfo: () => invoke<{ cores: number; ramMb: number | null; softwareGpu: boolean }>("get_machine_info"),
   deletePlaylistFile: (path: string) => invoke<void>("delete_playlist_file", { path }),
 
   // Importación de skins .wsz de Winamp.
