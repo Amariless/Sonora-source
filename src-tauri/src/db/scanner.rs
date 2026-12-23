@@ -65,7 +65,11 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
     // la app con el USB desconectado borraba toda la biblioteca, con sus
     // reproducciones y su lugar en las playlists.
     let mut scan_complete = true;
+    // Carpetas donde no se halló ni una canción (un recurso de red desmontado suele dejar la carpeta vacía):
+    // lo que la base tenga ahí no se borra, aunque otras carpetas sí tengan canciones.
+    let mut empty_roots: Vec<&PathBuf> = Vec::new();
     for root in library_roots {
+        let before = candidates.len();
         if !root.is_dir() {
             scan_complete = false;
             continue;
@@ -97,6 +101,9 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
                     candidates.push(entry.path().to_path_buf());
                 }
             }
+        }
+        if candidates.len() == before {
+            empty_roots.push(root);
         }
     }
 
@@ -227,7 +234,8 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
                 .collect();
 
             for (db_path, cover_cache_path) in all_db_rows {
-                if scan_complete && total_candidates > 0 && !seen_paths.contains(&db_path) {
+                let in_empty_root = empty_roots.iter().any(|r| Path::new(&db_path).starts_with(r));
+                if scan_complete && total_candidates > 0 && !in_empty_root && !seen_paths.contains(&db_path) {
                     tx.execute("DELETE FROM tracks WHERE path = ?1", params![db_path])?;
                     // Punto M-9: la portada en caché de esta pista no tiene otra
                     // fila que la referencie a partir de acá — si no se borra
