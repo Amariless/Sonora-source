@@ -171,7 +171,12 @@ pub fn run() {
                 .find(|w| w.label == "main")
                 .cloned()
                 .ok_or("falta la ventana main en tauri.conf.json")?;
-            let main_window = tauri::WebviewWindowBuilder::from_config(app.handle(), &conf)?.transparent(!opaque).build()?;
+            let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &conf)?.transparent(!opaque);
+            // Ventana opaca: nace con el fondo oscuro de la app (si no, la ventana y la página se pintan de blanco hasta que carga el HTML).
+            if opaque {
+                builder = builder.background_color(tauri::window::Color(10, 10, 16, 255));
+            }
+            let main_window = builder.build()?;
             // Una app, no un navegador: sin caché de páginas para «atrás» ni cachés grandes de recursos en memoria.
             #[cfg(target_os = "linux")]
             let _ = main_window.with_webview(|wv| {

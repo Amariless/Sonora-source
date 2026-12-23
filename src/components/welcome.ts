@@ -56,9 +56,11 @@ const readRoots = (): string[] => {
 };
 
 /** La primera vez (sin carpetas ni asistente visto) se muestra solo. */
-export function maybeShowWelcome() {
-  if (localStorage.getItem(DONE_KEY) === "true" || readRoots().length > 0) return;
+/** Abre la bienvenida si es el primer uso. Devuelve si la abrió (o ya estaba abierta). */
+export function maybeShowWelcome(): boolean {
+  if (localStorage.getItem(DONE_KEY) === "true" || readRoots().length > 0) return false;
   void openWelcome();
+  return true;
 }
 
 export async function openWelcome() {
@@ -68,7 +70,9 @@ export async function openWelcome() {
   void api.prepareSettingsWindow().catch(() => {});
 
   const themes: Theme[] = await api.getBuiltinThemes().catch(() => []);
-  const devices = await api.listOutputDevices().catch(() => []);
+  // Los dispositivos de salida pueden tardar (consulta al sistema de sonido): no se espera, se usan al llegar a esa pantalla.
+  let devices: Awaited<ReturnType<typeof api.listOutputDevices>> = [];
+  void api.listOutputDevices().then((d) => (devices = d)).catch(() => {});
 
   // Lo elegido hasta ahora. Todo se aplica al final, salvo el tema, sus acentos y el tamaño, que se ven al elegirlos.
   const roots = new Set(readRoots());
@@ -610,5 +614,7 @@ export async function openWelcome() {
   renderPage(1);
   // Entrada: el fondo se enciende y el contenido sube.
   const k = speedFactor();
-  if (k > 0) overlay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 * k, easing: "ease-out" });
+  // Durante el arranque (primer uso) la app de abajo todavía está vacía: sin fundido, para que no se transparente.
+  const booting = document.documentElement.classList.contains("booting") || document.body.classList.contains("is-booting");
+  if (k > 0 && !booting) overlay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 * k, easing: "ease-out" });
 }

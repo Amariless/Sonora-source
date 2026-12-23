@@ -1197,6 +1197,8 @@ async function signalAppReady() {
     const left = MIN_BOOT_MS - (performance.now() - t0);
     if (left > 0) await new Promise((r) => setTimeout(r, left));
   }
+  // Primer uso: la bienvenida se arma ANTES de destapar la app, así la biblioteca vacía nunca se ve.
+  await showWelcomeBeforeReveal();
   revealApp();
   // Aviso de fin de año ("tu Unwrapped está listo"): un rato después de abrir, sin pisar la entrada.
   window.setTimeout(() => void maybeShowUnwrappedInvite(), 3500);
@@ -1204,6 +1206,12 @@ async function signalAppReady() {
   window.setTimeout(() => void maybeShowWhatsNew(), 2500);
   // Aviso de versión nueva (y revisión cada pocas horas mientras esté abierta).
   startUpdateWatch();
+}
+
+/** Primer uso: abre la bienvenida y espera (poco) a que esté en pantalla, para destapar la app ya con ella encima. */
+async function showWelcomeBeforeReveal() {
+  if (!maybeShowWelcome()) return;
+  for (let i = 0; i < 40 && !document.querySelector(".welcome"); i++) await new Promise((r) => setTimeout(r, 20));
 }
 
 /**
