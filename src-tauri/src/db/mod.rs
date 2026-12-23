@@ -39,6 +39,10 @@ fn open_checked(db_path: &Path) -> anyhow::Result<Connection> {
 /// Texto para comparar en las búsquedas: sin mayúsculas ni tildes («Corazón» = «corazon»). La interfaz hace lo
 /// mismo en las vistas que filtran solas (src/lib/text-search.ts).
 pub fn fold(text: &str) -> String {
+    // La mayoría de los textos no lleva tildes: así buscar en una biblioteca grande cuesta un tercio.
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
+    }
     text.chars()
         .flat_map(char::to_lowercase)
         .filter(|c| !('\u{300}'..='\u{36f}').contains(c)) // tildes escritas como carácter aparte
