@@ -1904,9 +1904,18 @@ pub fn import_theme_skin(state: State<'_, AppState>, path: String) -> Result<the
     themes::import_skin(&src, &extract_dir).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_builtin_themes() -> Vec<themes::Theme> {
-    themes::builtin_themes()
+    let mut all = themes::builtin_themes();
+    // «Sistema» va junto a claro y oscuro, con los colores que tenga el escritorio en este momento.
+    let palette = crate::system_colors::current();
+    let mut system = all[0].clone();
+    system.id = "system".to_string();
+    system.name = "Sistema".to_string();
+    system.colors = palette.colors;
+    system.extra = std::collections::HashMap::from([("scheme".to_string(), if palette.dark { "dark" } else { "light" }.to_string())]);
+    all.insert(2.min(all.len()), system);
+    all
 }
 
 #[tauri::command]

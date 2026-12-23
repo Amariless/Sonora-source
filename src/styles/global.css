@@ -36,6 +36,9 @@ body {
      visualizador donde se notó. */
   color-scheme: dark;
 }
+:root[data-scheme="light"] body {
+  color-scheme: light;
+}
 
 :focus-visible {
   outline: 2px solid var(--color-accent);

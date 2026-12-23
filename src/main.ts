@@ -16,7 +16,7 @@ import { maybeShowWelcome, openWelcome } from "./components/welcome";
 import { installDropImport } from "./lib/drop-import";
 import { installScrobbler } from "./lib/scrobbler";
 import { LogicalSize } from "@tauri-apps/api/dpi";
-import { applyActiveTheme } from "./lib/theme-engine";
+import { applyActiveTheme, installSystemThemeSync } from "./lib/theme-engine";
 import { getUiScale, scaledNormalSize } from "./lib/ui-scale-config";
 import { icon } from "./lib/icons";
 import { createPlayerBar } from "./components/player-bar";
@@ -1285,6 +1285,7 @@ function revealApp() {
 }
 
 installErrorReporter();
+installSystemThemeSync();
 installSmoothScroll();
 bootstrap()
   .catch((err) => console.error("Error al iniciar:", err))

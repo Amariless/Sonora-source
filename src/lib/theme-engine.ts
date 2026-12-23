@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { api, type Theme } from "./invoke";
 import { applyAppearanceOverrides } from "./appearance-store";
 import { withActiveRecolor } from "./theme-recolor-store";
@@ -41,6 +42,7 @@ export function applyTheme(theme: Theme, persist: boolean = true) {
 
   document.documentElement.dataset.theme = theme.id;
   document.documentElement.dataset.themeSource = theme.source;
+  document.documentElement.dataset.scheme = theme.extra["scheme"] ?? (theme.id === "sonora-light" ? "light" : "dark");
 
   if (persist) localStorage.setItem("sonora:lastThemeId", theme.id);
 
@@ -87,6 +89,20 @@ export async function applyActiveTheme() {
   if (!theme) return;
   const isSettings = new URLSearchParams(window.location.search).get("view") === "settings";
   applyTheme(theme, !isSettings && theme.id !== saved);
+}
+
+/** Con el tema «Sistema» puesto, lo vuelve a pintar cuando cambian los colores del escritorio. */
+export function installSystemThemeSync() {
+  let timer = 0;
+  const repaint = () => {
+    if (localStorage.getItem("sonora:lastThemeId") !== "system") return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => void applyActiveTheme(), 120);
+  };
+  // Linux: avisa Rust. Windows: claro/oscuro llega por la consulta de medios y el acento se relee al volver.
+  void listen("system-colors-changed", repaint);
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
+  if (navigator.userAgent.includes("Windows")) window.addEventListener("focus", repaint);
 }
 
 /** ¿El tema elegido es un skin con gráficos propios (Winamp)? Esos dibujan su propio mini reproductor. */

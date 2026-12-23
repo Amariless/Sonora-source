@@ -1,5 +1,6 @@
 {
- "lang.auto": "Automatic ({name})",
+ "Sistema": "System",
+  "lang.auto": "Automatic ({name})",
   "_meta": {
   "name": "English",
   "native": "English",

@@ -26,7 +26,8 @@ pub mod playlist;
 pub mod screensaver_block;
 pub mod smtc;
 pub mod taskbar_media;
-pub mod themes;
+pub mod system_colors;
+mod themes;
 pub mod tray;
 pub mod unwrapped;
 pub mod window_place;
@@ -152,6 +153,8 @@ pub fn run() {
                 .app_data_dir()
                 .expect("no se pudo resolver el directorio de datos de la app");
             std::fs::create_dir_all(&data_dir)?;
+            #[cfg(target_os = "linux")]
+            system_colors::watch(app.handle());
             // «Opaca» = sin transparencia real: no hay compositor o el modo ligero (ver LITE_RENDER).
             #[cfg(target_os = "linux")]
             let opaque = {
