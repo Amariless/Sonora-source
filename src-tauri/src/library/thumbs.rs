@@ -165,6 +165,36 @@ fn store(thumbs_dir: &Path, thumb_path: &Path, bytes: &[u8]) {
     }
 }
 
+/// Una sola vez: las cachés de versiones anteriores tienen una copia de la portada por canción. Las que son
+/// idénticas pasan a ser el mismo archivo (enlace duro), así se recupera el disco sin cambiar ninguna ruta.
+fn share_identical_covers(dir: &Path) {
+    use sha2::{Digest, Sha256};
+    let marker = dir.join(".compartidas");
+    if marker.exists() {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let mut first: std::collections::HashMap<[u8; 32], PathBuf> = std::collections::HashMap::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(data) = std::fs::read(&path) else { continue };
+        let hash: [u8; 32] = Sha256::digest(&data).into();
+        match first.get(&hash) {
+            Some(original) => {
+                // Primero el enlace con otro nombre y después se renombra: si algo falla, la portada sigue ahí.
+                let tmp = path.with_extension("tmp");
+                if std::fs::hard_link(original, &tmp).is_ok() && std::fs::rename(&tmp, &path).is_err() {
+                    let _ = std::fs::remove_file(&tmp);
+                }
+            }
+            None => {
+                first.insert(hash, path);
+            }
+        }
+    }
+    let _ = std::fs::write(marker, "");
+}
+
 /// Genera en segundo plano, con calma, las miniaturas que todavía no existen
 /// (de a una, con pausas): así abrir "Ver por" o la cuadrícula por primera
 /// vez no obliga a achicar cientos de portadas enormes de golpe.
@@ -173,6 +203,7 @@ pub fn prewarm(covers_dir: PathBuf, sizes: &'static [u32]) {
         // La app primero arranca tranquila; esto es trabajo de fondo.
         std::thread::sleep(std::time::Duration::from_secs(15));
         let Ok(root) = covers_dir.canonicalize() else { return };
+        share_identical_covers(&root);
         let Ok(entries) = std::fs::read_dir(&root) else { return };
         for entry in entries.flatten() {
             let Ok(source) = entry.path().canonicalize() else { continue };

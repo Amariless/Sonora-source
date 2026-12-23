@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS tracks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);
+-- Para saber al vuelo si una portada de la caché la usa alguna otra canción.
+CREATE INDEX IF NOT EXISTS idx_tracks_cover ON tracks(cover_cache_path);
 CREATE INDEX IF NOT EXISTS idx_tracks_album ON tracks(album);
 CREATE INDEX IF NOT EXISTS idx_tracks_genre ON tracks(genre);
 CREATE INDEX IF NOT EXISTS idx_tracks_title ON tracks(title);

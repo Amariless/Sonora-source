@@ -1632,7 +1632,7 @@ pub fn delete_track_file(state: State<'_, AppState>, path: String) -> Result<(),
     conn.execute("DELETE FROM tracks WHERE path = ?1", rusqlite::params![path])
         .map_err(|e| e.to_string())?;
     if let Some(cover_path) = cover_cache_path {
-        let _ = std::fs::remove_file(cover_path);
+        db::scanner::remove_cover_if_unused(&conn, &cover_path);
     }
     Ok(())
 }

@@ -60,8 +60,19 @@ fn catch_lofty_panic<T>(path: &Path, f: impl FnOnce() -> T + std::panic::UnwindS
     }
 }
 
+/// Portada embebida: los bytes tal cual y la extensión que les toca.
+pub struct Cover {
+    data: Vec<u8>,
+    ext: &'static str,
+}
+
 pub fn read_metadata(path: &Path) -> anyhow::Result<TrackMetadata> {
-    catch_lofty_panic(path, move || read_metadata_inner(path)).unwrap_or_else(|| {
+    read_for_scan(path).map(|(meta, _)| meta)
+}
+
+/// Etiquetas y portada con una sola lectura del archivo (es lo que hace el escaneo).
+pub fn read_for_scan(path: &Path) -> anyhow::Result<(TrackMetadata, Option<Cover>)> {
+    catch_lofty_panic(path, move || read_inner(path)).unwrap_or_else(|| {
         Err(anyhow::anyhow!(
             "panic de lofty al leer metadata de '{}'",
             path.display()
@@ -69,8 +80,29 @@ pub fn read_metadata(path: &Path) -> anyhow::Result<TrackMetadata> {
     })
 }
 
-fn read_metadata_inner(path: &Path) -> anyhow::Result<TrackMetadata> {
-    let tagged = Probe::open(path)?.read()?;
+/// Abre el archivo y, si es un MP3, saca de paso la valoración del frame POPM: lofty no lo pasa a sus etiquetas
+/// genéricas, así que hay que mirarlo en el `MpegFile` concreto antes de convertirlo.
+fn open_tagged(path: &Path) -> anyhow::Result<(lofty::file::TaggedFile, Option<u8>)> {
+    let is_mp3 = path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("mp3"));
+    if is_mp3 {
+        use lofty::config::ParseOptions;
+        use lofty::id3::v2::Frame;
+        let mut file = std::io::BufReader::new(std::fs::File::open(path)?);
+        if let Ok(mpeg) = lofty::mpeg::MpegFile::read_from(&mut file, ParseOptions::new()) {
+            let rating = mpeg.id3v2().and_then(|tag| {
+                tag.into_iter().find_map(|frame| match frame {
+                    Frame::Popularimeter(popm) => Some(popm_byte_to_stars(popm.rating)),
+                    _ => None,
+                })
+            });
+            return Ok((mpeg.into(), rating));
+        }
+    }
+    Ok((Probe::open(path)?.read()?, None))
+}
+
+fn read_inner(path: &Path) -> anyhow::Result<(TrackMetadata, Option<Cover>)> {
+    let (tagged, popm) = open_tagged(path)?;
     let properties = tagged.properties();
 
     let mut meta = TrackMetadata {
@@ -85,6 +117,7 @@ fn read_metadata_inner(path: &Path) -> anyhow::Result<TrackMetadata> {
         bit_depth: None,
         ..Default::default()
     };
+    let mut cover = None;
 
     if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
         meta.title = tag.title().map(|s| s.to_string());
@@ -103,22 +136,17 @@ fn read_metadata_inner(path: &Path) -> anyhow::Result<TrackMetadata> {
             .map(|s| s.to_string());
 
         meta.embedded_rating = parse_embedded_rating(tag);
+
+        cover = tag.pictures().first().map(|picture| Cover {
+            ext: match picture.mime_type() {
+                Some(m) if m.as_str().contains("png") => "png",
+                _ => "jpg",
+            },
+            data: picture.data().to_vec(),
+        });
     }
 
-    // Punto 5 (ronda H, repesca): confirmado leyendo el código fuente de
-    // lofty 0.21 a mano (no está documentado en ningún lado) — un frame
-    // POPM de ID3v2 (MP3) NUNCA llega al `Tag` genérico de arriba. lofty
-    // lo descarta por completo al convertir el `Id3v2Tag` interno al `Tag`
-    // cross-formato (línea de comentario en su propio código dice
-    // "se guarda como ItemValue::Binary", pero eso quedó desactualizado —
-    // en esta versión ni siquiera eso). La única forma real de leerlo es
-    // releer el archivo como `MpegFile` concreto y sacar el frame
-    // `Frame::Popularimeter` directo, sin pasar por la abstracción
-    // genérica. Se verificó con un archivo real (Radiohead, tageado por
-    // MusicBee: POPM con email "MusicBee" y rating crudo 255 = 5 estrellas).
-    if meta.embedded_rating.is_none() {
-        meta.embedded_rating = read_mp3_popm_rating(path);
-    }
+    meta.embedded_rating = meta.embedded_rating.or(popm);
 
     // Sin etiqueta de título, el nombre del archivo hace de título: una canción sin ninguna etiqueta
     // quedaba sin nombre en la lista (y la búsqueda la descartaba, ni siquiera aparecía).
@@ -126,7 +154,7 @@ fn read_metadata_inner(path: &Path) -> anyhow::Result<TrackMetadata> {
         meta.title = title_from_file(path);
     }
 
-    Ok(meta)
+    Ok((meta, cover))
 }
 
 /// El nombre del archivo sin la extensión.
@@ -153,33 +181,6 @@ fn parse_embedded_rating(tag: &lofty::tag::Tag) -> Option<u8> {
         }
         _ => None,
     }
-}
-
-/// Lee el frame POPM directo del `Id3v2Tag` CONCRETO de un MP3 — el único
-/// camino que de verdad expone `rating: u8` (ver comentario grande arriba).
-/// Vuelve a abrir el archivo (además de la lectura genérica de más arriba)
-/// porque `Probe::read()` ya "gastó" la conversión genérica y no hay forma
-/// de recuperar el `Id3v2Tag` concreto desde ahí — el costo extra de I/O
-/// solo se paga en el escaneo (no en cada reproducción), así que no
-/// importa demasiado.
-fn read_mp3_popm_rating(path: &Path) -> Option<u8> {
-    use lofty::config::ParseOptions;
-    use lofty::id3::v2::Frame;
-    use lofty::mpeg::MpegFile;
-
-    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-    if ext != "mp3" {
-        return None;
-    }
-    let mut file = std::fs::File::open(path).ok()?;
-    let mpeg = MpegFile::read_from(&mut file, ParseOptions::new()).ok()?;
-    let id3v2 = mpeg.id3v2()?;
-    for frame in id3v2 {
-        if let Frame::Popularimeter(popm) = frame {
-            return Some(popm_byte_to_stars(popm.rating));
-        }
-    }
-    None
 }
 
 fn normalize_rating_number(n: f64) -> Option<u8> {
@@ -255,46 +256,29 @@ pub fn write_metadata(
     tagged_file.save_to_path(path, WriteOptions::default())?;
     Ok(())
 }
-/// nombre determinístico (hash del path), devolviendo la ruta al archivo.
-/// Se cachea en disco para no tener que releer el archivo de audio completo
-/// cada vez que la UI necesita mostrar la carátula (clave para el punto de
-/// "librerías grandes y rápidas").
+
+/// Guarda la portada en la caché con el nombre de su contenido: las 12 canciones de un disco comparten un solo
+/// archivo (antes cada una guardaba su copia y con 10 000 canciones la caché pasaba de 1 GB).
+pub fn save_cover(cover: &Cover, cache_dir: &Path) -> anyhow::Result<std::path::PathBuf> {
+    use sha2::{Digest, Sha256};
+    let hash = format!("{:x}", Sha256::digest(&cover.data));
+    let out_path = cache_dir.join(format!("c-{}.{}", &hash[..32], cover.ext));
+    if std::fs::metadata(&out_path).is_ok_and(|m| m.len() == cover.data.len() as u64) {
+        return Ok(out_path);
+    }
+    std::fs::create_dir_all(cache_dir)?;
+    // A un temporal y renombrar: otro hilo puede estar escribiendo la misma portada.
+    let tmp = out_path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4().simple()));
+    std::fs::write(&tmp, &cover.data)?;
+    std::fs::rename(&tmp, &out_path)?;
+    Ok(out_path)
+}
+
+/// Extrae la portada de un archivo y la deja en la caché; devuelve su ruta.
 pub fn extract_cover_to_cache(
     path: &Path,
     cache_dir: &Path,
 ) -> anyhow::Result<Option<std::path::PathBuf>> {
-    catch_lofty_panic(path, move || extract_cover_to_cache_inner(path, cache_dir)).unwrap_or_else(|| {
-        Err(anyhow::anyhow!(
-            "panic de lofty al extraer la portada de '{}'",
-            path.display()
-        ))
-    })
-}
-
-fn extract_cover_to_cache_inner(
-    path: &Path,
-    cache_dir: &Path,
-) -> anyhow::Result<Option<std::path::PathBuf>> {
-    use sha2::{Digest, Sha256};
-
-    let tagged = Probe::open(path)?.read()?;
-    let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) else {
-        return Ok(None);
-    };
-    let Some(picture) = tag.pictures().first() else {
-        return Ok(None);
-    };
-
-    let mut hasher = Sha256::new();
-    hasher.update(path.to_string_lossy().as_bytes());
-    let hash = format!("{:x}", hasher.finalize());
-
-    let ext = match picture.mime_type() {
-        Some(m) if m.as_str().contains("png") => "png",
-        _ => "jpg",
-    };
-    let out_path = cache_dir.join(format!("{hash}.{ext}"));
-    std::fs::create_dir_all(cache_dir)?;
-    std::fs::write(&out_path, picture.data())?;
-    Ok(Some(out_path))
+    let (_, cover) = read_for_scan(path)?;
+    cover.map(|c| save_cover(&c, cache_dir)).transpose()
 }

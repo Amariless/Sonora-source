@@ -233,6 +233,21 @@ pub fn load_local_lyrics(audio_path: &Path) -> Option<lrc::SyncedLyrics> {
     }
 }
 
+/// Lo único de las letras que le toca al escaneo: pasar a un `.lrc` la letra sincronizada embebida (SYLT).
+/// No vuelve a abrir el archivo para leer la letra plana, que ahí no se usa.
+pub fn migrate_synced_on_scan(audio_path: &Path) {
+    let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if find_local_lrc(audio_path).is_some() {
+            strip_embedded_synced_lyrics(audio_path);
+        } else {
+            let _ = migrate_embedded_sync_to_lrc(audio_path);
+        }
+    }));
+    if done.is_err() {
+        log::warn!("Pánico leyendo la letra de '{}' (etiquetas dañadas); se salta.", audio_path.display());
+    }
+}
+
 fn load_local_lyrics_inner(audio_path: &Path) -> Option<lrc::SyncedLyrics> {
     if let Some(path) = find_local_lrc(audio_path) {
         // El .lrc ya es la fuente real acá — si además queda un SYLT

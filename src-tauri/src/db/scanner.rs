@@ -67,20 +67,37 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
     let mut scan_complete = true;
     // Carpetas donde no se halló ni una canción (un recurso de red desmontado suele dejar la carpeta vacía):
     // lo que la base tenga ahí no se borra, aunque otras carpetas sí tengan canciones.
-    let mut empty_roots: Vec<&PathBuf> = Vec::new();
+    // Aquí van también los enlaces rotos (apuntan a un disco que no está): tampoco se borra lo de debajo.
+    let mut protected: Vec<PathBuf> = Vec::new();
+    let real_roots: Vec<PathBuf> = library_roots.iter().filter_map(|r| r.canonicalize().ok()).collect();
     for root in library_roots {
         let before = candidates.len();
         if !root.is_dir() {
             scan_complete = false;
             continue;
         }
-        let walker = WalkDir::new(root).into_iter().filter_map(|e| match e {
-            Ok(entry) => Some(entry),
-            Err(_) => {
-                scan_complete = false;
-                None
-            }
-        });
+        // Se siguen los enlaces (hay quien arma su carpeta de música con ellos); los que apuntan a algo que ya
+        // está dentro de la biblioteca se saltan, para no listar lo mismo dos veces.
+        let walker = WalkDir::new(root)
+            .follow_links(true)
+            .into_iter()
+            .filter_entry(|e| {
+                !(e.depth() > 0
+                    && e.path_is_symlink()
+                    && e.path().canonicalize().is_ok_and(|real| real_roots.iter().any(|r| real.starts_with(r))))
+            })
+            .filter_map(|e| match e {
+                Ok(entry) => Some(entry),
+                Err(err) => {
+                    if err.loop_ancestor().is_none() {
+                        match (err.path(), err.io_error().map(|io| io.kind())) {
+                            (Some(path), Some(std::io::ErrorKind::NotFound)) => protected.push(path.to_path_buf()),
+                            _ => scan_complete = false,
+                        }
+                    }
+                    None
+                }
+            });
         for entry in walker {
             if !entry.file_type().is_file() {
                 continue;
@@ -103,7 +120,7 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
             }
         }
         if candidates.len() == before {
-            empty_roots.push(root);
+            protected.push(root.clone());
         }
     }
 
@@ -124,15 +141,14 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
     // usuario espere más que el tiempo de leer tags de ~100 archivos.
     const BATCH_SIZE: usize = 100;
 
-    for batch in candidates.chunks(BATCH_SIZE) {
-        let mut conn = db
-            .lock()
-            .map_err(|_| anyhow::anyhow!("el mutex de la base de datos quedó envenenado"))?;
-        let tx = conn.transaction()?;
-        {
-            let mut check_stmt =
-                tx.prepare("SELECT file_mtime, file_size FROM tracks WHERE path = ?1")?;
+    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(1, 6);
 
+    for batch in candidates.chunks(BATCH_SIZE) {
+        // a) Cuáles cambiaron (consulta rápida, con el candado).
+        let mut changed: Vec<Changed> = Vec::new();
+        {
+            let conn = db.lock().unwrap_or_else(|e| e.into_inner());
+            let mut check_stmt = conn.prepare("SELECT file_mtime, file_size, cover_cache_path FROM tracks WHERE path = ?1")?;
             for path in batch {
                 scanned += 1;
                 let path_str = path.to_string_lossy().to_string();
@@ -150,72 +166,53 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
                     .unwrap_or(0);
                 let size = fs_meta.len() as i64;
 
-                let existing: Option<(i64, i64)> = check_stmt
-                    .query_row(params![path_str], |row| Ok((row.get(0)?, row.get(1)?)))
+                let existing: Option<(i64, i64, Option<String>)> = check_stmt
+                    .query_row(params![path_str], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
                     .ok();
-
-                if let Some((db_mtime, db_size)) = existing {
-                    if !force_full_reread && db_mtime == mtime && db_size == size {
-                        // Sin cambios, no releer tags.
-                        if scanned % 200 == 0 {
-                            on_progress(ScanProgress {
-                                scanned,
-                                added_or_updated,
-                                removed: 0,
-                                total_candidates,
-                            });
-                        }
-                        continue;
+                if let Some((db_mtime, db_size, _)) = &existing {
+                    if !force_full_reread && *db_mtime == mtime && *db_size == size {
+                        continue; // sin cambios, no releer tags
                     }
                 }
-
-                // Nuevo o modificado: leer metadata real.
-                let meta = match metadata::read_metadata(path) {
-                    Ok(m) => m,
-                    Err(e) => {
-                        // Archivo corrupto o no soportado: queda anotado para saber por qué "no aparece".
-                        log::warn!("No se agregó '{path_str}' a la biblioteca: {e}");
-                        continue;
-                    }
-                };
-                let cover_path = metadata::extract_cover_to_cache(path, cover_cache_dir)
-                    .ok()
-                    .flatten()
-                    .map(|p| p.to_string_lossy().to_string());
-
-                // Punto (reporte del usuario): el .lrc de una letra sincronizada
-                // embebida (SYLT, de Alejo Tools) antes solo se migraba a
-                // archivo real la primera vez que la canción se reproducía (ver
-                // `crate::lyrics::load_local_lyrics`, llamado desde el comando
-                // `get_local_lyrics` cuando el panel lateral carga la letra de
-                // la pista actual) — para una biblioteca grande, esperar a que
-                // cada canción se reproduzca una vez es demasiado lento como
-                // "arreglo general". Se hace acá también, de una, apenas se
-                // (re)lee un archivo — mismo criterio que el resto de esta
-                // función: solo toca archivos que igual se están releyendo, no
-                // agrega trabajo extra a los que el escaneo rápido ya salteaba.
-                // El resultado (la letra en sí) no hace falta acá, solo el
-                // efecto de dejar el .lrc escrito — se descarta a propósito.
-                let _ = crate::lyrics::load_local_lyrics(path);
-
-                upsert_track(&tx, &meta, mtime, size, cover_path)?;
-                added_or_updated += 1;
-
-                if scanned % 50 == 0 {
-                    on_progress(ScanProgress {
-                        scanned,
-                        added_or_updated,
-                        removed: 0,
-                        total_candidates,
-                    });
-                }
+                changed.push(Changed { path, mtime, size, old_cover: existing.and_then(|e| e.2) });
             }
         }
-        tx.commit()?;
-        // `conn` (el MutexGuard) se suelta acá, al terminar la iteración —
-        // el próximo lote vuelve a tomar el lock desde cero, dejando una
-        // ventana libre entre lotes para que otros comandos (`list_tracks`)
-        // puedan usar la base.
+
+        // b) Leer etiquetas y portadas sin el candado (las búsquedas no esperan) y repartido entre núcleos.
+        let read: Vec<Option<(TrackMetadata, Option<String>)>> = std::thread::scope(|scope| {
+            let per_worker = changed.len().div_ceil(workers).max(1);
+            let handles: Vec<_> = changed
+                .chunks(per_worker)
+                .map(|part| (part.len(), scope.spawn(move || part.iter().map(|c| read_one(c.path, cover_cache_dir)).collect::<Vec<_>>())))
+                .collect();
+            handles
+                .into_iter()
+                .flat_map(|(len, h)| h.join().unwrap_or_else(|_| (0..len).map(|_| None).collect()))
+                .collect()
+        });
+
+        // c) Guardar el lote en una transacción.
+        if !changed.is_empty() {
+            let mut conn = db.lock().unwrap_or_else(|e| e.into_inner());
+            let tx = conn.transaction()?;
+            for (c, result) in changed.iter().zip(read) {
+                let Some((meta, cover_path)) = result else { continue };
+                upsert_track(&tx, &meta, c.mtime, c.size, cover_path.clone())?;
+                if let Some(old) = &c.old_cover {
+                    if cover_path.as_ref() != Some(old) {
+                        remove_cover_if_unused(&tx, old);
+                    }
+                }
+                added_or_updated += 1;
+            }
+            tx.commit()?;
+        }
+        on_progress(ScanProgress {
+            scanned,
+            added_or_updated,
+            removed: 0,
+            total_candidates,
+        });
     }
 
     // 2) Eliminar de la base los que ya no están en disco — lock aparte,
@@ -234,16 +231,12 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
                 .collect();
 
             for (db_path, cover_cache_path) in all_db_rows {
-                let in_empty_root = empty_roots.iter().any(|r| Path::new(&db_path).starts_with(r));
-                if scan_complete && total_candidates > 0 && !in_empty_root && !seen_paths.contains(&db_path) {
+                let in_protected = protected.iter().any(|r| Path::new(&db_path).starts_with(r));
+                if scan_complete && total_candidates > 0 && !in_protected && !seen_paths.contains(&db_path) {
                     tx.execute("DELETE FROM tracks WHERE path = ?1", params![db_path])?;
-                    // Punto M-9: la portada en caché de esta pista no tiene otra
-                    // fila que la referencie a partir de acá — si no se borra
-                    // queda huérfana en disco para siempre (típicamente al mover
-                    // o renombrar archivos por fuera de la app, donde esto se ve
-                    // como "path viejo desaparecido + path nuevo aparecido").
+                    // La portada se borra solo si ninguna otra canción la usa (se comparten por contenido).
                     if let Some(cover_path) = cover_cache_path {
-                        let _ = std::fs::remove_file(cover_path);
+                        remove_cover_if_unused(&tx, &cover_path);
                     }
                     removed += 1;
                 }
@@ -260,6 +253,42 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
     }
 
     Ok(())
+}
+
+/// Un archivo nuevo o modificado que hay que leer.
+struct Changed<'a> {
+    path: &'a PathBuf,
+    mtime: i64,
+    size: i64,
+    old_cover: Option<String>,
+}
+
+/// Lee un archivo (etiquetas, portada a la caché y letra sincronizada embebida). `None` si no se pudo.
+fn read_one(path: &Path, cover_cache_dir: &Path) -> Option<(TrackMetadata, Option<String>)> {
+    match metadata::read_for_scan(path) {
+        Ok((meta, cover)) => {
+            let cover_path = cover
+                .and_then(|c| metadata::save_cover(&c, cover_cache_dir).ok())
+                .map(|p| p.to_string_lossy().to_string());
+            crate::lyrics::migrate_synced_on_scan(path);
+            Some((meta, cover_path))
+        }
+        Err(e) => {
+            // Archivo corrupto o no soportado: queda anotado para saber por qué "no aparece".
+            log::warn!("No se agregó '{}' a la biblioteca: {e}", path.display());
+            None
+        }
+    }
+}
+
+/// Borra un archivo de la caché de portadas si ya ninguna canción lo usa.
+pub fn remove_cover_if_unused(conn: &Connection, cover_path: &str) {
+    let used = conn
+        .query_row("SELECT 1 FROM tracks WHERE cover_cache_path = ?1 LIMIT 1", params![cover_path], |_| Ok(()))
+        .is_ok();
+    if !used {
+        let _ = std::fs::remove_file(cover_path);
+    }
 }
 
 fn upsert_track(
@@ -317,4 +346,30 @@ fn upsert_track(
         ],
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod bench {
+    /// Medición a mano: `SONORA_BENCH_DIR=<música> SONORA_BENCH_OUT=<carpeta vacía> cargo test --release --lib -- --ignored escaneo_medido --nocapture`
+    #[test]
+    #[ignore]
+    fn escaneo_medido() {
+        let (Ok(dir), Ok(out)) = (std::env::var("SONORA_BENCH_DIR"), std::env::var("SONORA_BENCH_OUT")) else { return };
+        let out = std::path::PathBuf::from(out);
+        std::fs::create_dir_all(&out).unwrap();
+        let db = std::sync::Mutex::new(crate::db::open(&out.join("library.sqlite3")).unwrap());
+        let covers = out.join("cover_cache");
+        for pass in ["primero", "segundo"] {
+            let t = std::time::Instant::now();
+            super::scan_library(&db, &[dir.clone().into()], &covers, false, 0, |_| {}).unwrap();
+            eprintln!("escaneo {pass}: {:?}", t.elapsed());
+        }
+        let n: i64 = db.lock().unwrap().query_row("SELECT count(*) FROM tracks", [], |r| r.get(0)).unwrap();
+        let (mut files, mut bytes) = (0u64, 0u64);
+        for e in std::fs::read_dir(&covers).into_iter().flatten().flatten() {
+            files += 1;
+            bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
+        }
+        eprintln!("canciones: {n}; portadas: {files} archivos, {} MB", bytes / 1_000_000);
+    }
 }
