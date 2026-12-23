@@ -63,7 +63,7 @@ rusqlite = { version = "0.31", features = ["bundled", "functions"] }
 
 # --- Playlists y temas empaquetados en zip (.mbp, .wsz) ---
 quick-xml = { version = "0.36", features = ["serialize"] }
-zip = "2"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # --- Utilidades ---
 walkdir = "2"

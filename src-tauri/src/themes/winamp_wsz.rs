@@ -58,7 +58,8 @@ pub fn import(wsz_path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
 
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
-        let name_lower = entry.name().to_ascii_lowercase();
+        let name = entry.name()?.into_owned();
+        let name_lower = name.to_ascii_lowercase();
         // Los .wsz suelen tener carpetas internas ocasionalmente; nos
         // quedamos solo con el nombre de archivo para el match por spec.
         let file_name = Path::new(&name_lower)
@@ -75,7 +76,7 @@ pub fn import(wsz_path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
         if entry.size() > MAX_ENTRY_SIZE {
             anyhow::bail!(
                 "Un archivo del skin ('{}') es demasiado grande ({} bytes > {MAX_ENTRY_SIZE}); se rechaza por seguridad.",
-                entry.name(),
+                name,
                 entry.size()
             );
         }
@@ -84,7 +85,7 @@ pub fn import(wsz_path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
         if buf.len() as u64 > MAX_ENTRY_SIZE {
             anyhow::bail!(
                 "Un archivo del skin ('{}') supera el límite de tamaño descomprimido; se rechaza por seguridad.",
-                entry.name()
+                name
             );
         }
         total_bytes = total_bytes.saturating_add(buf.len() as u64);
