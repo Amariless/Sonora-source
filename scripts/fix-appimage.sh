@@ -27,11 +27,17 @@ EXTRACTED="$WORK/src/squashfs-root"
 [ -d "$EXTRACTED" ] || { echo "No se pudo extraer $APPIMAGE"; exit 1; }
 
 find "$EXTRACTED" -name 'libwayland-client.so*' -print -delete
+# Al extraer, las carpetas quedan solo para su dueño; así appimagetool se niega a empaquetar (y otra cuenta
+# del equipo no podría abrirlo).
+chmod -R a+rX "$EXTRACTED"
 
 OUT="$WORK/nuevo.AppImage"
 # Se conserva el «runtime» del AppImage original (sus primeros bytes): así no se descarga nada.
 head -c "$("$APPIMAGE" --appimage-offset)" "$APPIMAGE" > "$WORK/runtime"
-ARCH=x86_64 "$TOOL" --runtime-file "$WORK/runtime" "$EXTRACTED" "$OUT" >/dev/null 2>&1
+if ! ARCH=x86_64 "$TOOL" --runtime-file "$WORK/runtime" "$EXTRACTED" "$OUT" >"$WORK/appimagetool.log" 2>&1; then
+  tail -30 "$WORK/appimagetool.log"
+  echo "ERROR: appimagetool no pudo volver a armar el AppImage"; exit 1
+fi
 chmod +x "$OUT"
 
 # Comprobación automática: el resultado NO debe llevar libwayland-client y debe seguir siendo un AppImage.

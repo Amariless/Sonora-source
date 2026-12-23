@@ -54,12 +54,12 @@ fn method() -> Method {
         return Method::Native;
     }
     let Some(exe) = std::env::current_exe().ok().map(|p| without_deleted_mark(&p)) else {
-        return Method::Manual(manual_command(Path::new("/usr/bin/sonora"), has_apt()));
+        return Method::Manual(manual_command(Path::new("/usr/bin/sonora"), package_tool()));
     };
     if cfg!(target_arch = "x86_64") && !exe.starts_with("/usr") && exe.parent().is_some_and(can_write_in) {
         Method::SwapBinary(exe)
     } else {
-        Method::Manual(manual_command(&exe, has_apt()))
+        Method::Manual(manual_command(&exe, package_tool()))
     }
 }
 
@@ -80,8 +80,9 @@ fn can_write_in(dir: &Path) -> bool {
     ok
 }
 
-fn has_apt() -> bool {
-    Path::new("/usr/bin/apt").exists()
+/// El gestor de paquetes del sistema, para las copias instaladas con el `.deb` o el `.rpm`.
+fn package_tool() -> Option<&'static str> {
+    ["apt", "dnf", "zypper"].into_iter().find(|tool| Path::new("/usr/bin").join(tool).exists())
 }
 
 /// Entre comillas simples, para pegarlo en cualquier terminal aunque la ruta tenga espacios.
@@ -89,14 +90,15 @@ fn quoted(path: &Path) -> String {
     format!("'{}'", path.to_string_lossy().replace('\'', r"'\''"))
 }
 
-fn manual_command(exe: &Path, apt: bool) -> String {
-    if apt && exe.starts_with("/usr") {
-        format!("curl -fL -o /tmp/sonora.deb {DOWNLOADS}/Sonora-Linux-amd64.deb && sudo apt install /tmp/sonora.deb")
-    } else {
-        format!(
+fn manual_command(exe: &Path, tool: Option<&str>) -> String {
+    match tool.filter(|_| exe.starts_with("/usr")) {
+        Some("apt") => format!("curl -fL -o /tmp/sonora.deb {DOWNLOADS}/Sonora-Linux-amd64.deb && sudo apt install /tmp/sonora.deb"),
+        Some("dnf") => format!("sudo dnf install {DOWNLOADS}/Sonora-Linux-x86_64.rpm"),
+        Some("zypper") => format!("sudo zypper install --allow-unsigned-rpm {DOWNLOADS}/Sonora-Linux-x86_64.rpm"),
+        _ => format!(
             "curl -fL -o /tmp/sonora-nueva {DOWNLOADS}/Sonora-Linux-x86_64 && sudo install -m 755 /tmp/sonora-nueva {}",
             quoted(exe)
-        )
+        ),
     }
 }
 
@@ -266,9 +268,11 @@ mod tests {
 
     #[test]
     fn el_comando_manual_sirve_con_rutas_con_espacios() {
-        let apt = manual_command(Path::new("/usr/bin/sonora"), true);
+        let apt = manual_command(Path::new("/usr/bin/sonora"), Some("apt"));
         assert!(apt.contains("Sonora-Linux-amd64.deb && sudo apt install"));
-        let other = manual_command(Path::new("/opt/Mis apps/sonora"), false);
+        assert!(manual_command(Path::new("/usr/bin/sonora"), Some("dnf")).ends_with("Sonora-Linux-x86_64.rpm"));
+        assert!(manual_command(Path::new("/usr/bin/sonora"), Some("zypper")).starts_with("sudo zypper install"));
+        let other = manual_command(Path::new("/opt/Mis apps/sonora"), Some("apt"));
         assert!(other.ends_with("sudo install -m 755 /tmp/sonora-nueva '/opt/Mis apps/sonora'"));
         assert_eq!(without_deleted_mark(Path::new("/x/sonora (deleted)")), PathBuf::from("/x/sonora"));
     }
