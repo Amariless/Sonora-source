@@ -671,7 +671,7 @@ function showEditModal(track: TrackRow, onChanged?: () => void) {
   // renglones — un <textarea> no expone "en qué línea visual está esto" de
   // forma nativa, así que se arma a mano: un número por cada '\n' del
   // texto, con el renglón donde está el cursor resaltado aparte. Mismo
-  // patrón que ya se usa en el editor de letra de Alejo Tools.
+  // patrón que ya se usa en el editor de letra de Atelier.
   function renderLyricsGutter() {
     const lines = lyricsTextarea.value.split("\n");
     const caretLine = lyricsTextarea.value.slice(0, lyricsTextarea.selectionStart).split("\n").length;

@@ -104,12 +104,12 @@ fn catch_id3_panic<T>(audio_path: &Path, f: impl FnOnce() -> T + std::panic::Unw
     }
 }
 
-/// Punto (unificación de letras, pedido del usuario): Alejo Tools (la app
+/// Punto (unificación de letras, pedido del usuario): Atelier (la app
 /// hermana que descarga letras) no escribe un .lrc — embebe la letra
 /// sincronizada directo en el mp3, frame ID3v2 SYLT (distinto de USLT, la
 /// letra plana que ya leía `load_embedded_lyrics`). lofty no expone SYLT
 /// como tipo estructurado, así que esto usa el crate `id3` (el mismo que
-/// ya usa Alejo Tools para escribirlo) para leerlo de verdad. SYLT es
+/// ya usa Atelier para escribirlo) para leerlo de verdad. SYLT es
 /// exclusivo de ID3v2 — no existe un frame equivalente estandarizado en
 /// flac/m4a/ogg, así que esto solo tiene sentido para mp3.
 ///
@@ -197,7 +197,7 @@ pub fn strip_embedded_synced_lyrics(audio_path: &Path) {
 }
 
 /// Si no hay .lrc real todavía pero SÍ hay una sincronía SYLT embebida
-/// (de Alejo Tools u otra fuente), la promueve a .lrc de una: la escribe
+/// (de Atelier u otra fuente), la promueve a .lrc de una: la escribe
 /// como archivo real y borra el SYLT del audio (ver
 /// `strip_embedded_synced_lyrics`) — de ahí en más, esa canción ya tiene
 /// una única fuente de sincronía, sin que el usuario tenga que hacer nada

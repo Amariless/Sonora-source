@@ -1966,7 +1966,7 @@ pub fn save_local_lyrics(audio_path: String, lrc_text: String) -> Result<(), Str
     crate::fsutil::atomic_write(&lrc_path, lrc_text).map_err(|e| format!("No se pudo guardar el .lrc: {e}"))?;
     // Unificación de letras (pedido del usuario): a partir de acá el .lrc
     // es la única fuente real para esta canción — si quedaba un SYLT
-    // embebido (de Alejo Tools u otra fuente, quizás desactualizado
+    // embebido (de Atelier u otra fuente, quizás desactualizado
     // contra lo que se acaba de guardar a mano), se limpia de una.
     crate::lyrics::strip_embedded_synced_lyrics(&audio_path);
     Ok(())

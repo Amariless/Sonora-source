@@ -6414,7 +6414,7 @@ body.burn-in-shift .app-shell {
    del resto del diálogo oscuro. Este bloque le da el mismo tratamiento
    visual que ya tienen los inputs de arriba (`--color-bg`/`--color-border`/
    `--radius-sm`), más una columna de numeración de renglones al estilo del
-   editor de letra de Alejo Tools. */
+   editor de letra de Atelier. */
 .edit-track-dialog__lyrics-label {
   display: flex;
   flex-direction: column;
@@ -7422,7 +7422,7 @@ body.burn-in-shift .app-shell {
   flex: 1;
   padding: 10px 12px;
   /* `resize` queda apagado a propósito (mismo motivo que en el editor de
-     letra de Alejo Tools): el contenedor de al lado tiene alto fijo +
+     letra de Atelier): el contenedor de al lado tiene alto fijo +
      overflow:hidden para que la numeración de renglones pueda scrollear
      pegada al texto — un textarea resizeable adentro rompería eso (el
      contenedor no crece con él, así que el resize quedaría recortado sin

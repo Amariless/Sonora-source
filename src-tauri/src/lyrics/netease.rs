@@ -1,7 +1,7 @@
 //! Segunda fuente de letras: NetEase Cloud Music (music.163.com). No tiene una API pública
 //! oficial, pero los endpoints de su propio buscador web devuelven JSON sin cifrar ni token
 //! (`/api/cloudsearch/pc` para buscar, `/api/song/lyric` para la letra en formato LRC).
-//! Mismo enfoque que usa Atelier (Alejo Tools). Sirve de respaldo cuando LRCLIB no tiene la canción.
+//! Mismo enfoque que usa Atelier. Sirve de respaldo cuando LRCLIB no tiene la canción.
 
 use serde::Deserialize;
 use std::sync::OnceLock;

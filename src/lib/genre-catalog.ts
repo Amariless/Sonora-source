@@ -1,6 +1,6 @@
 // Punto 4 (ronda H, continuación): lista de géneros predeterminada para el
 // filtro de género del menú "⋮" — nombres sacados de la whitelist real de
-// géneros de Alejo Tools (MusicMetadataUpdater/genres.json), que es la
+// géneros de Atelier (MusicMetadataUpdater/genres.json), que es la
 // fuente de verdad de qué géneros puede tener una canción del usuario.
 // Solo se toma "name" de cada entrada (los aliases son para que ESE otro
 // programa reconozca variantes al escribir metadata, acá alcanza con un
