@@ -59,14 +59,16 @@
       "deb": {
         "depends": [
           "libasound2t64 | libasound2",
-          "libdbus-1-3"
+          "libdbus-1-3",
+          "ca-certificates"
         ],
         "desktopTemplate": "sonora.desktop"
       },
       "rpm": {
         "depends": [
           "libasound.so.2()(64bit)",
-          "libdbus-1.so.3()(64bit)"
+          "libdbus-1.so.3()(64bit)",
+          "ca-certificates"
         ],
         "desktopTemplate": "sonora.desktop"
       }

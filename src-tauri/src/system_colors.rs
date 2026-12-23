@@ -241,12 +241,19 @@ mod desktop {
                 gio::Cancellable::NONE,
             )
             .ok()?;
-        // `Read` devuelve el valor envuelto en dos variantes.
-        let mut value = reply.child_value(0);
-        while let Some(inner) = value.as_variant() {
-            value = inner;
+        Some(unwrap_variant(reply.child_value(0)))
+    }
+
+    /// `Read` devuelve el valor envuelto en dos variantes. Solo se desenvuelve lo que es una variante:
+    /// pedírselo a otro tipo llenaba el registro de avisos de GLib.
+    pub(super) fn unwrap_variant(mut value: glib::Variant) -> glib::Variant {
+        while value.type_() == glib::VariantTy::VARIANT {
+            match value.as_variant() {
+                Some(inner) => value = inner,
+                None => break,
+            }
         }
-        Some(value)
+        value
     }
 
     /// 1 = prefiere oscuro, 2 = prefiere claro.
@@ -383,6 +390,14 @@ pub fn watch(app: &tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn el_valor_del_portal_sale_de_sus_dos_envolturas() {
+        use gtk::glib::{self, prelude::*};
+        let wrapped = glib::Variant::from_variant(&glib::Variant::from_variant(&1u32.to_variant()));
+        assert_eq!(desktop::unwrap_variant(wrapped).get::<u32>(), Some(1));
+    }
 
     #[test]
     fn lee_los_formatos_de_color() {
