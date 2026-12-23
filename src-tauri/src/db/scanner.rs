@@ -115,6 +115,12 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
                             continue;
                         }
                     }
+                    // Un nombre que no es texto válido (discos viejos en latin1) no se puede guardar tal cual: la
+                    // canción aparecería en la lista y no sonaría. Se anota para que se sepa por qué no está.
+                    if entry.path().to_str().is_none() {
+                        log::warn!("No se agregó '{}': el nombre del archivo no es texto válido (renómbralo).", entry.path().display());
+                        continue;
+                    }
                     candidates.push(entry.path().to_path_buf());
                 }
             }
@@ -445,10 +451,10 @@ mod casos_raros {
         std::fs::write(music.join("texto.mp3"), b"esto no es audio\n").unwrap();
         let roots = [music.clone()];
         let found = scan(&db, &dir.join("covers"), &roots);
-        assert_eq!(found.len(), 7, "{found:?}");
+        assert_eq!(found.len(), 6, "{found:?}");
         // Un enlace roto no impide quitar lo que de verdad se borró.
         std::fs::remove_file(music.join(".oculta.wav")).unwrap();
-        assert_eq!(scan(&db, &dir.join("covers"), &roots).len(), 6);
+        assert_eq!(scan(&db, &dir.join("covers"), &roots).len(), 5);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
