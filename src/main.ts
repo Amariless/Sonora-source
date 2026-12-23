@@ -1189,6 +1189,7 @@ async function signalAppReady() {
   if (document.documentElement.classList.contains("no-comp") || document.body.classList.contains("is-light")) fastOpen = true;
   // Rust muestra la ventana y recién entonces responde: la entrada de la interfaz (filas que cargan de arriba
   // hacia abajo, paneles que se deslizan) empieza a la vista.
+  await blankBootCard();
   await api.appReady().catch(() => {});
   // La carga se anima dentro de esta misma página, así que la espera mínima
   // para verla completa la hace la interfaz.
@@ -1206,6 +1207,20 @@ async function signalAppReady() {
   window.setTimeout(() => void maybeShowWhatsNew(), 2500);
   // Aviso de versión nueva (y revisión cada pocas horas mientras esté abierta).
   startUpdateWatch();
+}
+
+/** Ventana opaca: `appReady` la agranda, y durante un cuadro lo ya pintado (la tarjeta centrada en la ventanita)
+ * queda arriba a la izquierda. Se deja solo el fondo liso antes de agrandar. */
+async function blankBootCard() {
+  if (!document.documentElement.classList.contains("no-comp")) return;
+  const panel = document.querySelector<HTMLElement>("#boot-overlay .boot-panel");
+  if (!panel) return;
+  panel.style.background = "#0a0a10";
+  for (const child of panel.children) (child as HTMLElement).style.visibility = "hidden";
+  await Promise.race([
+    new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+    new Promise((r) => setTimeout(r, 100)),
+  ]);
 }
 
 /** Primer uso: abre la bienvenida y espera (poco) a que esté en pantalla, para destapar la app ya con ella encima. */

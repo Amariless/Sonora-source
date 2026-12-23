@@ -10255,6 +10255,7 @@ body:has(> .welcome) .titlebar__controls > :not(#tb-minimize, #tb-maximize, #tb-
 
 /* Pantalla 1: marca grande + ecualizador animado + idiomas */
 .welcome__page--hello {
+  width: min(100%, 860px);
   margin: auto;
   align-items: center;
   text-align: center;
