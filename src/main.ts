@@ -1184,6 +1184,9 @@ async function signalAppReady() {
   } catch {
     /* sin almacenamiento: animación completa */
   }
+  // Ventana opaca (modo ligero o sin compositor) o equipo modesto: sin la espera para ver la animación completa;
+  // abrir ya es lo que importa y esa animación cuesta CPU.
+  if (document.documentElement.classList.contains("no-comp") || document.body.classList.contains("is-light")) fastOpen = true;
   // Rust muestra la ventana y recién entonces responde: la entrada de la interfaz (filas que cargan de arriba
   // hacia abajo, paneles que se deslizan) empieza a la vista.
   await api.appReady().catch(() => {});
@@ -1221,7 +1224,9 @@ function revealApp() {
   };
   const k = speedFactor();
   markAppShown();
-  if (!shell || !overlay || k === 0) {
+  // Ventana opaca (ver LITE_RENDER) o modo ligero: sin animación de apertura (ya está todo listo, sin 820 ms de recorte).
+  const plain = html.classList.contains("no-comp") || document.body.classList.contains("is-light");
+  if (!shell || !overlay || k === 0 || plain) {
     finish();
     return;
   }

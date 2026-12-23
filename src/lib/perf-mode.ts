@@ -56,6 +56,8 @@ async function probe(): Promise<Probe> {
 /** Pone o quita `is-light` (y `is-software-render`, que ya abarata el modo cine y los visualizadores). */
 export async function applyPerformanceMode(): Promise<void> {
   const setting = getPerformanceSetting();
+  // Rust elige el dibujo (y si la ventana es opaca) ANTES de crear la ventana: se le avisa para el próximo arranque.
+  void api.setPerformanceMode(setting).catch(() => {});
   let light = setting === "light";
   if (setting === "auto") light = (await probe()).light;
   const forcedSoftware = (await api.getRenderMode().catch(() => "gpu")) === "software";

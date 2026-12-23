@@ -42,6 +42,9 @@ pub static RENDER_MODE: OnceLock<&'static str> = OnceLock::new();
 /// ¿Hay compositor (transparencia real)? Sin él las ventanas transparentes se ven como una caja negra.
 /// Linux lo mira al arrancar (en el hilo principal); en Windows siempre hay.
 pub static COMPOSITED: OnceLock<bool> = OnceLock::new();
+/// Linux en modo ligero: sin DMA-BUF (el proceso web ocupa la mitad de memoria). Con ese modo WebKitGTK 2.54 solo
+/// repinta lo que cambia si la ventana es transparente, así que se crea OPACA (y la interfaz se ve igual que sin compositor).
+pub static LITE_RENDER: OnceLock<bool> = OnceLock::new();
 use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -77,7 +80,14 @@ pub fn run() {
     {
         let safe = std::env::var("SONORA_SAFE_RENDER").as_deref() == Ok("1")
             || std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").as_deref() == Ok("1");
-        if safe {
+        // Modo ligero (ajuste «Rendimiento» o equipo modesto): dibujo sin DMA-BUF pero con el OpenGL del sistema.
+        // SONORA_SAFE_RENDER=0 lo impide.
+        let lite = !safe && std::env::var("SONORA_SAFE_RENDER").as_deref() != Ok("0") && commands::wants_light_render();
+        let _ = LITE_RENDER.set(lite);
+        if lite {
+            let _ = RENDER_MODE.set("software");
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        } else if safe {
             let _ = RENDER_MODE.set("software");
             std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
             // Mesa lee LIBGL_ALWAYS_SOFTWARE MUY temprano: set_var solo no
@@ -142,12 +152,36 @@ pub fn run() {
                 .app_data_dir()
                 .expect("no se pudo resolver el directorio de datos de la app");
             std::fs::create_dir_all(&data_dir)?;
+            // «Opaca» = sin transparencia real: no hay compositor o el modo ligero (ver LITE_RENDER).
             #[cfg(target_os = "linux")]
-            {
-                use gtk::prelude::*;
+            let opaque = {
                 let composited = gtk::gdk::Screen::default().map(|screen| screen.is_composited()).unwrap_or(true);
-                let _ = COMPOSITED.set(composited);
-            }
+                let opaque = !composited || LITE_RENDER.get().copied().unwrap_or(false);
+                let _ = COMPOSITED.set(!opaque);
+                opaque
+            };
+            #[cfg(not(target_os = "linux"))]
+            let opaque = false;
+            // La ventana principal se crea aquí (no desde la configuración) para poder elegir la transparencia.
+            let conf = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "main")
+                .cloned()
+                .ok_or("falta la ventana main en tauri.conf.json")?;
+            let main_window = tauri::WebviewWindowBuilder::from_config(app.handle(), &conf)?.transparent(!opaque).build()?;
+            // Una app, no un navegador: sin caché de páginas para «atrás» ni cachés grandes de recursos en memoria.
+            #[cfg(target_os = "linux")]
+            let _ = main_window.with_webview(|wv| {
+                use webkit2gtk::{WebContextExt, WebViewExt};
+                if let Some(ctx) = wv.inner().context() {
+                    ctx.set_cache_model(webkit2gtk::CacheModel::DocumentViewer);
+                }
+            });
+            #[cfg(not(target_os = "linux"))]
+            let _ = &main_window;
             commands::fit_window_to_screen(app.handle());
             commands::apply_saved_ui_scale(app.handle(), &data_dir);
             commands::shrink_for_boot(app.handle(), &data_dir);
@@ -504,6 +538,7 @@ pub fn run() {
             commands::get_user_playlists_dir,
             commands::get_render_mode,
             commands::get_machine_info,
+            commands::set_performance_mode,
             commands::get_compositing,
             open_files::take_launch_files,
             open_files::get_track_for_file,

@@ -885,7 +885,7 @@ async fn ensure_settings_window(app: &tauri::AppHandle) -> Result<tauri::Webview
         .skip_taskbar(true)
         // Transparente y sin la sombra del sistema, igual que la ventana principal: así las esquinas
         // redondeadas las dibuja la propia página (y en Windows desaparece el marco grueso de los lados).
-        .transparent(true)
+        .transparent(crate::COMPOSITED.get().copied().unwrap_or(true))
         .shadow(false);
     let window = window
         .build()
@@ -1766,6 +1766,42 @@ pub struct MachineInfo {
 #[tauri::command]
 pub fn get_compositing() -> bool {
     crate::COMPOSITED.get().copied().unwrap_or(true)
+}
+
+/// Máquina modesta: pocos núcleos o poca memoria (los mismos umbrales que `lib/perf-mode.ts`).
+#[cfg(target_os = "linux")]
+fn modest_machine() -> bool {
+    let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    cores <= 2 || total_ram_mb().is_some_and(|mb| mb <= 4096)
+}
+
+/// Carpeta de datos antes de que exista la app (el dibujo se elige antes de crear el webview). Misma ruta que `app_data_dir`.
+#[cfg(target_os = "linux")]
+fn early_data_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
+    Some(base.join("com.sonora.player"))
+}
+
+/// ¿Conviene el dibujo ligero (sin DMA-BUF, ventana opaca)? Lo manda el ajuste «Rendimiento» (la interfaz lo copia a
+/// `perf_mode.txt`: light/full/auto) y, en «auto», si la máquina es modesta. Se llama ANTES de crear el webview.
+#[cfg(target_os = "linux")]
+pub fn wants_light_render() -> bool {
+    let setting = early_data_dir().and_then(|d| std::fs::read_to_string(d.join("perf_mode.txt")).ok()).unwrap_or_default();
+    match setting.trim() {
+        "light" => true,
+        "full" => false,
+        _ => modest_machine(),
+    }
+}
+
+/// La interfaz avisa del ajuste «Rendimiento» para que el próximo arranque elija el dibujo antes de crear la ventana.
+#[tauri::command]
+pub fn set_performance_mode(state: State<'_, AppState>, mode: String) {
+    let mode = if mode == "light" || mode == "full" { mode } else { "auto".to_string() };
+    let _ = std::fs::write(state.data_dir.join("perf_mode.txt"), mode);
 }
 
 #[tauri::command]
