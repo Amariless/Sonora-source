@@ -195,14 +195,14 @@ export async function languageOptions(): Promise<{ code: string; name: string }[
   return [{ code: AUTO_LANG, name: t("lang.auto", { name }) }, ...langs];
 }
 
-/** El idioma del sistema, si Sonora lo tiene (para la primera vez). */
+/** El idioma del sistema, si Sonora lo tiene; si no (o si el sistema no dice ninguno), inglés. */
 export async function detectLanguage(): Promise<string> {
   const have = new Set((await listLanguages()).map((l) => l.code));
   for (const l of navigator.languages ?? [navigator.language]) {
     const short = l.toLowerCase().split("-")[0];
     if (have.has(short)) return short;
   }
-  return BASE_LANG;
+  return have.has("en") ? "en" : BASE_LANG;
 }
 
 let started = false;
