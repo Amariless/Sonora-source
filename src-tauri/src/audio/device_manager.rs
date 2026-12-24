@@ -267,86 +267,88 @@ fn filter_alsa_devices(
 /// módulo).
 pub fn spawn_watcher(
     poll_interval: Duration,
-    mut on_device_changed: impl FnMut(DeviceChangeEvent) + Send + 'static,
+    on_device_changed: impl FnMut(DeviceChangeEvent) + Send + 'static,
 ) -> DeviceWatcherHandle {
+    let running = Arc::new(AtomicBool::new(true));
+    let running_thread = running.clone();
+    // Todo en su propio hilo, incluida la primera consulta: con un aparato de sonido colgado, `pactl`
+    // tarda muchísimo en contestar y, hecho en el arranque, la ventana no aparecía hasta medio minuto después.
+    thread::Builder::new()
+        .name("sonora-device-watcher".into())
+        .spawn(move || watch(poll_interval, running_thread, on_device_changed))
+        .expect("no se pudo crear el hilo de monitoreo de dispositivos");
+    DeviceWatcherHandle { running }
+}
+
+fn watch<F: FnMut(DeviceChangeEvent) + Send + 'static>(poll_interval: Duration, running: Arc<AtomicBool>, mut on_device_changed: F) {
     // Linux: el servidor de sonido (PipeWire/PulseAudio) avisa al instante de cada cambio. Con cpal
     // el "predeterminado" siempre se llama igual ("default" de ALSA): nunca se notaba ningún cambio.
     #[cfg(target_os = "linux")]
     {
-        match pulse::spawn(on_device_changed) {
-            Ok(handle) => return handle,
+        match pulse::watch(&running, on_device_changed) {
+            Ok(()) => return,
             Err((returned, why)) => {
                 log::warn!("Sin vigilancia por pactl ({why}); se vigila por sondeo");
                 on_device_changed = returned;
             }
         }
     }
-    let running = Arc::new(AtomicBool::new(true));
-    let running_thread = running.clone();
+    #[cfg(windows)]
+    native::init_com_for_this_thread();
 
-    thread::Builder::new()
-        .name("sonora-device-watcher".into())
-        .spawn(move || {
-            #[cfg(windows)]
-            native::init_com_for_this_thread();
-
-            let mut last_known = current_default_output_name();
-            let mut last_devices = list_output_devices();
-            let mut ticks_since_list_refresh = 0u32;
-            while running_thread.load(Ordering::SeqCst) {
-                thread::sleep(poll_interval);
-                let current = current_default_output_name();
-                // La "foto" de dispositivos se refresca también cada ~5s aunque
-                // el predeterminado no cambie: si no, un parlante que se
-                // conectó mientras los auriculares seguían siendo el default
-                // quedaba fuera de la foto vieja y, al caer los auriculares
-                // hacia ese parlante, se contaba como "dispositivo nuevo
-                // conectado" (y la música seguía/arrancaba ahí) en vez de
-                // "se desconectó el que sonaba". No se enumera en cada vuelta
-                // (cada 400ms) ni seguido: en Linux enumerar dispositivos de
-                // audio abre cada PCM de ALSA e intenta conectarse a JACK, lo
-                // que cuesta CPU y puede entrecortar el audio. Cada ~60s
-                // alcanza para esta foto (el chequeo de "se desconectó"
-                // usa siempre una lista recién pedida).
-                ticks_since_list_refresh += 1;
-                if current == last_known && ticks_since_list_refresh >= 150 {
-                    last_devices = list_output_devices();
-                    ticks_since_list_refresh = 0;
-                }
-                if current != last_known {
-                    let current_devices = list_output_devices();
-                    ticks_since_list_refresh = 0;
-                    if let Some(name) = current.clone() {
-                        // "Se desconectó" tiene prioridad: el default anterior
-                        // ya no existe. Solo si el anterior sigue existiendo y
-                        // el nuevo no estaba antes, es un dispositivo nuevo.
-                        let kind = if last_known.as_ref().is_some_and(|old| !current_devices.contains(old)) {
-                            DeviceChangeKind::Disconnected
-                        } else if !last_devices.contains(&name) {
-                            DeviceChangeKind::Connected
-                        } else {
-                            DeviceChangeKind::Changed
-                        };
-                        on_device_changed(DeviceChangeEvent { name, kind });
-                    }
-                    last_known = current;
-                    last_devices = current_devices;
-                }
+    let mut last_known = current_default_output_name();
+    let mut last_devices = list_output_devices();
+    let mut ticks_since_list_refresh = 0u32;
+    while running.load(Ordering::SeqCst) {
+        thread::sleep(poll_interval);
+        let current = current_default_output_name();
+        // La "foto" de dispositivos se refresca también cada ~5s aunque
+        // el predeterminado no cambie: si no, un parlante que se
+        // conectó mientras los auriculares seguían siendo el default
+        // quedaba fuera de la foto vieja y, al caer los auriculares
+        // hacia ese parlante, se contaba como "dispositivo nuevo
+        // conectado" (y la música seguía/arrancaba ahí) en vez de
+        // "se desconectó el que sonaba". No se enumera en cada vuelta
+        // (cada 400ms) ni seguido: en Linux enumerar dispositivos de
+        // audio abre cada PCM de ALSA e intenta conectarse a JACK, lo
+        // que cuesta CPU y puede entrecortar el audio. Cada ~60s
+        // alcanza para esta foto (el chequeo de "se desconectó"
+        // usa siempre una lista recién pedida).
+        ticks_since_list_refresh += 1;
+        if current == last_known && ticks_since_list_refresh >= 150 {
+            last_devices = list_output_devices();
+            ticks_since_list_refresh = 0;
+        }
+        if current != last_known {
+            let current_devices = list_output_devices();
+            ticks_since_list_refresh = 0;
+            if let Some(name) = current.clone() {
+                // "Se desconectó" tiene prioridad: el default anterior
+                // ya no existe. Solo si el anterior sigue existiendo y
+                // el nuevo no estaba antes, es un dispositivo nuevo.
+                let kind = if last_known.as_ref().is_some_and(|old| !current_devices.contains(old)) {
+                    DeviceChangeKind::Disconnected
+                } else if !last_devices.contains(&name) {
+                    DeviceChangeKind::Connected
+                } else {
+                    DeviceChangeKind::Changed
+                };
+                on_device_changed(DeviceChangeEvent { name, kind });
             }
-        })
-        .expect("no se pudo lanzar el hilo de monitoreo de dispositivo de audio");
-
-    DeviceWatcherHandle { running }
+            last_known = current;
+            last_devices = current_devices;
+        }
+    }
 }
 
 /// Vigilancia de dispositivos con `pactl subscribe` (PipeWire con pipewire-pulse, o PulseAudio).
 #[cfg(target_os = "linux")]
 mod pulse {
-    use super::{DeviceChangeEvent, DeviceChangeKind, DeviceWatcherHandle};
+    use super::{DeviceChangeEvent, DeviceChangeKind};
     use std::io::{BufRead, BufReader};
     use std::process::{Command, Stdio};
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{mpsc, Arc};
+    use std::sync::mpsc;
     use std::thread;
     use std::time::Duration;
 
@@ -414,7 +416,8 @@ mod pulse {
         })
     }
 
-    pub fn spawn<F: FnMut(DeviceChangeEvent) + Send + 'static>(mut cb: F) -> Result<DeviceWatcherHandle, (F, String)> {
+    /// Vigila en el hilo que la llama hasta que `running` se apaga. Si `pactl` no sirve, devuelve el aviso.
+    pub fn watch<F: FnMut(DeviceChangeEvent) + Send + 'static>(running: &AtomicBool, mut cb: F) -> Result<(), (F, String)> {
         let first = match snapshot() {
             Some(s) => s,
             None => return Err((cb, "pactl no responde".into())),
@@ -436,8 +439,6 @@ mod pulse {
             Err(e) => return Err((cb, e.to_string())),
         };
         let stdout = child.stdout.take().expect("stdout de pactl");
-        let running = Arc::new(AtomicBool::new(true));
-        let running_thread = running.clone();
         let (tx, rx) = mpsc::channel::<()>();
         thread::Builder::new()
             .name("sonora-pactl-reader".into())
@@ -455,39 +456,34 @@ mod pulse {
                 }
             })
             .expect("hilo lector de pactl");
-        thread::Builder::new()
-            .name("sonora-device-watcher".into())
-            .spawn(move || {
-                let mut last = first;
-                let mut dirty = false;
-                let evaluate = |last: &mut Snapshot, cb: &mut F| {
-                    let Some(now) = snapshot() else { return };
-                    let old = (last.default.clone(), last.sinks.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>());
-                    let names: Vec<String> = now.sinks.iter().map(|(n, _)| n.clone()).collect();
-                    if let Some(kind) = classify(&old, &now.default, &names) {
-                        cb(DeviceChangeEvent { name: now.label(&now.default), kind });
-                    }
-                    *last = now;
-                };
-                while running_thread.load(Ordering::SeqCst) {
-                    match rx.recv_timeout(Duration::from_millis(300)) {
-                        Ok(()) => {
-                            evaluate(&mut last, &mut cb);
-                            dirty = true;
-                        }
-                        Err(mpsc::RecvTimeoutError::Timeout) => {
-                            if dirty {
-                                evaluate(&mut last, &mut cb);
-                                dirty = false;
-                            }
-                        }
-                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        let mut last = first;
+        let mut dirty = false;
+        let evaluate = |last: &mut Snapshot, cb: &mut F| {
+            let Some(now) = snapshot() else { return };
+            let old = (last.default.clone(), last.sinks.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>());
+            let names: Vec<String> = now.sinks.iter().map(|(n, _)| n.clone()).collect();
+            if let Some(kind) = classify(&old, &now.default, &names) {
+                cb(DeviceChangeEvent { name: now.label(&now.default), kind });
+            }
+            *last = now;
+        };
+        while running.load(Ordering::SeqCst) {
+            match rx.recv_timeout(Duration::from_millis(300)) {
+                Ok(()) => {
+                    evaluate(&mut last, &mut cb);
+                    dirty = true;
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if dirty {
+                        evaluate(&mut last, &mut cb);
+                        dirty = false;
                     }
                 }
-                let _ = child.kill();
-            })
-            .expect("hilo vigilante de dispositivos");
-        Ok(DeviceWatcherHandle { running })
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        let _ = child.kill();
+        Ok(())
     }
 
     #[cfg(test)]
