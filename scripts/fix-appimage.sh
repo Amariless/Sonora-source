@@ -14,7 +14,9 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 # appimagetool viene dentro del complemento que Tauri ya descargó para empaquetar.
-PLUGIN="$CACHE/linuxdeploy-plugin-appimage.AppImage"
+# Desde la CLI 2.13, Tauri lo guarda en una subcarpeta.
+PLUGIN="$CACHE/linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage"
+[ -x "$PLUGIN" ] || PLUGIN="$CACHE/linuxdeploy-plugin-appimage.AppImage"
 [ -x "$PLUGIN" ] || { echo "No encuentro $PLUGIN (¿se corrió «tauri build» antes?)"; exit 1; }
 mkdir "$WORK/tool" "$WORK/src"
 ( cd "$WORK/tool" && "$PLUGIN" --appimage-extract >/dev/null )
