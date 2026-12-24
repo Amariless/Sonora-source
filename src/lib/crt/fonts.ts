@@ -1,19 +1,9 @@
 // Las letras de los temas CRT. Los nombres (TERMINESS_SCALED, IBM_3278…) son los de cool-retro-term, para que
 // sus perfiles se lean tal cual. Los archivos salen de app/qml/fonts del fork con scripts/fuentes-crt.py; la
 // licencia de cada uno va a su lado en assets/crt/fonts.
-import atari from "../../assets/crt/fonts/atari-classic.ttf";
-import bigblue from "../../assets/crt/fonts/bigblue.woff";
-import departure from "../../assets/crt/fonts/departure.woff";
-import firaCode from "../../assets/crt/fonts/fira-code.woff";
-import hack from "../../assets/crt/fonts/hack.woff";
-import ibm3278 from "../../assets/crt/fonts/ibm-3278.woff";
-import ibmVga from "../../assets/crt/fonts/ibm-vga.ttf";
-import iosevka from "../../assets/crt/fonts/iosevka.woff";
-import jetbrains from "../../assets/crt/fonts/jetbrains-mono.woff";
-import petMe64 from "../../assets/crt/fonts/pet-me-64.ttf";
-import petMe from "../../assets/crt/fonts/pet-me.ttf";
-import printChar from "../../assets/crt/fonts/print-char-21.ttf";
-import terminess from "../../assets/crt/fonts/terminess.woff";
+// Con `glob` y no con `import`: quien empaquete en una distribución puede borrar las letras que no son libres
+// (ver README) y la app sigue compilando.
+const FILES = import.meta.glob("../../assets/crt/fonts/*.{ttf,woff}", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 
 export interface CrtFont {
   label: string;
@@ -24,20 +14,26 @@ export interface CrtFont {
   width: number;
 }
 
+/** Si falta el archivo, el tema usa la letra por defecto (con sus medidas). */
+function crtFont(label: string, file: string, size: number, width: number): CrtFont {
+  const url = FILES[`../../assets/crt/fonts/${file}`];
+  return url ? { label, url, size, width } : { label, url: FILES["../../assets/crt/fonts/terminess.woff"], size: 15, width: 1 };
+}
+
 export const CRT_FONTS: Record<string, CrtFont> = {
-  TERMINESS_SCALED: { label: "Terminess", url: terminess, size: 15, width: 1 },
-  BIGBLUE_TERMINAL_SCALED: { label: "BigBlue Terminal", url: bigblue, size: 12, width: 1 },
-  DEPARTURE_MONO_SCALED: { label: "Departure Mono", url: departure, size: 14, width: 1 },
-  IBM_VGA_8x16: { label: "IBM VGA 8x16", url: ibmVga, size: 16, width: 1 },
-  IBM_3278: { label: "IBM 3278", url: ibm3278, size: 16, width: 1 },
-  COMMODORE_PET_SCALED: { label: "Commodore PET", url: petMe, size: 16, width: 0.5 },
-  COMMODORE_64_SCALED: { label: "Commodore 64", url: petMe64, size: 16, width: 0.5 },
-  APPLE_II_SCALED: { label: "Apple ][", url: printChar, size: 16, width: 0.5 },
-  ATARI_400_SCALED: { label: "Atari 400-800", url: atari, size: 16, width: 0.5 },
-  HACK: { label: "Hack", url: hack, size: 14, width: 1 },
-  FIRA_CODE: { label: "Fira Code", url: firaCode, size: 14, width: 1 },
-  IOSEVKA: { label: "Iosevka", url: iosevka, size: 15, width: 1 },
-  JETBRAINS_MONO: { label: "JetBrains Mono", url: jetbrains, size: 14, width: 1 },
+  TERMINESS_SCALED: crtFont("Terminess", "terminess.woff", 15, 1),
+  BIGBLUE_TERMINAL_SCALED: crtFont("BigBlue Terminal", "bigblue.woff", 12, 1),
+  DEPARTURE_MONO_SCALED: crtFont("Departure Mono", "departure.woff", 14, 1),
+  IBM_VGA_8x16: crtFont("IBM VGA 8x16", "ibm-vga.ttf", 16, 1),
+  IBM_3278: crtFont("IBM 3278", "ibm-3278.woff", 16, 1),
+  COMMODORE_PET_SCALED: crtFont("Commodore PET", "pet-me.ttf", 16, 0.5),
+  COMMODORE_64_SCALED: crtFont("Commodore 64", "pet-me-64.ttf", 16, 0.5),
+  APPLE_II_SCALED: crtFont("Apple ][", "print-char-21.ttf", 16, 0.5),
+  ATARI_400_SCALED: crtFont("Atari 400-800", "atari-classic.ttf", 16, 0.5),
+  HACK: crtFont("Hack", "hack.woff", 14, 1),
+  FIRA_CODE: crtFont("Fira Code", "fira-code.woff", 14, 1),
+  IOSEVKA: crtFont("Iosevka", "iosevka.woff", 15, 1),
+  JETBRAINS_MONO: crtFont("JetBrains Mono", "jetbrains-mono.woff", 14, 1),
 };
 
 export const DEFAULT_CRT_FONT = "TERMINESS_SCALED";
