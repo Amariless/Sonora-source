@@ -66,6 +66,36 @@ pub struct Cover {
     ext: &'static str,
 }
 
+/// La imagen de portada suelta en la carpeta del disco (`cover`, `folder` o `front`, en jpg o png), si hay.
+pub fn folder_image(dir: &Path) -> Option<std::path::PathBuf> {
+    const NAMES: [&str; 3] = ["cover", "folder", "front"];
+    const MAX_BYTES: u64 = 20 * 1024 * 1024;
+    let mut found: Option<(usize, std::path::PathBuf)> = None;
+    for entry in std::fs::read_dir(dir).ok()?.flatten() {
+        let path = entry.path();
+        let lower = |s: Option<&std::ffi::OsStr>| s.and_then(|s| s.to_str()).map(str::to_ascii_lowercase);
+        let (Some(stem), Some(ext)) = (lower(path.file_stem()), lower(path.extension())) else { continue };
+        if !matches!(ext.as_str(), "jpg" | "jpeg" | "png") {
+            continue;
+        }
+        let Some(rank) = NAMES.iter().position(|n| *n == stem) else { continue };
+        if found.as_ref().is_some_and(|(best, _)| *best <= rank) {
+            continue;
+        }
+        if std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() > 0 && m.len() <= MAX_BYTES) {
+            found = Some((rank, path));
+        }
+    }
+    found.map(|(_, path)| path)
+}
+
+/// La portada para una canción que no trae ninguna dentro: la imagen de su carpeta.
+pub fn folder_cover(audio: &Path) -> Option<Cover> {
+    let image = folder_image(audio.parent()?)?;
+    let ext = if image.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) { "png" } else { "jpg" };
+    Some(Cover { data: std::fs::read(image).ok()?, ext })
+}
+
 pub fn read_metadata(path: &Path) -> anyhow::Result<TrackMetadata> {
     read_for_scan(path).map(|(meta, _)| meta)
 }
@@ -280,5 +310,5 @@ pub fn extract_cover_to_cache(
     cache_dir: &Path,
 ) -> anyhow::Result<Option<std::path::PathBuf>> {
     let (_, cover) = read_for_scan(path)?;
-    cover.map(|c| save_cover(&c, cache_dir)).transpose()
+    cover.or_else(|| folder_cover(path)).map(|c| save_cover(&c, cache_dir)).transpose()
 }

@@ -147,6 +147,9 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
     // usuario espere más que el tiempo de leer tags de ~100 archivos.
     const BATCH_SIZE: usize = 100;
 
+    // Carpetas ya miradas en busca de una imagen de portada suelta (una vez por carpeta y escaneo).
+    let mut folder_images: std::collections::HashMap<PathBuf, bool> = Default::default();
+
     let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(1, 6);
 
     for batch in candidates.chunks(BATCH_SIZE) {
@@ -175,9 +178,18 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
                 let existing: Option<(i64, i64, Option<String>)> = check_stmt
                     .query_row(params![path_str], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
                     .ok();
-                if let Some((db_mtime, db_size, _)) = &existing {
+                if let Some((db_mtime, db_size, db_cover)) = &existing {
                     if !force_full_reread && *db_mtime == mtime && *db_size == size {
-                        continue; // sin cambios, no releer tags
+                        // Sin cambios, no releer tags. Salvo que no tenga portada y en su carpeta haya una imagen.
+                        let new_folder_cover = db_cover.is_none()
+                            && path.parent().is_some_and(|dir| {
+                                *folder_images
+                                    .entry(dir.to_path_buf())
+                                    .or_insert_with(|| metadata::folder_image(dir).is_some())
+                            });
+                        if !new_folder_cover {
+                            continue;
+                        }
                     }
                 }
                 changed.push(Changed { path, mtime, size, old_cover: existing.and_then(|e| e.2) });
@@ -274,6 +286,7 @@ fn read_one(path: &Path, cover_cache_dir: &Path) -> Option<(TrackMetadata, Optio
     match metadata::read_for_scan(path) {
         Ok((meta, cover)) => {
             let cover_path = cover
+                .or_else(|| metadata::folder_cover(path))
                 .and_then(|c| metadata::save_cover(&c, cover_cache_dir).ok())
                 .map(|p| p.to_string_lossy().to_string());
             crate::lyrics::migrate_synced_on_scan(path);
@@ -429,6 +442,28 @@ mod casos_raros {
         let after = scan(&db, &dir.join("covers"), &roots);
         assert!(after.iter().any(|p| p.ends_with("c.wav")) && !after.iter().any(|p| p.ends_with("b.wav")), "{after:?}");
         drop(db); // Windows no borra un archivo abierto
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn la_imagen_de_la_carpeta_sirve_de_portada() {
+        let (dir, db) = setup();
+        let disc = dir.join("music/Disco");
+        wav(&disc.join("a.wav"));
+        let roots = [dir.join("music")];
+        let cover = |db: &Mutex<rusqlite::Connection>| -> Option<String> {
+            db.lock().unwrap().query_row("SELECT cover_cache_path FROM tracks", [], |r| r.get(0)).unwrap()
+        };
+        scan(&db, &dir.join("covers"), &roots);
+        assert_eq!(cover(&db), None);
+        // Se añade después: la canción no cambió, pero el siguiente escaneo la toma.
+        std::fs::write(disc.join("Folder.PNG"), b"imagen").unwrap();
+        std::fs::write(disc.join("otra.jpg"), b"no es la portada").unwrap();
+        scan(&db, &dir.join("covers"), &roots);
+        let saved = cover(&db).expect("portada de la carpeta");
+        assert!(saved.ends_with(".png"), "{saved}");
+        assert_eq!(std::fs::read(saved).unwrap(), b"imagen");
+        drop(db);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
