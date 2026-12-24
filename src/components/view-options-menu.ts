@@ -378,6 +378,7 @@ export function setupViewOptionsMenu(opts: ViewOptionsMenuOptions) {
       // buscar, respeta lo que el usuario haya elegido con el toggle.
       const shouldShow = termKey ? true : unusedExpanded;
       genreUnusedToggle.classList.toggle("is-expanded", shouldShow);
+      genreUnusedToggle.setAttribute("aria-expanded", String(shouldShow));
       genreUnusedList.hidden = !shouldShow;
       if (shouldShow) {
         genreUnusedList.innerHTML = "";

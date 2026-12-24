@@ -1117,7 +1117,9 @@ h2 {
      (min 0), pero ya no varía porque el título en sí sea corto o largo. */
   /* El centro nunca baja de lo que miden sus botones: en una barra angosta cede la portada con el título
      (que se recorta), en vez de que los botones se monten encima. */
-  grid-template-columns: minmax(0, 240px) minmax(min-content, 1fr) auto;
+  /* La primera columna crece con la barra (no con el texto: los botones no se mueven al cambiar de canción) y se
+     queda con lo que el centro no necesita: unos 320 px para los botones y la barra de avance. */
+  grid-template-columns: minmax(0, clamp(240px, min(100% - 400px, 44%), 560px)) minmax(min-content, 1fr) auto;
   align-items: center;
   padding: 0 20px;
   gap: 20px;
@@ -1136,8 +1138,7 @@ body:not([data-bar-layout]):not(.compact-mode) .player-bar.is-tight .bar-volume 
   align-items: center;
   gap: 12px;
   min-width: 0;
-  width: 240px;
-  max-width: 100%;
+  width: 100%;
   position: relative;
 }
 /* Extra: durante el crossfade, una copia congelada de la canción anterior
@@ -1520,7 +1521,7 @@ body[data-bar-layout="line"]:not(.compact-mode) .player-bar {
 }
 body[data-bar-layout="line"]:not(.compact-mode) .player-bar .now-playing-mini:not(.now-playing-mini--ghost) {
   grid-area: 1 / 1;
-  width: 200px;
+  width: clamp(200px, 22cqw, 420px);
 }
 body[data-bar-layout="line"]:not(.compact-mode) .player-bar .now-playing-mini__cover {
   width: 44px;
@@ -5112,6 +5113,16 @@ input[type="range"]::-webkit-slider-thumb:hover {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex-shrink: 0;
+  padding: 4px;
+  background: var(--color-bg);
+  border: 1px solid color-mix(in srgb, var(--color-text-primary) 22%, transparent);
+  border-radius: var(--radius-sm);
+}
+/* `display` propio anula el atributo `hidden`: sin esto el desplegable no se podía cerrar. */
+.view-options-panel__genre-list[hidden],
+.view-options-panel__genre-unused-toggle[hidden] {
+  display: none;
 }
 .view-options-panel__genre-row {
   display: flex;
@@ -5131,7 +5142,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   white-space: nowrap;
 }
 .view-options-panel__genre-name:hover {
-  background: var(--color-bg);
+  background: var(--color-surface-elevated);
 }
 .view-options-panel__genre-row.is-active .view-options-panel__genre-name {
   color: var(--color-accent);
@@ -5166,12 +5177,14 @@ input[type="range"]::-webkit-slider-thumb:hover {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 5px 8px;
-  background: none;
+  margin-top: 4px;
+  padding: 7px 8px;
+  background: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
   border: none;
   border-radius: var(--radius-sm);
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
   font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
 }
 .view-options-panel__genre-unused-toggle:hover {
@@ -5184,9 +5197,11 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .view-options-panel__genre-unused-toggle.is-expanded svg {
   transform: rotate(180deg);
 }
+/* Los que no tienen canciones: otra caja, sin fondo y con borde discontinuo, para que no se confundan con los de arriba. */
 .view-options-panel__genre-unused-list {
-  border-top: 1px solid var(--color-border);
-  padding-top: 4px;
+  background: transparent;
+  border-style: dashed;
+  color: var(--color-text-secondary);
 }
 .view-options-panel__genre-add {
   display: flex;

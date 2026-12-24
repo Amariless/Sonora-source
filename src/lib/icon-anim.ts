@@ -5,7 +5,7 @@
 // de lucide) y se enganchan solas a cualquier `icon()` metido en un botón: no hay que tocar nada más.
 // En reposo no corre ningún bucle de cuadros.
 import { ANIMS } from "./icon-motions";
-import { speedFactor } from "./motion";
+import { iconSpeed } from "./motion";
 
 const HOST =
   "button, a[href], summary, label, [role='button'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='tab'], [role='option'], .nav-item";
@@ -104,7 +104,7 @@ function tick(now: number) {
 
 function begin(host: Element, svg: SVGSVGElement, from = 0): Run | null {
   const anim = ANIMS[svg.dataset.anim ?? ""];
-  const speed = speedFactor();
+  const speed = iconSpeed();
   if (!anim || !speed) return null;
   const [make, ms] = anim;
   const run: Run = {
@@ -132,8 +132,9 @@ function begin(host: Element, svg: SVGSVGElement, from = 0): Run | null {
 function iconOf(host: Element): SVGSVGElement | null {
   if (host.matches("[data-no-anim]")) return null;
   const svg = host.querySelector<SVGSVGElement>("svg[data-anim]");
-  // Con menos de 16 px el movimiento deforma el dibujo y no se entiende: queda quieto.
-  if (svg && (svg.width.baseVal.value || 16) < 16) return null;
+  // Con menos de 16 px el movimiento deforma el dibujo y no se entiende: queda quieto. La barra de título es la
+  // excepción: sus botones son pequeños pero se quieren con movimiento.
+  if (svg && (svg.width.baseVal.value || 16) < 16 && !host.matches(".titlebar__btn")) return null;
   return svg;
 }
 

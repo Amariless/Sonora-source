@@ -1,4 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import { getIconAnimationsEnabled, setIconAnimationsEnabled } from "../lib/motion";
 import { escapeHtml } from "../lib/escape-html";
 import { open as openExternal } from "@tauri-apps/plugin-shell";
 import { getUpdateNotify, setUpdateNotify } from "../lib/update-prompt";
@@ -744,6 +745,13 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; gap:16px;">
           <div>
+            <span style="font-size:12.5px;">Iconos animados</span>
+            <div class="settings-desc" style="margin-top:2px;">Los iconos se mueven al pasar el mouse o al pulsarlos. También se quedan quietos si tu sistema pide reducir el movimiento.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="icon-animations-toggle" /><span></span></label>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; gap:16px;">
+          <div>
             <span style="font-size:12.5px;">Rendimiento</span>
             <div class="settings-desc" style="margin-top:2px;">El modo ligero quita desenfoques y animaciones continuas para que Sonora gaste menos en equipos modestos. Automático lo activa solo cuando hace falta.</div>
           </div>
@@ -1131,16 +1139,19 @@ export function renderSettingsPage(container: HTMLElement) {
         <h2>Créditos</h2>
         <div class="settings-desc" style="margin-top:4px; display:flex; flex-direction:column; gap:4px;">
           <div>
-            Ícono de la app: <a href="#" data-credit-url="https://www.deviantart.com/raindropmemory"><strong>Teekatas Suwannakrua</strong></a> (raindropmemory),
-            <a href="#" data-credit-url="https://www.iconarchive.com/show/artificial-girl-icons-by-raindropmemory.html">colección Artificial Girl en IconArchive</a>
+            Ícono de la app: <a href="#" data-credit-url="https://www.instagram.com/raindropmemoryart"><strong>Teekatas Suwannakrua</strong></a> (raindropmemory),
+            <a href="#" data-credit-url="https://www.deviantart.com/raindropmemory/art/%2BARTIFICIAL-GIRL%2B-Icon-Set-165276001">colección Artificial Girl en DeviantArt</a>
           </div>
-          <div>Visualizadores: Butterchurn y presets de MilkDrop (MIT)</div>
-          <div>Íconos de la interfaz: Lucide (ISC)</div>
-          <div>Perfiles de auriculares: AutoEq (MIT)</div>
-          <div>Decodificación de audio: Symphonia (MPL-2.0)</div>
-          <div>Ciudades de los artistas: MusicBrainz y <a href="#" data-credit-url="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></div>
-          <div>Letras en línea: LRCLIB y NetEase</div>
-          <div>Hecha con Tauri</div>
+          <div>Visualizadores: <a href="#" data-credit-url="https://github.com/jberg/butterchurn">Butterchurn</a> y <a href="#" data-credit-url="https://github.com/jberg/butterchurn-presets">presets de MilkDrop</a> (MIT)</div>
+          <div>Íconos de la interfaz: <a href="#" data-credit-url="https://lucide.dev">Lucide</a> (ISC)</div>
+          <div>Animaciones: <a href="#" data-credit-url="https://motion.dev">Motion</a> (MIT)</div>
+          <div>Perfiles de auriculares: <a href="#" data-credit-url="https://github.com/jaakkopasanen/AutoEq">AutoEq</a> (MIT)</div>
+          <div>Audio: <a href="#" data-credit-url="https://github.com/pdeljanov/Symphonia">Symphonia</a> (MPL-2.0), <a href="#" data-credit-url="https://github.com/RustAudio/cpal">CPAL</a> y <a href="#" data-credit-url="https://github.com/Serial-ATA/lofty-rs">Lofty</a></div>
+          <div>Base de datos: <a href="#" data-credit-url="https://sqlite.org">SQLite</a></div>
+          <div>Tipografías (OFL): <a href="#" data-credit-url="https://rsms.me/inter/">Inter</a>, <a href="#" data-credit-url="https://github.com/ateliertriay/bricolage">Bricolage Grotesque</a>, <a href="#" data-credit-url="https://github.com/alexeiva/comfortaa">Comfortaa</a>, <a href="#" data-credit-url="https://github.com/undercasetype/Fraunces">Fraunces</a>, <a href="#" data-credit-url="https://github.com/IBM/plex">IBM Plex</a>, <a href="#" data-credit-url="https://www.jetbrains.com/lp/mono/">JetBrains Mono</a>, <a href="#" data-credit-url="https://github.com/Outfitio/Outfit-Fonts">Outfit</a> y <a href="#" data-credit-url="https://github.com/floriankarsten/space-grotesk">Space Grotesk</a></div>
+          <div>Ciudades de los artistas: <a href="#" data-credit-url="https://musicbrainz.org">MusicBrainz</a>, <a href="#" data-credit-url="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> y <a href="#" data-credit-url="https://www.naturalearthdata.com/">Natural Earth</a></div>
+          <div>Letras en línea: <a href="#" data-credit-url="https://lrclib.net">LRCLIB</a> y <a href="#" data-credit-url="https://music.163.com">NetEase</a></div>
+          <div>Hecha con <a href="#" data-credit-url="https://tauri.app">Tauri</a></div>
         </div>
         <button type="button" class="btn-secondary" id="btn-licenses" style="margin-top:12px;">Licencias de terceros</button>
       </div>
@@ -3152,6 +3163,14 @@ export function renderSettingsPage(container: HTMLElement) {
   registerReset("appearance", () => {
     titleCoverToggle.checked = false;
     titleCoverToggle.dispatchEvent(new Event("change"));
+  });
+
+  const iconAnimationsToggle = container.querySelector<HTMLInputElement>("#icon-animations-toggle")!;
+  iconAnimationsToggle.checked = getIconAnimationsEnabled();
+  iconAnimationsToggle.addEventListener("change", () => setIconAnimationsEnabled(iconAnimationsToggle.checked));
+  registerReset("appearance", () => {
+    iconAnimationsToggle.checked = true;
+    iconAnimationsToggle.dispatchEvent(new Event("change"));
   });
 
   container.querySelector("#btn-open-welcome")?.addEventListener("click", () => void emit("open-welcome"));

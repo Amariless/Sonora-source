@@ -1,10 +1,10 @@
 import { playIcon } from "./icon-anim";
 import { icon } from "./icons";
-import { speedFactor } from "./motion";
+import { iconSpeed } from "./motion";
 
 // Animaciones de los botones de transporte (barra, modo cine) y de los botones de reproducir de las
 // cabeceras de lista. Todas respetan "reducir movimiento" y la velocidad de transición elegida
-// (`speedFactor`: 0 = sin animaciones, solo cambia el estado). Ninguna deja estilos en línea:
+// (`iconSpeed`: 0 = sin animaciones, solo cambia el estado). Ninguna deja estilos en línea:
 // son animaciones WAAPI sin `fill: forwards`.
 
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -46,7 +46,7 @@ function morphTo(path: SVGPathElement, target: Pt[], animated: boolean) {
   cancelAnimationFrame(st.raf);
   clearTimeout(st.timer);
   const from = st.pts.map((p) => [p[0], p[1]] as Pt);
-  const k = speedFactor();
+  const k = iconSpeed();
   const ms = 300 * k;
   const done = () => {
     st!.pts = target.map((p) => [p[0], p[1]] as Pt);
@@ -155,7 +155,7 @@ export function syncRepeat(btn: HTMLElement, mode: "off" | "all" | "one", size =
   }
   const one = svg.querySelector<SVGPathElement>(".rp-one")!;
   one.style.opacity = mode === "one" ? "1" : "0";
-  const k = speedFactor();
+  const k = iconSpeed();
   if (was === undefined || was === mode || k === 0) return;
   if (was === "off") {
     // Se prende: una vuelta completa con rebote.
@@ -212,7 +212,7 @@ export function playShuffleMix(btn: HTMLElement) {
 
 // ---------- Anterior / siguiente: la flecha sale y vuelve a entrar ----------
 export function nudgeSkip(btn: HTMLElement, dir: 1 | -1) {
-  const k = speedFactor();
+  const k = iconSpeed();
   const svg = btn.querySelector("svg");
   if (!svg || k === 0) return;
   svg.animate(
@@ -229,7 +229,7 @@ export function nudgeSkip(btn: HTMLElement, dir: 1 | -1) {
 // ---------- Botones de reproducir de las cabeceras: respuesta al pulsar ----------
 /** Un aro que se abre desde el botón y se desvanece. */
 export function pulseRing(btn: HTMLElement) {
-  const k = speedFactor();
+  const k = iconSpeed();
   if (k === 0) return;
   const ring = document.createElement("span");
   ring.className = "fx-ring";
@@ -243,7 +243,7 @@ export function pulseRing(btn: HTMLElement) {
 
 /** «Reproducir»: el botón se hunde y rebota, el triángulo sale disparado y vuelve, y se abre un aro. */
 export function playFeedback(btn: HTMLElement) {
-  const k = speedFactor();
+  const k = iconSpeed();
   if (k === 0) return;
   btn.animate([{ scale: 1 }, { scale: 0.9, offset: 0.25 }, { scale: 1.07, offset: 0.65 }, { scale: 1 }], { duration: 420 * k, easing: EASE });
   nudgeSkip(btn, 1);
@@ -252,7 +252,7 @@ export function playFeedback(btn: HTMLElement) {
 
 /** «Aleatorio» de la cabecera: las líneas se mezclan y se abre un aro. */
 export function shuffleFeedback(btn: HTMLElement) {
-  const k = speedFactor();
+  const k = iconSpeed();
   if (k === 0) return;
   btn.animate([{ scale: 1 }, { scale: 0.9, offset: 0.25 }, { scale: 1.07, offset: 0.65 }, { scale: 1 }], { duration: 420 * k, easing: EASE });
   playShuffleMix(btn);

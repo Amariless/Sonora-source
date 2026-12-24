@@ -22,6 +22,18 @@ export function speedFactor(): number {
   return Math.min(1.6, Math.max(0, ms / 240));
 }
 
+const ICON_ANIMATIONS_KEY = "sonora:iconAnimations";
+export function getIconAnimationsEnabled(): boolean {
+  return localStorage.getItem(ICON_ANIMATIONS_KEY) !== "0";
+}
+export function setIconAnimationsEnabled(enabled: boolean): void {
+  localStorage.setItem(ICON_ANIMATIONS_KEY, enabled ? "1" : "0");
+}
+/** Velocidad de las animaciones de los iconos: 0 si están apagadas en Configuración (o por lo que diga `speedFactor`). */
+export function iconSpeed(): number {
+  return getIconAnimationsEnabled() ? speedFactor() : 0;
+}
+
 /** Quita los estilos en línea que deja una animación, ya con ella terminada. */
 export function clearAfter(controls: { finished: Promise<unknown> }, targets: Element[], props = ["opacity", "transform"]) {
   // Motion escribe los valores finales justo al terminar: se limpia un

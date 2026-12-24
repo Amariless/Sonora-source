@@ -251,7 +251,9 @@ export type IconName = keyof typeof ICONS;
 export function icon(name: IconName, sizePx = 18): string {
   // Nombre del archivo de lucide: con él lib/icon-anim.ts sabe qué animación le toca.
   const file = name === "minimizeIcon" ? "minimize" : name.replace(/([A-Z])|(\d+)/g, "-$&").toLowerCase();
-  return ICONS[name].replace(
+  // Paneles: la línea divisoria llegaba hasta el borde de fuera del marco y, suavizada, asomaba un píxel arriba.
+  const art = name.startsWith("panel") ? ICONS[name].replace('d="M15 3v18"', 'd="M15 4v16"').replace('d="M9 3v18"', 'd="M9 4v16"') : ICONS[name];
+  return art.replace(
     /<svg\s/,
     `<svg data-anim="${file}" width="${sizePx}" height="${sizePx}" style="display:block;flex-shrink:0;" `
   );

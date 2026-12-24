@@ -144,6 +144,15 @@ function sliders(k, list, vertical) {
   }
 }
 
+/** Botón «Restaurar» de la ventana (dibujo de copiar): las dos ventanas se separan y vuelven. */
+function restore(svg, [front, sheet]) {
+  return (k) => {
+    const d = keys(k, [[0, 0], [0.36, 1.6], [0.58, -0.5], [0.8, 0]]);
+    tf(front, { x: d, y: d });
+    tf(sheet, { x: -d, y: -d });
+  };
+}
+
 // ---------- 1. Reproducción ----------
 const PLAYBACK = {
   play: (svg) => {
@@ -163,36 +172,28 @@ const PLAYBACK = {
     return (k) => (run(k), tf(bar, { x: 1.6 * pulse(k, 0.15, 0.6) }));
   },
   shuffle: (svg, [headDown, headUp, long, stubA, stubB]) => {
-    // La mitad de abajo de la segunda flecha se dibuja de izquierda a derecha (mismo trazo), para que todo fluya igual.
-    set(stubB, { d: "M12.300 15.750l.359.450a4 4 0 0 0 3.300 1.800H22" });
-    const strands = [[long], [stubA, stubB]].map((parts) => ({ old: parts, next: parts.map((el) => copy(svg, el)) }));
-    /** Deja visible el tramo [a, b] de un recorrido repartido en varios trazos seguidos. */
-    const span = (parts, a, b) => {
-      const lens = parts.map((el) => el._len || (el._len = el.getTotalLength()));
-      const total = lens.reduce((x, y) => x + y, 0);
-      let from = 0;
-      parts.forEach((el, i) => {
-        const share = lens[i] / total;
-        trim(el, cl((a - from) / share), cl((b - from) / share));
-        from += share;
-      });
+    // Las flechas se ordenan (dos líneas paralelas) y se vuelven a barajar: las puntas se cruzan al cambiar de altura.
+    const resting = [long, stubA, stubB];
+    const strands = [mk(svg, "path"), mk(svg, "path")];
+    /** Recorrido de izquierda (altura `from`) a derecha (altura `to`), con la misma forma que el de lucide. */
+    const route = (from, to) => {
+      const y = (f) => f2(from + (to - from) * f);
+      return `M2 ${f2(from)}h2C5.3 ${f2(from)} 6.5 ${y(0.054)} 7.25 ${y(0.142)}L12.75 ${y(0.858)}C13.5 ${y(0.946)} 14.7 ${f2(to)} 16 ${f2(to)}H22`;
     };
+    strands.forEach((el) => op(el, 0));
     return (k) => {
-      // Un corte corre por las dos flechas: lo viejo sale por la punta y detrás llega el trazo nuevo.
-      strands.forEach(({ old, next }, i) => {
-        const p = 1.34 * io(seg(k, 0.08 + i * 0.1, 0.7 + i * 0.1));
-        next.forEach((el) => op(el, 1));
-        span(old, cl(p), 1);
-        span(next, 0, cl(p - 0.34));
-        if (p <= 0 || p >= 1.34) {
-          span(old, 0, 1);
-          next.forEach((el) => op(el, 0));
-        }
-      });
-      [headUp, headDown].forEach((head, i) => {
-        const hit = pulse(k, 0.44 + i * 0.1, 0.76 + i * 0.1);
-        tf(head, { x: 2.600 * hit, s: 1 + 0.18 * hit, cx: 20, cy: i ? 18 : 6 });
-      });
+      const moving = k > 0.02 && k < 0.96;
+      resting.forEach((el) => op(el, moving ? 0 : 1));
+      strands.forEach((el) => op(el, moving ? 1 : 0));
+      // 0 = cruzadas, 1 = ordenadas. Cada flecha arranca un poco después que la otra.
+      const open = (lag) => keys(k, [[0.04 + lag, 0], [0.34 + lag, 1], [0.48 + lag, 1], [0.78 + lag, 0]]);
+      const a = open(0);
+      const b = open(0.08);
+      set(strands[0], { d: route(18, 6 + 12 * a) });
+      set(strands[1], { d: route(6, 18 - 12 * b) });
+      const nudge = 1.8 * pulse(k, 0.8, 0.96);
+      tf(headUp, { x: nudge, y: 12 * a });
+      tf(headDown, { x: nudge, y: -12 * b });
     };
   },
   repeat: (svg, e) => repeatLikeApp(svg, e, false),
@@ -1224,7 +1225,7 @@ export const ANIMS = {
   play: [PLAYBACK.play, 1800],
   "skip-back": [PLAYBACK.prev, 1100],
   "skip-forward": [PLAYBACK.next, 1100],
-  shuffle: [PLAYBACK.shuffle, 1700],
+  shuffle: [PLAYBACK.shuffle, 1500],
   repeat: [PLAYBACK.repeat, 2400],
   "repeat-1": [PLAYBACK.repeatOne, 2400],
   "volume-2": [PLAYBACK.volume, 1600],
@@ -1240,6 +1241,7 @@ export const ANIMS = {
   "sliders-vertical": [OWN.settings2.make, 2400],
   "trash-2": [OWN.trash2.make, 1900],
   copy: [OWN.copy.make, 2100],
+  restore: [restore, 1300],
   info: [OWN.info.make, 1900],
   "thumbs-up": [OWN.thumbUp.make, 1600],
   calendar: [OWN.calendar.make, 2400],
