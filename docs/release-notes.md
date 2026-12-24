@@ -1,3 +1,13 @@
+## 1.0.0
+
+- Console mode: browse and play your music on a CRT screen, with 20 screens from cool-retro-term, each with its own font, and controls to adjust them. It needs a graphics card to run well.
+- Winamp skins that work like Winamp, in the mini player. Classic skins (.wsz) have their windows, menus, equalizer, playlist, visualizer and shade mode. Modern skins (.wal) are experimental: some may not work well.
+- Glass, a new theme for the whole window with glossy buttons and translucent panels.
+- The theme list shows a real picture of each theme and says which ones use more processor or memory.
+- Install themes from a folder or a .zip.
+- Theme animations stop if your system asks to reduce motion.
+- Sonora is now licensed under GPL-3.0-or-later. Versions up to 0.3.0 were MIT.
+
 ## 0.3.0
 
 - New System theme that follows your desktop colors.
