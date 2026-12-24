@@ -1746,5 +1746,15 @@
  "Tipo de letra": "Police de caractères",
  "Importar skin (.wsz o .wal)": "Importer un skin (.wsz ou .wal)",
  "Skin moderna de Winamp (experimental)": "Skin moderne Winamp (expérimental)",
- "Cristal": "Cristal"
+ "Cristal": "Cristal",
+ "Consume más: con el mini reproductor, unas 3 veces más procesador al sonar.": "Consomme plus : avec le mini lecteur, environ 3 fois plus de processeur en lecture.",
+ "Consume bastante más: con el mini reproductor, unas 4 veces más procesador al sonar y unos 400 MB más de memoria.": "Consomme nettement plus : avec le mini lecteur, environ 4 fois plus de processeur en lecture et environ 400 Mo de mémoire en plus.",
+ "El modo consola (botón del televisor o tecla G) usa unas 2 veces más procesador, también en pausa, y pide tarjeta gráfica: sin ella consume muchísimo más.": "Le mode console (bouton télé ou touche G) utilise environ 2 fois plus de processeur, même en pause, et demande une carte graphique : sans elle il consomme bien davantage.",
+ "whatsnew.v100.console": "Mode console : votre musique comme le menu d'une console, vue sur un véritable écran cathodique, avec 20 styles ayant chacun leur police. Bouton télé ou touche G.",
+ "whatsnew.v100.cristal": "Nouveau thème Cristal : verre, boutons brillants et fenêtres de bureau classique.",
+ "whatsnew.v100.winamp": "Les skins Winamp sont désormais fidèles : les classiques avec leurs fenêtres, menus, curseurs et visualiseur, les modernes (.wal) à titre expérimental.",
+ "whatsnew.v100.selector": "Le choix des thèmes montre une capture de chacun et prévient quand l'un consomme plus de processeur ou de mémoire.",
+ "whatsnew.v100.install": "Vous pouvez installer des thèmes depuis un dossier ou un zip, et l'image du dossier sert de pochette aux chansons qui n'en ont pas.",
+ "whatsnew.v100.fixes": "L'ouverture ne bloque plus en attendant le système audio, et Sonora est désormais un logiciel libre sous licence GPL.",
+ "themes.costAnimated": "Consomme plus en lecture : environ {n} fois plus de processeur, à cause de ses animations."
 }

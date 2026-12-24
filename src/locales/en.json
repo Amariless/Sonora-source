@@ -1746,5 +1746,15 @@
  "Tipo de letra": "Typeface",
  "Importar skin (.wsz o .wal)": "Import skin (.wsz or .wal)",
  "Skin moderna de Winamp (experimental)": "Winamp modern skin (experimental)",
- "Cristal": "Glass"
+ "Cristal": "Glass",
+ "Consume más: con el mini reproductor, unas 3 veces más procesador al sonar.": "Uses more: with the mini player, about 3× more processor while playing.",
+ "Consume bastante más: con el mini reproductor, unas 4 veces más procesador al sonar y unos 400 MB más de memoria.": "Uses much more: with the mini player, about 4× more processor while playing and about 400 MB more memory.",
+ "El modo consola (botón del televisor o tecla G) usa unas 2 veces más procesador, también en pausa, y pide tarjeta gráfica: sin ella consume muchísimo más.": "Console mode (TV button or G key) uses about 2× more processor, even while paused, and needs a graphics card: without one it uses far more.",
+ "whatsnew.v100.console": "Console mode: your music as a game console menu seen through a real CRT screen, with 20 looks, each with its own font. Enter with the TV button or the G key.",
+ "whatsnew.v100.cristal": "New Cristal theme: glass, glossy buttons and classic desktop windows.",
+ "whatsnew.v100.winamp": "Winamp skins are now real: classic ones with their windows, menus, cursors and visualizer, and modern ones (.wal) as experimental.",
+ "whatsnew.v100.selector": "The theme picker shows a capture of each theme and warns when one uses more processor or memory.",
+ "whatsnew.v100.install": "You can install themes from a folder or a zip, and the folder image is used as cover when a song has none.",
+ "whatsnew.v100.fixes": "Opening no longer hangs while the sound system answers, and Sonora is now free software under the GPL license.",
+ "themes.costAnimated": "Uses more while playing: about {n}× more processor, because of its animations."
 }

@@ -1,4 +1,4 @@
-import { tr } from "../lib/i18n";
+import { t, tr } from "../lib/i18n";
 import { open } from "@tauri-apps/plugin-dialog";
 import { emit } from "@tauri-apps/api/event";
 import { escapeHtml } from "../lib/escape-html";
@@ -17,7 +17,7 @@ function parseImportedThemes(raw: string | null): any[] {
   try {
     const v = JSON.parse(raw);
     // Solo quedan los formatos que la app sabe usar: una importación de un formato retirado no se muestra.
-    return Array.isArray(v) ? v.filter((t) => t?.source === "Native" || t?.source === "WinampWsz") : [];
+    return Array.isArray(v) ? v.filter((t) => ["Native", "WinampWsz", "WinampWal"].includes(t?.source)) : [];
   } catch {
     return [];
   }
@@ -133,6 +133,31 @@ function miniMockupHtml(theme: Theme): string {
   `;
 }
 
+// Capturas reales de la app con cada tema de fábrica (música de prueba).
+const SHOTS = import.meta.glob("../assets/theme-previews/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+
+/** La captura, o el dibujo en bloques cuando no la hay o no sería fiel (tema importado, «Sistema» o colores cambiados). */
+function previewHtml(theme: Theme): string {
+  const recolored = Object.keys(getActiveRecolor(theme.id)).length > 0;
+  const shot = !recolored && theme.source === "Native" && !theme.extra.dir ? SHOTS[`../assets/theme-previews/${theme.id}.webp`] : undefined;
+  if (!shot) return miniMockupHtml(theme);
+  return `<img class="theme-preview theme-preview--shot" src="${shot}" alt="" draggable="false" style="border-radius:${theme.corner_radius_px}px;">`;
+}
+
+// Temas con animaciones sin fin: cuántas veces más procesador que «Sonora Oscuro» con música sonando
+// (medido, dic-2026). En pausa o en modo ligero no corren.
+const ANIMATED_COST: Record<string, number> = { surco: 4, traza: 3, musgo: 3, neon: 2, "nativo-dark": 2, "nativo-light": 2 };
+
+/** Lo que pesa de más frente a un tema de fábrica, medido. `null` = consume igual: no se dice nada. */
+function costLabel(theme: Theme): string | null {
+  const times = ANIMATED_COST[theme.id];
+  if (times) return t("themes.costAnimated", { n: times });
+  if (theme.source === "WinampWsz") return "Consume más: con el mini reproductor, unas 3 veces más procesador al sonar.";
+  if (theme.source === "WinampWal")
+    return "Consume bastante más: con el mini reproductor, unas 4 veces más procesador al sonar y unos 400 MB más de memoria.";
+  return null;
+}
+
 function sourceLabel(theme: Theme): string {
   if (theme.extra.manifest) return theme.extra.dir ? "Tema instalado" : "Tema vivo";
   switch (theme.source) {
@@ -195,7 +220,7 @@ function renderThemeGrid(
       const hasRecolor = Object.keys(getActiveRecolor(activeVariant.id)).length > 0;
       card.classList.toggle("is-active", isActive);
       card.innerHTML = `
-        ${miniMockupHtml(activeVariant)}
+        ${previewHtml(activeVariant)}
         ${isActive ? `<div class="theme-card__active-badge" title="En uso">${icon("check", 13)}</div>` : ""}
         <div class="theme-card__meta">
           <div class="theme-card__meta-text">
@@ -204,6 +229,7 @@ function renderThemeGrid(
               <span>${sourceLabel(activeVariant)}</span>${activeVariant.author ? " · " + escapeHtml(activeVariant.author) : ""}
             </div>
           </div>
+          ${costLabel(activeVariant) ? `<div class="theme-card__cost">${costLabel(activeVariant)}</div>` : ""}
           ${group.variants.length > 1 ? `<div class="variant-switch" id="variant-switch"></div>` : ""}
           ${
             activeVariant.source === "Native" || isImported
@@ -315,6 +341,7 @@ export function renderThemesPage(container: HTMLElement) {
     </div>
     <div class="themes-text theme-options" id="theme-options" hidden></div>
     <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">El mini reproductor usa este mismo tema. Sus botones y su diseño se eligen en Configuración → Mini reproductor.</p>
+    <p class="themes-text" style="margin-top:8px; font-size:12.5px; color:var(--color-text-secondary);">El modo consola (botón del televisor o tecla G) usa unas 2 veces más procesador, también en pausa, y pide tarjeta gráfica: sin ella consume muchísimo más.</p>
   `;
 
   const gridMain = container.querySelector<HTMLDivElement>("#theme-grid-main")!;

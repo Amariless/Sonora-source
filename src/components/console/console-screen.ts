@@ -1,6 +1,7 @@
 // Modo consola: Sonora como un menú de consola (categorías en fila, lista en columna y apartados desplegables)
 // dibujado en un lienzo que se ve a través del CRT de cool-retro-term (lib/crt). Se maneja con las flechas,
 // Intro, Retroceso y Esc, o con el ratón.
+import { isLightMode } from "../../lib/perf-mode";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { BUILTIN_PROFILES, formatCrtProfile, parseCrtProfile, type CrtProfile } from "../../lib/crt/profiles";
@@ -722,6 +723,9 @@ export function createConsoleScreen() {
     dirty = true;
   }
 
+  // En modo ligero o con «reducir movimiento», el efecto se refresca menos: es lo que más gasta de la consola.
+  const effectStep = isLightMode() || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 / 12 : 1 / 31;
+
   function loop(now: number) {
     frame = requestAnimationFrame(loop);
     if (document.hidden) return;
@@ -735,7 +739,7 @@ export function createConsoleScreen() {
       slide = 0;
     }
     // Como en cool-retro-term, el efecto se refresca a saltos (unos 30 por segundo); el contenido, cuando cambia.
-    if (!dirty && time - lastDraw < 1 / 31) return;
+    if (!dirty && time - lastDraw < effectStep) return;
     lastDraw = time;
     if (dirty) {
       dirty = false;

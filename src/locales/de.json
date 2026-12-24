@@ -1746,5 +1746,15 @@
  "Tipo de letra": "Schriftart",
  "Importar skin (.wsz o .wal)": "Skin importieren (.wsz oder .wal)",
  "Skin moderna de Winamp (experimental)": "Moderner Winamp-Skin (experimentell)",
- "Cristal": "Glas"
+ "Cristal": "Glas",
+ "Consume más: con el mini reproductor, unas 3 veces más procesador al sonar.": "Verbraucht mehr: mit dem Mini-Player etwa 3-mal so viel Prozessor beim Abspielen.",
+ "Consume bastante más: con el mini reproductor, unas 4 veces más procesador al sonar y unos 400 MB más de memoria.": "Verbraucht deutlich mehr: mit dem Mini-Player etwa 4-mal so viel Prozessor beim Abspielen und rund 400 MB mehr Speicher.",
+ "El modo consola (botón del televisor o tecla G) usa unas 2 veces más procesador, también en pausa, y pide tarjeta gráfica: sin ella consume muchísimo más.": "Der Konsolenmodus (Fernseher-Knopf oder Taste G) braucht etwa 2-mal so viel Prozessor, auch bei Pause, und eine Grafikkarte: ohne sie deutlich mehr.",
+ "whatsnew.v100.console": "Konsolenmodus: deine Musik als Konsolenmenü auf einem echten Röhrenbildschirm, mit 20 Stilen samt eigener Schrift. Über den Fernseher-Knopf oder die Taste G.",
+ "whatsnew.v100.cristal": "Neues Design Glas: Glas, glänzende Knöpfe und klassische Desktop-Fenster.",
+ "whatsnew.v100.winamp": "Winamp-Skins sind jetzt echt: klassische mit Fenstern, Menüs, Mauszeigern und Visualisierung, moderne (.wal) als Experiment.",
+ "whatsnew.v100.selector": "Die Design-Auswahl zeigt ein Bild jedes Designs und warnt, wenn eines mehr Prozessor oder Speicher braucht.",
+ "whatsnew.v100.install": "Designs lassen sich aus Ordner oder Zip installieren, und das Ordnerbild dient als Cover, wenn ein Titel keines hat.",
+ "whatsnew.v100.fixes": "Der Start hängt nicht mehr, während auf das Soundsystem gewartet wird, und Sonora ist jetzt freie Software unter der GPL.",
+ "themes.costAnimated": "Verbraucht beim Abspielen mehr: etwa {n}-mal so viel Prozessor, wegen der Animationen."
 }

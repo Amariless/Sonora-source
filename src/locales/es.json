@@ -373,5 +373,12 @@
  "whatsnew.v020.lists": "Listas: selección de varias canciones, cola editable y playlists inteligentes con más reglas.",
  "whatsnew.v020.settings": "Puedes compartir lo que escuchas en Discord y ListenBrainz (apagado hasta que lo actives).",
  "whatsnew.v020.sharing": "Configuración reorganizada, con buscador y copia de seguridad de tus ajustes.",
- "console.title": "Modo consola"
+ "console.title": "Modo consola",
+ "whatsnew.v100.console": "Modo consola: tu música como el menú de una consola vista en una pantalla CRT de verdad, con 20 estilos, cada uno con su letra. Entra con el botón del televisor o la tecla G.",
+ "whatsnew.v100.cristal": "Tema nuevo «Cristal»: vidrio, botones brillantes y ventanas de escritorio clásico.",
+ "whatsnew.v100.winamp": "Las skins de Winamp ahora son de verdad: las clásicas con sus ventanas, menús, cursores y visualizador, y las modernas (.wal) como experimento.",
+ "whatsnew.v100.selector": "El selector de temas muestra una captura de cada uno y avisa cuando uno gasta más procesador o memoria.",
+ "whatsnew.v100.install": "Puedes instalar temas desde una carpeta o un zip, y la imagen de la carpeta sirve de portada cuando la canción no tiene.",
+ "whatsnew.v100.fixes": "La apertura ya no se queda esperando al sistema de sonido, y Sonora pasa a ser software libre con licencia GPL.",
+ "themes.costAnimated": "Consume más al sonar: unas {n} veces más procesador, por sus animaciones."
 }

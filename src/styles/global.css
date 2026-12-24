@@ -2679,7 +2679,11 @@ body.is-col-resizing * {
   transition: opacity 0.2s ease;
 }
 .theme-grid-section.is-collapsed .theme-grid-section__clip {
-  max-height: 232px;
+  max-height: 300px;
+}
+/* Las capturas de tema necesitan más ancho que el dibujo en bloques para leerse. */
+#theme-grid-main {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 }
 .theme-grid-section.is-collapsed .theme-grid-section__fade {
   opacity: 1;
@@ -5781,6 +5785,18 @@ body .grouped-browser__list::-webkit-scrollbar-thumb:hover {
   align-items: center;
   justify-content: center;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.theme-preview--shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+.theme-card__cost {
+  font-size: var(--text-meta);
+  line-height: 1.35;
+  color: var(--color-text-secondary);
 }
 .theme-preview__sidebar {
   width: 30%;

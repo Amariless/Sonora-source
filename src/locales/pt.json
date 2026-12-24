@@ -1746,5 +1746,15 @@
  "Tipo de letra": "Tipo de letra",
  "Importar skin (.wsz o .wal)": "Importar skin (.wsz ou .wal)",
  "Skin moderna de Winamp (experimental)": "Skin moderna do Winamp (experimental)",
- "Cristal": "Cristal"
+ "Cristal": "Cristal",
+ "Consume más: con el mini reproductor, unas 3 veces más procesador al sonar.": "Consome mais: com o mini player, cerca de 3 vezes mais processador ao tocar.",
+ "Consume bastante más: con el mini reproductor, unas 4 veces más procesador al sonar y unos 400 MB más de memoria.": "Consome bem mais: com o mini player, cerca de 4 vezes mais processador ao tocar e cerca de 400 MB a mais de memória.",
+ "El modo consola (botón del televisor o tecla G) usa unas 2 veces más procesador, también en pausa, y pide tarjeta gráfica: sin ella consume muchísimo más.": "O modo console (botão da TV ou tecla G) usa cerca de 2 vezes mais processador, mesmo em pausa, e precisa de placa de vídeo: sem ela consome muito mais.",
+ "whatsnew.v100.console": "Modo console: sua música como o menu de um console, vista numa tela CRT de verdade, com 20 estilos, cada um com sua fonte. Entre pelo botão da TV ou pela tecla G.",
+ "whatsnew.v100.cristal": "Novo tema Cristal: vidro, botões brilhantes e janelas de desktop clássico.",
+ "whatsnew.v100.winamp": "As skins do Winamp agora são de verdade: as clássicas com suas janelas, menus, cursores e visualizador, e as modernas (.wal) em caráter experimental.",
+ "whatsnew.v100.selector": "O seletor de temas mostra uma captura de cada um e avisa quando um consome mais processador ou memória.",
+ "whatsnew.v100.install": "Você pode instalar temas de uma pasta ou zip, e a imagem da pasta vira capa quando a música não tem.",
+ "whatsnew.v100.fixes": "A abertura não trava mais esperando o sistema de som, e o Sonora agora é software livre com licença GPL.",
+ "themes.costAnimated": "Consome mais ao tocar: cerca de {n} vezes mais processador, por causa das animações."
 }
