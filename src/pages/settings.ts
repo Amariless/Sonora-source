@@ -1332,6 +1332,11 @@ export function renderSettingsPage(container: HTMLElement) {
     });
   }
   renderRoots();
+  // La bienvenida también añade carpetas, con esta página ya dibujada.
+  window.addEventListener("sonora:library-roots-changed", renderRoots);
+  window.addEventListener("storage", (e) => {
+    if (e.key === "sonora:libraryRoots") renderRoots();
+  });
 
   async function pickFolderAndScan() {
     try {

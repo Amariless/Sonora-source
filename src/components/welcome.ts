@@ -532,6 +532,7 @@ export async function openWelcome() {
     btn.textContent = "Aplicando…";
     try {
       localStorage.setItem(ROOTS_KEY, JSON.stringify([...roots]));
+      window.dispatchEvent(new CustomEvent("sonora:library-roots-changed"));
       setUiScale(scale);
       window.dispatchEvent(new StorageEvent("storage", { key: "sonora:uiScale" }));
       setOutputDevice(device || null);
