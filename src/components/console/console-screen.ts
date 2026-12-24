@@ -608,7 +608,7 @@ export function createConsoleScreen() {
       if (chosen) {
         // Barra tenue con un borde encendido y el texto a plena luz: una barra brillante derramaba su resplandor
         // sobre las letras y en los temas de fósforo apenas se leían.
-        ctx.fillStyle = "#383838";
+        ctx.fillStyle = "#1e1e1e";
         ctx.fillRect(x - 18, y + 1, listRight - x + 18, rowH - 2);
         ctx.fillStyle = "#fff";
         ctx.fillRect(x - 18, y + 1, 4, rowH - 2);

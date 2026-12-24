@@ -76,6 +76,43 @@ mod tests {
     use super::*;
     use std::io::Write;
 
+    fn sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                sources(&path, out);
+            } else if path.extension().is_some_and(|e| e == "ts" || e == "js") {
+                out.push(path);
+            }
+        }
+    }
+
+    // La página de las skins .wal pinta textos de fuera (etiquetas de canciones, menús de la skin) y desde ella se
+    // alcanza el resto de la app: nada de HTML armado con texto, y la CSP no se puede aflojar.
+    #[test]
+    fn la_pagina_de_skins_wal_no_interpreta_html_de_fuera() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut files = Vec::new();
+        sources(&root.join("src/vendor/webamp-modern"), &mut files);
+        sources(&root.join("src/wal"), &mut files);
+        assert!(files.len() > 20);
+        for file in files {
+            for (n, line) in std::fs::read_to_string(&file).unwrap().lines().enumerate() {
+                let code = line.trim_start();
+                if code.starts_with("//") || code.starts_with('*') || code.starts_with("/*") {
+                    continue;
+                }
+                for sink in ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "createContextualFragment"] {
+                    assert!(!code.contains(sink), "{}:{} usa {sink}", file.display(), n + 1);
+                }
+            }
+        }
+        let page = std::fs::read_to_string(root.join("wal.html")).unwrap();
+        for rule in ["default-src 'none'", "script-src 'self';", "base-uri 'none'", "form-action 'none'"] {
+            assert!(page.contains(rule), "falta en la CSP de wal.html: {rule}");
+        }
+    }
+
     fn wal(dir: &Path, name: &str, entry: &str) -> std::path::PathBuf {
         let path = dir.join(name);
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
