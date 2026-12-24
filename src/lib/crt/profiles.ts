@@ -162,6 +162,40 @@ export function parseCrtProfile(text: string): CrtProfileResult {
   return { ok: true, name, profile, clamped };
 }
 
+/** El perfil como archivo `crt-profile` versión 2, el que leen cool-retro-term y Sonora. */
+export function formatCrtProfile(name: string, p: CrtProfile): string {
+  const parameters = {
+    background: p.backgroundColor,
+    text: p.fontColor,
+    frame: p.frameColor,
+    saturation: p.saturationColor,
+    contrast: p.contrast,
+    chroma: p.chromaColor,
+    rgbShift: p.rgbShift,
+    brightness: p.brightness,
+    curvature: p.screenCurvature,
+    cornerRadius: p.screenRadius,
+    margin: p.margin,
+    frameSize: p.frameSize,
+    frameShine: p.frameShininess,
+    ambientLight: p.ambientLight,
+    bloom: p.bloom,
+    staticNoise: p.staticNoise,
+    flicker: p.flickering,
+    horizontalSync: p.horizontalSync,
+    jitter: p.jitter,
+    burnIn: p.burnIn,
+    lines: {
+      type: LINE_TYPES[p.rasterization] ?? "none",
+      intensity: p.scanlineIntensity,
+      spacing: p.scanlineSpacing,
+      sweep: { intensity: p.glowingLine, thickness: p.sweepThickness, speed: p.sweepSpeed, direction: p.sweepUp ? "up" : "down" },
+    },
+    fade: { duration: p.fadeDuration, intensity: p.fadeIntensity, curve: p.fadeCurve },
+  };
+  return JSON.stringify({ format: "crt-profile", formatVersion: MAX_VERSION, name, parameters }, null, 2);
+}
+
 // ---- Lo que cool-retro-term calcula a partir del perfil (ApplicationSettings.qml, ShaderTerminal.qml, TerminalFrame.qml). ----
 
 export type Rgb = [number, number, number];

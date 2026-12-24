@@ -55,6 +55,7 @@ export function createCrtRenderer(canvas: HTMLCanvasElement, onReady: () => void
   let lastUpdate = 0;
   let prevLastUpdate = 0;
   let disposed = false;
+  let built = "";
   let frameDirty = true;
   let screenDirty = true;
 
@@ -213,6 +214,20 @@ export function createCrtRenderer(canvas: HTMLCanvasElement, onReady: () => void
       profile = next;
       derived = deriveProfile(next);
       geometry = deriveGeometry(next, cssW, cssH);
+      frameDirty = screenDirty = true;
+      // Los sombreadores solo se rehacen si cambia qué partes llevan; mover un deslizador no compila nada.
+      const parts = [
+        next.rasterization,
+        next.burnIn > 0,
+        next.chromaColor > 0,
+        next.rgbShift > 0,
+        next.bloom > 0,
+        derived.frameEnabled,
+        derived.frameShininess > 0,
+        next.screenCurvature > 0 || next.frameSize > 0,
+      ].join();
+      if (parts === built) return;
+      built = parts;
       buildPrograms();
       lastUpdate = prevLastUpdate = 0;
       if (burn) {
@@ -221,7 +236,6 @@ export function createCrtRenderer(canvas: HTMLCanvasElement, onReady: () => void
           gl.clear(gl.COLOR_BUFFER_BIT);
         }
       }
-      frameDirty = screenDirty = true;
     },
     resize(width, height, dpr) {
       cssW = width;

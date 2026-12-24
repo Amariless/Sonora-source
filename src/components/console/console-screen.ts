@@ -1,9 +1,9 @@
 // Modo consola: Sonora como un menú de consola (categorías en fila, lista en columna y apartados desplegables)
 // dibujado en un lienzo que se ve a través del CRT de cool-retro-term (lib/crt). Se maneja con las flechas,
 // Intro, Retroceso y Esc, o con el ratón.
-import { open } from "@tauri-apps/plugin-dialog";
-import { readTextFile } from "@tauri-apps/plugin-fs";
-import { BUILTIN_PROFILES, parseCrtProfile, type CrtProfile } from "../../lib/crt/profiles";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { BUILTIN_PROFILES, formatCrtProfile, parseCrtProfile, type CrtProfile } from "../../lib/crt/profiles";
 import { createCrtRenderer, type CrtRenderer } from "../../lib/crt/renderer";
 import { coverThumbSrc } from "../../lib/cover-src";
 import { isFavorite, setFavorite } from "../../lib/favorites";
@@ -15,12 +15,15 @@ import { getVisiblePlaylists } from "../../lib/playlists-store";
 import { getAllTracksCached } from "../../lib/track-cache";
 import { getFullQueueView, getInterpolatedPositionSecs, jumpToQueueIndex, playFromQueue, setKnownPosition, setShuffleEnabled, store } from "../../lib/store";
 import { createConsoleSounds } from "./console-sounds";
+import { createTuningPanel } from "./console-tuning";
 import "../../styles/console.css";
 
 const PROFILE_KEY = "sonora:consoleProfile";
 const CUSTOM_KEY = "sonora:consoleCustomProfiles";
 const SOUNDS_KEY = "sonora:consoleSounds";
 const LAST_KEY = "sonora:consoleCategory";
+/** Retoques hechos en «Ajustar la pantalla», por nombre de perfil. */
+const TWEAKS_KEY = "sonora:consoleTweaks";
 const FONT = '"IBM Plex Mono", monospace';
 
 interface Item {
@@ -73,9 +76,32 @@ function customProfiles(): CustomProfile[] {
 
 const allProfiles = () => [...BUILTIN_PROFILES, ...customProfiles()];
 
-function currentProfile(): CustomProfile {
+/** El perfil elegido, sin retoques. */
+function baseProfile(): CustomProfile {
   const name = localStorage.getItem(PROFILE_KEY);
   return allProfiles().find((p) => p.name === name) ?? BUILTIN_PROFILES[0];
+}
+
+function allTweaks(): Record<string, Partial<CrtProfile>> {
+  try {
+    const value = JSON.parse(localStorage.getItem(TWEAKS_KEY) ?? "{}");
+    return value && typeof value === "object" ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveTweaks(name: string, tweaks: Partial<CrtProfile> | null) {
+  const all = allTweaks();
+  if (tweaks) all[name] = tweaks;
+  else delete all[name];
+  localStorage.setItem(TWEAKS_KEY, JSON.stringify(all));
+}
+
+/** El perfil tal como se ve: el elegido más sus retoques. */
+function currentProfile(): CustomProfile {
+  const { name, profile } = baseProfile();
+  return { name, profile: { ...profile, ...allTweaks()[name] } };
 }
 
 export function createConsoleScreen() {
@@ -230,6 +256,7 @@ export function createConsoleScreen() {
             run: () => useProfile(p),
           })),
       },
+      { id: "screen/tune", label: tr("Ajustar la pantalla…"), run: openTuning },
       { id: "screen/import", label: tr("Cargar un perfil CRT…"), run: () => void importProfile() },
       { id: "screen/sounds", label: tr("Sonidos del menú"), detail: sound ? tr("Sí") : tr("No"), run: () => localStorage.setItem(SOUNDS_KEY, sound ? "0" : "1") },
       { id: "screen/exit", label: tr("Salir del modo consola"), run: close },
@@ -353,11 +380,65 @@ export function createConsoleScreen() {
   }
 
   // ---- Perfil ----
+  function applyProfile() {
+    renderer?.setProfile(currentProfile().profile);
+    resize();
+  }
+
   function useProfile(p: CustomProfile) {
     localStorage.setItem(PROFILE_KEY, p.name);
-    renderer?.setProfile(p.profile);
-    resize();
+    closeTuning();
+    applyProfile();
     void reload();
+  }
+
+  let tuning: HTMLElement | null = null;
+
+  function openTuning() {
+    if (!root || tuning) return;
+    const base = baseProfile();
+    tuning = createTuningPanel({
+      name: base.name,
+      profile: currentProfile().profile,
+      base: base.profile,
+      onChange: (key, value) => {
+        saveTweaks(base.name, { ...allTweaks()[base.name], [key]: value });
+        renderer?.setProfile(currentProfile().profile);
+        // Solo lo que mueve los bordes obliga a repartir de nuevo el contenido.
+        if (["screenRadius", "screenCurvature", "frameSize", "margin"].includes(key)) resize();
+        dirty = true;
+      },
+      onResetAll: () => {
+        saveTweaks(base.name, null);
+        closeTuning();
+        applyProfile();
+        openTuning();
+      },
+      onExport: () => void exportProfile(),
+      onClose: closeTuning,
+    });
+    root.append(tuning);
+    tuning.querySelector<HTMLButtonElement>(".console__tune-close")?.focus();
+  }
+
+  function closeTuning() {
+    if (!tuning) return;
+    tuning.remove();
+    tuning = null;
+    root?.focus();
+  }
+
+  async function exportProfile() {
+    const { name, profile } = currentProfile();
+    const path = await save({ defaultPath: `${name.replace(/[\\/:*?"<>|]/g, "-")}.json`, filters: [{ name: "JSON", extensions: ["json"] }] });
+    if (!path) return;
+    try {
+      await writeTextFile(path, formatCrtProfile(name, profile));
+      notice(tr("Perfil guardado."));
+    } catch (err) {
+      console.error(err);
+      notice(tr("No se pudo guardar el perfil."));
+    }
   }
 
   async function importProfile() {
@@ -377,6 +458,7 @@ export function createConsoleScreen() {
     if (BUILTIN_PROFILES.some((p) => p.name === name)) name = `${name} (${file})`;
     const saved = { name, profile: parsed.profile };
     localStorage.setItem(CUSTOM_KEY, JSON.stringify([...customProfiles().filter((p) => p.name !== name), saved]));
+    saveTweaks(name, null);
     openIds.add("screen/profiles");
     useProfile(saved);
     if (parsed.clamped.length) {
@@ -578,7 +660,7 @@ export function createConsoleScreen() {
     if (renderer) {
       renderer.resize(width, height, dpr);
       // El marco y la curvatura se comen los bordes: el contenido se mete hacia dentro.
-      margin = Math.round(14 + profile.screenRadius * 12 + profile.screenCurvature * 14 + profile.frameSize * 10);
+      margin = Math.round(8 + profile.margin * 20 + profile.screenRadius * 12 + profile.screenCurvature * 14 + profile.frameSize * 10);
     } else {
       crtCanvas.width = source.width;
       crtCanvas.height = source.height;
@@ -614,6 +696,17 @@ export function createConsoleScreen() {
   // ---- Entrada ----
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (tuning) {
+      // Un desplegable abierto y los campos de texto se cierran con su propio Esc.
+      if (document.querySelector(".styled-select__menu") || e.target instanceof HTMLInputElement) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        closeTuning();
+        return;
+      }
+      if (e.target instanceof Node && tuning.contains(e.target)) return;
+    }
     const page = 8;
     const actions: Record<string, () => void> = {
       ArrowUp: () => move(selected - 1),
@@ -640,6 +733,7 @@ export function createConsoleScreen() {
 
   let wheel = 0;
   function onWheel(e: WheelEvent) {
+    if (tuning && e.target instanceof Node && tuning.contains(e.target)) return;
     e.preventDefault();
     wheel += e.deltaY;
     const steps = Math.trunc(wheel / 40);
@@ -663,7 +757,6 @@ export function createConsoleScreen() {
     if (root) return;
     root = document.createElement("div");
     root.className = "console";
-    root.setAttribute("data-no-i18n", "");
     root.setAttribute("role", "application");
     root.setAttribute("aria-label", t("console.title"));
     root.tabIndex = -1;
@@ -748,6 +841,7 @@ export function createConsoleScreen() {
     cleanup = [];
     renderer?.dispose();
     renderer = null;
+    tuning = null;
     sounds.close();
     root.remove();
     root = null;
