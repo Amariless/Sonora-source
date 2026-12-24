@@ -4,7 +4,7 @@
 
 use super::schema::{ColorTokens, SkinAsset, Theme, ThemeSource};
 use std::collections::HashMap;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::Path;
 use uuid::Uuid;
 use zip::ZipArchive;
@@ -113,6 +113,50 @@ pub fn import(wsz_path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
     })
 }
 
+/// Vuelve a empaquetar una skin ya extraída, que es lo que espera quien la dibuja. Solo carpetas que estén dentro
+/// de `themes_root`: la ruta llega desde la interfaz.
+pub fn repack(skin_dir: &Path, themes_root: &Path) -> anyhow::Result<Vec<u8>> {
+    let dir = skin_dir.canonicalize()?;
+    if !dir.starts_with(themes_root.canonicalize()?) || !dir.is_dir() {
+        anyhow::bail!("Esa carpeta no es una skin importada.");
+    }
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    let mut total: u64 = 0;
+    for entry in std::fs::read_dir(&dir)?.take(MAX_ENTRIES) {
+        let entry = entry?;
+        // Sin seguir enlaces: solo los archivos que la importación dejó ahí.
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        total = total.saturating_add(entry.metadata()?.len());
+        if total > MAX_TOTAL_SIZE {
+            anyhow::bail!("La skin es demasiado grande.");
+        }
+        let mut bytes = std::fs::read(entry.path())?;
+        if entry.path().extension().is_some_and(|e| e.eq_ignore_ascii_case("bmp")) {
+            opaque(&mut bytes);
+        }
+        zip.start_file(entry.file_name().to_string_lossy(), options)?;
+        zip.write_all(&bytes)?;
+    }
+    Ok(zip.finish()?.into_inner())
+}
+
+/// En un mapa de bits de 32 bits sin compresión el cuarto byte es relleno, y Winamp no lo mira. Algunas skins lo
+/// traen con restos y el navegador los toma por transparencia: la ventana entera sale invisible.
+fn opaque(bmp: &mut [u8]) {
+    let word = |at: usize| bmp.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let half = |at: usize| bmp.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    if bmp.get(..2) != Some(b"BM") || half(28) != Some(32) || word(30) != Some(0) {
+        return;
+    }
+    let Some(start) = word(10) else { return };
+    for pixel in bmp.iter_mut().skip(start as usize).skip(3).step_by(4) {
+        *pixel = 0xFF;
+    }
+}
+
 fn parse_viscolor(path: &Path) -> anyhow::Result<ColorTokens> {
     let raw = std::fs::read_to_string(path)?;
     let mut rgb_lines = Vec::new();
@@ -158,5 +202,50 @@ pub(crate) fn default_colors() -> ColorTokens {
         accent: "#E8A33D".to_string(),
         accent_secondary: "#3FA9A0".to_string(),
         border: "#33343A".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn un_bmp_de_32_bits_queda_opaco() {
+        // Cabecera mínima (54 bytes) y dos píxeles con restos en el cuarto byte.
+        let mut bmp = vec![0u8; 62];
+        bmp[..2].copy_from_slice(b"BM");
+        bmp[10] = 54;
+        bmp[28] = 32;
+        bmp[54..].copy_from_slice(&[1, 2, 3, 0, 4, 5, 6, 165]);
+        opaque(&mut bmp);
+        assert_eq!(&bmp[54..], &[1, 2, 3, 255, 4, 5, 6, 255]);
+
+        // Con 24 bits no hay cuarto byte: no se toca nada.
+        bmp[28] = 24;
+        bmp[57] = 7;
+        opaque(&mut bmp);
+        assert_eq!(bmp[57], 7);
+        opaque(&mut [0u8; 3]);
+    }
+
+    #[test]
+    fn repack_solo_empaqueta_skins_importadas() {
+        let base = std::env::temp_dir().join(format!("sonora-skin-{}", Uuid::new_v4()));
+        let themes = base.join("themes");
+        let skin = themes.join("Una skin");
+        std::fs::create_dir_all(&skin).unwrap();
+        std::fs::write(skin.join("main.bmp"), b"imagen").unwrap();
+        std::fs::write(base.join("secreto.txt"), b"no").unwrap();
+
+        let bytes = repack(&skin, &themes).unwrap();
+        let mut archive = ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        assert_eq!(archive.len(), 1);
+        let mut content = String::new();
+        archive.by_name("main.bmp").unwrap().read_to_string(&mut content).unwrap();
+        assert_eq!(content, "imagen");
+
+        assert!(repack(&base, &themes).is_err());
+        assert!(repack(&themes.join(".."), &themes).is_err());
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }

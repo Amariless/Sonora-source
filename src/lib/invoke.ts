@@ -282,6 +282,9 @@ export const api = {
   openUnwrapped: (year: number | null = null) => invoke<void>("open_unwrapped", { year }),
   setVolume: (volume: number) => invoke<void>("set_volume", { volume }),
   setBalance: (balance: number) => invoke<void>("set_balance", { balance }),
+  /** La skin de Winamp importada cuyo `main.bmp` es `mainPath`, empaquetada de nuevo como .wsz. */
+  winampSkinZip: (mainPath: string) =>
+    invoke<ArrayBuffer | number[]>("winamp_skin_zip", { mainPath }).then((raw) => (raw instanceof ArrayBuffer ? raw : new Uint8Array(raw).buffer)),
   /** Devuelve `false` si no había ninguna canción cargada en el motor de audio. */
   setPaused: (paused: boolean) => invoke<boolean>("set_paused", { paused }),
   stopPlayback: () => invoke<void>("stop_playback"),

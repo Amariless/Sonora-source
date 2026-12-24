@@ -74,6 +74,8 @@ def main():
     entries = [(f"{n} {v}", lic, folder, repo) for (n, v), (lic, folder, repo) in crates().items()]
     entries += [(f"{n} {v}", lic, folder, repo) for n, (lic, folder, repo, v) in npm_packages().items()]
     for label, lic, folder, repo in sorted(entries, key=lambda e: e[0].lower()):
+        if label.startswith("webamp "):
+            continue
         texts = license_files(folder)
         line = f"{label} — {lic}" + (f" — {repo}" if repo else "")
         if not texts:
@@ -83,6 +85,10 @@ def main():
             lines = groups.setdefault(key_of(text), (text, []))[1]
             if line not in lines:
                 lines.append(line)
+    # Webamp llega ya empaquetado (sin texto propio ni dependencias declaradas): sus avisos van aparte.
+    for extra in json.loads((ROOT / "scripts" / "licencias-webamp.json").read_text(encoding="utf-8")):
+        line = f"{extra['name']} — {extra['license']}" + (f" — {extra['repo']}" if extra["repo"] else "")
+        groups.setdefault(key_of(extra["text"]), (extra["text"], []))[1].append(line)
 
     out = [
         # En inglés, como las propias licencias: es el mismo texto para todos los idiomas de la app.

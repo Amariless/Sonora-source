@@ -14,7 +14,26 @@ const soloWoff2 = {
   },
 };
 
+// Webamp (MIT) trae dentro la skin original de Winamp, que es de Nullsoft. Sonora siempre le pone la skin que
+// importó el usuario, así que al compilar se vacían sus dibujos: cada imagen queda como un punto transparente y
+// cada cursor como una dirección vacía (así se ve el cursor normal).
+const PUNTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII=";
+const sinSkinDeNullsoft = {
+  name: "sin-skin-de-nullsoft",
+  enforce: "pre" as const,
+  transform(code: string, id: string) {
+    if (!/node_modules\/webamp\/.*\.m?js/.test(id)) return null;
+    const out = code
+      .replace(/data:image\/x-win-bitmap;base64,[A-Za-z0-9+/=]+/g, "data:,")
+      .replace(/data:image\/(?!svg)[a-z-]+;base64,[A-Za-z0-9+/=]+/g, PUNTO);
+    return out === code ? null : { code: out, map: null };
+  },
+};
+
 export default defineConfig({
+  plugins: [sinSkinDeNullsoft],
+  // Sin esto el servidor de desarrollo empaqueta Webamp por su cuenta y se salta el filtro de arriba.
+  optimizeDeps: { exclude: ["webamp"] },
   clearScreen: false,
   css: { postcss: { plugins: [soloWoff2] } },
   server: {

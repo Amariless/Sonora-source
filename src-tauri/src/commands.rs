@@ -1909,6 +1909,15 @@ pub fn import_theme_skin(state: State<'_, AppState>, path: String) -> Result<the
     themes::import_skin(&src, &extract_dir).map_err(|e| e.to_string())
 }
 
+/// La skin clásica a la que pertenece `main_path` (su `main.bmp`), empaquetada de nuevo como .wsz.
+#[tauri::command(async)]
+pub fn winamp_skin_zip(state: State<'_, AppState>, main_path: String) -> Result<tauri::ipc::Response, String> {
+    let dir = PathBuf::from(main_path).parent().map(Path::to_path_buf).ok_or("Ruta de skin no válida")?;
+    themes::winamp_wsz::repack(&dir, &state.data_dir.join("themes"))
+        .map(tauri::ipc::Response::new)
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command(async)]
 pub fn install_theme(state: State<'_, AppState>, path: String) -> Result<themes::living::Installed, String> {
     themes::living::install(&PathBuf::from(path), &state.data_dir.join("living-themes"))

@@ -497,6 +497,7 @@ pub fn run() {
             commands::crossfade_to,
             commands::set_volume,
             commands::set_balance,
+            commands::winamp_skin_zip,
             commands::set_paused,
             commands::stop_playback,
             commands::get_position_secs,

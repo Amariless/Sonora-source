@@ -104,12 +104,11 @@ export function createTitleBar(): HTMLElement {
   async function loadSkin() {
     const theme: Theme | null = await activeSkinTheme().catch(() => null);
     if (!theme) return null;
-    const [{ loadWinampSkin }, { mountWinampPlayer }] = await Promise.all([
-      import("../lib/winamp-skin"),
-      import("./winamp-player"),
-    ]);
-    const skin = await loadWinampSkin(theme);
-    return skin ? { id: theme.id, mount: () => mountWinampPlayer(skin, () => void fitCompactWindow()) } : null;
+    const picture = theme.assets[0]?.image_path;
+    if (!picture) return null;
+    const [{ mountWebampPlayer }, zip] = await Promise.all([import("./webamp-player"), api.winampSkinZip(picture)]);
+    const skin = new Uint8Array(zip);
+    return { id: theme.id, mount: () => mountWebampPlayer(skin, () => void fitCompactWindow()) };
   }
 
   function mountMini(skin: Awaited<ReturnType<typeof loadSkin>>) {

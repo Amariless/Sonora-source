@@ -1,35 +1,35 @@
-/* Reproductor de skin clásica (components/winamp-player.ts): el lienzo lo dibuja todo y los controles van
-   encima, invisibles, con sus posiciones puestas desde el código. */
+/* Reproductor de skin clásica (components/webamp-player.ts). Las ventanas las dibuja Webamp dentro de
+   `.winamp__stage`, que lleva el aumento (s, m o l). */
 .winamp {
   position: fixed;
   top: 0;
   left: 0;
   z-index: 900;
-  overflow: hidden;
-  background: #000000;
   user-select: none;
 }
-.winamp canvas {
-  display: block;
+.winamp__stage {
+  position: relative;
+}
+.winamp__stage #webamp {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.winamp__stage #webamp * {
   image-rendering: pixelated;
 }
-.winamp__controls > * {
-  position: absolute;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: default;
-  touch-action: none;
+/* Los estilos generales de Sonora no deben colarse en la skin: Webamp cuenta con los de fábrica del navegador. */
+:where(.winamp__stage) * {
+  box-sizing: content-box;
 }
-.winamp__controls > *:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: -1px;
-}
-.winamp__controls > .winamp__grip {
-  cursor: ns-resize;
+.winamp__stage #webamp input[type="range"]::-webkit-slider-thumb {
+  box-shadow: none;
+  border-radius: 0;
+  transition: none;
 }
 .winamp__menu {
   position: absolute;
+  z-index: 1000; /* por encima de las ventanas de Winamp, que van en 900 */
   display: flex;
   flex-direction: column;
   min-width: 150px;
@@ -51,10 +51,21 @@
 .winamp__menu button:focus-visible {
   background: var(--color-surface-elevated);
 }
-/* La ventana es un rectángulo opaco, sin las esquinas redondeadas de la ventana grande. */
+/* La ventana solo es lo que dibuja la skin: sin fondo (las skins con formas necesitan la transparencia) y sin las
+   esquinas redondeadas ni el borde de la ventana grande. */
+html.winamp-on,
+html.winamp-on body {
+  background: transparent !important;
+}
+html.winamp-on.no-comp body {
+  background: #000000 !important;
+}
 html.win-round body.winamp-on {
   clip-path: none !important;
 }
 body.winamp-on::after {
+  display: none;
+}
+body.winamp-on > .theme-backdrop {
   display: none;
 }
