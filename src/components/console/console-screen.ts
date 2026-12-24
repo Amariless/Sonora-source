@@ -554,13 +554,15 @@ export function createConsoleScreen() {
 
     // Categorías: la elegida siempre en el mismo sitio; las demás corren a los lados.
     const anchor = Math.round(Math.max(left + 40, w * 0.2));
-    const gap = 92;
+    // Que quepan todas entre los bordes: el cristal curvo se comía la última.
+    const gap = clamp(Math.floor((right - anchor - 17) / Math.max(1, categories.length - 1)), 56, 92);
     const barY = margin + 44;
     categories.forEach((c, i) => {
       const x = Math.round(anchor + (i - category + slide) * gap);
-      if (x < left - gap || x > right + gap) return;
       const active = i === category;
       const size = active ? 34 : 24;
+      // Las que no caben enteras no se dibujan a medias.
+      if (x - size / 2 < left - 8 || x + size / 2 > right) return;
       ctx.globalAlpha = active ? 1 : 0.45;
       const image = iconImage(c.icon);
       if (image.complete && image.naturalWidth) ctx.drawImage(image, x - size / 2, barY - size / 2, size, size);
@@ -603,13 +605,14 @@ export function createConsoleScreen() {
       const x = listX + row.depth * 18;
       const chosen = i === selected;
       if (chosen) {
-        // Un poco por debajo del blanco: a tope se satura y la rejilla de la pantalla no se ve encima.
-        ctx.fillStyle = "#d4d4d4";
+        // Barra tenue con un borde encendido y el texto a plena luz: una barra brillante derramaba su resplandor
+        // sobre las letras y en los temas de fósforo apenas se leían.
+        ctx.fillStyle = "#383838";
         ctx.fillRect(x - 18, y + 1, listRight - x + 18, rowH - 2);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(x - 18, y + 1, 4, rowH - 2);
       }
-      // En la fila elegida el texto va en negro sobre la barra: se ve del color del fondo.
-      ctx.fillStyle = chosen ? "#000" : "#fff";
-      // En negrita: el resplandor de la barra se come los trazos finos.
+      ctx.fillStyle = "#fff";
       ctx.font = font(0, chosen);
       ctx.textAlign = "left";
       ctx.globalAlpha = chosen ? 1 : row.run || row.children ? 0.85 : 0.5;

@@ -116,6 +116,9 @@ def main():
         text = vendored.read_text(encoding="utf-8").strip()
         groups.setdefault(key_of(text), (text, []))[1].append("webamp-modern (Winamp .wal skins), included in modified form — MIT — https://github.com/captbaritone/webamp")
 
+    text = (ROOT / "src" / "styles" / "7css.LICENSE.txt").read_text(encoding="utf-8").replace("\r", "").strip()
+    groups.setdefault(key_of(text), (text, []))[1].append("7.css 0.21.1 (\"Cristal\" theme), adapted — MIT — https://github.com/khang-nd/7.css")
+
     out = [
         # En inglés, como las propias licencias: es el mismo texto para todos los idiomas de la app.
         "SONORA — THIRD-PARTY NOTICES",

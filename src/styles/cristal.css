@@ -1,0 +1,282 @@
+/* Tema «Cristal»: vidrio, brillos y controles de la época Frutiger Aero sobre toda la interfaz.
+   Los controles parten de 7.css de Khang Nguyen Duy (MIT, https://github.com/khang-nd/7.css): sus degradados,
+   bordes y transiciones, llevados a las piezas de Sonora. Sin imágenes, iconos ni sonidos de terceros.
+   Sin desenfoques en vivo: cuestan mucho en WebKitGTK; el vidrio es un degradado translúcido. */
+
+:root[data-theme="cristal"] {
+  --cr-button: linear-gradient(#f2f2f2 45%, #ebebeb 0, #cfcfcf);
+  --cr-hover: linear-gradient(#eaf6fd 45%, #bee6fd 0, #a7d9f5);
+  --cr-press: linear-gradient(#e5f4fc, #c4e5f6 30% 50%, #98d1ef 50%, #68b3db);
+  --cr-select: linear-gradient(#fff9, #d6ebfbee 90%, #fffc);
+  --cr-menu-hover: linear-gradient(#fff9, #e6ecf5cc 90%, #fffc);
+  --cr-header: linear-gradient(180deg, #fff 45%, #f3f6fa 0, #e8eef5);
+  --cr-gloss: linear-gradient(180deg, #ffffffcc, #ffffff55 45%, #ffffff14 46%, #ffffff40);
+  --cr-edge: #8e8f8f;
+  --cr-edge-hover: #3c7fb1;
+  --cr-glass-edge: #ffffffb3;
+  --cr-ring: inset 0 0 0 1px #fffc;
+}
+
+/* Fondo: cielo y prado. Los paneles de encima son de vidrio y lo dejan ver. */
+:root[data-theme="cristal"] body:not(.compact-mode) .app-shell {
+  background:
+    radial-gradient(120% 70% at 12% -10%, #ffffffee, transparent 55%),
+    radial-gradient(55% 40% at 85% 8%, #c9f0ffaa, transparent 70%),
+    linear-gradient(100deg, transparent 38%, #ffffff66 47%, transparent 56%),
+    radial-gradient(90% 48% at 18% 108%, #5aae3c 0 62%, transparent 62.5%),
+    radial-gradient(110% 55% at 88% 116%, #2f8a2f 0 64%, transparent 64.5%),
+    radial-gradient(80% 44% at 62% 104%, #86c956 0 60%, transparent 60.5%),
+    linear-gradient(#3f9ad8, #9fd6f5 52%, #e4f6ff 78%);
+}
+
+/* Vidrio: barra de título, menú lateral, panel derecho y barra de reproducción. */
+:root[data-theme="cristal"] .titlebar {
+  background: var(--cr-gloss), linear-gradient(90deg, #b9d8f2cc, #d9ecfbb3 50%, #b9d8f2cc);
+  border-bottom: 1px solid #6f9cc4;
+  box-shadow: inset 0 1px 0 var(--cr-glass-edge);
+}
+:root[data-theme="cristal"] .titlebar__btn {
+  border: 1px solid #5f86ab99;
+  border-top: 0;
+  border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+  background: var(--cr-gloss), linear-gradient(#cfe3f5, #9fc0df);
+  box-shadow: var(--cr-ring);
+  color: #10273d;
+  margin-inline: 1px;
+}
+:root[data-theme="cristal"] .titlebar__btn:hover {
+  background: var(--cr-gloss), linear-gradient(#bfe9ff, #3fa2e0);
+  box-shadow: var(--cr-ring), 0 0 9px 1px #5cc8ff99;
+}
+:root[data-theme="cristal"] .titlebar__btn--close {
+  background: var(--cr-gloss), linear-gradient(#e8a08f, #c3442f);
+  color: var(--color-white);
+}
+:root[data-theme="cristal"] .titlebar__btn--close:hover {
+  background: var(--cr-gloss), linear-gradient(#ffb199, #e2311a);
+  box-shadow: var(--cr-ring), 0 0 10px 2px #ff6a4d99;
+}
+
+:root[data-theme="cristal"] body:not(.compact-mode) .sidebar,
+:root[data-theme="cristal"] body:not(.compact-mode) .side-panel {
+  background: linear-gradient(180deg, #f4faffd9, #dcedfbb8 50%, #cfe6f9d1);
+  border-color: #7fa8cc;
+  box-shadow: inset 0 0 0 1px var(--cr-glass-edge);
+}
+/* La vista central es el «explorador»: blanca, para leer sin estorbos. */
+:root[data-theme="cristal"] body:not(.compact-mode) .main-view {
+  background: linear-gradient(180deg, #fffffff2, #f7fbfff7);
+  box-shadow: inset 0 0 0 1px #7fa8cc;
+}
+:root[data-theme="cristal"] body:not(.compact-mode) .player-bar {
+  background: var(--cr-gloss), linear-gradient(90deg, #a9cdecd9, #d4eafbd9 50%, #a9cdecd9);
+  border-top: 1px solid #5f8fbb;
+  box-shadow: inset 0 1px 0 var(--cr-glass-edge);
+}
+
+/* Menú lateral, como la lista de un menú de la época. */
+:root[data-theme="cristal"] .nav-item {
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  transition: border-color 0.3s, background-color 0.3s;
+}
+:root[data-theme="cristal"] .nav-item.is-hover:not(.is-active) {
+  background: var(--cr-menu-hover);
+  border-color: #aaddfa;
+}
+:root[data-theme="cristal"] .nav-item.is-active {
+  color: #0b3457;
+  background: var(--cr-select);
+  border-color: #7dc0ee;
+  box-shadow: var(--cr-ring), 0 1px 3px #3c7fb140;
+}
+:root[data-theme="cristal"] .nav-indicator {
+  display: none;
+}
+
+/* Botones: brillo partido y resplandor azul que entra rápido y sale despacio. */
+:root[data-theme="cristal"] :is(.btn-primary, .btn-secondary) {
+  background: var(--cr-button);
+  color: #222;
+  border: 1px solid var(--cr-edge);
+  border-radius: var(--radius-xs);
+  box-shadow: var(--cr-ring);
+  transition: border-color 0.3s, box-shadow 1s linear;
+}
+:root[data-theme="cristal"] :is(.btn-primary, .btn-secondary):not(:disabled):hover {
+  background: var(--cr-hover);
+  border-color: var(--cr-edge-hover);
+  box-shadow: var(--cr-ring), 0 0 6px #5cc8ff80;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+:root[data-theme="cristal"] :is(.btn-primary, .btn-secondary):not(:disabled):active {
+  background: var(--cr-press);
+  box-shadow: inset 1px 1px 0 #0003;
+}
+:root[data-theme="cristal"] .btn-primary {
+  border-color: #5586a3;
+  background: var(--cr-hover);
+  font-weight: 600;
+}
+
+/* Cabeceras de la tabla, filas y selección. */
+:root[data-theme="cristal"] .track-table th {
+  background: var(--cr-header);
+  border-bottom: 1px solid #d5d5d5;
+  border-right: 1px solid #e2e6ea;
+}
+:root[data-theme="cristal"] .track-table th:hover {
+  background: linear-gradient(180deg, #f3f9fc 45%, #e4f0f8 0, #d9eaf5);
+}
+:root[data-theme="cristal"] .track-row:hover td {
+  background: var(--cr-menu-hover);
+}
+:root[data-theme="cristal"] .track-row:is(.is-selected, .is-playing) td {
+  background: var(--cr-select);
+  box-shadow: inset 0 1px 0 #7dc0ee, inset 0 -1px 0 #7dc0ee;
+}
+
+/* Campos de texto y desplegables. */
+:root[data-theme="cristal"] :is(input[type="text"], input[type="search"], input[type="number"], textarea, .styled-select) {
+  background: var(--color-white);
+  color: #111;
+  border: 1px solid;
+  border-color: #abadb3 #dbdfe6 #e3e9ef #e2e3ea;
+  border-radius: var(--radius-hair);
+  transition: border-color 0.5s;
+}
+:root[data-theme="cristal"] :is(input[type="text"], input[type="search"], input[type="number"], textarea, .styled-select):hover {
+  border-color: #5794bf #b7d5ea #c7e2f1 #c5daed;
+}
+:root[data-theme="cristal"] :is(input[type="text"], input[type="search"], input[type="number"], textarea):focus {
+  border-color: #3d7bad #a4c9e3 #b7d9ed #b5cfe7;
+}
+
+:root[data-theme="cristal"] .search-bar {
+  background: var(--color-white);
+  border: 1px solid;
+  border-color: #abadb3 #dbdfe6 #e3e9ef #e2e3ea;
+  border-radius: var(--radius-hair);
+  box-shadow: 0 0 0 2px #ffffffb3;
+  transition: border-color 0.5s;
+}
+:root[data-theme="cristal"] .search-bar:hover,
+:root[data-theme="cristal"] .search-bar:focus-within {
+  border-color: #3d7bad #a4c9e3 #b7d9ed #b5cfe7;
+}
+:root[data-theme="cristal"] .search-bar input {
+  border: 0;
+  background: none;
+}
+
+/* Menús desplegables y contextuales. */
+:root[data-theme="cristal"] :is(.ctx-menu, .ctx-menu__submenu, .styled-select__menu, .cinema-menu) {
+  background: #f0f0f0;
+  border: 1px solid #0006;
+  border-radius: var(--radius-hair);
+  box-shadow: 4px 4px 3px -2px #00000080;
+  color: #111;
+}
+:root[data-theme="cristal"] .ctx-menu__item {
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  color: #111;
+}
+:root[data-theme="cristal"] .ctx-menu__item:hover {
+  background: var(--cr-menu-hover);
+  border-color: #aaddfa;
+}
+:root[data-theme="cristal"] .ctx-menu__separator {
+  border-top: 1px solid #00000026;
+  border-bottom: 1px solid var(--color-white);
+}
+
+/* Diálogos: marco de vidrio alrededor de un cuerpo blanco. */
+:root[data-theme="cristal"] :is(.confirm-dialog, .edit-track-dialog, .view-options-panel, .shortcuts-sheet__panel, .update-dialog) {
+  background: #f7fbff;
+  border: 7px solid #b9d8f2e6;
+  outline: 1px solid #3d5f80;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px #5f86ab, 0 0 0 2px var(--cr-glass-edge) inset, 2px 4px 18px 6px #0000004d;
+}
+
+/* Barra de progreso: el verde de la época. */
+:root[data-theme="cristal"] .seek-bar__track {
+  height: 9px;
+  background: linear-gradient(180deg, #f3f3f3, #fcfcfc 2px, #dbdbdb 4px, #cacaca 0, #d5d5d5);
+  border: 1px solid var(--cr-edge);
+  border-radius: var(--radius-hair);
+}
+:root[data-theme="cristal"] .seek-bar__fill {
+  height: 9px;
+  background: linear-gradient(180deg, #ffffffaa, #ffffff66 2px, #ffffff22 45%, transparent 46%, #ffffff55), #0bb527;
+  border-radius: var(--radius-hair);
+}
+:root[data-theme="cristal"] :is(.seek-bar__handle, input[type="range"]::-webkit-slider-thumb) {
+  background: linear-gradient(90deg, #ffffffaa 45%, transparent 46%), linear-gradient(#f4f4f4, #c9cfd4);
+  border: 1px solid #6f7f8c;
+  border-radius: var(--radius-hair);
+  box-shadow: var(--cr-ring), 0 1px 2px #0006;
+}
+
+/* Botón de reproducir: una gota de vidrio. */
+:root[data-theme="cristal"] body:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
+  background: linear-gradient(180deg, #ffffffee, #ffffff55 46%, transparent 47%), radial-gradient(circle at 50% 95%, #9be8ff, #1f7ac2 55%, #0d4a80);
+  border: 1px solid #0d4a80;
+  border-radius: 50%;
+  color: var(--color-white);
+  box-shadow: 0 0 0 3px #e8f4ffcc, 0 0 0 4px #5f86ab, 0 3px 8px #0006;
+}
+:root[data-theme="cristal"] body:not(.compact-mode) .transport__play:not(.has-skin-sprite):hover {
+  box-shadow: 0 0 0 3px #e8f4ffcc, 0 0 0 4px #3c7fb1, 0 0 14px 6px #5cc8ffb3;
+}
+:root[data-theme="cristal"] body:not(.compact-mode) .transport__play::before {
+  content: none;
+}
+:root[data-theme="cristal"] .transport__secondary:hover {
+  background: var(--cr-hover);
+  box-shadow: var(--cr-ring), 0 0 0 1px var(--cr-edge-hover);
+  border-radius: var(--radius-xs);
+}
+
+/* Interruptores y pestañas de Configuración. */
+:root[data-theme="cristal"] .switch span {
+  background: linear-gradient(180deg, #d9d9d9, #f4f4f4);
+  border: 1px solid var(--cr-edge);
+}
+:root[data-theme="cristal"] .switch input:checked + span {
+  background: linear-gradient(180deg, #ffffffaa, #ffffff33 46%, transparent 47%), #0bb527;
+  border-color: #0a7f1d;
+}
+:root[data-theme="cristal"] .switch span::before {
+  background: linear-gradient(#fff, #cfd6dc);
+  box-shadow: 0 1px 2px #0008;
+}
+:root[data-theme="cristal"] .settings-seg button {
+  background: var(--cr-button);
+  color: #222;
+  border: 1px solid var(--cr-edge);
+}
+:root[data-theme="cristal"] .settings-seg button.is-active {
+  background: var(--cr-press);
+}
+
+/* Barras de desplazamiento. */
+:root[data-theme="cristal"] ::-webkit-scrollbar-track {
+  background: linear-gradient(90deg, #e3e3e3, #f0f0f0 20%, #f4f4f4);
+}
+:root[data-theme="cristal"] ::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #f3f3f3, #e8e8e8 45%, #cfd0d2 46%, #d9dadc);
+  border: 1px solid #979797;
+  border-radius: var(--radius-hair);
+}
+:root[data-theme="cristal"] ::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(90deg, #e9f6fd, #d8effc 45%, #aadbf5 46%, #bde3f8);
+  border-color: var(--cr-edge-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="cristal"] * {
+    transition: none !important;
+  }
+}

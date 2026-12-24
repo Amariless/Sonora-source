@@ -72,6 +72,28 @@ pub fn builtin_themes() -> Vec<Theme> {
             assets: vec![],
             extra: HashMap::new(),
         },
+        // Interfaz completa de vidrio (ver src/styles/cristal.css): no es solo un cambio de colores.
+        Theme {
+            id: "cristal".to_string(),
+            name: "Cristal".to_string(),
+            author: Some("Sonora · 7.css (MIT)".to_string()),
+            source: ThemeSource::Native,
+            colors: ColorTokens {
+                background: "#EAF3FB".to_string(),
+                surface: "#DCEBF7".to_string(),
+                surface_elevated: "#FFFFFF".to_string(),
+                text_primary: "#0F1F2E".to_string(),
+                text_secondary: "#45596C".to_string(),
+                accent: "#14639F".to_string(),
+                accent_secondary: "#12882A".to_string(),
+                border: "#A9C3DA".to_string(),
+            },
+            font_display: Some("Inter".to_string()),
+            font_body: Some("Inter".to_string()),
+            corner_radius_px: 5,
+            assets: vec![],
+            extra: HashMap::from([("scheme".to_string(), "light".to_string())]),
+        },
         // Punto (rediseño visual, propuesta "Blueprint Sonora"): seis temas
         // nuevos (Surco, Traza, Nativo en sus dos variantes, Neón y Musgo)
         // que llevan la personalización más allá del simple recolor —
