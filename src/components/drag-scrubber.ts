@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { icon } from "../lib/icons";
 
 // Punto (pedido del usuario): Ctrl+Z revierte el ÚLTIMO scrubber tocado —
@@ -233,7 +234,7 @@ export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
     resetBtn = document.createElement("button");
     resetBtn.type = "button";
     resetBtn.className = "drag-scrubber-reset";
-    resetBtn.title = `Restablecer (${formatNumber(opts.defaultValue)}${unit})`;
+    resetBtn.title = `${tr("Restablecer")} (${formatNumber(opts.defaultValue)}${unit ? unit.replace(unit.trim(), tr(unit.trim())) : ""})`;
     resetBtn.innerHTML = icon("rotateCcw", 12);
     resetBtn.addEventListener("click", (e) => {
       e.stopPropagation();

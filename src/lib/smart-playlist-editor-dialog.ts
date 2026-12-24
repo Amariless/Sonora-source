@@ -77,7 +77,7 @@ function ruleValueHtml(rule: SmartRule, selfId?: string): string {
     case "added_within_days":
     case "not_played_within_days":
     case "played_within_days":
-      return `${num(rule.days, 'min="1"')} días`;
+      return `${num(rule.days, 'min="1"')} ${tr("días")}`;
     case "never_played":
     case "group":
       return "";

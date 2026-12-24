@@ -1,4 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { currentLanguage, tr } from "../../lib/i18n";
 import type { TrackRow, UnwrappedReport, UnwrappedYear } from "../../lib/invoke";
 import { escapeHtml } from "../../lib/escape-html";
 import { coverImageSrc } from "../../lib/cover-src";
@@ -52,11 +53,17 @@ export interface SlideCtx {
 
 const trackTitle = (t: TrackRow) => t.title ?? t.path.split(/[\\/]/).pop() ?? "";
 const thumb = (path: string | null | undefined) => (path ? convertFileSrc(path) : "");
+// En español, el formato de siempre; en los demás idiomas, el del idioma.
+const dayMonth = (dt: Date) =>
+  currentLanguage() === "es" ? `${dt.getDate()} de ${S.months[dt.getMonth()]}` : dt.toLocaleDateString(currentLanguage(), { day: "numeric", month: "long" });
 const dateLabel = (iso: string) => {
-  const [, m, d] = iso.split("-").map(Number);
-  return `${d} de ${S.months[m - 1]}`;
+  const [y, m, d] = iso.split("-").map(Number);
+  return dayMonth(new Date(y, m - 1, d));
 };
-const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? "a. m." : "p. m."}`;
+const hourLabel = (h: number) =>
+  currentLanguage() === "es"
+    ? `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? "a. m." : "p. m."}`
+    : new Date(2000, 0, 1, h).toLocaleTimeString(currentLanguage(), { hour: "numeric" });
 
 function shell(html: string, className = ""): HTMLElement {
   const d = document.createElement("div");
@@ -129,7 +136,7 @@ export function buildSlides(c: SlideCtx): Slide[] {
   const palettes = () =>
     `<div class="uw-palettes" data-rise><span>${S.paletteLabel}</span>${PALETTES.map(
       (p) =>
-        `<button class="uw-pal${c.palette.id() === p.id ? " is-active" : ""}" data-pal="${p.id}"><i class="uw-pal__sw" style="background:linear-gradient(135deg, ${p.swatch.join(", ")})"></i>${p.name}</button>`
+        `<button class="uw-pal${c.palette.id() === p.id ? " is-active" : ""}" data-pal="${p.id}"><i class="uw-pal__sw" style="background:linear-gradient(135deg, ${p.swatch.join(", ")})"></i>${tr(p.name)}</button>`
     ).join("")}</div>`;
   const wirePalettes = (root: HTMLElement) =>
     root.querySelectorAll<HTMLButtonElement>(".uw-pal").forEach((b) =>
@@ -839,7 +846,7 @@ export function buildSlides(c: SlideCtx): Slide[] {
             const dt = new Date(m.played_at * 1000);
             return `<button class="uw-moment" data-track="${m.track.id}">
               ${coverImg(coverImageSrc(m.track), "uw-cover--md", 30)}
-              <span><small>${label} · ${dt.getDate()} de ${S.months[dt.getMonth()]}</small><b>${escapeHtml(trackTitle(m.track))}</b><i>${escapeHtml(m.track.artist ?? "")}</i></span>
+              <span><small>${label} · ${dayMonth(dt)}</small><b>${escapeHtml(trackTitle(m.track))}</b><i>${escapeHtml(m.track.artist ?? "")}</i></span>
               <span class="uw-row__eq" aria-hidden="true"><i></i><i></i><i></i></span>
             </button>`;
           };
@@ -1047,14 +1054,14 @@ export function buildSlides(c: SlideCtx): Slide[] {
                    })
                    .join("")}
                </svg>
-               ${pins.map((q) => `<span class="uw-pin uw-pin--${["top", "bottom", "left", "right", "top"][q.i % 5]}${q.i === 0 ? " is-lead" : ""}" data-city="${q.i}" style="left:${q.p.x}%;top:${q.p.y}%"><i></i><b>${escapeHtml(q.m.city.name)}</b></span>`).join("")}
+               ${pins.map((q) => `<span class="uw-pin uw-pin--${["top", "bottom", "left", "right", "top"][q.i % 5]}${q.i === 0 ? " is-lead" : ""}" data-city="${q.i}" style="left:${q.p.x}%;top:${q.p.y}%"><i></i><b>${escapeHtml(tr(q.m.city.name))}</b></span>`).join("")}
              </div>
              <div class="uw-col">
                ${kicker(S.citiesKicker)}
                <ol class="uw-citylist">${cities
                  .map(
                    (m, i) =>
-                     `<li data-city="${i}"><span class="uw-citylist__n">${i + 1}</span><span><b>${escapeHtml(m.city.name)}</b><small>${escapeHtml(m.city.country)}</small><i>${escapeHtml(S.citiesBecause(m.artists, m.genres))}</i></span></li>`
+                     `<li data-city="${i}"><span class="uw-citylist__n">${i + 1}</span><span><b>${escapeHtml(tr(m.city.name))}</b><small>${escapeHtml(tr(m.city.country))}</small><i>${escapeHtml(S.citiesBecause(m.artists, m.genres))}</i></span></li>`
                  )
                  .join("")}</ol>
                <div class="uw-note uw-note--small" data-rise>${S.citiesNote}</div>
@@ -1150,7 +1157,7 @@ export function buildSlides(c: SlideCtx): Slide[] {
                <div><b>${fmtInt(r.total_plays)}</b><span>${S.plays}</span></div>
                <div><b>${escapeHtml(d.persona.name)}</b><span>${S.personaKicker.toLowerCase()}</span></div>
                <div><b>${escapeHtml(d.aura.name)}</b><span>${S.auraKicker.toLowerCase()}</span></div>
-               ${city ? `<div><b>${escapeHtml(city.city.name)}</b><span>${S.citiesKicker.toLowerCase()}</span></div>` : ""}
+               ${city ? `<div><b>${escapeHtml(tr(city.city.name))}</b><span>${S.citiesKicker.toLowerCase()}</span></div>` : ""}
              </div>
            </div>
          </div>

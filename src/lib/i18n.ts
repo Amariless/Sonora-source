@@ -75,6 +75,10 @@ const SCOPES = [
   ".side-panel .queue-past-toggle",
   ".side-panel .queue-item__remove",
   ".side-panel .queue-item__grip",
+  "#settings-window-close",
+  ".sidebar__resize-handle",
+  ".side-panel__resize-handle",
+  ".grouped-browser__resize-handle",
   "body > :not(#app):not(.uw):not(script):not(style)",
 ].join(",");
 /** Dentro de una zona, esto NUNCA se traduce (nombres de canciones, artistas, playlists…). */

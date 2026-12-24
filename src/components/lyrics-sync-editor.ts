@@ -2417,7 +2417,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     for (const [btn, dir] of [[navPrev, -1], [navNext, 1]] as const) {
       const other = queueNeighbor(dir);
       btn.disabled = !other;
-      btn.title = other ? `${dir < 0 ? "Anterior" : "Siguiente"} en la cola: ${other.title ?? other.path}` : dir < 0 ? "No hay canción anterior en la cola" : "No hay canción siguiente en la cola";
+      btn.title = other ? `${tr(dir < 0 ? "Anterior en la cola" : "Siguiente en la cola")}: ${other.title ?? other.path}` : dir < 0 ? "No hay canción anterior en la cola" : "No hay canción siguiente en la cola";
     }
   }
   renderNav();

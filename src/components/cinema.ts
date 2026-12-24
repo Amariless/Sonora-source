@@ -1487,8 +1487,8 @@ export function createCinemaMode(): CinemaMode {
 
     if (footerBtn) {
       footerBtn.innerHTML = showingBlacklist
-        ? `${icon("chevronLeft", 13)} Volver a la lista`
-        : `${icon("eyeOff", 13)} Lista negra (${blacklisted.size})`;
+        ? `${icon("chevronLeft", 13)} ${tr("Volver a la lista")}`
+        : `${icon("eyeOff", 13)} ${tr("Lista negra")} (${blacklisted.size})`;
       footerBtn.classList.toggle("is-active", showingBlacklist);
       footerBtn.disabled = !showingBlacklist && blacklisted.size === 0;
     }
@@ -1711,9 +1711,9 @@ export function createCinemaMode(): CinemaMode {
 
         <div class="cinema__preset-settings-title">Resumen</div>
         <div class="cinema__preset-settings-stats">
-          <span>${presetKeys.length} activos</span>
-          <span>${liked.size} favoritos</span>
-          <span>${blacklisted.size} en lista negra</span>
+          <span>${presetKeys.length} ${tr("activos")}</span>
+          <span>${liked.size} ${tr("favoritos")}</span>
+          <span>${blacklisted.size} ${tr("en lista negra")}</span>
         </div>
 
         <div class="cinema__preset-settings-hint">Para sumar más, baja archivos .json de la colección de abajo y ponlos en la carpeta de personalizados.</div>

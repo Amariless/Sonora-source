@@ -1,4 +1,5 @@
 import { api, type UnwrappedYear } from "./invoke";
+import { currentLanguage, t, tr } from "./i18n";
 import { icon } from "./icons";
 import { speedFactor } from "./motion";
 import { openUnwrapped } from "../components/unwrapped";
@@ -89,19 +90,19 @@ function showInvite(year: number, plays: number, now: Date) {
   const card = document.createElement("div");
   card.className = "uw-invite";
   card.setAttribute("role", "dialog");
-  card.setAttribute("aria-label", `Tu ${year} en Sonora`);
+  card.setAttribute("aria-label", t("invite.title", { year }));
   card.innerHTML = `
     <div class="uw-invite__glow" aria-hidden="true"></div>
     <div class="uw-invite__icon">${icon("sparkles", 20)}</div>
     <div class="uw-invite__text">
-      <b>Tu ${year} en Sonora ya está listo</b>
-      <span>${plays.toLocaleString("es-AR")} reproducciones esperan para contarte cómo sonó tu año.</span>
+      <b>${t("invite.ready", { year })}</b>
+      <span>${t("invite.plays", { n: plays.toLocaleString(currentLanguage() === "es" ? "es-AR" : currentLanguage()) })}</span>
     </div>
     <div class="uw-invite__actions">
       <button class="uw-invite__primary" data-open>Verlo ahora</button>
-      <button class="uw-invite__ghost" data-later>Más tarde</button>
+      <button class="uw-invite__ghost" data-later>${tr("Más tarde")}</button>
     </div>
-    <button class="uw-invite__never" data-never>No mostrar más</button>`;
+    <button class="uw-invite__never" data-never>${tr("No mostrar más")}</button>`;
   document.body.appendChild(card);
 
   const k = speedFactor();

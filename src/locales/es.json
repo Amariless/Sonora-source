@@ -6,6 +6,9 @@
   "whatsnew.v030.fixes": "Favoritas está junto a la Biblioteca y hay arreglos en la bienvenida, los iconos y la barra.",
   "Sistema": "Sistema",
   "lang.auto": "Automático ({name})",
+  "invite.title": "Tu {year} en Sonora",
+  "invite.ready": "Tu {year} en Sonora ya está listo",
+  "invite.plays": "{n} reproducciones esperan para contarte cómo sonó tu año.",
   "_meta": {
   "name": "Spanish",
   "native": "Español",

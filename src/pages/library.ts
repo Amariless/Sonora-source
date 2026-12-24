@@ -1117,7 +1117,7 @@ async function renderPlaylistView(container: HTMLElement, playlistId: string): P
         .filter((t): t is TrackRow => t !== undefined);
       return true;
     } catch (err) {
-      tableContainer.innerHTML = `<div class="panel">No se pudo leer la playlist: ${escapeHtml(err)}</div>`;
+      tableContainer.innerHTML = `<div class="panel">${tr("No se pudo leer la playlist:")} ${escapeHtml(err)}</div>`;
       return false;
     }
   }

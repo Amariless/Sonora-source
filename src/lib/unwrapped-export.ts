@@ -4,7 +4,7 @@ import type { TrackRow, UnwrappedReport } from "./invoke";
 import { coverImageSrc } from "./cover-src";
 import type { Derived } from "../components/unwrapped/derived";
 import { S } from "../components/unwrapped/strings";
-import { currentLanguage, t as tt } from "./i18n";
+import { currentLanguage, tr, t as tt } from "./i18n";
 
 // Exportar el resumen del Unwrapped. Imágenes (PNG para historias y cuadrada) y
 // PDF se dibujan en un <canvas>; Markdown, CSV, JSON y texto salen directo de los
@@ -31,7 +31,7 @@ function summaryLines(r: UnwrappedReport, d: Derived): string[] {
     `${x("aura")}: ${d.aura.name} (${d.aura.words.join(", ")})`,
     `${x("hour")}: ${x("hourAt", { h: peak })}`,
   ];
-  if (d.cities.length) lines.push(`${x("cities")}: ${d.cities.map((c) => c.city.name).join(", ")}`);
+  if (d.cities.length) lines.push(`${x("cities")}: ${d.cities.map((c) => tr(c.city.name)).join(", ")}`);
   lines.push("", `${x("songs")}:`);
   r.top_tracks.slice(0, 5).forEach((t, i) => lines.push(`  ${i + 1}. ${title(t)} — ${t.artist ?? "?"} (${t.play_count}×)`));
   lines.push("", `${x("artists")}:`);
@@ -48,7 +48,7 @@ function markdown(r: UnwrappedReport, d: Derived): string {
   out.push(`- **${x("aura")}:** ${d.aura.name} (${d.aura.words.join(", ")})`);
   out.push(`- **${x("hour")}:** ${x("hourAt", { h: d.peakHour })}`);
   if (r.longest_streak_days > 1) out.push(`- **${x("streak")}:** ${x("streakDays", { count: r.longest_streak_days })}`);
-  if (d.cities.length) out.push(`- **${x("cities")}:** ${d.cities.map((c) => `${c.city.name} (${c.city.country})`).join(", ")}`);
+  if (d.cities.length) out.push(`- **${x("cities")}:** ${d.cities.map((c) => `${tr(c.city.name)} (${tr(c.city.country)})`).join(", ")}`);
   out.push("", `## ${x("traits")}`, "");
   d.traits.forEach((v, i) => out.push(`- ${S.traits[i]}: ${Math.round(v)}/100`));
   out.push("", `## ${x("songs")}`, "");
@@ -100,7 +100,7 @@ function json(r: UnwrappedReport, d: Derived): string {
       persona: d.persona.name,
       traits: Object.fromEntries(S.traits.map((n, i) => [n, Math.round(d.traits[i])])),
       aura: { name: d.aura.name, words: d.aura.words, hues: d.aura.hues },
-      cities: d.cities.map((c) => ({ city: c.city.name, country: c.city.country, artists: c.artists, genres: c.genres })),
+      cities: d.cities.map((c) => ({ city: tr(c.city.name), country: tr(c.city.country), artists: c.artists, genres: c.genres })),
       top_tracks: r.top_tracks.map(t),
       top_artists: r.top_artists.map((a) => ({ name: a.name, plays: a.plays, minutes: Math.round(a.listening_secs / 60) })),
       top_albums: r.top_albums.map((a) => ({ album: a.album, artist: a.artist, plays: a.plays })),
@@ -263,7 +263,7 @@ async function renderCanvas(r: UnwrappedReport, d: Derived, W: number, H: number
     [S.auraKicker, d.aura.name],
   ];
   if (r.top_genres[0]) chips.push([S.genreKicker, r.top_genres[0].name]);
-  if (story && d.cities[0]) chips.push([S.citiesKicker, d.cities[0].city.name]);
+  if (story && d.cities[0]) chips.push([S.citiesKicker, tr(d.cities[0].city.name)]);
   const chipH = W * 0.105;
   const maxChips = Math.max(0, Math.floor((footerTop - y) / (chipH + W * 0.02)));
   chips.slice(0, maxChips).forEach(([label, value]) => {
