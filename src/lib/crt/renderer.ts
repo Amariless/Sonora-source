@@ -293,8 +293,8 @@ export function createCrtRenderer(canvas: HTMLCanvasElement, onReady: () => void
       if (!programs || !noise || !source || !burn) return;
       if (frameDirty) drawFrame();
       // Las líneas y la franja van en una rejilla de puntos gordos, como la letra de píxel de una terminal: cada
-      // uno ocupa 3 o 4 píxeles de pantalla. Con la rejilla fina del contenido las líneas no se verían.
-      const dot = Math.max(3, Math.min(4, Math.round(canvas.height / 270)));
+      // uno ocupa 3 o 4 píxeles de pantalla (un número entero, para que no hagan aguas). Más fina no se ve.
+      const dot = canvas.height >= 600 ? 4 : 3;
       if (screenDirty) drawScreen();
       pass(
         programs.dynamic,
@@ -305,8 +305,8 @@ export function createCrtRenderer(canvas: HTMLCanvasElement, onReady: () => void
           fontColor: derived.fontColor,
           backgroundColor: derived.backgroundColor,
           virtualResolution: [canvas.width / dot, canvas.height / dot],
-          // Como en el original: a menos de 4 píxeles de pantalla por punto, las líneas se atenúan.
-          rasterizationIntensity: smoothstep(2, 4, dot),
+          // Solo se apagan si una línea baja de 2 píxeles (se verían interferencias).
+          rasterizationIntensity: smoothstep(1, 2, dot * profile.scanlineSpacing),
           burnInLastUpdate: lastUpdate,
           burnInTime: derived.burnInTime,
           staticNoise: profile.staticNoise,

@@ -5,12 +5,13 @@
 // Versión modificada: reescrito en TypeScript con los controles de Sonora, diciembre de 2026.
 // Licencia GPL-3.0-or-later; sin ninguna garantía. Texto completo en el archivo LICENSE.
 //
-// Quedan fuera la opacidad de la ventana y el apartado «Texto» (ancho de letra, interlineado y cursor), que
-// son de la terminal. Los textos van en español y se traducen solos (lib/i18n.ts).
+// Queda fuera la opacidad de la ventana, que es de la terminal. Los textos van en español y se traducen solos
+// (lib/i18n.ts).
 import { createColorPicker } from "../color-picker";
 import { createDragScrubber } from "../drag-scrubber";
 import { icon } from "../../lib/icons";
 import type { CrtProfile } from "../../lib/crt/profiles";
+import { CRT_FONTS } from "../../lib/crt/fonts";
 import { createStyledSelect } from "../../lib/styled-select";
 
 type Keys<T> = { [K in keyof CrtProfile]: CrtProfile[K] extends T ? K : never }[keyof CrtProfile];
@@ -19,7 +20,8 @@ type Control =
   | { type: "color"; key: Keys<string>; label: string; hint?: string }
   | { type: "number"; key: Keys<number>; label: string; hint?: string; min?: number; max?: number; step?: number; unit?: string }
   | { type: "enum"; key: Keys<number>; label: string; hint?: string; options: string[] }
-  | { type: "bool"; key: Keys<boolean>; label: string; hint?: string };
+  | { type: "bool"; key: Keys<boolean>; label: string; hint?: string }
+  | { type: "font"; key: "fontName"; label: string; hint?: string };
 
 const n = (key: Keys<number>, label: string, extra: Partial<Extract<Control, { type: "number" }>> = {}): Control => ({
   type: "number",
@@ -29,6 +31,15 @@ const n = (key: Keys<number>, label: string, extra: Partial<Extract<Control, { t
 });
 
 const SECTIONS: { title: string; controls: Control[] }[] = [
+  {
+    title: "Texto",
+    controls: [
+      { type: "font", key: "fontName", label: "Tipo de letra" },
+      n("fontWidth", "Ancho de letra", { min: 0.5, max: 1.5, step: 0.05 }),
+      n("lineSpacing", "Interlineado"),
+      { type: "bool", key: "blinkingCursor", label: "Cursor parpadeante" },
+    ],
+  },
   {
     title: "Colores",
     controls: [
@@ -156,6 +167,13 @@ export function createTuningPanel(options: TuningOptions): HTMLElement {
         // El tipo 4 («Modern») de la terminal solo cambia la letra: aquí equivale a ninguna.
         value: String(profile[control.key] < control.options.length ? profile[control.key] : 0),
         onChange: (value) => set(control.key, Number(value)),
+      });
+      line.append(select.el);
+    } else if (control.type === "font") {
+      const select = createStyledSelect({
+        options: Object.entries(CRT_FONTS).map(([value, font]) => ({ value, label: font.label })),
+        value: profile.fontName,
+        onChange: (value) => set("fontName", value),
       });
       line.append(select.el);
     } else if (control.type === "bool") {

@@ -5,6 +5,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { BUILTIN_PROFILES, formatCrtProfile, parseCrtProfile, type CrtProfile } from "../../lib/crt/profiles";
 import { createCrtRenderer, type CrtRenderer } from "../../lib/crt/renderer";
+import { CRT_FONTS, DEFAULT_CRT_FONT, loadCrtFont } from "../../lib/crt/fonts";
 import { coverThumbSrc } from "../../lib/cover-src";
 import { isFavorite, setFavorite } from "../../lib/favorites";
 import { icon, type IconName } from "../../lib/icons";
@@ -24,7 +25,17 @@ const SOUNDS_KEY = "sonora:consoleSounds";
 const LAST_KEY = "sonora:consoleCategory";
 /** Retoques hechos en «Ajustar la pantalla», por nombre de perfil. */
 const TWEAKS_KEY = "sonora:consoleTweaks";
-const FONT = '"IBM Plex Mono", monospace';
+/** Los temas que no llevan nombre de marca se muestran traducidos; el nombre guardado no cambia. */
+const THEME_LABELS: Record<string, string> = {
+  "Default Amber": "Ámbar de fábrica",
+  "Amber Monitor": "Monitor ámbar",
+  "Green Phosphor Monitor": "Monitor de fósforo verde",
+  "Colour Television": "Televisor en color",
+  "Worn Television": "Televisor gastado",
+  "Long Persistence": "Persistencia larga",
+  "Clean LCD": "LCD limpio",
+};
+const themeLabel = (name: string) => (Object.prototype.hasOwnProperty.call(THEME_LABELS, name) ? tr(THEME_LABELS[name]) : name);
 
 interface Item {
   id: string;
@@ -130,6 +141,9 @@ export function createConsoleScreen() {
   let frame = 0;
   let started = 0;
   let lastDraw = -1;
+  /** La letra del tema: familia CSS, alto, escala horizontal y alto de fila. */
+  let face = { family: "monospace", size: 14, sx: 1, row: 21 };
+  let fontTicket = 0;
   let scale = 2;
   let margin = 16;
   /** Zonas donde se puede hacer clic, en píxeles del contenido. */
@@ -246,12 +260,12 @@ export function createConsoleScreen() {
     return [
       {
         id: "screen/profiles",
-        label: tr("Perfil de pantalla"),
-        detail: active,
+        label: tr("Tema de pantalla"),
+        detail: themeLabel(active),
         children: () =>
           allProfiles().map((p) => ({
             id: `screen/profiles/${p.name}`,
-            label: p.name,
+            label: themeLabel(p.name),
             marked: p.name === currentProfile().name,
             run: () => useProfile(p),
           })),
@@ -382,7 +396,23 @@ export function createConsoleScreen() {
   // ---- Perfil ----
   function applyProfile() {
     renderer?.setProfile(currentProfile().profile);
+    void applyFont();
     resize();
+  }
+
+  async function applyFont() {
+    const profile = currentProfile().profile;
+    const font = CRT_FONTS[profile.fontName] ?? CRT_FONTS[DEFAULT_CRT_FONT];
+    const ticket = ++fontTicket;
+    const family = await loadCrtFont(profile.fontName);
+    if (ticket !== fontTicket) return;
+    face = {
+      family: `"${family}", monospace`,
+      size: font.size,
+      sx: font.width * profile.fontWidth,
+      row: Math.round(Math.max(14, font.size) * (1.4 + profile.lineSpacing)),
+    };
+    dirty = true;
   }
 
   function useProfile(p: CustomProfile) {
@@ -398,12 +428,13 @@ export function createConsoleScreen() {
     if (!root || tuning) return;
     const base = baseProfile();
     tuning = createTuningPanel({
-      name: base.name,
+      name: themeLabel(base.name),
       profile: currentProfile().profile,
       base: base.profile,
       onChange: (key, value) => {
         saveTweaks(base.name, { ...allTweaks()[base.name], [key]: value });
         renderer?.setProfile(currentProfile().profile);
+        if (key === "fontName" || key === "fontWidth" || key === "lineSpacing") void applyFont();
         // Solo lo que mueve los bordes obliga a repartir de nuevo el contenido.
         if (["screenRadius", "screenCurvature", "frameSize", "margin"].includes(key)) resize();
         dirty = true;
@@ -480,13 +511,25 @@ export function createConsoleScreen() {
   }
 
   // ---- Dibujo del contenido ----
+  const font = (delta = 0, bold = false) => `${bold ? "700 " : ""}${face.size + delta}px ${face.family}`;
+  const measure = (text: string) => ctx.measureText(text).width * face.sx;
+
+  /** `fillText` con el ancho de letra del tema. */
+  function put(text: string, x: number, y: number) {
+    ctx.save();
+    ctx.translate(Math.round(x), y);
+    ctx.scale(face.sx, 1);
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+
   function fit(text: string, width: number): string {
-    if (ctx.measureText(text).width <= width) return text;
+    if (measure(text) <= width) return text;
     let lo = 0;
     let hi = text.length;
     while (lo < hi) {
       const mid = (lo + hi + 1) >> 1;
-      if (ctx.measureText(`${text.slice(0, mid)}…`).width <= width) lo = mid;
+      if (measure(`${text.slice(0, mid)}…`) <= width) lo = mid;
       else hi = mid - 1;
     }
     return `${text.slice(0, lo)}…`;
@@ -494,6 +537,7 @@ export function createConsoleScreen() {
 
   function draw() {
     const { width: w, height: h } = source;
+    const blinking = currentProfile().profile.blinkingCursor;
     hits = [];
     ctx.clearRect(0, 0, w, h);
     ctx.textBaseline = "middle";
@@ -501,12 +545,12 @@ export function createConsoleScreen() {
     const right = w - margin;
 
     // Cabecera.
-    ctx.font = `500 13px ${FONT}`;
+    ctx.font = font(-1);
     ctx.fillStyle = "#fff";
     ctx.textAlign = "left";
-    ctx.fillText("SONORA", left, margin + 7);
+    put("SONORA", left, margin + 7);
     ctx.textAlign = "right";
-    ctx.fillText(new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }), right, margin + 7);
+    put(new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }), right, margin + 7);
 
     // Categorías: la elegida siempre en el mismo sitio; las demás corren a los lados.
     const anchor = Math.round(Math.max(left + 40, w * 0.2));
@@ -522,8 +566,8 @@ export function createConsoleScreen() {
       if (image.complete && image.naturalWidth) ctx.drawImage(image, x - size / 2, barY - size / 2, size, size);
       if (active) {
         ctx.textAlign = "center";
-        ctx.font = `500 13px ${FONT}`;
-        ctx.fillText(c.label, x, barY + 30);
+        ctx.font = font(-1);
+        put(c.label, x, barY + 30);
       }
       ctx.globalAlpha = 1;
       hits.push({ x: x - gap / 2, y: barY - 22, w: gap, h: 60, run: () => goTo(i) });
@@ -532,7 +576,7 @@ export function createConsoleScreen() {
     // Lista.
     const footer = 50;
     const top = barY + 48;
-    const rowH = 21;
+    const rowH = face.row;
     const visible = Math.max(1, Math.floor((h - margin - footer - top) / rowH));
     // Solo filas enteras.
     const bottom = top + visible * rowH;
@@ -551,7 +595,7 @@ export function createConsoleScreen() {
     ctx.beginPath();
     ctx.rect(left, top, listRight - left, bottom - top);
     ctx.clip();
-    ctx.font = `14px ${FONT}`;
+    ctx.font = font();
     const first = Math.max(0, Math.floor(scroll / rowH));
     for (let i = first; i < rows.length && i <= first + visible; i++) {
       const row = rows[i];
@@ -559,23 +603,29 @@ export function createConsoleScreen() {
       const x = listX + row.depth * 18;
       const chosen = i === selected;
       if (chosen) {
-        ctx.fillStyle = "#fff";
+        // Un poco por debajo del blanco: a tope se satura y la rejilla de la pantalla no se ve encima.
+        ctx.fillStyle = "#d4d4d4";
         ctx.fillRect(x - 18, y + 1, listRight - x + 18, rowH - 2);
       }
       // En la fila elegida el texto va en negro sobre la barra: se ve del color del fondo.
       ctx.fillStyle = chosen ? "#000" : "#fff";
       // En negrita: el resplandor de la barra se come los trazos finos.
-      ctx.font = `${chosen ? "700 " : ""}14px ${FONT}`;
+      ctx.font = font(0, chosen);
       ctx.textAlign = "left";
       ctx.globalAlpha = chosen ? 1 : row.run || row.children ? 0.85 : 0.5;
       const mark = row.children ? (row.open ? "▾" : "▸") : row.marked ? "●" : "";
-      if (mark) ctx.fillText(mark, x - 14, y + rowH / 2);
+      if (mark) put(mark, x - 14, y + rowH / 2);
       const detail = row.detail ?? "";
-      const detailWidth = detail ? ctx.measureText(detail).width + 16 : 0;
-      ctx.fillText(fit(row.label, listRight - x - detailWidth - 8), x, y + rowH / 2);
+      const detailWidth = detail ? measure(detail) + 16 : 0;
+      const label = fit(row.label, listRight - x - detailWidth - 8);
+      put(label, x, y + rowH / 2);
+      // El cursor de terminal de los temas que lo llevan: un bloque que parpadea tras la fila elegida.
+      if (chosen && blinking && Math.floor(performance.now() / 500) % 2 === 0) {
+        ctx.fillRect(x + measure(label) + 3, y + 4, 7 * face.sx, rowH - 8);
+      }
       if (detail) {
         ctx.textAlign = "right";
-        ctx.fillText(detail, listRight - 6, y + rowH / 2);
+        put(detail, listRight - 6, y + rowH / 2);
       }
       ctx.globalAlpha = 1;
       if (y >= top - 2 && y + rowH <= bottom + 2) {
@@ -598,39 +648,39 @@ export function createConsoleScreen() {
     if (!rows.length && !loading) return;
     if (!rows.length) {
       ctx.textAlign = "left";
-      ctx.font = `14px ${FONT}`;
+      ctx.font = font();
       ctx.globalAlpha = 0.5;
-      ctx.fillText(tr("Aquí no hay nada todavía."), listX, top + rowH / 2);
+      put(tr("Aquí no hay nada todavía."), listX, top + rowH / 2);
       ctx.globalAlpha = 1;
     }
     if (rows.length > visible) {
       ctx.globalAlpha = 0.45;
       ctx.textAlign = "right";
-      ctx.font = `11px ${FONT}`;
-      ctx.fillText(`${selected + 1}/${rows.length}`, right, bottom + 6);
+      ctx.font = font(-3);
+      put(`${selected + 1}/${rows.length}`, right, bottom + 6);
       ctx.globalAlpha = 1;
     }
 
     // Lo que suena.
     const footY = h - margin - 30;
     ctx.textAlign = "left";
-    ctx.font = `14px ${FONT}`;
+    ctx.font = font();
     if (message) {
-      ctx.fillText(fit(message, right - left), left, footY + 4);
+      put(fit(message, right - left), left, footY + 4);
     } else if (track) {
       const position = getInterpolatedPositionSecs();
       const line = `${store.get().isPlaying ? "▶" : "❚❚"}  ${titleOf(track)}${track.artist ? ` — ${track.artist}` : ""}`;
-      ctx.fillText(fit(line, right - left), left, footY + 4);
+      put(fit(line, right - left), left, footY + 4);
       const time = `${clock(position)} / ${clock(track.duration_secs)}`;
-      ctx.font = `12px ${FONT}`;
-      const barW = right - left - ctx.measureText(time).width - 14;
+      ctx.font = font(-2);
+      const barW = right - left - measure(time) - 14;
       const ratio = track.duration_secs > 0 ? clamp(position / track.duration_secs, 0, 1) : 0;
       ctx.globalAlpha = 0.3;
       ctx.fillRect(left, footY + 20, barW, 5);
       ctx.globalAlpha = 1;
       ctx.fillRect(left, footY + 20, Math.round(barW * ratio), 5);
       ctx.textAlign = "right";
-      ctx.fillText(time, right, footY + 23);
+      put(time, right, footY + 23);
       hits.push({
         x: left,
         y: footY + 14,
@@ -830,7 +880,7 @@ export function createConsoleScreen() {
 
     resize();
     frame = requestAnimationFrame(loop);
-    await document.fonts.load(`14px "IBM Plex Mono"`).catch(() => []);
+    await applyFont();
     await reload();
   }
 

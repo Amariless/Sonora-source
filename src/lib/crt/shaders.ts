@@ -97,6 +97,8 @@ vec3 applyRasterization(vec2 screenCoords, vec3 texel, vec2 virtualRes, float in
   return texel;
 #else
   if (intensity <= 0.0) return texel;
+  // Cambio de Sonora: con el resplandor, lo brillante pasaba de 1 y la rejilla desaparecía justo ahí.
+  texel = min(texel, vec3(1.15));
   const float INTENSITY = 0.30;
   const float BRIGHTBOOST = 0.30;
 #if CRT_RASTER_MODE == 1

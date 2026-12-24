@@ -12,6 +12,23 @@ ROOT = Path(__file__).resolve().parent.parent
 PREFIXES = ("license", "licence", "copying", "notice", "unlicense", "ofl")
 
 
+CRT_FONTS = [
+    ("Terminess", "terminess", "OFL-1.1"),
+    ("BigBlue Terminal, by VileR", "bigblue", "CC-BY-SA-4.0, subset"),
+    ("Departure Mono", "departure", "OFL-1.1"),
+    ("3270 font", "ibm-3278", "BSD-3-Clause"),
+    ("Iosevka", "iosevka", "OFL-1.1"),
+    ("JetBrains Mono", "jetbrains-mono", "OFL-1.1"),
+    ("Fira Code", "fira-code", "OFL-1.1"),
+    ("Hack", "hack", "MIT and Bitstream Vera"),
+    ("Px IBM VGA 8x16, by VileR (int10h.org)", "ibm-vga", "CC-BY-SA-4.0"),
+    ("Pet Me, by Kreative Korporation", "pet-me", "Kreative Software Relay Fonts Free Use License 1.2f"),
+    ("Pet Me 64, by Kreative Korporation", "pet-me-64", "Kreative Software Relay Fonts Free Use License 1.2f"),
+    ("Print Char 21, by Kreative Korporation", "print-char-21", "Kreative Software Relay Fonts Free Use License 1.2f"),
+    ("Atari Classic, by Mark Simonson", "atari-classic", "freeware, free redistribution"),
+]
+
+
 def license_files(folder: Path):
     texts = []
     for f in sorted(folder.iterdir()):
@@ -90,6 +107,15 @@ def main():
         line = f"{extra['name']} — {extra['license']}" + (f" — {extra['repo']}" if extra["repo"] else "")
         groups.setdefault(key_of(extra["text"]), (extra["text"], []))[1].append(line)
 
+    # Las letras de los temas CRT y el código copiado dentro del repositorio.
+    for name, font, licence in CRT_FONTS:
+        text = (ROOT / "src" / "assets" / "crt" / "fonts" / f"{font}.LICENSE.txt").read_text(encoding="utf-8", errors="replace").replace("\r", "").strip()
+        groups.setdefault(key_of(text), (text, []))[1].append(f"{name} (console mode font) — {licence}")
+    vendored = ROOT / "src" / "vendor" / "webamp-modern" / "LICENSE.txt"
+    if vendored.exists():
+        text = vendored.read_text(encoding="utf-8").strip()
+        groups.setdefault(key_of(text), (text, []))[1].append("webamp-modern (Winamp .wal skins), included in modified form — MIT — https://github.com/captbaritone/webamp")
+
     out = [
         # En inglés, como las propias licencias: es el mismo texto para todos los idiomas de la app.
         "SONORA — THIRD-PARTY NOTICES",
@@ -107,7 +133,7 @@ def main():
         "· Continent map in Unwrapped: Natural Earth (public domain).",
         "· Artists' home cities: MusicBrainz (CC0 data); coordinates © OpenStreetMap contributors (ODbL).",
         "· Lyrics: LRCLIB and NetEase; Discord cover art: iTunes Search. Content belongs to its authors.",
-        "· Fonts: each under its own SIL Open Font License, included below.",
+        "· Fonts: each under its own license, included below.",
         "",
     ]
     for text, lines in sorted(groups.values(), key=lambda g: g[1][0].lower()):
