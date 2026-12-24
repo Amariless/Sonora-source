@@ -5,7 +5,7 @@
 > **Looking for the app?** Download it from **[Amariless/Sonora](https://github.com/Amariless/Sonora/releases/latest)**. This repository holds the source code.
 
 <p>
-  <img src="https://img.shields.io/badge/license-MIT-e8a33d" alt="MIT license">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-e8a33d" alt="GPL-3.0 license">
   <img src="https://img.shields.io/badge/Tauri-2-3d444d" alt="Tauri 2">
   <img src="https://img.shields.io/badge/Rust-audio_engine-3d444d" alt="Rust">
   <img src="https://img.shields.io/badge/TypeScript-no_framework-3d444d" alt="TypeScript">
@@ -92,4 +92,6 @@ tools/                   fetch_autoeq_profiles.py, to refresh the headphone prof
 
 ## License
 
-Sonora's own code is under the [MIT license](LICENSE). Libraries, the MilkDrop presets and the AutoEq profiles keep their own licenses. `python3 scripts/gen-licenses.py` gathers every notice into `src/assets/licenses.txt`, which the app shows in *Settings → Credits*.
+Sonora, Copyright (c) 2026 Amariless, is free software under the [GNU GPL, version 3 or later](LICENSE), without any warranty. Versions up to 0.3.0 were released under the MIT license and remain so.
+
+The CRT screen of the console mode is a port of [cool-retro-term](https://github.com/Swordfish90/cool-retro-term) by Filippo Scognamiglio (GPL-3.0-or-later); the ported files in `src/lib/crt/` keep its copyright notice and say what changed. Libraries, fonts, icons, the MilkDrop presets and the AutoEq profiles keep their own licenses. `python3 scripts/gen-licenses.py` gathers every notice into `src/assets/licenses.txt`, which the app shows in *Settings → Credits*.

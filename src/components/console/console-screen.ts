@@ -1,0 +1,757 @@
+// Modo consola: Sonora como un menú de consola (categorías en fila, lista en columna y apartados desplegables)
+// dibujado en un lienzo que se ve a través del CRT de cool-retro-term (lib/crt). Se maneja con las flechas,
+// Intro, Retroceso y Esc, o con el ratón.
+import { open } from "@tauri-apps/plugin-dialog";
+import { readTextFile } from "@tauri-apps/plugin-fs";
+import { BUILTIN_PROFILES, parseCrtProfile, type CrtProfile } from "../../lib/crt/profiles";
+import { createCrtRenderer, type CrtRenderer } from "../../lib/crt/renderer";
+import { coverThumbSrc } from "../../lib/cover-src";
+import { isFavorite, setFavorite } from "../../lib/favorites";
+import { icon, type IconName } from "../../lib/icons";
+import { t, tr } from "../../lib/i18n";
+import { api, type TrackRow } from "../../lib/invoke";
+import { playTrackNow } from "../../lib/playback";
+import { getVisiblePlaylists } from "../../lib/playlists-store";
+import { getAllTracksCached } from "../../lib/track-cache";
+import { getFullQueueView, getInterpolatedPositionSecs, jumpToQueueIndex, playFromQueue, setKnownPosition, setShuffleEnabled, store } from "../../lib/store";
+import { createConsoleSounds } from "./console-sounds";
+import "../../styles/console.css";
+
+const PROFILE_KEY = "sonora:consoleProfile";
+const CUSTOM_KEY = "sonora:consoleCustomProfiles";
+const SOUNDS_KEY = "sonora:consoleSounds";
+const LAST_KEY = "sonora:consoleCategory";
+const FONT = '"IBM Plex Mono", monospace';
+
+interface Item {
+  id: string;
+  label: string;
+  detail?: string;
+  /** Apartado desplegable: sus hijos se ven debajo, sangrados. */
+  children?: () => Item[] | Promise<Item[]>;
+  run?: () => void;
+  track?: TrackRow;
+  marked?: boolean;
+}
+
+interface Row extends Item {
+  depth: number;
+  open: boolean;
+  parent: string | null;
+}
+
+interface Category {
+  id: string;
+  label: string;
+  icon: IconName;
+  items: () => Item[] | Promise<Item[]>;
+}
+
+interface CustomProfile {
+  name: string;
+  profile: CrtProfile;
+}
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+function clock(secs: number): string {
+  const s = Math.max(0, Math.floor(secs));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+const titleOf = (track: TrackRow) => track.title ?? track.path.split(/[\\/]/).pop() ?? "";
+
+function customProfiles(): CustomProfile[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(CUSTOM_KEY) ?? "[]");
+    if (!Array.isArray(list)) return [];
+    return list.map((p: CustomProfile) => ({ name: String(p.name), profile: { ...BUILTIN_PROFILES[0].profile, ...p.profile } }));
+  } catch {
+    return [];
+  }
+}
+
+const allProfiles = () => [...BUILTIN_PROFILES, ...customProfiles()];
+
+function currentProfile(): CustomProfile {
+  const name = localStorage.getItem(PROFILE_KEY);
+  return allProfiles().find((p) => p.name === name) ?? BUILTIN_PROFILES[0];
+}
+
+export function createConsoleScreen() {
+  let root: HTMLElement | null = null;
+  let crtCanvas: HTMLCanvasElement;
+  let renderer: CrtRenderer | null = null;
+  const source = document.createElement("canvas");
+  const ctx = source.getContext("2d")!;
+  const sounds = createConsoleSounds(() => localStorage.getItem(SOUNDS_KEY) !== "0");
+  let cleanup: (() => void)[] = [];
+
+  let categories: Category[] = [];
+  let category = 0;
+  let rows: Row[] = [];
+  let selected = 0;
+  const openIds = new Set<string>();
+  /** La fila elegida de cada categoría, para volver donde se estaba. */
+  const remembered = new Map<string, string>();
+  let loading = 0;
+
+  // Desplazamientos suaves (en píxeles del lienzo de contenido).
+  let scroll = 0;
+  let scrollTarget = 0;
+  let slide = 0;
+  let dirty = true;
+  let frame = 0;
+  let started = 0;
+  let lastDraw = -1;
+  let scale = 2;
+  let margin = 16;
+  /** Zonas donde se puede hacer clic, en píxeles del contenido. */
+  let hits: { x: number; y: number; w: number; h: number; run: (at: number) => void }[] = [];
+
+  const iconCache = new Map<string, HTMLImageElement>();
+  function iconImage(name: IconName): HTMLImageElement {
+    let image = iconCache.get(name);
+    if (!image) {
+      image = new Image();
+      image.onload = () => (dirty = true);
+      // `icon()` deja `width` y `height` repetidos: como XML no vale, así que se quitan los del original.
+      const svg = icon(name, 48)
+        .replace(/currentColor/g, "#ffffff")
+        .replace(/(<svg\s[^>]*?style="[^"]*")([^>]*)>/, (_, head, rest) => `${head}${rest.replace(/\s(width|height)="[^"]*"/g, "")}>`);
+      image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+      iconCache.set(name, image);
+    }
+    return image;
+  }
+
+  let cover: { path: string; image: HTMLImageElement | null } = { path: "", image: null };
+  function coverFor(track: TrackRow): HTMLImageElement | null {
+    const src = coverThumbSrc(track, 256);
+    if (src !== cover.path) {
+      cover = { path: src, image: null };
+      if (src) {
+        const image = new Image();
+        image.crossOrigin = "anonymous";
+        image.onload = () => {
+          if (cover.path !== src) return;
+          cover.image = image;
+          dirty = true;
+        };
+        image.src = src;
+      }
+    }
+    return cover.image;
+  }
+
+  // ---- Contenido del menú ----
+  function songs(list: TrackRow[], prefix: string, playlistId: string | null = null): Item[] {
+    return list.map((track, i) => ({
+      id: `${prefix}/${i}`,
+      label: titleOf(track),
+      detail: clock(track.duration_secs),
+      track,
+      run: () => {
+        playFromQueue(list, i, playlistId);
+        playTrackNow(list[i]);
+      },
+    }));
+  }
+
+  async function grouped(prefix: string, key: (track: TrackRow) => string): Promise<Item[]> {
+    const groups = new Map<string, TrackRow[]>();
+    for (const track of await getAllTracksCached()) {
+      const name = key(track);
+      if (!name) continue;
+      const list = groups.get(name);
+      if (list) list.push(track);
+      else groups.set(name, [track]);
+    }
+    return [...groups]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, list]) => ({
+        id: `${prefix}/${name}`,
+        label: name,
+        detail: String(list.length),
+        children: () => songs(list, `${prefix}/${name}`),
+      }));
+  }
+
+  async function playlistSongs(path: string): Promise<TrackRow[]> {
+    const parsed = (await api.loadPlaylistFile(path)) as { entries: { path: string }[] };
+    const all = await getAllTracksCached();
+    const byPath = new Map(all.map((track) => [track.path, track]));
+    const byName = new Map(all.map((track) => [track.path.split(/[\\/]/).pop()!.toLowerCase(), track]));
+    return parsed.entries
+      .map((e) => byPath.get(e.path) ?? byName.get(e.path.split(/[\\/]/).pop()!.toLowerCase()))
+      .filter((track): track is TrackRow => track !== undefined);
+  }
+
+  const press = (id: string) => document.querySelector<HTMLButtonElement>(id)?.click();
+
+  function nowItems(): Item[] {
+    const s = store.get();
+    const track = s.currentTrack;
+    const onOff = (on: boolean) => (on ? tr("Sí") : tr("No"));
+    const repeat = { off: tr("No"), all: tr("Todas"), one: tr("Una") }[s.repeatMode];
+    return [
+      { id: "now/play", label: s.isPlaying ? tr("Pausar") : tr("Reproducir"), run: () => press("#btn-play") },
+      { id: "now/next", label: tr("Siguiente"), run: () => press("#btn-next") },
+      { id: "now/prev", label: tr("Anterior"), run: () => press("#btn-prev") },
+      { id: "now/shuffle", label: tr("Aleatorio"), detail: onOff(s.shuffleEnabled), run: () => setShuffleEnabled(!store.get().shuffleEnabled) },
+      {
+        id: "now/repeat",
+        label: tr("Repetir"),
+        detail: repeat,
+        run: () => {
+          const modes = ["off", "all", "one"] as const;
+          store.set({ repeatMode: modes[(modes.indexOf(store.get().repeatMode) + 1) % modes.length] });
+        },
+      },
+      ...(track
+        ? [{ id: "now/favorite", label: tr("Favorita"), detail: onOff(isFavorite(track)), run: () => setFavorite(track.path, !isFavorite(track)) }]
+        : []),
+    ];
+  }
+
+  function screenItems(): Item[] {
+    const active = currentProfile().name;
+    const sound = localStorage.getItem(SOUNDS_KEY) !== "0";
+    return [
+      {
+        id: "screen/profiles",
+        label: tr("Perfil de pantalla"),
+        detail: active,
+        children: () =>
+          allProfiles().map((p) => ({
+            id: `screen/profiles/${p.name}`,
+            label: p.name,
+            marked: p.name === currentProfile().name,
+            run: () => useProfile(p),
+          })),
+      },
+      { id: "screen/import", label: tr("Cargar un perfil CRT…"), run: () => void importProfile() },
+      { id: "screen/sounds", label: tr("Sonidos del menú"), detail: sound ? tr("Sí") : tr("No"), run: () => localStorage.setItem(SOUNDS_KEY, sound ? "0" : "1") },
+      { id: "screen/exit", label: tr("Salir del modo consola"), run: close },
+      { id: "screen/credit", label: tr("Efecto CRT: cool-retro-term, de Filippo Scognamiglio (GPL-3)") },
+    ];
+  }
+
+  function buildCategories(): Category[] {
+    return [
+      { id: "now", label: tr("Ahora suena"), icon: "headphones", items: nowItems },
+      { id: "songs", label: tr("Canciones"), icon: "music", items: async () => songs(await getAllTracksCached(), "songs") },
+      {
+        id: "playlists",
+        label: tr("Playlists"),
+        icon: "listMusic",
+        items: () =>
+          getVisiblePlaylists().map((pl) => ({
+            id: `playlists/${pl.id}`,
+            label: pl.name,
+            children: async () => songs(await playlistSongs(pl.path).catch(() => []), `playlists/${pl.id}`, pl.id),
+          })),
+      },
+      { id: "artists", label: tr("Artistas"), icon: "mic", items: () => grouped("artists", (s) => s.album_artist || s.artist || "") },
+      { id: "albums", label: tr("Álbumes"), icon: "disc3", items: () => grouped("albums", (s) => s.album || "") },
+      { id: "favorites", label: tr("Favoritas"), icon: "heart", items: async () => songs((await getAllTracksCached()).filter(isFavorite), "favorites") },
+      {
+        id: "queue",
+        label: tr("Cola"),
+        icon: "listVideo",
+        items: () =>
+          getFullQueueView()
+            .filter((e) => !e.isPast)
+            .map((e, i) => ({
+              id: `queue/${i}`,
+              label: titleOf(e.track),
+              detail: clock(e.track.duration_secs),
+              track: e.track,
+              marked: e.isCurrent,
+              run: () => {
+                const track = jumpToQueueIndex(e.rawIndex);
+                if (track) playTrackNow(track);
+              },
+            })),
+      },
+      { id: "screen", label: tr("Pantalla"), icon: "monitor", items: screenItems },
+    ];
+  }
+
+  async function flatten(items: Item[], depth: number, parent: string | null, out: Row[]) {
+    for (const item of items) {
+      const isOpen = !!item.children && openIds.has(item.id);
+      out.push({ ...item, depth, parent, open: isOpen });
+      if (isOpen) await flatten(await item.children!(), depth + 1, item.id, out);
+    }
+  }
+
+  /** Rehace la lista de la categoría actual conservando la fila elegida. */
+  async function reload(keep = rows[selected]?.id) {
+    const ticket = ++loading;
+    const next: Row[] = [];
+    await flatten(await categories[category].items(), 0, null, next);
+    if (ticket !== loading) return;
+    rows = next;
+    const at = rows.findIndex((r) => r.id === keep);
+    selected = clamp(at >= 0 ? at : selected, 0, Math.max(0, rows.length - 1));
+    dirty = true;
+  }
+
+  function goTo(index: number) {
+    if (index < 0 || index >= categories.length || index === category) return;
+    const current = rows[selected];
+    if (current) remembered.set(categories[category].id, current.id);
+    slide = index - category + slide;
+    category = index;
+    localStorage.setItem(LAST_KEY, categories[index].id);
+    rows = [];
+    selected = 0;
+    scroll = scrollTarget = 0;
+    dirty = true;
+    void reload(remembered.get(categories[index].id));
+    sounds.play("category");
+  }
+
+  function move(to: number) {
+    const next = clamp(to, 0, Math.max(0, rows.length - 1));
+    if (next === selected) return;
+    selected = next;
+    dirty = true;
+    sounds.play("move");
+  }
+
+  function setOpen(row: Row, value: boolean) {
+    if (value) openIds.add(row.id);
+    else openIds.delete(row.id);
+    sounds.play(value ? "open" : "back");
+    void reload(row.id);
+  }
+
+  function activate() {
+    const row = rows[selected];
+    if (!row) return;
+    if (row.children) return setOpen(row, !row.open);
+    if (!row.run) return;
+    sounds.play("select");
+    row.run();
+    void reload();
+  }
+
+  /** Cierra el apartado en el que se está; `false` si no había ninguno abierto. */
+  function collapse(): boolean {
+    const row = rows[selected];
+    if (row?.open) {
+      setOpen(row, false);
+      return true;
+    }
+    const parent = row && rows.find((r) => r.id === row.parent);
+    if (!parent) return false;
+    selected = rows.indexOf(parent);
+    setOpen(parent, false);
+    return true;
+  }
+
+  // ---- Perfil ----
+  function useProfile(p: CustomProfile) {
+    localStorage.setItem(PROFILE_KEY, p.name);
+    renderer?.setProfile(p.profile);
+    resize();
+    void reload();
+  }
+
+  async function importProfile() {
+    const picked = await open({ multiple: false, filters: [{ name: "JSON", extensions: ["json"] }] });
+    if (typeof picked !== "string") return;
+    const text = await readTextFile(picked).catch(() => "");
+    const parsed = parseCrtProfile(text);
+    if (!parsed.ok) {
+      return notice(
+        parsed.reason === "version"
+          ? tr("Ese perfil es de una versión más nueva: actualiza Sonora para usarlo.")
+          : tr("Ese archivo no es un perfil CRT.")
+      );
+    }
+    const file = picked.split(/[\\/]/).pop()!.replace(/\.json$/i, "");
+    let name = parsed.name || file;
+    if (BUILTIN_PROFILES.some((p) => p.name === name)) name = `${name} (${file})`;
+    const saved = { name, profile: parsed.profile };
+    localStorage.setItem(CUSTOM_KEY, JSON.stringify([...customProfiles().filter((p) => p.name !== name), saved]));
+    openIds.add("screen/profiles");
+    useProfile(saved);
+    if (parsed.clamped.length) {
+      console.warn("Perfil CRT con valores fuera de rango, recortados:", parsed.clamped.join(", "));
+      notice(tr("El perfil tenía valores fuera de rango; se han ajustado."));
+    }
+  }
+
+  let message = "";
+  let messageTimer = 0;
+  function notice(value: string) {
+    message = value;
+    dirty = true;
+    window.clearTimeout(messageTimer);
+    messageTimer = window.setTimeout(() => {
+      message = "";
+      dirty = true;
+    }, 4000);
+  }
+
+  // ---- Dibujo del contenido ----
+  function fit(text: string, width: number): string {
+    if (ctx.measureText(text).width <= width) return text;
+    let lo = 0;
+    let hi = text.length;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (ctx.measureText(`${text.slice(0, mid)}…`).width <= width) lo = mid;
+      else hi = mid - 1;
+    }
+    return `${text.slice(0, lo)}…`;
+  }
+
+  function draw() {
+    const { width: w, height: h } = source;
+    hits = [];
+    ctx.clearRect(0, 0, w, h);
+    ctx.textBaseline = "middle";
+    const left = margin;
+    const right = w - margin;
+
+    // Cabecera.
+    ctx.font = `500 13px ${FONT}`;
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "left";
+    ctx.fillText("SONORA", left, margin + 7);
+    ctx.textAlign = "right";
+    ctx.fillText(new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }), right, margin + 7);
+
+    // Categorías: la elegida siempre en el mismo sitio; las demás corren a los lados.
+    const anchor = Math.round(Math.max(left + 40, w * 0.2));
+    const gap = 92;
+    const barY = margin + 44;
+    categories.forEach((c, i) => {
+      const x = Math.round(anchor + (i - category + slide) * gap);
+      if (x < left - gap || x > right + gap) return;
+      const active = i === category;
+      const size = active ? 34 : 24;
+      ctx.globalAlpha = active ? 1 : 0.45;
+      const image = iconImage(c.icon);
+      if (image.complete && image.naturalWidth) ctx.drawImage(image, x - size / 2, barY - size / 2, size, size);
+      if (active) {
+        ctx.textAlign = "center";
+        ctx.font = `500 13px ${FONT}`;
+        ctx.fillText(c.label, x, barY + 30);
+      }
+      ctx.globalAlpha = 1;
+      hits.push({ x: x - gap / 2, y: barY - 22, w: gap, h: 60, run: () => goTo(i) });
+    });
+
+    // Lista.
+    const footer = 50;
+    const top = barY + 48;
+    const rowH = 21;
+    const visible = Math.max(1, Math.floor((h - margin - footer - top) / rowH));
+    // Solo filas enteras.
+    const bottom = top + visible * rowH;
+    const maxScroll = Math.max(0, rows.length - visible) * rowH;
+    // La elegida se mantiene hacia el primer tercio.
+    scrollTarget = clamp((selected - Math.floor(visible / 3)) * rowH, 0, maxScroll);
+
+    const track = store.get().currentTrack;
+    const art = category === 0 && track ? coverFor(track) : null;
+    const artSide = art ? Math.min(bottom - top, Math.floor(w * 0.32)) : 0;
+    const listX = anchor - 24;
+    const listRight = art ? right - artSide - 20 : right;
+    if (art) ctx.drawImage(art, right - artSide, top, artSide, artSide);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, listRight - left, bottom - top);
+    ctx.clip();
+    ctx.font = `14px ${FONT}`;
+    const first = Math.max(0, Math.floor(scroll / rowH));
+    for (let i = first; i < rows.length && i <= first + visible; i++) {
+      const row = rows[i];
+      const y = Math.round(top + i * rowH - scroll);
+      const x = listX + row.depth * 18;
+      const chosen = i === selected;
+      if (chosen) {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(x - 18, y + 1, listRight - x + 18, rowH - 2);
+      }
+      // En la fila elegida el texto va en negro sobre la barra: se ve del color del fondo.
+      ctx.fillStyle = chosen ? "#000" : "#fff";
+      // En negrita: el resplandor de la barra se come los trazos finos.
+      ctx.font = `${chosen ? "700 " : ""}14px ${FONT}`;
+      ctx.textAlign = "left";
+      ctx.globalAlpha = chosen ? 1 : row.run || row.children ? 0.85 : 0.5;
+      const mark = row.children ? (row.open ? "▾" : "▸") : row.marked ? "●" : "";
+      if (mark) ctx.fillText(mark, x - 14, y + rowH / 2);
+      const detail = row.detail ?? "";
+      const detailWidth = detail ? ctx.measureText(detail).width + 16 : 0;
+      ctx.fillText(fit(row.label, listRight - x - detailWidth - 8), x, y + rowH / 2);
+      if (detail) {
+        ctx.textAlign = "right";
+        ctx.fillText(detail, listRight - 6, y + rowH / 2);
+      }
+      ctx.globalAlpha = 1;
+      if (y >= top - 2 && y + rowH <= bottom + 2) {
+        hits.push({
+          x: x - 18,
+          y,
+          w: listRight - x + 18,
+          h: rowH,
+          run: () => {
+            selected = i;
+            dirty = true;
+            activate();
+          },
+        });
+      }
+    }
+    ctx.restore();
+
+    ctx.fillStyle = "#fff";
+    if (!rows.length && !loading) return;
+    if (!rows.length) {
+      ctx.textAlign = "left";
+      ctx.font = `14px ${FONT}`;
+      ctx.globalAlpha = 0.5;
+      ctx.fillText(tr("Aquí no hay nada todavía."), listX, top + rowH / 2);
+      ctx.globalAlpha = 1;
+    }
+    if (rows.length > visible) {
+      ctx.globalAlpha = 0.45;
+      ctx.textAlign = "right";
+      ctx.font = `11px ${FONT}`;
+      ctx.fillText(`${selected + 1}/${rows.length}`, right, bottom + 6);
+      ctx.globalAlpha = 1;
+    }
+
+    // Lo que suena.
+    const footY = h - margin - 30;
+    ctx.textAlign = "left";
+    ctx.font = `14px ${FONT}`;
+    if (message) {
+      ctx.fillText(fit(message, right - left), left, footY + 4);
+    } else if (track) {
+      const position = getInterpolatedPositionSecs();
+      const line = `${store.get().isPlaying ? "▶" : "❚❚"}  ${titleOf(track)}${track.artist ? ` — ${track.artist}` : ""}`;
+      ctx.fillText(fit(line, right - left), left, footY + 4);
+      const time = `${clock(position)} / ${clock(track.duration_secs)}`;
+      ctx.font = `12px ${FONT}`;
+      const barW = right - left - ctx.measureText(time).width - 14;
+      const ratio = track.duration_secs > 0 ? clamp(position / track.duration_secs, 0, 1) : 0;
+      ctx.globalAlpha = 0.3;
+      ctx.fillRect(left, footY + 20, barW, 5);
+      ctx.globalAlpha = 1;
+      ctx.fillRect(left, footY + 20, Math.round(barW * ratio), 5);
+      ctx.textAlign = "right";
+      ctx.fillText(time, right, footY + 23);
+      hits.push({
+        x: left,
+        y: footY + 14,
+        w: barW,
+        h: 18,
+        run: (at) => {
+          const position = clamp((at - left) / barW, 0, 1) * track.duration_secs;
+          setKnownPosition(position);
+          void api.seekTo(position);
+          dirty = true;
+        },
+      });
+    }
+  }
+
+  // ---- Tamaño y bucle ----
+  function resize() {
+    if (!root) return;
+    const width = root.clientWidth;
+    const height = root.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    const profile = currentProfile().profile;
+    // El contenido se dibuja a unos 440 puntos de alto, como una pantalla de la época.
+    scale = Math.max(1.5, height / 440);
+    source.width = Math.round(width / scale);
+    source.height = Math.round(height / scale);
+    if (renderer) {
+      renderer.resize(width, height, dpr);
+      // El marco y la curvatura se comen los bordes: el contenido se mete hacia dentro.
+      margin = Math.round(14 + profile.screenRadius * 12 + profile.screenCurvature * 14 + profile.frameSize * 10);
+    } else {
+      crtCanvas.width = source.width;
+      crtCanvas.height = source.height;
+      margin = 16;
+    }
+    dirty = true;
+  }
+
+  function loop(now: number) {
+    frame = requestAnimationFrame(loop);
+    if (document.hidden) return;
+    const time = (now - started) / 1000;
+    if (Math.abs(scrollTarget - scroll) > 0.5 || Math.abs(slide) > 0.01) {
+      scroll += (scrollTarget - scroll) * 0.3;
+      slide *= 0.7;
+      dirty = true;
+    } else {
+      scroll = scrollTarget;
+      slide = 0;
+    }
+    // Como en cool-retro-term, el efecto se refresca a saltos (unos 30 por segundo); el contenido, cuando cambia.
+    if (!dirty && time - lastDraw < 1 / 31) return;
+    lastDraw = time;
+    if (dirty) {
+      dirty = false;
+      draw();
+      if (renderer) renderer.update(source, time);
+      else crtCanvas.getContext("2d")?.drawImage(source, 0, 0);
+    }
+    renderer?.draw(time);
+  }
+
+  // ---- Entrada ----
+  function onKey(e: KeyboardEvent) {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const page = 8;
+    const actions: Record<string, () => void> = {
+      ArrowUp: () => move(selected - 1),
+      ArrowDown: () => move(selected + 1),
+      PageUp: () => move(selected - page),
+      PageDown: () => move(selected + page),
+      Home: () => move(0),
+      End: () => move(rows.length - 1),
+      ArrowLeft: () => goTo(category - 1),
+      ArrowRight: () => goTo(category + 1),
+      Enter: activate,
+      Backspace: () => void collapse(),
+      Escape: () => {
+        if (!collapse()) close();
+      },
+    };
+    const action = actions[e.key];
+    if (!action) return;
+    // Que las flechas no cambien además el volumen ni adelanten la canción.
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.key !== "Enter" || !e.repeat) action();
+  }
+
+  let wheel = 0;
+  function onWheel(e: WheelEvent) {
+    e.preventDefault();
+    wheel += e.deltaY;
+    const steps = Math.trunc(wheel / 40);
+    if (!steps) return;
+    wheel -= steps * 40;
+    move(selected + clamp(steps, -5, 5));
+  }
+
+  function onClick(e: MouseEvent) {
+    const rect = crtCanvas.getBoundingClientRect();
+    let u = (e.clientX - rect.left) / rect.width;
+    let v = (e.clientY - rect.top) / rect.height;
+    if (renderer) [u, v] = renderer.toContent(u, v);
+    const x = u * source.width;
+    const y = v * source.height;
+    const hit = hits.find((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
+    hit?.run(x);
+  }
+
+  async function openScreen() {
+    if (root) return;
+    root = document.createElement("div");
+    root.className = "console";
+    root.setAttribute("data-no-i18n", "");
+    root.setAttribute("role", "application");
+    root.setAttribute("aria-label", t("console.title"));
+    root.tabIndex = -1;
+    crtCanvas = document.createElement("canvas");
+    const drag = document.createElement("div");
+    drag.className = "console__drag";
+    drag.setAttribute("data-tauri-drag-region", "");
+    const exit = document.createElement("button");
+    exit.type = "button";
+    exit.className = "console__exit";
+    exit.innerHTML = icon("x", 16);
+    exit.title = tr("Salir del modo consola");
+    exit.setAttribute("aria-label", exit.title);
+    exit.addEventListener("click", close);
+    root.append(crtCanvas, drag, exit);
+    document.body.appendChild(root);
+    root.focus();
+
+    try {
+      renderer = createCrtRenderer(crtCanvas, () => (dirty = true));
+      renderer?.setProfile(currentProfile().profile);
+    } catch (err) {
+      console.error(err);
+      renderer = null;
+      // Un lienzo que ya pidió WebGL no puede dibujar en 2D: se cambia por otro.
+      const plain = document.createElement("canvas");
+      crtCanvas.replaceWith(plain);
+      crtCanvas = plain;
+    }
+
+    categories = buildCategories();
+    category = Math.max(0, categories.findIndex((c) => c.id === localStorage.getItem(LAST_KEY)));
+    rows = [];
+    selected = 0;
+    scroll = scrollTarget = slide = 0;
+    started = performance.now();
+    lastDraw = -1;
+
+    const shell = document.querySelector<HTMLElement>(".app-shell");
+    if (shell) {
+      shell.style.opacity = "0";
+      shell.setAttribute("aria-hidden", "true");
+    }
+
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", resize);
+    root.addEventListener("wheel", onWheel, { passive: false });
+    crtCanvas.addEventListener("click", onClick);
+    let last = "";
+    const unsubscribe = store.subscribe((s) => {
+      const key = `${s.currentTrack?.path}|${s.isPlaying}|${s.shuffleEnabled}|${s.repeatMode}`;
+      dirty = true;
+      if (key === last) return;
+      last = key;
+      if (["now", "queue"].includes(categories[category].id)) void reload();
+    });
+    const onFavorites = () => void reload();
+    window.addEventListener("sonora:favorite-changed", onFavorites);
+    const clockTimer = window.setInterval(() => (dirty = true), 500);
+    cleanup = [
+      () => window.removeEventListener("keydown", onKey, true),
+      () => window.removeEventListener("resize", resize),
+      () => window.removeEventListener("sonora:favorite-changed", onFavorites),
+      () => window.clearInterval(clockTimer),
+      unsubscribe,
+      () => {
+        shell?.style.removeProperty("opacity");
+        shell?.removeAttribute("aria-hidden");
+      },
+    ];
+
+    resize();
+    frame = requestAnimationFrame(loop);
+    await document.fonts.load(`14px "IBM Plex Mono"`).catch(() => []);
+    await reload();
+  }
+
+  function close() {
+    if (!root) return;
+    cancelAnimationFrame(frame);
+    for (const undo of cleanup) undo();
+    cleanup = [];
+    renderer?.dispose();
+    renderer = null;
+    sounds.close();
+    root.remove();
+    root = null;
+  }
+
+  return { open: openScreen, close, isOpen: () => root !== null };
+}

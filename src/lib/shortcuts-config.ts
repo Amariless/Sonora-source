@@ -17,6 +17,7 @@ export type ShortcutActionId =
   | "shuffle"
   | "repeat"
   | "cinemaMode"
+  | "consoleMode"
   | "fullscreen"
   | "focusSearch"
   | "toggleSidePanel"
@@ -56,6 +57,7 @@ export const SHORTCUT_ACTIONS: ShortcutActionDef[] = [
   { id: "shuffle", label: "Alternar aleatorio", group: "Reproducción", defaults: ["KeyS"] },
   { id: "repeat", label: "Ciclar modo repetir", group: "Reproducción", defaults: ["KeyR"] },
   { id: "cinemaMode", label: "Abrir modo cine", group: "Ventana", defaults: ["KeyF"] },
+  { id: "consoleMode", label: "Abrir modo consola", group: "Ventana", defaults: ["KeyG"] },
   { id: "fullscreen", label: "Pantalla completa", group: "Ventana", defaults: ["F11"] },
   { id: "focusSearch", label: "Buscar en la biblioteca", group: "Ventana", defaults: ["Ctrl+KeyF"] },
   { id: "toggleSidePanel", label: "Mostrar/ocultar panel lateral", group: "Ventana", defaults: [] },

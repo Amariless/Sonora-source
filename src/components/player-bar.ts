@@ -1741,6 +1741,9 @@ export function createPlayerBar(): HTMLElement {
       case "cinemaMode":
         window.dispatchEvent(new CustomEvent("sonora:open-cinema"));
         break;
+      case "consoleMode":
+        window.dispatchEvent(new CustomEvent("sonora:open-console"));
+        break;
       case "fullscreen":
         void toggleAppFullscreen();
         break;

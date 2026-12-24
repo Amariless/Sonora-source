@@ -1144,6 +1144,7 @@ export function renderSettingsPage(container: HTMLElement) {
           </div>
           <div>Visualizadores: <a href="#" data-credit-url="https://github.com/jberg/butterchurn">Butterchurn</a> y <a href="#" data-credit-url="https://github.com/jberg/butterchurn-presets">presets de MilkDrop</a> (MIT)</div>
           <div>Íconos de la interfaz: <a href="#" data-credit-url="https://lucide.dev">Lucide</a> (ISC)</div>
+          <div>Pantalla CRT: <a href="#" data-credit-url="https://github.com/Swordfish90/cool-retro-term">cool-retro-term</a>, de Filippo Scognamiglio (GPL-3), adaptada a Sonora</div>
           <div>Animaciones: <a href="#" data-credit-url="https://motion.dev">Motion</a> (MIT)</div>
           <div>Perfiles de auriculares: <a href="#" data-credit-url="https://github.com/jaakkopasanen/AutoEq">AutoEq</a> (MIT)</div>
           <div>Audio: <a href="#" data-credit-url="https://github.com/pdeljanov/Symphonia">Symphonia</a> (MPL-2.0), <a href="#" data-credit-url="https://github.com/RustAudio/cpal">CPAL</a> y <a href="#" data-credit-url="https://github.com/Serial-ATA/lofty-rs">Lofty</a></div>
@@ -1153,6 +1154,7 @@ export function renderSettingsPage(container: HTMLElement) {
           <div>Letras en línea: <a href="#" data-credit-url="https://lrclib.net">LRCLIB</a> y <a href="#" data-credit-url="https://music.163.com">NetEase</a></div>
           <div>Hecha con <a href="#" data-credit-url="https://tauri.app">Tauri</a></div>
         </div>
+        <div class="settings-desc" style="margin-top:10px;">Sonora es software libre, con licencia GPL versión 3 o posterior y sin ninguna garantía.</div>
         <button type="button" class="btn-secondary" id="btn-licenses" style="margin-top:12px;">Licencias de terceros</button>
       </div>
     </div>

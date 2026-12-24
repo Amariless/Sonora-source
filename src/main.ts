@@ -959,6 +959,17 @@ async function bootstrap() {
     void api.trayUpdate(s.isPlaying, tooltip).catch(() => {});
   });
 
+  // El modo consola trae el efecto CRT entero: se carga la primera vez que se pide.
+  let consoleScreen: { open: () => Promise<void>; close: () => void; isOpen: () => boolean } | null = null;
+  window.addEventListener("sonora:open-console", async () => {
+    if (!consoleScreen) {
+      const { createConsoleScreen } = await import("./components/console/console-screen");
+      consoleScreen ??= createConsoleScreen();
+    }
+    if (consoleScreen.isOpen()) consoleScreen.close();
+    else await consoleScreen.open();
+  });
+
   let cinema: CinemaMode | null = null;
   window.addEventListener("sonora:open-cinema", async () => {
     // Punto 3 (reporte del usuario): el mismo atajo que abre el modo cine

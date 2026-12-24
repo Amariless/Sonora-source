@@ -4,19 +4,20 @@
 // es opcional, y se pueden agregar accesos directos a Configuración y modo
 // cine sin tener que ir a buscarlos en la barra de reproducción.
 
-export type TitlebarExtraId = "pin" | "settings" | "cinema";
+export type TitlebarExtraId = "pin" | "settings" | "cinema" | "console";
 
 export const TITLEBAR_EXTRA_LABELS: Record<TitlebarExtraId, string> = {
   pin: "Mantener siempre visible (fijar)",
   settings: "Abrir Configuración",
   cinema: "Abrir modo cine",
+  console: "Abrir modo consola",
 };
 
 export interface TitlebarConfig {
   visible: TitlebarExtraId[];
 }
 
-export const DEFAULT_TITLEBAR_CONFIG: TitlebarConfig = { visible: ["pin"] };
+export const DEFAULT_TITLEBAR_CONFIG: TitlebarConfig = { visible: ["pin", "console"] };
 
 const KEY = "sonora:titlebarConfig";
 

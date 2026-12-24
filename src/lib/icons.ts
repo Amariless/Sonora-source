@@ -13,6 +13,7 @@ import pause from "lucide-static/icons/pause.svg?raw";
 import skipBack from "lucide-static/icons/skip-back.svg?raw";
 import skipForward from "lucide-static/icons/skip-forward.svg?raw";
 import maximize from "lucide-static/icons/maximize.svg?raw";
+import tv from "lucide-static/icons/tv.svg?raw";
 import minimize2 from "lucide-static/icons/minimize-2.svg?raw";
 import volume1 from "lucide-static/icons/volume-1.svg?raw";
 import volume2 from "lucide-static/icons/volume-2.svg?raw";
@@ -126,6 +127,7 @@ export const ICONS = {
   skipBack,
   skipForward,
   maximize,
+  tv,
   minimize,
   captions,
   captionsOff,

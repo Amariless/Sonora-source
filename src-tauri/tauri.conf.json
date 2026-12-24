@@ -41,6 +41,8 @@
   },
   "bundle": {
     "active": true,
+    "license": "GPL-3.0-or-later",
+    "copyright": "Copyright (c) 2026 Amariless",
     "targets": [
       "nsis",
       "deb",

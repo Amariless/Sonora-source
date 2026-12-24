@@ -26,6 +26,7 @@ const TITLEBAR_EXTRA_HTML: Record<TitlebarExtraId, string> = {
   pin: `<button class="titlebar__btn titlebar__btn--pin" id="tb-pin" title="Mantener siempre visible">${icon("pin", 14)}</button>`,
   settings: `<button class="titlebar__btn" id="tb-settings" title="Configuración">${icon("settings", 14)}</button>`,
   cinema: `<button class="titlebar__btn" id="tb-cinema-shortcut" title="Modo cine">${icon("maximize", 14)}</button>`,
+  console: `<button class="titlebar__btn" id="tb-console" title="Modo consola" aria-label="Modo consola">${icon("tv", 14)}</button>`,
 };
 
 export function createTitleBar(): HTMLElement {
@@ -45,6 +46,9 @@ export function createTitleBar(): HTMLElement {
     </div>
   `;
 
+  el.querySelector("#tb-console")?.addEventListener("click", () => {
+    window.dispatchEvent(new CustomEvent("sonora:open-console"));
+  });
   el.querySelector("#tb-settings")?.addEventListener("click", () => {
     void api.openSettingsWindow();
   });

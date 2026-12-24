@@ -372,5 +372,6 @@
  "whatsnew.v020.playback": "Sin silencios entre canciones, volumen parejo con ReplayGain, la música nueva de tus carpetas aparece sola y puedes soltar archivos en la ventana.",
  "whatsnew.v020.lists": "Listas: selección de varias canciones, cola editable y playlists inteligentes con más reglas.",
  "whatsnew.v020.settings": "Puedes compartir lo que escuchas en Discord y ListenBrainz (apagado hasta que lo actives).",
- "whatsnew.v020.sharing": "Configuración reorganizada, con buscador y copia de seguridad de tus ajustes."
+ "whatsnew.v020.sharing": "Configuración reorganizada, con buscador y copia de seguridad de tus ajustes.",
+ "console.title": "Modo consola"
 }
