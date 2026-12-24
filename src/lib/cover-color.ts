@@ -86,6 +86,12 @@ async function extractFromSrc(src: string): Promise<CoverColors | null> {
   return { main, second: companionHsl(data, main) };
 }
 
+/** Los dos colores de una portada concreta (para el fondo de los temas vivos, sin depender del ajuste). */
+export async function coverPalette(src: string, dark: boolean): Promise<[string, string] | null> {
+  const c = await extractFromSrc(src).catch(() => null);
+  return c ? [toAccentCss(c.main, dark), toAccentCss(c.second, dark)] : null;
+}
+
 function isDarkTheme(): boolean {
   const m = getComputedStyle(document.body).backgroundColor.match(/\d+(\.\d+)?/g);
   if (!m || m.length < 3) return true;

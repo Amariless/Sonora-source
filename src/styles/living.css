@@ -1,0 +1,28 @@
+/* Temas vivos: fondo animado, forma de los controles y un par de rasgos propios de cada uno. */
+body.has-backdrop .app-shell { position: relative; isolation: isolate; background: var(--color-bg); }
+.theme-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.theme-backdrop--image { background-size: cover; background-position: center; }
+body.compact-mode .theme-backdrop { display: none; }
+body.has-backdrop:not(.compact-mode) .main-view { background: transparent; }
+body.has-backdrop .track-table:not(.is-stuck) th { background: transparent; }
+/* Las filas dejan ver el fondo (sin el difuminado a los lados, que es del color de fondo). */
+body.has-backdrop .track-row { --track-row-fade: linear-gradient(transparent, transparent); }
+body.has-backdrop .track-row:not(.is-even, .is-playing, .is-selected, :hover) {
+  background: color-mix(in srgb, var(--color-bg) 62%, transparent);
+}
+body.has-backdrop:not(.compact-mode):not(.side-panel-overlay) .side-panel { background: var(--color-sidebar-bg); }
+
+:root[data-controls="soft"] { --radius-sm: 10px; --radius-lg: 18px; }
+:root[data-controls="pill"] { --radius-sm: 12px; --radius-lg: 22px; }
+:root[data-controls="sharp"] { --radius-sm: 2px; --radius-lg: 3px; }
+:root[data-controls="pill"] :is(.btn-primary, .btn-secondary, .search-bar, .search-bar input, .nav-item) { border-radius: var(--radius-pill); }
+:root[data-controls="sharp"] :is(.btn-primary, .btn-secondary, .nav-item, .search-bar, .search-bar input) { border-radius: var(--radius-hair); }
+:root[data-controls="sharp"] input[type="range"]::-webkit-slider-thumb { border-radius: var(--radius-hair); }
+
+[data-theme="casete"] .titlebar { border-bottom: 3px double var(--color-border); }
+[data-theme="casete"] .player-bar { border-top: 2px solid var(--color-text-primary); }
+
+.theme-options { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; font-size: 13px; color: var(--color-text-primary); }
+.theme-options[hidden] { display: none; }
+.theme-options h2 { margin: 0; }
+.theme-options label { display: flex; align-items: center; gap: 10px; }

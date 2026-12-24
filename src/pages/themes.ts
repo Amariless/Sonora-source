@@ -7,6 +7,8 @@ import { icon } from "../lib/icons";
 import { openThemeEditor } from "../components/theme-editor";
 import { confirmDestructiveAction } from "../components/confirm-dialog";
 import { getActiveRecolor, clearActiveRecolor, withActiveRecolor } from "../lib/theme-recolor-store";
+import { livingThemes, manifestOf, setThemeOption, themeOptions } from "../lib/living-themes";
+import { manifestTheme, parseManifest } from "../lib/theme-manifest";
 
 /** Los temas importados viven en localStorage; si ese texto se dañó, la página no puede romperse: se ignora. */
 function parseImportedThemes(raw: string | null): any[] {
@@ -95,14 +97,24 @@ function miniMockupHtml(theme: Theme): string {
       </div>`;
   }
 
+  const backdrop = manifestOf(theme)?.backdrop?.kind;
+  const scenery =
+    backdrop === "glow"
+      ? `radial-gradient(60% 55% at 80% 15%, ${c.accent}66, transparent), radial-gradient(55% 60% at 25% 90%, ${c.accent_secondary}77, transparent), `
+      : backdrop === "horizon"
+      ? `radial-gradient(circle at 105% 92%, transparent 34%, ${c.accent}88 34% 39%, transparent 39% 43%, ${c.accent_secondary}88 43% 48%, transparent 48%), `
+      : backdrop === "rain"
+      ? `repeating-linear-gradient(100deg, transparent 0 13px, ${c.accent}33 13px 14px), `
+      : "";
+
   return `
-    <div class="theme-preview" style="background:${c.background}; border-radius:${theme.corner_radius_px}px;">
+    <div class="theme-preview" style="background:${scenery}${c.background}; border-radius:${theme.corner_radius_px}px;">
       <div class="theme-preview__sidebar" style="background:${c.surface};">
         <div style="width:14px; height:14px; border-radius:${dotRadius}; background:${c.accent}; margin-bottom:8px;${glow}"></div>
         <div style="width:14px; height:14px; border-radius:${dotRadius}; background:${c.text_secondary}; opacity:0.35; margin-bottom:8px;"></div>
         <div style="width:14px; height:14px; border-radius:${dotRadius}; background:${c.text_secondary}; opacity:0.35;"></div>
       </div>
-      <div class="theme-preview__main">
+      <div class="theme-preview__main"${scenery ? ' style="background:transparent"' : ""}>
         ${row(true, 55)}
         ${row(false, 70)}
         ${row(false, 45)}
@@ -120,8 +132,9 @@ function miniMockupHtml(theme: Theme): string {
   `;
 }
 
-function sourceLabel(source: Theme["source"]): string {
-  switch (source) {
+function sourceLabel(theme: Theme): string {
+  if (theme.extra.manifest) return theme.extra.dir ? "Tema instalado" : "Tema vivo";
+  switch (theme.source) {
     case "Native":
       return "Tema nativo";
     case "WinampWsz":
@@ -174,7 +187,7 @@ function renderThemeGrid(
     let activeVariant = initialVariant;
 
     function paint() {
-      const isImported = activeVariant.source !== "Native";
+      const isImported = activeVariant.source !== "Native" || !!activeVariant.extra.dir;
       const isActive = activeVariant.id === getActiveId();
       const hasRecolor = Object.keys(getActiveRecolor(activeVariant.id)).length > 0;
       card.classList.toggle("is-active", isActive);
@@ -183,9 +196,9 @@ function renderThemeGrid(
         ${isActive ? `<div class="theme-card__active-badge" title="En uso">${icon("check", 13)}</div>` : ""}
         <div class="theme-card__meta">
           <div class="theme-card__meta-text">
-            <div style="font-weight:600;">${group.groupName}</div>
+            <div style="font-weight:600;">${escapeHtml(group.groupName)}</div>
             <div style="font-size:11.5px; color:var(--color-text-secondary); margin-top:2px;">
-              <span>${sourceLabel(activeVariant.source)}</span>${activeVariant.author ? " · " + escapeHtml(activeVariant.author) : ""}
+              <span>${sourceLabel(activeVariant)}</span>${activeVariant.author ? " · " + escapeHtml(activeVariant.author) : ""}
             </div>
           </div>
           ${group.variants.length > 1 ? `<div class="variant-switch" id="variant-switch"></div>` : ""}
@@ -236,6 +249,8 @@ function renderThemeGrid(
         const importedRaw = localStorage.getItem("sonora:importedThemes");
         const imported: Theme[] = parseImportedThemes(importedRaw);
         const stillThere = imported.filter((t) => t.id !== activeVariant.id);
+        const dir = activeVariant.extra.dir;
+        if (dir) await api.removeInstalledTheme(dir).catch((err) => console.error("No se pudo borrar la carpeta del tema:", err));
         localStorage.setItem("sonora:importedThemes", JSON.stringify(stillThere));
         onChanged();
       });
@@ -277,9 +292,11 @@ export function renderThemesPage(container: HTMLElement) {
   container.innerHTML = `
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;">
       <h1>Temas</h1>
-      <button id="btn-import-skin" class="btn-secondary">
-        ${icon("upload", 15)} Importar skin (.wsz)
-      </button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+        <button type="button" id="btn-install-theme" class="btn-secondary">${icon("upload", 15)} Instalar tema (.zip)</button>
+        <button type="button" id="btn-install-folder" class="btn-secondary">${icon("upload", 15)} Instalar desde una carpeta</button>
+        <button type="button" id="btn-import-skin" class="btn-secondary">${icon("upload", 15)} Importar skin (.wsz)</button>
+      </div>
     </div>
     <div class="themes-text" style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:8px; max-width:640px;">
       Un skin de Winamp queda disponible para elegir en la lista de abajo. Con un skin elegido, el mini reproductor es el Winamp clásico: ventana principal, ecualizador y lista.
@@ -293,6 +310,7 @@ export function renderThemesPage(container: HTMLElement) {
       </div>
       <button class="btn-secondary theme-grid-section__toggle" id="theme-toggle-main">Mostrar todos los temas</button>
     </div>
+    <div class="themes-text theme-options" id="theme-options" hidden></div>
     <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">El mini reproductor usa este mismo tema. Sus botones y su diseño se eligen en Configuración → Mini reproductor.</p>
   `;
 
@@ -333,7 +351,7 @@ export function renderThemesPage(container: HTMLElement) {
     // recolor activo (si hay uno) — si no, personalizar un tema "andaba"
     // pero la grilla seguía mostrando los colores de fábrica hasta volver
     // a entrar a esta página.
-    const pristineThemes = [...builtin, ...imported];
+    const pristineThemes = [...builtin, ...livingThemes(builtin), ...imported];
     const pristineById = new Map(pristineThemes.map((t) => [t.id, t]));
     const allThemes = pristineThemes.map(withActiveRecolor);
 
@@ -348,7 +366,67 @@ export function renderThemesPage(container: HTMLElement) {
       },
       loadThemes
     );
+    renderOptions(allThemes.find((t) => t.id === localStorage.getItem("sonora:lastThemeId")) ?? null);
   }
+
+  // Lo que el tema elegido deja prender o apagar.
+  function renderOptions(theme: Theme | null) {
+    const box = container.querySelector<HTMLDivElement>("#theme-options")!;
+    const options = theme ? themeOptions(theme) : [];
+    box.hidden = !options.length;
+    box.replaceChildren();
+    if (!theme || !options.length) return;
+    const title = document.createElement("h2");
+    title.textContent = "Opciones del tema";
+    box.append(title);
+    for (const option of options) {
+      const row = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = option.value;
+      input.addEventListener("change", () => {
+        setThemeOption(theme.id, option.id, input.checked);
+        applyTheme(theme);
+      });
+      const text = document.createElement("span");
+      text.textContent = option.label;
+      row.append(input, text);
+      box.append(row);
+    }
+  }
+
+  async function install(directory: boolean) {
+    try {
+      const selected = await open({
+        multiple: false,
+        directory,
+        filters: directory ? undefined : [{ name: "Tema de Sonora", extensions: ["zip"] }],
+      });
+      if (!selected) return;
+      const done = await api.installTheme(selected as string);
+      try {
+        const manifest = parseManifest(JSON.parse(done.manifest));
+        const builtin = await api.getBuiltinThemes();
+        const base = [...builtin, ...livingThemes(builtin)];
+        const parent =
+          base.find((t) => t.id === manifest.extends) ?? base.find((t) => t.id === `sonora-${manifest.scheme ?? "dark"}`) ?? base[0];
+        const theme = manifestTheme(manifest, parent, done.dir, `theme-${manifest.id}`);
+        const others = parseImportedThemes(localStorage.getItem("sonora:importedThemes")).filter((t) => t.id !== theme.id);
+        localStorage.setItem("sonora:importedThemes", JSON.stringify([...others, theme]));
+        applyTheme(theme);
+      } catch (err) {
+        await api.removeInstalledTheme(done.dir).catch(() => {});
+        throw err;
+      }
+      await loadThemes();
+    } catch (err) {
+      console.error("Error instalando el tema:", err);
+      const reason = err instanceof Error ? err.message : String(err);
+      alert(`${tr("No se pudo instalar el tema")}: ${tr(reason)}`);
+    }
+  }
+  container.querySelector("#btn-install-theme")!.addEventListener("click", () => void install(false));
+  container.querySelector("#btn-install-folder")!.addEventListener("click", () => void install(true));
 
   container.querySelector("#btn-import-skin")!.addEventListener("click", async () => {
     try {

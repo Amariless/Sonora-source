@@ -2,6 +2,8 @@ import { listen } from "@tauri-apps/api/event";
 import { api, type Theme } from "./invoke";
 import { applyAppearanceOverrides } from "./appearance-store";
 import { withActiveRecolor } from "./theme-recolor-store";
+import { effectiveManifest, livingThemes, setThemeOption } from "./living-themes";
+import { setThemeShape } from "./theme-shape";
 
 /// Escribe los tokens de color/tipografía/radio de un Theme como variables
 /// CSS en :root. Es el único lugar donde un tema "toca" el DOM — el resto
@@ -16,6 +18,30 @@ let currentTheme: Theme | null = null;
 
 export function applyTheme(theme: Theme, persist: boolean = true) {
   const root = document.documentElement.style;
+  const living = effectiveManifest(theme);
+  const manifest = living?.manifest;
+  if (living) {
+    const { added } = living;
+    theme = {
+      ...theme,
+      colors: { ...theme.colors, ...added.colors },
+      corner_radius_px: added.radius ?? theme.corner_radius_px,
+      font_display: added.fonts?.display ?? theme.font_display,
+      font_body: added.fonts?.body ?? theme.font_body,
+    };
+  }
+  setThemeShape({ bar: manifest?.bar, playButton: manifest?.playButton, seek: manifest?.seek }, () =>
+    setThemeOption(theme.id, "shape", false)
+  );
+  if (manifest?.controls) document.documentElement.dataset.controls = manifest.controls;
+  else delete document.documentElement.dataset.controls;
+  // La velocidad de las transiciones del tema; la que elijas en Configuración (abajo) y «reducir movimiento» mandan.
+  root.removeProperty("--duration-fast");
+  root.removeProperty("--duration-medium");
+  if (manifest?.transitionMs !== undefined && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    root.setProperty("--duration-fast", `${Math.round(manifest.transitionMs / 2)}ms`);
+    root.setProperty("--duration-medium", `${manifest.transitionMs}ms`);
+  }
   root.setProperty("--color-bg", theme.colors.background);
   root.setProperty("--color-surface", theme.colors.surface);
   root.setProperty("--color-surface-elevated", theme.colors.surface_elevated);
@@ -71,7 +97,7 @@ async function resolveTheme(themeId: string | null): Promise<Theme | null> {
   } catch {
     /* datos corruptos, se ignoran */
   }
-  const found = [...builtin, ...imported].find((t) => t.id === themeId) ?? builtin[0] ?? null;
+  const found = [...builtin, ...livingThemes(builtin), ...imported].find((t) => t.id === themeId) ?? builtin[0] ?? null;
   return found ? withActiveRecolor(found) : null;
 }
 

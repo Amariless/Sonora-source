@@ -1,3 +1,4 @@
+pub mod living;
 pub mod schema;
 pub mod winamp_wsz;
 

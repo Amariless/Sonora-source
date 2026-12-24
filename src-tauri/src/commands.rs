@@ -1910,6 +1910,16 @@ pub fn import_theme_skin(state: State<'_, AppState>, path: String) -> Result<the
 }
 
 #[tauri::command(async)]
+pub fn install_theme(state: State<'_, AppState>, path: String) -> Result<themes::living::Installed, String> {
+    themes::living::install(&PathBuf::from(path), &state.data_dir.join("living-themes"))
+}
+
+#[tauri::command(async)]
+pub fn remove_installed_theme(state: State<'_, AppState>, dir: String) -> Result<(), String> {
+    themes::living::remove(&PathBuf::from(dir), &state.data_dir.join("living-themes"))
+}
+
+#[tauri::command(async)]
 pub fn get_builtin_themes() -> Vec<themes::Theme> {
     let mut all = themes::builtin_themes();
     // «Sistema» va junto a claro y oscuro, con los colores que tenga el escritorio en este momento.

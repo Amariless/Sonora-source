@@ -565,6 +565,8 @@ pub fn run() {
             commands::set_device_behavior,
             commands::import_theme_skin,
             commands::get_builtin_themes,
+            commands::install_theme,
+            commands::remove_installed_theme,
             commands::fetch_lyrics,
             commands::search_lyrics,
             commands::get_boot_ui_zoom,

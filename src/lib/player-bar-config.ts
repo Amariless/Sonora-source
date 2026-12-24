@@ -1,3 +1,5 @@
+import { releaseThemeShape, themeShape } from "./theme-shape";
+
 export type TransportButtonId = "sleep" | "shuffle" | "prev" | "play" | "next" | "repeat" | "cinema";
 
 export const DEFAULT_BUTTON_ORDER: TransportButtonId[] = [
@@ -130,11 +132,12 @@ export type SeekBarStyle = "line" | "waveform" | "reactive";
 export const DEFAULT_SEEK_BAR_STYLE: SeekBarStyle = "waveform";
 
 export function getSeekBarStyle(): SeekBarStyle {
-  const raw = localStorage.getItem(SEEK_BAR_STYLE_KEY);
+  const raw = themeShape().seek ?? localStorage.getItem(SEEK_BAR_STYLE_KEY);
   return raw === "line" || raw === "waveform" || raw === "reactive" ? raw : DEFAULT_SEEK_BAR_STYLE;
 }
 
 export function saveSeekBarStyle(style: SeekBarStyle) {
+  releaseThemeShape();
   localStorage.setItem(SEEK_BAR_STYLE_KEY, style);
   window.dispatchEvent(new CustomEvent("sonora:seek-bar-style-changed"));
 }

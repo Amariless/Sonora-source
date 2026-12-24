@@ -17,6 +17,8 @@ import { installDropImport } from "./lib/drop-import";
 import { installScrobbler } from "./lib/scrobbler";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { applyActiveTheme, installSystemThemeSync } from "./lib/theme-engine";
+import { installLivingTheme } from "./lib/living-theme";
+import { THEME_OPTIONS_KEY } from "./lib/living-themes";
 import { getUiScale, scaledNormalSize } from "./lib/ui-scale-config";
 import { icon } from "./lib/icons";
 import { createPlayerBar } from "./components/player-bar";
@@ -183,7 +185,7 @@ async function bootstrapSettingsWindow() {
   // app, y el evento "storage" avisa a las OTRAS ventanas cuando cambia
   // (nunca a la que hizo el cambio, por eso no hace falta filtrar acá).
   window.addEventListener("storage", (e) => {
-    if (e.key === "sonora:lastThemeId" || e.key === "sonora:importedThemes" || e.key === "sonora:themeRecolorActive") applyActiveTheme();
+    if (e.key === "sonora:lastThemeId" || e.key === "sonora:importedThemes" || e.key === "sonora:themeRecolorActive" || e.key === THEME_OPTIONS_KEY) applyActiveTheme();
   });
 }
 
@@ -983,6 +985,7 @@ async function bootstrap() {
 
   applyPlayButtonStyle();
   applyPlayerBarLayout();
+  installLivingTheme();
   // Un tema importado roto no debe impedir que arranque el resto de la app.
   try {
     await applyActiveTheme();
@@ -1003,7 +1006,7 @@ async function bootstrap() {
     } else if (e.key.startsWith("sonora:appearance:")) {
       applyActiveTheme();
       window.dispatchEvent(new CustomEvent("sonora:appearance-var-changed", { detail: e.key.replace("sonora:appearance:", "") }));
-    } else if (e.key === "sonora:lastThemeId" || e.key === "sonora:importedThemes" || e.key === "sonora:themeRecolorActive") {
+    } else if (e.key === "sonora:lastThemeId" || e.key === "sonora:importedThemes" || e.key === "sonora:themeRecolorActive" || e.key === THEME_OPTIONS_KEY) {
       // (el recolor solo cambia el acento: con el mismo tema elegido no llegaba ningún otro aviso)
       applyActiveTheme();
     } else if (e.key === "sonora:showSeekDial") {

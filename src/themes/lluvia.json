@@ -1,0 +1,28 @@
+{
+  "id": "lluvia",
+  "name": "Lluvia",
+  "author": "Sonora",
+  "extends": "sonora-dark",
+  "scheme": "dark",
+  "colors": {
+    "background": "#0d1418", "surface": "#132026", "surface_elevated": "#1b2d35",
+    "text_primary": "#e4eef0", "text_secondary": "#93aab1",
+    "accent": "#6cc7e8", "accent_secondary": "#e8b56c", "border": "#24414c"
+  },
+  "surfaces": { "titlebar": "rgba(13,20,24,0.6)", "sidebar": "rgba(19,32,38,0.6)", "playerbar": "rgba(22,37,44,0.82)" },
+  "fonts": { "display": "Comfortaa", "body": "Inter" },
+  "radius": 14,
+  "bar": "wide",
+  "controls": "soft",
+  "playButton": "solid",
+  "seek": "waveform",
+  "backdrop": { "kind": "rain", "react": "music", "colors": "theme", "strength": 0.65 },
+  "transitionMs": 320,
+  "sounds": { "click": "drop", "track": "drop" },
+  "options": [
+    { "id": "cursor", "label": "Cursor de gota", "default": true, "on": { "cursors": {
+      "default": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M3 2l7 17 2.4-6.6L19 10z' fill='%236cc7e8' stroke='%23081014' stroke-width='1.5'/%3E%3C/svg%3E",
+      "pointer": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M4 2c5 6 9 10 9 14a6 6 0 0 1-12 0c0-3 2-7 3-14z' transform='rotate(-18 7 12)' fill='%236cc7e8' stroke='%23081014' stroke-width='1.5'/%3E%3C/svg%3E"
+    } } }
+  ]
+}

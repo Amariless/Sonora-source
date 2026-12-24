@@ -1582,5 +1582,21 @@
  "Electrónica / EDM": "Électronique / EDM",
  "Voz / Podcast": "Voix / Podcast",
  "Refuerzo de graves": "Renfort des graves",
- "Reducir sibilancia": "Réduire les sibilantes"
+ "Reducir sibilancia": "Réduire les sibilantes",
+ "Tema vivo": "Thème vivant",
+ "Tema instalado": "Thème installé",
+ "Instalar tema (.zip)": "Installer un thème (.zip)",
+ "Instalar desde una carpeta": "Installer depuis un dossier",
+ "Tema de Sonora": "Thème Sonora",
+ "No se pudo instalar el tema": "Impossible d’installer le thème",
+ "No hay un theme.json: esto no es un tema de Sonora.": "Aucun theme.json : ce n’est pas un thème Sonora.",
+ "El tema es demasiado grande (máximo 5 MB por archivo y 20 MB en total).": "Le thème est trop volumineux (5 Mo par fichier et 20 Mo au total au maximum).",
+ "La ficha del tema (theme.json) es demasiado grande.": "La fiche du thème (theme.json) est trop volumineuse.",
+ "La ficha del tema no es texto válido.": "La fiche du thème n’est pas un texte valide.",
+ "La ficha del tema necesita «id» (minúsculas, números y guiones) y «name».": "La fiche du thème a besoin de « id » (minuscules, chiffres et tirets) et de « name ».",
+ "Opciones del tema": "Options du thème",
+ "Usar la barra y los botones del tema": "Utiliser la barre et les boutons du thème",
+ "Sonidos del tema": "Sons du thème",
+ "Colores de la portada en el fondo": "Couleurs de la pochette en arrière-plan",
+ "Cursor de gota": "Curseur en goutte"
 }
