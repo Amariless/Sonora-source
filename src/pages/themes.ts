@@ -1,5 +1,6 @@
 import { tr } from "../lib/i18n";
 import { open } from "@tauri-apps/plugin-dialog";
+import { emit } from "@tauri-apps/api/event";
 import { escapeHtml } from "../lib/escape-html";
 import { api, type Theme } from "../lib/invoke";
 import { activeSkinTheme, applyTheme } from "../lib/theme-engine";
@@ -330,7 +331,8 @@ export function renderThemesPage(container: HTMLElement) {
   wireCollapseToggle("#theme-section-main", "#theme-toggle-main");
 
   const classicBtn = container.querySelector<HTMLButtonElement>("#btn-open-classic")!;
-  classicBtn.addEventListener("click", () => window.dispatchEvent(new CustomEvent("sonora:request-compact-mode")));
+  // Configuración es otra ventana: el aviso tiene que viajar hasta la principal (igual que «Verlo ahora»).
+  classicBtn.addEventListener("click", () => void emit("open-mini"));
   const syncClassicButton = async () => {
     classicBtn.hidden = !(await activeSkinTheme().catch(() => null));
   };
