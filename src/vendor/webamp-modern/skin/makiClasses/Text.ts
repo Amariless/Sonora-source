@@ -530,11 +530,15 @@ offsety - (int) Extra pixels to be added to or subtracted from the calculated x 
 
   _renderBitmapFont1(font: BitmapFont) {
     this._div.style.whiteSpace = "nowrap";
-    let s = "";
-    for (const char of this.gettext().split("")) {
-      s += `<i>${char}</i>`;
-    }
-    this._div.innerHTML = s;
+    this._div.replaceChildren(
+      ...this.gettext()
+        .split("")
+        .map((char) => {
+          const i = document.createElement("i");
+          i.textContent = char;
+          return i;
+        })
+    );
   }
 
   // it is needed for scrolltext.

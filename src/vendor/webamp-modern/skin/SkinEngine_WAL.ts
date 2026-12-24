@@ -180,14 +180,6 @@ export default class SkinEngineWAL extends SkinEngine {
     await this._imageManager.ensureBitmapsLoaded();
   }
 
-  // Some XML files are built-in, so we want to be able to
-  async parseFromUrl(url: string): Promise<void> {
-    const response = await fetch(url);
-    const xml = await response.text();
-    const parsed = this.parseXmlFragment(xml);
-    await this.traverseChildren(parsed);
-  }
-
   _scanRes(node: XmlElement) {
     if (node.attributes.background) {
       this._res.bitmaps[node.attributes.background.toLowerCase()] = false; // just add, dont need to check
@@ -360,55 +352,8 @@ export default class SkinEngineWAL extends SkinEngine {
         return this.traverseChildren(node, parent);
       default:
         // TODO: This should be the default fall through
-        if (this._uiRoot.getXuiElement(tag)) {
-          return this.dynamicXuiElement(node, parent);
-        } else if (this._predefinedXuiNode(tag)) {
-          return this.dynamicXuiElement(node, parent);
-        }
-        console.warn(`Unhandled XML node type: ${node.name}`);
-        return;
+        return this.dynamicXuiElement(node, parent);
     }
-  }
-
-  /**
-   * Lazy load xml from freeform
-   * @param tag string
-   * @returns
-   */
-  async _predefinedXuiNode(tag: string): Promise<boolean> {
-    let xmlRootPath: string = "assets/freeform/xml/";
-    let xmlFilePath: string = null;
-    switch (tag) {
-      case "wasabi:text":
-        xmlRootPath += "wasabi/";
-        xmlFilePath = "xml/xui/text/text.xml";
-        break;
-      case "wasabi:standardframe:status":
-      case "wasabi:standardframe:nostatus":
-      case "wasabi:standardframe:modal":
-      case "wasabi:standardframe:static":
-        xmlRootPath += "wasabi/";
-        xmlFilePath = "xml/xui/standardframe/standardframe.xml";
-        break;
-      default:
-        return false;
-    }
-    console.log("handling _predefinedXuiNode", tag);
-    // push
-    const oldZip = this._uiRoot.getZip();
-    const oldSkinDir = this._uiRoot.getSkinDir();
-
-    // set
-    this._uiRoot.setZip(null);
-    this._uiRoot.setSkinDir(xmlRootPath);
-
-    const node = new XmlElement("include", { file: xmlFilePath });
-    await this.include(node, null);
-
-    // pop
-    this._uiRoot.setSkinDir(oldSkinDir);
-    this._uiRoot.setZip(oldZip);
-    return true;
   }
 
   addToGroup(obj: GuiObj, parent: Group) {

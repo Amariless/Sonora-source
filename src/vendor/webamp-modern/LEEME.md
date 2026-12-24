@@ -16,6 +16,9 @@ Cambios sobre el original (al actualizar hay que repetirlos):
 - `skin/makiClasses/ConfigPersistent.ts`: claves de `localStorage` con el prefijo `wal:`.
 - `UIRoot.ts`: siguiente, anterior, abrir, minimizar y cerrar van a Sonora.
 - `WebampModern.ts`: no carga ninguna skin si no se le pide.
+- Seguridad: nada de `innerHTML` con textos de fuera (`PlayListGui.ts`, `MenuItem.ts`, `Text.ts`); `File.ts` no
+  pide nada por red; `SkinEngine_WAL.ts` no busca marcos «freeform»; se quitó `SkinEngine_WinampClassic.ts`.
+  `wal.html` lleva una CSP estricta. Al actualizar, buscar `innerHTML`, `eval` y `fetch` nuevos.
 
 `tsconfig.json` de esta carpeta: `useDefineForClassFields` en falso (si no, las subclases borran lo que pone `super()`).
 

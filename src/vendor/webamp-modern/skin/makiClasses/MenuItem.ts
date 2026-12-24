@@ -184,14 +184,19 @@ function generatePopupItem(menu: IMenuItem | IMenuPopup): HTMLElement {
 }
 
 function generateCaption(caption: string): HTMLElement {
-  const regex = /(&(\w))/gm;
-  const subst = `<u>$2</u>`;
-
-  // The substituted value will be contained in the result variable
-  caption = caption.replace(regex, subst);
-
   const span = document.createElement("span");
   span.classList.add("caption");
-  span.innerHTML = caption;
+  // Los trozos impares son la letra que iba detrás de «&».
+  String(caption)
+    .split(/&(\w)/)
+    .forEach((part, i) => {
+      if (i % 2) {
+        const key = document.createElement("u");
+        key.textContent = part;
+        span.appendChild(key);
+      } else if (part) {
+        span.appendChild(document.createTextNode(part));
+      }
+    });
   return span;
 }

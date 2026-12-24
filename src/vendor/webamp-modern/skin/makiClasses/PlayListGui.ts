@@ -73,10 +73,11 @@ export default class PlayListGui extends Group {
         this._uiRoot.audio.play();
         this.refresh();
       });
-      // line.textContent = `${i + 1}. ${pl.gettitle(i)}`;
-      line.innerHTML = `<span>${i + 1}. ${pl.gettitle(
-        i
-      )}</span><span>${pl.getlength(i)}</span>`;
+      for (const text of [`${i + 1}. ${pl.gettitle(i)}`, pl.getlength(i)]) {
+        const span = document.createElement("span");
+        span.textContent = text;
+        line.appendChild(span);
+      }
       this._contentPanel.appendChild(line);
     }
   };

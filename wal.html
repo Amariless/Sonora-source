@@ -2,6 +2,12 @@
 <html>
   <head>
     <meta charset="UTF-8" />
+    <!-- La skin es un archivo de cualquiera: esta página no ejecuta nada suyo ni pide nada fuera. Sin esto, un
+         texto colado como HTML llegaría a la ventana de Sonora (mismo origen) y a sus órdenes. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: sonora-thumb: http://sonora-thumb.localhost; font-src 'self' blob: data:; connect-src blob:; base-uri 'none'; form-action 'none'"
+    />
     <style id="bitmap-css"></style>
     <style id="truetypefont-css"></style>
     <style>

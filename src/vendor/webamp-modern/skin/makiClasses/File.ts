@@ -16,21 +16,12 @@ export default class File extends BaseObject {
     this._path = path;
   }
 
+  // Los guiones de la skin no leen archivos ni piden nada a la red.
   exists(): boolean {
-    // return unimplemented(false)
-    // const response = await fetch(this._path);
-    // return response.status == 200;
-
-    const request = new XMLHttpRequest();
-    request.open("GET", this._path, false); // `false` makes the request synchronous
-    request.send(null);
-    return request.status === 200;
+    return false;
   }
 
   getsize(): number {
-    const request = new XMLHttpRequest();
-    request.open("GET", this._path, false); // `false` makes the request synchronous
-    request.send(null);
-    return Number(request.getResponseHeader("content-length"));
+    return 0;
   }
 }
