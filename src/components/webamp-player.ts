@@ -30,6 +30,7 @@ import {
 } from "../lib/eq-store";
 import { getMiniPlayerConfig, saveMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
 import { tr } from "../lib/i18n";
+import { byteSpectrum } from "../lib/spectrum";
 import type { MiniPlayer } from "./mini-player";
 
 /** Medidas de Winamp, en píxeles de la skin. */
@@ -207,7 +208,8 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
       }
     },
     getByteFrequencyData(out: Uint8Array) {
-      out.fill(0);
+      if (store.get().isPlaying && samples.length) byteSpectrum(samples, out);
+      else out.fill(0);
     },
   };
 
