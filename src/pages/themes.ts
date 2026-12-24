@@ -8,7 +8,7 @@ import { icon } from "../lib/icons";
 import { openThemeEditor } from "../components/theme-editor";
 import { confirmDestructiveAction } from "../components/confirm-dialog";
 import { getActiveRecolor, clearActiveRecolor, withActiveRecolor } from "../lib/theme-recolor-store";
-import { livingThemes, manifestOf, setThemeOption, themeOptions } from "../lib/living-themes";
+import { manifestOf, setThemeOption, themeOptions } from "../lib/living-themes";
 import { manifestTheme, parseManifest } from "../lib/theme-manifest";
 
 /** Los temas importados viven en localStorage; si ese texto se dañó, la página no puede romperse: se ignora. */
@@ -353,7 +353,7 @@ export function renderThemesPage(container: HTMLElement) {
     // recolor activo (si hay uno) — si no, personalizar un tema "andaba"
     // pero la grilla seguía mostrando los colores de fábrica hasta volver
     // a entrar a esta página.
-    const pristineThemes = [...builtin, ...livingThemes(builtin), ...imported];
+    const pristineThemes = [...builtin, ...imported];
     const pristineById = new Map(pristineThemes.map((t) => [t.id, t]));
     const allThemes = pristineThemes.map(withActiveRecolor);
 
@@ -409,9 +409,8 @@ export function renderThemesPage(container: HTMLElement) {
       try {
         const manifest = parseManifest(JSON.parse(done.manifest));
         const builtin = await api.getBuiltinThemes();
-        const base = [...builtin, ...livingThemes(builtin)];
         const parent =
-          base.find((t) => t.id === manifest.extends) ?? base.find((t) => t.id === `sonora-${manifest.scheme ?? "dark"}`) ?? base[0];
+          builtin.find((t) => t.id === manifest.extends) ?? builtin.find((t) => t.id === `sonora-${manifest.scheme ?? "dark"}`) ?? builtin[0];
         const theme = manifestTheme(manifest, parent, done.dir, `theme-${manifest.id}`);
         const others = parseImportedThemes(localStorage.getItem("sonora:importedThemes")).filter((t) => t.id !== theme.id);
         localStorage.setItem("sonora:importedThemes", JSON.stringify([...others, theme]));

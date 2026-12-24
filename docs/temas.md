@@ -11,7 +11,7 @@ los valores de abajo. Lo que no se reconoce se ignora.
   "id": "mi-tema",
   "name": "Mi tema",
   "author": "Yo",
-  "extends": "aurora",
+  "extends": "sonora-dark",
   "scheme": "dark",
   "colors": { "accent": "#ff8fab", "background": "#0b1020" },
   "bar": "float",
@@ -28,7 +28,7 @@ los valores de abajo. Lo que no se reconoce se ignora.
 | --- | --- |
 | `id` | minúsculas, números y guiones (obligatorio) |
 | `name` | obligatorio |
-| `extends` | `sonora-dark`, `sonora-light`, `aurora`, `casete`, `lluvia`… lo que falte se hereda de ahí |
+| `extends` | `sonora-dark`, `sonora-light`… lo que falte se hereda de ahí |
 | `scheme` | `dark`, `light` |
 | `colors` | `background`, `surface`, `surface_elevated`, `text_primary`, `text_secondary`, `accent`, `accent_secondary`, `border` (`#rrggbb` o `rgba()`) |
 | `surfaces` | `titlebar`, `sidebar`, `playerbar` (pueden ser translúcidos para que se vea el fondo) |

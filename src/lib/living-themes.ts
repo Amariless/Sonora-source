@@ -1,20 +1,7 @@
-// Los temas vivos de fábrica y las opciones que cada tema (de fábrica o instalado) deja elegir.
-import aurora from "../themes/aurora.json";
-import casete from "../themes/casete.json";
-import lluvia from "../themes/lluvia.json";
+// Las opciones que un tema instalado (ver docs/temas.md) deja elegir.
 import type { Theme } from "./invoke";
 import { currentLanguage } from "./i18n";
-import { manifestTheme, mergeManifest, parseManifest, type Manifest } from "./theme-manifest";
-
-export function livingThemes(base: Theme[]): Theme[] {
-  const out: Theme[] = [];
-  for (const raw of [aurora, casete, lluvia]) {
-    const manifest = parseManifest(raw, true);
-    const parent = [...base, ...out].find((t) => t.id === manifest.extends) ?? base[0];
-    if (parent) out.push(manifestTheme(manifest, parent, null, manifest.id));
-  }
-  return out;
-}
+import { mergeManifest, parseManifest, type Manifest } from "./theme-manifest";
 
 /** La ficha que trae un tema, o `null` si no es un tema vivo. Se vuelve a validar: viene de `localStorage`. */
 export function manifestOf(theme: Theme): Manifest | null {

@@ -1,6 +1,6 @@
 // La ficha de un tema vivo (`theme.json`). Solo valores con nombre de una lista cerrada: nada de código ni de
 // CSS suelto, así un tema instalado no puede ejecutar nada ni pedir cosas a internet. Lo que no se reconoce se
-// ignora. Los temas de fábrica (`src/themes/*.json`) usan el mismo formato que los que se instalan.
+// ignora. Sonora no trae ninguno de fábrica con este formato.
 import type { Theme, ThemeColorTokens as ColorTokens } from "./invoke";
 
 export type BackdropKind = "none" | "glow" | "horizon" | "rain" | "image";

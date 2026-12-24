@@ -19,9 +19,6 @@ body.has-backdrop:not(.compact-mode):not(.side-panel-overlay) .side-panel { back
 :root[data-controls="sharp"] :is(.btn-primary, .btn-secondary, .nav-item, .search-bar, .search-bar input) { border-radius: var(--radius-hair); }
 :root[data-controls="sharp"] input[type="range"]::-webkit-slider-thumb { border-radius: var(--radius-hair); }
 
-[data-theme="casete"] .titlebar { border-bottom: 3px double var(--color-border); }
-[data-theme="casete"] .player-bar { border-top: 2px solid var(--color-text-primary); }
-
 .theme-options { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; font-size: 13px; color: var(--color-text-primary); }
 .theme-options[hidden] { display: none; }
 .theme-options h2 { margin: 0; }

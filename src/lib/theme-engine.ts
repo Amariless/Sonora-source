@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, type Theme } from "./invoke";
 import { applyAppearanceOverrides } from "./appearance-store";
 import { withActiveRecolor } from "./theme-recolor-store";
-import { effectiveManifest, livingThemes, setThemeOption } from "./living-themes";
+import { effectiveManifest, setThemeOption } from "./living-themes";
 import { setThemeShape } from "./theme-shape";
 
 /// Escribe los tokens de color/tipografía/radio de un Theme como variables
@@ -97,7 +97,7 @@ async function resolveTheme(themeId: string | null): Promise<Theme | null> {
   } catch {
     /* datos corruptos, se ignoran */
   }
-  const found = [...builtin, ...livingThemes(builtin), ...imported].find((t) => t.id === themeId) ?? builtin[0] ?? null;
+  const found = [...builtin, ...imported].find((t) => t.id === themeId) ?? builtin[0] ?? null;
   return found ? withActiveRecolor(found) : null;
 }
 

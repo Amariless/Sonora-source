@@ -11,7 +11,7 @@ below. Anything Sonora does not recognise is ignored.
   "id": "my-theme",
   "name": "My theme",
   "author": "Me",
-  "extends": "aurora",
+  "extends": "sonora-dark",
   "scheme": "dark",
   "colors": { "accent": "#ff8fab", "background": "#0b1020" },
   "bar": "float",
@@ -28,7 +28,7 @@ below. Anything Sonora does not recognise is ignored.
 | --- | --- |
 | `id` | lowercase letters, digits and hyphens (required) |
 | `name` | required |
-| `extends` | `sonora-dark`, `sonora-light`, `aurora`, `casete`, `lluvia`… anything missing is inherited from it |
+| `extends` | `sonora-dark`, `sonora-light`… anything missing is inherited from it |
 | `scheme` | `dark`, `light` |
 | `colors` | `background`, `surface`, `surface_elevated`, `text_primary`, `text_secondary`, `accent`, `accent_secondary`, `border` (`#rrggbb` or `rgba()`) |
 | `surfaces` | `titlebar`, `sidebar`, `playerbar` (can be translucent to let the backdrop show) |
