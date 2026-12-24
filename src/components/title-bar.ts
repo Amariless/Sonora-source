@@ -88,6 +88,8 @@ export function createTitleBar(): HTMLElement {
   let mountedSkin: string | null = null;
   let entering = false;
   let wasMaximized = false;
+  // Tamaño que tenía la ventana grande antes del mini, sin la escala (así vale aunque se cambie mientras tanto).
+  let sizeBefore: { width: number; height: number } | null = null;
 
   function miniSize(): { width: number; height: number } {
     const size = mini!.size();
@@ -136,7 +138,13 @@ export function createTitleBar(): HTMLElement {
       });
       inCompactMode = true;
       wasMaximized = await appWindow.isMaximized();
-      if (wasMaximized) await appWindow.unmaximize();
+      sizeBefore = null;
+      if (wasMaximized) {
+        await appWindow.unmaximize();
+      } else {
+        const size = (await appWindow.innerSize()).toLogical(await appWindow.scaleFactor());
+        sizeBefore = { width: size.width / appliedZoom(), height: size.height / appliedZoom() };
+      }
       await appWindow.setMinSize(null);
       document.body.classList.add("compact-mode", "mini-on");
       mountMini(skin);
@@ -155,11 +163,10 @@ export function createTitleBar(): HTMLElement {
     window.dispatchEvent(new CustomEvent("sonora:compact-mode-changed"));
     await appWindow.setResizable(true);
     await appWindow.setMaxSize(null);
-    // Punto (escala de interfaz): el tamaño "normal" ahora depende de la
-    // escala activa (ver ui-scale-config.ts) — volver siempre a 1280x800
-    // fijo deshacía la escala elegida cada vez que se salía del modo
-    // compacto.
-    const normalSize = scaledNormalSize();
+    // Vuelve al tamaño que tenía; si no se sabe (venía maximizada), al normal de la escala activa.
+    const normalSize = sizeBefore
+      ? { width: Math.round(sizeBefore.width * appliedZoom()), height: Math.round(sizeBefore.height * appliedZoom()) }
+      : scaledNormalSize();
     await appWindow.setSize(new LogicalSize(normalSize.width, normalSize.height));
     await appWindow.setMinSize(new LogicalSize(NORMAL_MIN.width, NORMAL_MIN.height));
     // Si el mini estaba en una esquina, la ventana grande se saldría de la pantalla: vuelve al centro.

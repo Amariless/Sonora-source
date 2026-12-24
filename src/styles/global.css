@@ -1567,6 +1567,8 @@ body[data-bar-layout="float"]:not(.compact-mode) .player-bar .now-playing-mini:n
   align-self: stretch;
   align-items: stretch;
   gap: 16px;
+  /* Hueco para los tiempos, que van arriba a la derecha. */
+  padding-right: 104px;
 }
 body[data-bar-layout="float"]:not(.compact-mode) .player-bar .now-playing-mini--ghost {
   align-items: stretch;
@@ -1579,13 +1581,11 @@ body[data-bar-layout="float"]:not(.compact-mode) .player-bar .now-playing-mini__
 }
 body[data-bar-layout="float"]:not(.compact-mode) .player-bar .now-playing-mini__text {
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   align-items: baseline;
   align-self: flex-start;
   gap: 10px;
   margin-top: 18px;
-  /* Hueco para los tiempos, que van arriba a la derecha. */
-  padding-right: 104px;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -1605,9 +1605,14 @@ body[data-bar-layout="float"]:not(.compact-mode) .player-bar .now-playing-mini__
 body[data-bar-layout="float"]:not(.compact-mode) .player-bar .now-playing-mini__extra {
   color: color-mix(in srgb, var(--color-text-primary) 72%, transparent);
 }
+/* El corazón va en el renglón del título, no centrado en la barra (ahí pisaba el final de la onda). */
+body[data-bar-layout="float"]:not(.compact-mode) .player-bar .np-heart {
+  align-self: flex-start;
+  margin: 13px 0 0 -8px;
+}
 body[data-bar-layout="float"]:not(.compact-mode) .player-bar .now-playing-mini.is-empty .now-playing-mini__text {
+  flex: 1;
   justify-content: center;
-  padding-right: 0;
 }
 body[data-bar-layout="float"]:not(.compact-mode) .player-bar .seek-row {
   grid-area: 1 / 2;
@@ -1660,7 +1665,7 @@ body[data-bar-layout="float"]:not(.compact-mode) .player-bar > .bar-volume {
   body[data-bar-layout]:not(.compact-mode) .player-bar .seek-time { display: none; }
   body[data-bar-layout="line"]:not(.compact-mode) .player-bar { column-gap: 10px; }
   body[data-bar-layout="float"]:not(.compact-mode) .player-bar { column-gap: 10px; padding-right: 10px; }
-  body[data-bar-layout="float"]:not(.compact-mode) .player-bar .now-playing-mini__text { padding-right: 0; }
+  body[data-bar-layout="float"]:not(.compact-mode) .player-bar .now-playing-mini:not(.now-playing-mini--ghost) { padding-right: 0; }
 }
 body[data-bar-layout="wide"]:not(.compact-mode) .player-bar .bar-volume__slider {
   display: flex;
@@ -7160,6 +7165,7 @@ body.burn-in-shift .app-shell {
 .lyrics-sync__marker::before {
   content: attr(data-order);
   position: absolute;
+  z-index: 1; /* delante de la línea del propio marcador, que si no tacha el número */
   top: -4px;
   left: 6px;
   transform: translateX(-50%);
