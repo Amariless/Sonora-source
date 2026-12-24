@@ -1756,5 +1756,13 @@
  "whatsnew.v100.selector": "Die Design-Auswahl zeigt ein Bild jedes Designs und warnt, wenn eines mehr Prozessor oder Speicher braucht.",
  "whatsnew.v100.install": "Designs lassen sich aus Ordner oder Zip installieren, und das Ordnerbild dient als Cover, wenn ein Titel keines hat.",
  "whatsnew.v100.fixes": "Der Start hängt nicht mehr, während auf das Soundsystem gewartet wird, und Sonora ist jetzt freie Software unter der GPL.",
- "themes.costAnimated": "Verbraucht beim Abspielen mehr: etwa {n}-mal so viel Prozessor, wegen der Animationen."
+ "themes.costAnimated": "Verbraucht beim Abspielen mehr: etwa {n}-mal so viel Prozessor, wegen der Animationen.",
+ "drop.skin_one": "Skin hinzugefügt: unter Einstellungen → Designs auswählen",
+ "drop.skin_other": "{n} Skins hinzugefügt: unter Einstellungen → Designs auswählen",
+ "drop.skinFailed": "Dieser Skin konnte nicht geöffnet werden",
+ "drop.skinHint": "Der Skin kommt in deine Design-Liste.",
+ "Buscar skins en Winamp Skin Museum": "Skins im Winamp Skin Museum suchen",
+ "whatsnew.v101.drop": "Zieh einen Winamp-Skin ins Fenster, um ihn hinzuzufügen. Unter Designs führt ein Link zum Winamp Skin Museum.",
+ "whatsnew.v101.console": "Im Konsolenmodus ist die ausgewählte Zeile besser lesbar.",
+ "whatsnew.v101.safety": "Ein erneut importierter Skin ersetzt den alten, statt doppelt zu erscheinen."
 }

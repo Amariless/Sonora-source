@@ -1,3 +1,10 @@
+## 1.0.1
+
+- Drop a Winamp skin (.wsz or .wal) on the window to add it to your themes.
+- Themes has a link to the Winamp Skin Museum, where you can find skins.
+- Importing the same skin again replaces it instead of adding a copy.
+- The selected row is easier to read in console mode.
+
 ## 1.0.0
 
 - Console mode: browse and play your music on a CRT screen, with 20 screens from cool-retro-term, each with its own font, and controls to adjust them. It needs a graphics card to run well.

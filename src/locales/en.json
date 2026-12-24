@@ -1756,5 +1756,13 @@
  "whatsnew.v100.selector": "The theme picker shows a capture of each theme and warns when one uses more processor or memory.",
  "whatsnew.v100.install": "You can install themes from a folder or a zip, and the folder image is used as cover when a song has none.",
  "whatsnew.v100.fixes": "Opening no longer hangs while the sound system answers, and Sonora is now free software under the GPL license.",
- "themes.costAnimated": "Uses more while playing: about {n}× more processor, because of its animations."
+ "themes.costAnimated": "Uses more while playing: about {n}× more processor, because of its animations.",
+ "drop.skin_one": "Skin added: choose it in Settings → Themes",
+ "drop.skin_other": "{n} skins added: choose them in Settings → Themes",
+ "drop.skinFailed": "That skin could not be opened",
+ "drop.skinHint": "The skin is added to your list of themes.",
+ "Buscar skins en Winamp Skin Museum": "Find skins at Winamp Skin Museum",
+ "whatsnew.v101.drop": "Drop a Winamp skin on the window to add it. Themes has a link to the Winamp Skin Museum to find more.",
+ "whatsnew.v101.console": "In console mode, the selected row is easier to read.",
+ "whatsnew.v101.safety": "Importing the same skin again replaces it instead of adding a copy."
 }

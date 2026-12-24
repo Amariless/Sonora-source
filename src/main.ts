@@ -103,6 +103,7 @@ async function bootstrapSettingsWindow() {
     <main class="main-view settings-window-view" id="settings-window-main"></main>
   `;
   renderSettingsPage(app.querySelector<HTMLDivElement>("#settings-window-main")!);
+  installDropImport(null);
   // Rust espera este aviso para mostrar la ventana (ver `open_settings_window`).
   void api.settingsWindowReady().catch(() => {});
   // Punto 3 (octava ronda): decorations:false le saca a esta ventana la

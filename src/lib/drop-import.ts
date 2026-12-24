@@ -1,11 +1,13 @@
 // Soltar archivos o carpetas encima de la ventana: las canciones (y listas .m3u/.pls) se reproducen y una
-// carpeta se suma a la biblioteca; si esa carpeta ya estaba dentro, se reproduce lo que tiene.
+// carpeta se suma a la biblioteca; si esa carpeta ya estaba dentro, se reproduce lo que tiene. Una skin de Winamp
+// queda en la lista de temas; en la ventana de Configuración solo se aceptan skins.
 
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { ALL_TRACKS, api } from "./invoke";
 import { readLibraryRoots, storeLibraryRoots } from "./library-folders";
 import { icon } from "./icons";
 import { t } from "./i18n";
+import { importSkin, isSkinFile } from "./skin-import";
 
 interface Handlers {
   playFiles: (paths: string[]) => Promise<void>;
@@ -20,7 +22,7 @@ function isInside(path: string, folder: string): boolean {
   return path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}\\`);
 }
 
-export function installDropImport({ playFiles, rescan }: Handlers) {
+export function installDropImport(handlers: Handlers | null) {
   const overlay = document.createElement("div");
   overlay.className = "drop-overlay";
   overlay.setAttribute("aria-hidden", "true");
@@ -40,7 +42,25 @@ export function installDropImport({ playFiles, rescan }: Handlers) {
     toastTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 3500);
   };
 
-  const accept = async (paths: string[]) => {
+  const acceptSkins = async (paths: string[]) => {
+    let added = 0;
+    for (const path of paths) {
+      try {
+        await importSkin(path);
+        added++;
+      } catch (err) {
+        console.error("Sonora: no se pudo importar la skin:", err);
+      }
+    }
+    say(added === paths.length ? t("drop.skin", { count: added, n: added }) : t("drop.skinFailed"));
+  };
+
+  const accept = async (dropped: string[]) => {
+    const skins = dropped.filter(isSkinFile);
+    if (skins.length > 0) await acceptSkins(skins);
+    const paths = dropped.filter((path) => !isSkinFile(path));
+    if (!handlers || paths.length === 0) return;
+    const { playFiles, rescan } = handlers;
     const { files, folders } = await api.classifyDropped(paths);
     const roots = readLibraryRoots();
     const fresh = folders.filter((f) => !roots.some((root) => isInside(f, root)));
@@ -66,9 +86,11 @@ export function installDropImport({ playFiles, rescan }: Handlers) {
       if (payload.type === "enter") {
         // Arrastrar algo de la propia página (una portada, texto) llega sin rutas.
         if (payload.paths.length === 0) return;
-        overlay.innerHTML = `<div class="drop-overlay__box">${icon("music", 34)}<strong></strong><span></span></div>`;
+        const onlySkins = payload.paths.every(isSkinFile);
+        if (!handlers && !payload.paths.some(isSkinFile)) return;
+        overlay.innerHTML = `<div class="drop-overlay__box">${icon(onlySkins ? "upload" : "music", 34)}<strong></strong><span></span></div>`;
         overlay.querySelector("strong")!.textContent = t("drop.title");
-        overlay.querySelector("span")!.textContent = t("drop.hint");
+        overlay.querySelector("span")!.textContent = t(onlySkins ? "drop.skinHint" : "drop.hint");
         overlay.classList.add("is-visible");
       } else if (payload.type === "drop") {
         hide();

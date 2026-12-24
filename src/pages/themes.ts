@@ -1,6 +1,7 @@
 import { t, tr } from "../lib/i18n";
 import { open } from "@tauri-apps/plugin-dialog";
 import { emit } from "@tauri-apps/api/event";
+import { open as openExternal } from "@tauri-apps/plugin-shell";
 import { escapeHtml } from "../lib/escape-html";
 import { api, type Theme } from "../lib/invoke";
 import { activeSkinTheme, applyTheme } from "../lib/theme-engine";
@@ -10,6 +11,9 @@ import { confirmDestructiveAction } from "../components/confirm-dialog";
 import { getActiveRecolor, clearActiveRecolor, withActiveRecolor } from "../lib/theme-recolor-store";
 import { manifestOf, setThemeOption, themeOptions } from "../lib/living-themes";
 import { manifestTheme, parseManifest } from "../lib/theme-manifest";
+import { importSkin, THEMES_IMPORTED } from "../lib/skin-import";
+
+const SKIN_MUSEUM_URL = "https://skins.webamp.org/";
 
 /** Los temas importados viven en localStorage; si ese texto se dañó, la página no puede romperse: se ignora. */
 function parseImportedThemes(raw: string | null): any[] {
@@ -330,7 +334,10 @@ export function renderThemesPage(container: HTMLElement) {
     <div class="themes-text" style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:8px; max-width:640px;">
       Un skin de Winamp queda disponible para elegir en la lista de abajo. Con un skin elegido, el mini reproductor es el Winamp clásico: ventana principal, ecualizador y lista.
     </div>
-    <button type="button" class="btn-secondary" id="btn-open-classic" hidden>Abrir el reproductor clásico</button>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn-secondary" id="btn-open-classic" hidden>Abrir el reproductor clásico</button>
+      <button type="button" class="btn-secondary" id="btn-skin-museum">Buscar skins en Winamp Skin Museum</button>
+    </div>
 
     <div class="theme-grid-section is-collapsed" id="theme-section-main" style="margin-top:20px;">
       <div class="theme-grid-section__clip">
@@ -465,20 +472,24 @@ export function renderThemesPage(container: HTMLElement) {
         filters: [{ name: "Skins", extensions: ["wsz", "wal"] }],
       });
       if (!selected) return;
-      const theme = await api.importThemeSkin(selected as string);
-
-      const importedRaw = localStorage.getItem("sonora:importedThemes");
-      const imported: Theme[] = parseImportedThemes(importedRaw);
-      imported.push(theme);
-      localStorage.setItem("sonora:importedThemes", JSON.stringify(imported));
-
-      // No se aplica solo: un skin de Winamp pinta toda la app, así que queda en la lista para elegirlo.
-      await loadThemes();
+      await importSkin(selected as string);
     } catch (err) {
       console.error("Error importando el skin:", err);
       alert(tr(`No se pudo importar el skin: ${err}`));
     }
   });
+
+  container.querySelector("#btn-skin-museum")!.addEventListener("click", () => void openExternal(SKIN_MUSEUM_URL));
+
+  // Una skin puede llegar soltándola en esta ventana o en la principal.
+  const onImported = (e: Event) => {
+    if (!container.isConnected || !gridMain.isConnected) {
+      window.removeEventListener(THEMES_IMPORTED, onImported);
+      window.removeEventListener("storage", onImported);
+    } else if (!(e instanceof StorageEvent) || e.key === "sonora:importedThemes") void loadThemes();
+  };
+  window.addEventListener(THEMES_IMPORTED, onImported);
+  window.addEventListener("storage", onImported);
 
   loadThemes();
 }

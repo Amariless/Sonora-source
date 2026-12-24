@@ -1756,5 +1756,13 @@
  "whatsnew.v100.selector": "La scelta dei temi mostra un'immagine di ciascuno e avvisa quando uno consuma più processore o memoria.",
  "whatsnew.v100.install": "Puoi installare temi da una cartella o uno zip, e l'immagine della cartella fa da copertina quando il brano non ne ha.",
  "whatsnew.v100.fixes": "L'apertura non si blocca più in attesa del sistema audio, e Sonora ora è software libero con licenza GPL.",
- "themes.costAnimated": "Consuma di più in riproduzione: circa {n} volte più processore, per le sue animazioni."
+ "themes.costAnimated": "Consuma di più in riproduzione: circa {n} volte più processore, per le sue animazioni.",
+ "drop.skin_one": "Skin aggiunta: sceglila in Impostazioni → Temi",
+ "drop.skin_other": "{n} skin aggiunte: sceglile in Impostazioni → Temi",
+ "drop.skinFailed": "Impossibile aprire questa skin",
+ "drop.skinHint": "La skin si aggiunge al tuo elenco di temi.",
+ "Buscar skins en Winamp Skin Museum": "Cerca skin su Winamp Skin Museum",
+ "whatsnew.v101.drop": "Trascina una skin di Winamp sulla finestra per aggiungerla. In Temi c’è un link al Winamp Skin Museum.",
+ "whatsnew.v101.console": "In modalità console la riga selezionata si legge meglio.",
+ "whatsnew.v101.safety": "Reimportare una skin la sostituisce invece di duplicarla."
 }
