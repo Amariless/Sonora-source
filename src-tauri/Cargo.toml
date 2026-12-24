@@ -89,16 +89,9 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "bmp"] }
 
 [target.'cfg(windows)'.dependencies]
-# Punto extra 1/2 (SMTC): subido de 0.58 a 0.61 para que coincida EXACTO con
-# la versión que usa Tauri 2.9.1 internamente — tauri::WebviewWindow::hwnd()
-# devuelve un windows::Win32::Foundation::HWND de SU propia versión del
-# crate, y como cargo no unifica versiones incompatibles del mismo crate
-# (0.58 vs 0.61 son mayores distintos en el esquema 0.x), pasarle ese HWND
-# a una función nuestra que espera el HWND de una versión distinta hubiera
-# sido un error de tipos al compilar. Nada en el proyecto usaba `windows::`
-# todavía (las features de WASAPI habían quedado reservadas, cpal las
-# maneja internamente), así que subir la versión no rompe nada existente.
-windows = { version = "0.61", features = [
+# La misma versión que usa Tauri (ver `cargo tree -i windows`): el HWND de tauri::WebviewWindow::hwnd()
+# es de su versión del crate, y con otra no compila.
+windows = { version = "0.62", features = [
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
     "Win32_System_Com",

@@ -168,7 +168,7 @@ mod win {
         // app, pero sí bloqueaba (antes) a cualquiera esperando el mutex
         // de SMTC.
         let thumbnail: Option<RandomAccessStreamReference> = match cover_path {
-            Some(path) => match StorageFile::GetFileFromPathAsync(&HSTRING::from(path)).and_then(|op| op.get()) {
+            Some(path) => match StorageFile::GetFileFromPathAsync(&HSTRING::from(path)).and_then(|op| op.join()) {
                 Ok(file) => match RandomAccessStreamReference::CreateFromFile(&file) {
                     Ok(stream_ref) => Some(stream_ref),
                     Err(e) => {
