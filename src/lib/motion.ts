@@ -92,13 +92,6 @@ export function staggerIn(elements: Element[], max = 24, options: CascadeOptions
   clearAfter(controls, targets);
 }
 
-/** Rebote corto de un ícono al cambiar de estado (play/pausa, por ejemplo). */
-export function popIcon(el: Element | null | undefined) {
-  const k = speedFactor();
-  if (!el || k === 0) return;
-  animate(el, { scale: [0.72, 1], opacity: [0.4, 1] }, { type: "spring", stiffness: 520, damping: 18 });
-}
-
 /** Aparición suave de una imagen o bloque que acaba de cambiar de contenido. */
 export function fadeIn(el: Element | null | undefined) {
   const k = speedFactor();

@@ -2,7 +2,7 @@ import { tr } from "../lib/i18n";
 import { open } from "@tauri-apps/plugin-dialog";
 import { escapeHtml } from "../lib/escape-html";
 import { api, type Theme } from "../lib/invoke";
-import { applyTheme } from "../lib/theme-engine";
+import { activeSkinTheme, applyTheme } from "../lib/theme-engine";
 import { icon } from "../lib/icons";
 import { openThemeEditor } from "../components/theme-editor";
 import { confirmDestructiveAction } from "../components/confirm-dialog";
@@ -282,9 +282,9 @@ export function renderThemesPage(container: HTMLElement) {
       </button>
     </div>
     <div class="themes-text" style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:8px; max-width:640px;">
-      Un skin de Winamp queda disponible para elegir en cualquiera de las dos listas de abajo, de forma
-      independiente.
+      Un skin de Winamp queda disponible para elegir en la lista de abajo. Con un skin elegido, el mini reproductor es el Winamp clásico: ventana principal, ecualizador y lista.
     </div>
+    <button type="button" class="btn-secondary" id="btn-open-classic" hidden>Abrir el reproductor clásico</button>
 
     <div class="theme-grid-section is-collapsed" id="theme-section-main" style="margin-top:20px;">
       <div class="theme-grid-section__clip">
@@ -311,7 +311,14 @@ export function renderThemesPage(container: HTMLElement) {
   }
   wireCollapseToggle("#theme-section-main", "#theme-toggle-main");
 
+  const classicBtn = container.querySelector<HTMLButtonElement>("#btn-open-classic")!;
+  classicBtn.addEventListener("click", () => window.dispatchEvent(new CustomEvent("sonora:request-compact-mode")));
+  const syncClassicButton = async () => {
+    classicBtn.hidden = !(await activeSkinTheme().catch(() => null));
+  };
+
   async function loadThemes() {
+    void syncClassicButton();
     const builtin = await api.getBuiltinThemes();
     const importedRaw = localStorage.getItem("sonora:importedThemes");
     let imported: Theme[] = [];
@@ -335,7 +342,10 @@ export function renderThemesPage(container: HTMLElement) {
       allThemes,
       pristineById,
       () => localStorage.getItem("sonora:lastThemeId"),
-      (theme) => applyTheme(theme),
+      (theme) => {
+        applyTheme(theme);
+        void syncClassicButton();
+      },
       loadThemes
     );
   }

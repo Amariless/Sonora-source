@@ -281,6 +281,7 @@ export const api = {
   /** Desde Configuración: muestra la ventana principal y abre ahí el Unwrapped a pantalla completa. */
   openUnwrapped: (year: number | null = null) => invoke<void>("open_unwrapped", { year }),
   setVolume: (volume: number) => invoke<void>("set_volume", { volume }),
+  setBalance: (balance: number) => invoke<void>("set_balance", { balance }),
   /** Devuelve `false` si no había ninguna canción cargada en el motor de audio. */
   setPaused: (paused: boolean) => invoke<boolean>("set_paused", { paused }),
   stopPlayback: () => invoke<void>("stop_playback"),

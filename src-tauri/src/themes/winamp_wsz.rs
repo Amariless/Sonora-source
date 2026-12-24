@@ -1,17 +1,6 @@
-//! Importador de skins clásicas de Winamp (.wsz). El formato está bien
-//! documentado desde los 2000s (Winamp Skinners Guide): es un .zip con
-//! bitmaps de nombre fijo, cada uno con las distintas partes/estados
-//! recortados en coordenadas fijas y conocidas dentro del mismo PNG/BMP.
-//! Esto es justo lo que hace factible extraer botones y sliders de forma
-//! confiable.
-//!
-//! Bitmaps relevantes que buscamos (nombres estándar del spec):
-//! - main.bmp       -> fondo de la ventana principal
-//! - cbuttons.bmp   -> botones de transporte (previous/play/pause/stop/next/eject)
-//! - titlebar.bmp   -> barra de título (normal/activa)
-//! - volume.bmp     -> spritesheet del slider de volumen (28 fotogramas de fondo + perilla)
-//! - posbar.bmp     -> barra de progreso/seek
-//! - viscolor.txt   -> paleta de 24 colores pensada para visualizadores estilo osciloscopio
+//! Importador de skins clásicas de Winamp (.wsz): un .zip con mapas de bits de nombre fijo (main.bmp,
+//! cbuttons.bmp…) y dos textos con colores. Aquí solo se descomprimen, con los nombres en minúsculas, y se
+//! saca la paleta del tema; las ventanas de Winamp las dibuja la interfaz (`winamp-player.ts`).
 
 use super::schema::{ColorTokens, SkinAsset, Theme, ThemeSource};
 use std::collections::HashMap;
@@ -19,17 +8,6 @@ use std::io::Read;
 use std::path::Path;
 use uuid::Uuid;
 use zip::ZipArchive;
-
-/// Coordenadas del spec clásico de Winamp 2.x para cbuttons.bmp (en píxeles,
-/// tamaño estándar de sprite 23x18 salvo el botón eject que es más angosto).
-const CBUTTONS_LAYOUT: &[(&str, [u32; 4])] = &[
-    ("prev_button", [0, 0, 23, 18]),
-    ("play_button", [23, 0, 23, 18]),
-    ("pause_button", [46, 0, 23, 18]),
-    ("stop_button", [69, 0, 23, 18]),
-    ("next_button", [92, 0, 22, 18]),
-    ("eject_button", [114, 0, 22, 16]),
-];
 
 // Hallazgo de auditoría (medio): sin límite de tamaño al extraer el .zip de
 // un skin, un .wsz armado a propósito (zip bomb: unos pocos KB comprimidos
@@ -99,45 +77,13 @@ pub fn import(wsz_path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
         extracted_files.insert(file_name, out_path);
     }
 
-    // Punto J (skins): antes `image_path` guardaba solo el nombre del
-    // archivo ("cbuttons.bmp"), asumiendo que el frontend sabría en qué
-    // carpeta buscarlo — pero el frontend nunca recibía esa carpeta, así
-    // que no había forma de armar una URL real para mostrarlo. Ahora se
-    // guarda la ruta absoluta ya extraída, lista para `convertFileSrc`.
-    let path_of = |name: &str| extracted_files.get(name).map(|p| p.to_string_lossy().to_string());
-
-    let mut assets = Vec::new();
-
-    if let Some(cbuttons_path) = path_of("cbuttons.bmp") {
-        for (control, rect) in CBUTTONS_LAYOUT {
-            assets.push(SkinAsset {
-                control: control.to_string(),
-                image_path: cbuttons_path.clone(),
-                sprite_rect: Some(*rect),
-            });
-        }
-    }
-    if let Some(p) = path_of("main.bmp") {
-        assets.push(SkinAsset {
-            control: "window_background".to_string(),
-            image_path: p,
-            sprite_rect: None,
-        });
-    }
-    if let Some(p) = path_of("posbar.bmp") {
-        assets.push(SkinAsset {
-            control: "seek_bar_track".to_string(),
-            image_path: p,
-            sprite_rect: None,
-        });
-    }
-    if let Some(p) = path_of("volume.bmp") {
-        assets.push(SkinAsset {
-            control: "volume_slider".to_string(),
-            image_path: p,
-            sprite_rect: None,
-        });
-    }
+    // Basta con anotar el fondo principal: de su ruta sale la carpeta de la skin, y sin él no es una skin clásica.
+    let main = extracted_files.get("main.bmp").ok_or_else(|| anyhow::anyhow!("Este archivo no es una skin clásica de Winamp: le falta main.bmp."))?;
+    let assets = vec![SkinAsset {
+        control: "window_background".to_string(),
+        image_path: main.to_string_lossy().to_string(),
+        sprite_rect: None,
+    }];
 
     // viscolor.txt trae 24 colores pensados para el visualizador estilo
     // osciloscopio clásico de Winamp; los usamos también como semilla de

@@ -909,6 +909,8 @@ async function bootstrap() {
     window.dispatchEvent(new CustomEvent("sonora:play-track-request", { detail: tracks[0] }));
   }
   if (launchFiles.length > 0) void openExternalFiles(launchFiles);
+  // El botón "eject" del reproductor de skin.
+  window.addEventListener("sonora:open-files", (e) => void openExternalFiles((e as CustomEvent<string[]>).detail));
   void listen<string[]>("open-files", (ev) => void openExternalFiles(ev.payload));
 
   // --- Bandeja del sistema (tray.rs) ---

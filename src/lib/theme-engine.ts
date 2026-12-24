@@ -105,23 +105,8 @@ export function installSystemThemeSync() {
   if (navigator.userAgent.includes("Windows")) window.addEventListener("focus", repaint);
 }
 
-/** ¿El tema elegido es un skin con gráficos propios (Winamp)? Esos dibujan su propio mini reproductor. */
-export async function activeThemeHasSkin(): Promise<boolean> {
+/** El tema elegido, si es una skin con gráficos propios (Winamp): esas tienen su propio mini reproductor. */
+export async function activeSkinTheme(): Promise<Theme | null> {
   const theme = await resolveTheme(localStorage.getItem("sonora:lastThemeId"));
-  return !!theme && theme.assets.length > 0;
-}
-
-/// Los assets gráficos de un skin importado (botones/sliders recortados de
-/// un spritesheet) se aplican por control puntual desde el componente que
-/// renderiza ese control (ver player-bar.ts), no acá — este módulo solo
-/// maneja la parte de tokens de color/tipografía que afecta a toda la app.
-export function findAssetImage(theme: Theme, control: string): SkinAssetLookup | null {
-  const asset = theme.assets.find((a) => a.control === control);
-  if (!asset) return null;
-  return { path: asset.image_path, rect: asset.sprite_rect };
-}
-
-export interface SkinAssetLookup {
-  path: string;
-  rect: [number, number, number, number] | null;
+  return theme && theme.assets.length > 0 ? theme : null;
 }

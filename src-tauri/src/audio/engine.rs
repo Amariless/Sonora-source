@@ -53,6 +53,16 @@ fn perceptual_volume_gain(linear: f32) -> f32 {
     }
 }
 
+/// Cuánto multiplicar lo que sale para recuperar la señal sin volumen (la del visualizador). El corte es para el
+/// silencio: con 0.01 se apagaba el visualizador por debajo de ~20 % de volumen (-40 dB en la curva de arriba).
+fn undo_volume_gain(vol: f32) -> f32 {
+    if vol > 0.001 {
+        1.0 / vol
+    } else {
+        0.0
+    }
+}
+
 /// Sin cambio de canción pendiente (ver `Chain::boundary`).
 const NO_BOUNDARY: u64 = u64::MAX;
 
@@ -627,6 +637,29 @@ struct OutputState {
 }
 
 /// Llena un bloque de salida desde el buffer. Devuelve `false` si quedó entero en silencio por la pausa.
+/// Balance izquierda/derecha del reproductor clásico (-1 a 1, en bits de f32). Vale para toda salida, también
+/// la de la canción siguiente; la interfaz lo devuelve a 0 al salir de ese modo.
+static BALANCE: AtomicU32 = AtomicU32::new(0);
+
+pub fn set_balance(value: f32) {
+    let value = if value.is_finite() { value.clamp(-1.0, 1.0) } else { 0.0 };
+    BALANCE.store(value.to_bits(), Ordering::Relaxed);
+}
+
+/// Baja el canal contrario al lado elegido; en mono no hace nada.
+fn apply_balance(data: &mut [f32], channels: usize, balance: f32) {
+    if balance == 0.0 || channels < 2 {
+        return;
+    }
+    let (left, right) = (1.0 - balance.max(0.0), 1.0 + balance.min(0.0));
+    for frame in data.chunks_mut(channels) {
+        frame[0] *= left;
+        if let Some(sample) = frame.get_mut(1) {
+            *sample *= right;
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn fill_output(
     data: &mut [f32],
@@ -989,9 +1022,10 @@ fn run_audio_thread(
                 if let Ok(mut buf) = visualizer_samples_cb.try_lock() {
                     // Sin el volumen: el visualizador no debe apagarse ni
                     // ensuciarse al bajar la perilla.
-                    let undo_volume = if vol > 0.01 { 1.0 / vol } else { 0.0 };
-                    push_visualizer_mono(&mut buf, data, channels, undo_volume);
+                    push_visualizer_mono(&mut buf, data, channels, undo_volume_gain(vol));
                 }
+                // Después del visualizador: mover el balance no debe cambiar lo que se ve.
+                apply_balance(data, channels, f32::from_bits(BALANCE.load(Ordering::Relaxed)));
             },
             move |err| {
                 // OJO: en ALSA, cuando el dispositivo desaparece, cpal llama aquí sin parar (miles de veces
@@ -1490,6 +1524,28 @@ mod tests {
         let lost: Vec<bool> = (0..5).map(|_| w.report(false, later)).collect();
         assert_eq!(lost, [false, false, false, false, true]);
         assert!(StreamErrorWatch::new(t).report(true, t));
+    }
+
+    #[test]
+    fn el_visualizador_no_se_apaga_con_el_volumen_bajo() {
+        for linear in [0.01, 0.1, 0.19, 0.5, 1.0] {
+            let gain = perceptual_volume_gain(linear);
+            assert!((gain * undo_volume_gain(gain) - 1.0).abs() < 1e-4, "volumen {linear}");
+        }
+        assert_eq!(undo_volume_gain(perceptual_volume_gain(0.0)), 0.0);
+    }
+
+    #[test]
+    fn el_balance_solo_baja_el_canal_contrario() {
+        let mut data = [1.0, 1.0, 0.5, 0.5];
+        apply_balance(&mut data, 2, 0.5);
+        assert_eq!(data, [0.5, 1.0, 0.25, 0.5]);
+        let mut data = [1.0, 1.0];
+        apply_balance(&mut data, 2, -1.0);
+        assert_eq!(data, [1.0, 0.0]);
+        let mut mono = [1.0, 1.0];
+        apply_balance(&mut mono, 1, 1.0);
+        assert_eq!(mono, [1.0, 1.0]);
     }
 
     #[test]

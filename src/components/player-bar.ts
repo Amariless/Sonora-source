@@ -1,6 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
 import { escapeHtml } from "../lib/escape-html";
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { api } from "../lib/invoke";
@@ -29,7 +28,6 @@ import {
   getSeekBarStyle,
   type TransportButtonId,
 } from "../lib/player-bar-config";
-import { getMiniPlayerConfig } from "../lib/mini-player-config";
 import { coverThumbSrc } from "../lib/cover-src";
 import { getTaskbarExtraButtons } from "../lib/taskbar-buttons-config";
 import type { TrackRow } from "../lib/invoke";
@@ -43,9 +41,8 @@ import { openCoverLightbox } from "./cover-lightbox";
 import { isExternalControlCaptured, routeExternalControl } from "../lib/unwrapped-state";
 import { showTrackContextMenu } from "./track-context-menu";
 import { getRating, setRating } from "../lib/ratings";
-import { getCurrentTheme, findAssetImage } from "../lib/theme-engine";
+import { getCurrentTheme } from "../lib/theme-engine";
 import { getOutputDevice } from "../lib/output-device-config";
-import { popIcon } from "../lib/motion";
 import { nudgeSkip, setPlayPause, syncRepeat, syncShuffle } from "../lib/transport-motion";
 import { reapplyPersistedEq, savePersistedEqProfile, getPersistedEqActive, savePersistedEqActive } from "../lib/eq-store";
 import { isFavorite, setFavorite } from "../lib/favorites";
@@ -83,26 +80,6 @@ const BUTTON_HTML: Record<TransportButtonId, string> = {
   cinema: `<button class="transport__secondary" id="btn-cinema" title="Modo cine / visualizador" aria-label="Modo cine / visualizador">${icon("maximize", 17)}</button>`,
 };
 
-// Punto J (skins): si el tema activo es un skin importado (Winamp) y
-// trae un gráfico para este control puntual, arma el HTML para mostrarlo
-// en vez del ícono de siempre. `null` significa "este skin no tiene nada
-// para este control" — el llamador cae al ícono normal.
-function skinAssetHtml(control: string): string | null {
-  const theme = getCurrentTheme();
-  if (!theme || theme.assets.length === 0) return null;
-  const asset = findAssetImage(theme, control);
-  if (!asset) return null;
-  const src = convertFileSrc(asset.path);
-  if (asset.rect) {
-    // Winamp: recorte de coordenadas fijas dentro de un spritesheet
-    // compartido (cbuttons.bmp) — se posiciona el fondo, no toda la imagen.
-    const [x, y, w, h] = asset.rect;
-    return `<span class="skin-btn-sprite" style="width:${w}px;height:${h}px;background-image:url('${src}');background-position:-${x}px -${y}px;"></span>`;
-  }
-  // Winamp sin recorte conocido: el archivo entero ES el control.
-  return `<img class="skin-btn-sprite skin-btn-sprite--full" src="${src}" alt="" />`;
-}
-
 export function createPlayerBar(): HTMLElement {
   const el = document.createElement("div");
   el.className = "player-bar";
@@ -130,7 +107,6 @@ export function createPlayerBar(): HTMLElement {
         <div class="now-playing-mini__artist" id="np-artist"></div>
         <div class="now-playing-mini__extra" id="np-extra"></div>
         <div class="now-playing-mini__rating" id="np-rating"></div>
-        <div class="now-playing-mini__album" id="np-mini-album"></div>
       </div>
       <button type="button" class="np-heart" id="np-heart" aria-pressed="false" title="Añadir a favoritas" aria-label="Añadir a favoritas">${icon("heart", 17)}</button>
     </div>
@@ -648,7 +624,6 @@ export function createPlayerBar(): HTMLElement {
   });
   const npExtra = el.querySelector<HTMLDivElement>("#np-extra")!;
   const npRating = el.querySelector<HTMLDivElement>("#np-rating")!;
-  const npMiniAlbum = el.querySelector<HTMLDivElement>("#np-mini-album")!;
 
   // Punto (pedido del usuario): estrellas de calificación en la barra
   // inferior, configurable (Configuración → Reproducción, "Info extra" —
@@ -843,37 +818,6 @@ export function createPlayerBar(): HTMLElement {
   volumeWrapper.addEventListener("mouseleave", () => volumeWrapper.classList.remove("is-visible"));
   document.addEventListener("click", () => volumeWrapper.classList.remove("is-visible"));
 
-  // Punto J (skins): botones que no dependen del estado de reproducción —
-  // se pintan una vez al montar y cada vez que cambia el tema activo (ver
-  // el listener de "sonora:theme-applied" más abajo), no en cada render.
-  function applySkinToStaticButtons() {
-    const prevSkin = skinAssetHtml("prev_button");
-    prevBtn.innerHTML = prevSkin ?? icon("skipBack", 18);
-    prevBtn.classList.toggle("has-skin-sprite", !!prevSkin);
-
-    const nextSkin = skinAssetHtml("next_button");
-    nextBtn.innerHTML = nextSkin ?? icon("skipForward", 18);
-    nextBtn.classList.toggle("has-skin-sprite", !!nextSkin);
-  }
-  applySkinToStaticButtons();
-  window.addEventListener("sonora:theme-applied", applySkinToStaticButtons);
-
-  // Punto 4 (segunda vuelta): antes un skin importado solo le cambiaba los
-  // COLORES al mini-reproductor — la ventana en sí seguía siendo la forma
-  // de siempre, así que no se sentía "transformada" a la skin de verdad.
-  // Si el tema activo trae un fondo propio (main.bmp en Winamp), se usa de
-  // fondo real del panel mientras se está en modo compacto.
-  function applySkinWindowBackground() {
-    const theme = getCurrentTheme();
-    const asset = theme ? findAssetImage(theme, "window_background") : null;
-    document.documentElement.style.setProperty(
-      "--skin-window-bg",
-      asset ? `url('${convertFileSrc(asset.path)}')` : "none"
-    );
-  }
-  applySkinWindowBackground();
-  window.addEventListener("sonora:theme-applied", applySkinWindowBackground);
-
   // Punto (cuarta ronda): el sondeo periódico de posición (más abajo) podía
   // pisar un "volver al principio" recién hecho con una respuesta que ya
   // estaba en vuelo desde ANTES del seek — sonaba un instante en la
@@ -910,7 +854,7 @@ export function createPlayerBar(): HTMLElement {
     // para la ventana grande) ocupaba casi toda la ventanita — sin espacio
     // para nada más. Esta clase lo compacta y le da su propio botón de
     // cerrar (ver equalizer.ts/global.css).
-    eqPanel.className = document.body.classList.contains("compact-mode") ? "eq-panel eq-panel--compact" : "eq-panel";
+    eqPanel.className = "eq-panel";
     document.body.appendChild(eqPanel);
     eqPanelCleanup = renderEqualizerPage(eqPanel, closeEqPanel);
     closeEqOnOutside = (e: MouseEvent) => {
@@ -928,39 +872,23 @@ export function createPlayerBar(): HTMLElement {
   // cuando cambia el path de la canción; los otros dos disparadores propios
   // de esta info ("sonora:rating-changed", "sonora:extra-info-changed") ya
   // las llaman por su cuenta sin pasar por acá.
-  // En el mini reproductor la portada ocupa toda la ventana: con la miniatura de la barra se veía borrosa.
-  const miniCoverSize = () => (document.body.classList.contains("compact-mode") ? 1024 : 200);
-  window.addEventListener("sonora:compact-mode-changed", () => {
-    const track = store.get().currentTrack;
-    if (track) npCover.src = coverThumbSrc(track, miniCoverSize());
-  });
   let lastRenderedTrackPath: string | null = null;
   let lastPlayingForIcon: boolean | null = null;
-  let lastPlayMarkup = "";
   function renderTransport(state: ReturnType<typeof store.get>) {
     syncReactiveViz();
-    const playSkin = skinAssetHtml(state.isPlaying ? "pause_button" : "play_button");
-    // Solo se rehace el icono si cambió: cada aviso del estado (cada medio segundo sonando) lo reemplazaba.
-    if (playSkin) {
-      if (playSkin !== lastPlayMarkup) playBtn.innerHTML = playSkin;
-      lastPlayMarkup = playSkin;
-      if (lastPlayingForIcon !== null && lastPlayingForIcon !== state.isPlaying) popIcon(playBtn.firstElementChild);
-    } else {
-      // Sin skin: un solo dibujo que se transforma entre triángulo y barras (transport-motion.ts).
-      if (lastPlayMarkup !== "morph" || !playBtn.querySelector("svg.pp-morph")) {
-        playBtn.innerHTML = "";
-        setPlayPause(playBtn, state.isPlaying, 18);
-      } else if (lastPlayingForIcon !== state.isPlaying) setPlayPause(playBtn, state.isPlaying, 18);
-      lastPlayMarkup = "morph";
-    }
+    // Un solo dibujo que se transforma entre triángulo y barras (transport-motion.ts). Solo se rehace si cambió:
+    // cada aviso del estado (cada medio segundo sonando) lo reemplazaba.
+    if (!playBtn.querySelector("svg.pp-morph")) {
+      playBtn.innerHTML = "";
+      setPlayPause(playBtn, state.isPlaying, 18);
+    } else if (lastPlayingForIcon !== state.isPlaying) setPlayPause(playBtn, state.isPlaying, 18);
     lastPlayingForIcon = state.isPlaying;
-    playBtn.classList.toggle("has-skin-sprite", !!playSkin);
     // Punto 17: el triángulo de "play" no es simétrico como las barras de
     // "pause" — su masa visual queda concentrada a la izquierda de su propio
     // cuadro (aunque el cuadro en sí esté centrado), así que ópticamente se
     // ve corrido hacia la izquierda dentro del botón circular. Se corrige
     // solo para el triángulo; "pause" ya se ve centrado tal cual.
-    playBtn.classList.toggle("transport__play--optical-nudge", !playSkin && !state.isPlaying);
+    playBtn.classList.toggle("transport__play--optical-nudge", !state.isPlaying);
     syncShuffle(shuffleBtn, state.shuffleEnabled);
     syncRepeat(repeatBtn, state.repeatMode, 17);
     // Punto 3/145: la vista previa de la barra de tareas necesita que se le
@@ -973,7 +901,7 @@ export function createPlayerBar(): HTMLElement {
     if (track) {
       npTitle.textContent = track.title ?? track.path.split(/[\\/]/).pop() ?? "";
       npArtist.textContent = track.artist ?? "";
-      npCover.src = coverThumbSrc(track, miniCoverSize());
+      npCover.src = coverThumbSrc(track, 200);
       npCover.style.visibility = track.cover_cache_path ? "visible" : "hidden";
       npTitle.closest(".now-playing-mini")?.classList.remove("is-empty");
       // Punto (temas Surco/Traza, rediseño visual): esta clase no hace nada
@@ -1014,7 +942,6 @@ export function createPlayerBar(): HTMLElement {
       seekHandle.style.left = "0%";
     }
     renderVolume(state.volume);
-    applyMiniPlayerConfig(track ?? null);
     syncSmtc(track ?? null, state.isPlaying);
   }
 
@@ -1046,22 +973,6 @@ export function createPlayerBar(): HTMLElement {
       api.taskbarMediaSetPlaying(isPlaying).catch(() => {});
     }
   }
-
-  // Punto 10: el mini-reproductor (modo compacto) ahora es configurable —
-  // portada sí/no, y qué campos de texto mostrar. Estas clases solo
-  // afectan algo en `body.compact-mode` (ver global.css); en la barra
-  // normal el now-playing-mini siempre se ve completo, sin importar esta
-  // config.
-  function applyMiniPlayerConfig(track: ReturnType<typeof store.get>["currentTrack"]) {
-    const cfg = getMiniPlayerConfig();
-    npCover.classList.toggle("mini-cfg-hide", !cfg.showCover);
-    npTitle.classList.toggle("mini-cfg-hide", !cfg.showTitle);
-    npArtist.classList.toggle("mini-cfg-hide", !cfg.showArtist);
-    npExtra.classList.toggle("mini-cfg-hide", !cfg.showExtra);
-    npMiniAlbum.textContent = track?.album ?? "";
-    npMiniAlbum.classList.toggle("mini-cfg-hide", !cfg.showAlbum || !track?.album);
-  }
-  window.addEventListener("sonora:mini-player-config-changed", () => applyMiniPlayerConfig(store.get().currentTrack));
 
   function renderExtraInfo(track: NonNullable<ReturnType<typeof store.get>["currentTrack"]>) {
     const fields = getExtraInfoFields();

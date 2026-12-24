@@ -496,6 +496,7 @@ pub fn run() {
             commands::is_bit_perfect_active,
             commands::crossfade_to,
             commands::set_volume,
+            commands::set_balance,
             commands::set_paused,
             commands::stop_playback,
             commands::get_position_secs,

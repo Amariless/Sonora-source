@@ -1144,6 +1144,11 @@ pub fn set_volume(state: State<'_, AppState>, volume: f32) -> Result<(), String>
     Ok(())
 }
 
+#[tauri::command]
+pub fn set_balance(balance: f32) {
+    engine::set_balance(balance);
+}
+
 /// Qué hacer cuando cambia el dispositivo de salida (`pause` / `follow` / `ignore`), copiado de las
 /// preferencias de la interfaz. Rust lo necesita para PAUSAR en el acto al desconectarse el dispositivo
 /// que sonaba, sin esperar el viaje de ida y vuelta a la interfaz (en ese rato el servidor de sonido ya

@@ -24,8 +24,6 @@ export interface MiniPlayerConfig {
   showTimes: boolean;
   /** El renglón de la letra que está sonando. */
   showLyric: boolean;
-  /** Línea de álbum/año/género/calidad; solo la usa el mini de un skin de Winamp. */
-  showExtra: boolean;
 }
 
 const KEY = "sonora:miniPlayerConfig";
@@ -48,7 +46,6 @@ export const DEFAULT_MINI_PLAYER_CONFIG: MiniPlayerConfig = {
   showProgress: true,
   showTimes: true,
   showLyric: false,
-  showExtra: true,
 };
 
 export function getMiniPlayerConfig(): MiniPlayerConfig {

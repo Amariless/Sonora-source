@@ -4,26 +4,13 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { icon } from "../lib/icons";
 import { getMiniPlayerConfig } from "../lib/mini-player-config";
-import { activeThemeHasSkin } from "../lib/theme-engine";
+import { activeSkinTheme } from "../lib/theme-engine";
+import type { Theme } from "../lib/invoke";
 import { mountMiniPlayer, type MiniPlayer } from "./mini-player";
 import { api } from "../lib/invoke";
 import { getTitlebarConfig, type TitlebarExtraId } from "../lib/titlebar-config";
 import { scaledNormalSize } from "../lib/ui-scale-config";
 
-// Punto 1 (segunda ronda): el tamaño del mini-reproductor se calcula según
-// qué campos están activos — la portada ahora ocupa casi todo el ancho de
-// la ventana (cuadrada), así que hace falta bastante más alto que antes
-// para que los controles y la barra de progreso no queden recortados
-// fuera de la ventana (que es de tamaño fijo, no se puede redimensionar
-// en este modo). Son estimaciones de las medidas reales en CSS — por eso
-// `.player-bar` en modo compacto también tiene overflow-y:auto de respaldo.
-const COMPACT_WIDTH = 300;
-const PLAYER_BAR_PADDING = 28; // 14px arriba+abajo (y a los costados, parejo)
-const TITLEBAR_H = 34;
-const ROW_GAP = 10; // gap entre now-playing-mini y el bloque de transporte
-const NOW_PLAYING_GAP = 8; // gap entre portada y texto
-const TRANSPORT_H = 76; // botones + fila de tiempo/progreso
-const MIN_HEIGHT = 160;
 // El mínimo de la ventana normal (el mismo de tauri.conf.json): en modo mini hay que quitarlo, o la
 // ventana no puede achicarse.
 // El mínimo normal, recortado a la pantalla (en un portátil de 1366x768 el de 1040x700 no deja ver la barra de título entera).
@@ -31,24 +18,6 @@ const NORMAL_MIN = {
   width: Math.min(1040, Math.max(640, window.screen.availWidth - 24)),
   height: Math.min(700, Math.max(480, window.screen.availHeight - 24)),
 };
-
-function compactSizeForConfig(): { width: number; height: number } {
-  const cfg = getMiniPlayerConfig();
-  const coverSide = COMPACT_WIDTH - PLAYER_BAR_PADDING;
-
-  let textH = 0;
-  if (cfg.showTitle) textH += 22;
-  if (cfg.showArtist) textH += 18;
-  if (cfg.showExtra) textH += 16;
-  if (cfg.showAlbum) textH += 16;
-
-  let nowPlayingH = cfg.showCover ? coverSide : 0;
-  if (cfg.showCover && textH > 0) nowPlayingH += NOW_PLAYING_GAP;
-  nowPlayingH += textH;
-
-  const height = TITLEBAR_H + PLAYER_BAR_PADDING + nowPlayingH + ROW_GAP + TRANSPORT_H;
-  return { width: COMPACT_WIDTH, height: Math.max(height, MIN_HEIGHT) };
-}
 
 // Punto 103: HTML de cada botón opcional de la barra de título — separado
 // del template principal para poder armar solo los que estén activos en
@@ -114,49 +83,68 @@ export function createTitleBar(): HTMLElement {
     }
   });
 
-  // El mini reproductor propio; `null` con un skin de Winamp, que usa la barra de reproducción encogida.
+  // El mini reproductor: el propio, o el de la skin de Winamp cuando el tema elegido es una.
   let mini: MiniPlayer | null = null;
+  let mountedSkin: string | null = null;
+  let entering = false;
   let wasMaximized = false;
 
   function miniSize(): { width: number; height: number } {
-    const size = mini ? mini.size() : compactSizeForConfig();
+    const size = mini!.size();
     return { width: size.width * appliedZoom(), height: size.height * appliedZoom() };
   }
 
+  /** La skin del tema elegido, ya cargada; `null` si el tema no es una o no se puede leer. El código solo se trae aquí. */
+  async function loadSkin() {
+    const theme: Theme | null = await activeSkinTheme().catch(() => null);
+    if (!theme) return null;
+    const [{ loadWinampSkin }, { mountWinampPlayer }] = await Promise.all([
+      import("../lib/winamp-skin"),
+      import("./winamp-player"),
+    ]);
+    const skin = await loadWinampSkin(theme);
+    return skin ? { id: theme.id, mount: () => mountWinampPlayer(skin, () => void fitCompactWindow()) } : null;
+  }
+
+  function mountMini(skin: Awaited<ReturnType<typeof loadSkin>>) {
+    mountedSkin = skin?.id ?? null;
+    mini = skin ? skin.mount() : mountMiniPlayer(() => void fitCompactWindow());
+  }
+
   async function fitCompactWindow() {
-    if (!inCompactMode) return;
+    if (!inCompactMode || !mini) return;
     const { width, height } = miniSize();
     const { corner, onTop } = getMiniPlayerConfig();
     // Se fija el tamaño con mínimo = máximo en vez de "no redimensionable": en Linux, una ventana no
     // redimensionable no baja de 200 px de alto y el diseño "Tira" quedaba con una franja vacía debajo.
     const size = new LogicalSize(width, height);
-    if (mini) {
-      await appWindow.setMinSize(null);
-      await appWindow.setMaxSize(null);
-    }
+    await appWindow.setMinSize(null);
+    await appWindow.setMaxSize(null);
     await appWindow.setSize(size);
-    if (mini) {
-      await appWindow.setMinSize(size);
-      await appWindow.setMaxSize(size);
-    }
+    await appWindow.setMinSize(size);
+    await appWindow.setMaxSize(size);
     await api.arrangeWindow(corner === "free" ? "keep" : corner, onTop, width, height).catch((err) => console.error(err));
   }
 
   async function enterCompactMode() {
-    const skinned = await activeThemeHasSkin().catch(() => false);
-    inCompactMode = true;
-    wasMaximized = await appWindow.isMaximized();
-    if (wasMaximized) await appWindow.unmaximize();
-    await appWindow.setMinSize(null);
-    document.body.classList.add("compact-mode");
-    if (!skinned) {
-      document.body.classList.add("mini-on");
-      mini = mountMiniPlayer(() => void fitCompactWindow());
+    if (entering) return;
+    entering = true;
+    try {
+      const skin = await loadSkin().catch((err) => {
+        console.error("No se pudo abrir la skin:", err);
+        return null;
+      });
+      inCompactMode = true;
+      wasMaximized = await appWindow.isMaximized();
+      if (wasMaximized) await appWindow.unmaximize();
+      await appWindow.setMinSize(null);
+      document.body.classList.add("compact-mode", "mini-on");
+      mountMini(skin);
+      window.dispatchEvent(new CustomEvent("sonora:compact-mode-changed"));
+      await fitCompactWindow();
+    } finally {
+      entering = false;
     }
-    window.dispatchEvent(new CustomEvent("sonora:compact-mode-changed"));
-    // El mini reproductor de una skin de Winamp conserva el bloqueo de siempre.
-    if (!mini) await appWindow.setResizable(false);
-    await fitCompactWindow();
   }
 
   async function exitCompactMode() {
@@ -179,18 +167,24 @@ export function createTitleBar(): HTMLElement {
     if (wasMaximized) await appWindow.maximize();
   }
 
-  // Con un skin, cambiar de tema o de opciones mientras está el mini cambia el tamaño que necesita.
+  // Cambiar de tema con el mini abierto puede poner o quitar la skin.
   window.addEventListener("sonora:theme-applied", () => {
-    if (inCompactMode && !mini) void fitCompactWindow();
+    if (!inCompactMode) return;
+    void loadSkin()
+      .catch(() => null)
+      .then((skin) => {
+        if (!inCompactMode || (skin?.id ?? null) === mountedSkin) return;
+        mini?.destroy();
+        mountMini(skin);
+        void fitCompactWindow();
+      });
   });
   // "Probarlo ahora" (Configuración → Mini reproductor).
   window.addEventListener("sonora:request-compact-mode", () => {
     if (!inCompactMode) void enterCompactMode();
   });
 
-  // Punto 3: el botón "cerrar" dibujado POR EL SKIN (no el de la barra de
-  // título de Sonora, que en modo skin queda oculto) sale del modo
-  // compacto — ver player-bar.ts, que dispara esto al hacer clic ahí.
+  // Botón "cerrar" del reproductor de skin y "volver a la ventana grande" del mini propio.
   window.addEventListener("sonora:request-exit-compact-mode", () => {
     if (inCompactMode) void exitCompactMode();
   });
@@ -206,11 +200,7 @@ export function createTitleBar(): HTMLElement {
     }
   });
 
-  // Salida de emergencia: en modo skin, la barra de título de Sonora (con
-  // su botón de cerrar/restaurar de siempre) queda oculta a propósito —
-  // si el skin en cuestión no tiene un botón de "cerrar" que el parser
-  // haya reconocido, Escape es la única forma de volver a la ventana
-  // normal sin quedar atrapado en el mini-reproductor.
+  // Escape también vuelve a la ventana normal.
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && inCompactMode) void exitCompactMode();
   });
@@ -234,7 +224,7 @@ export function createTitleBar(): HTMLElement {
   el.querySelector("#tb-close")!.addEventListener("click", () => {
     // Punto 2 (tercera ronda): cerrar mientras se está en el
     // mini-reproductor volvía a cerrar la app ENTERA — la X de la barra de
-    // título normal de Sonora (visible en el modo compacto sin skin) debe
+    // título normal de Sonora debe
     // volver al reproductor grande, no salir de la aplicación.
     if (inCompactMode) void exitCompactMode();
     else

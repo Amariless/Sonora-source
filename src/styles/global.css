@@ -1282,7 +1282,7 @@ body:not([data-bar-layout]):not(.compact-mode) .player-bar.is-tight .bar-volume 
 /* ---------- Estilo del botón de reproducir (Configuración → Apariencia) ----------
    Sin atributo = el de siempre (icono solo; cada tema puede darle su propio aspecto). Con él, el estilo elegido manda
    sobre el del tema (el atributo va en <body> y también en las muestras de Configuración). No se aplica con el gráfico de un skin ni en el mini reproductor. */
-[data-play-style]:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
+[data-play-style]:not(.compact-mode) .transport__play {
   --play-size: 40px;
   width: var(--play-size);
   height: var(--play-size);
@@ -1293,105 +1293,105 @@ body:not([data-bar-layout]):not(.compact-mode) .player-bar.is-tight .bar-volume 
   transition: transform var(--duration-fast) var(--ease-standard), background var(--duration-fast), color var(--duration-fast),
     box-shadow var(--duration-medium) var(--ease-standard);
 }
-[data-play-style]:not(.compact-mode) .transport__play:not(.has-skin-sprite)::before {
+[data-play-style]:not(.compact-mode) .transport__play::before {
   display: none;
 }
-[data-play-style]:not(.compact-mode) .transport__play:not(.has-skin-sprite):hover {
+[data-play-style]:not(.compact-mode) .transport__play:hover {
   transform: scale(1.07);
 }
-[data-play-style]:not(.compact-mode) .transport__play:not(.has-skin-sprite):active {
+[data-play-style]:not(.compact-mode) .transport__play:active {
   transform: scale(0.94);
 }
 /* Círculo de color */
-[data-play-style="solid"]:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
+[data-play-style="solid"]:not(.compact-mode) .transport__play {
   border-radius: 50%;
   background: var(--color-accent);
   color: var(--color-on-accent, var(--color-white));
   box-shadow: 0 2px 10px var(--color-accent-glow, transparent);
 }
-[data-play-style="solid"]:not(.compact-mode) .transport__play:not(.has-skin-sprite):hover {
+[data-play-style="solid"]:not(.compact-mode) .transport__play:hover {
   color: var(--color-on-accent, var(--color-white));
   box-shadow: 0 3px 16px var(--color-accent-glow, transparent);
 }
 /* Círculo claro */
-[data-play-style="light"]:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
+[data-play-style="light"]:not(.compact-mode) .transport__play {
   border-radius: 50%;
   background: var(--color-text-primary);
   color: var(--color-bg);
 }
-[data-play-style="light"]:not(.compact-mode) .transport__play:not(.has-skin-sprite):hover {
+[data-play-style="light"]:not(.compact-mode) .transport__play:hover {
   color: var(--color-bg);
 }
 /* Icono relleno: sin fondo, el triángulo macizo y grande */
-[data-play-style="filled"]:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
+[data-play-style="filled"]:not(.compact-mode) .transport__play {
   color: var(--color-text-primary);
 }
-[data-play-style="filled"]:not(.compact-mode) .transport__play:not(.has-skin-sprite) svg {
+[data-play-style="filled"]:not(.compact-mode) .transport__play svg {
   width: 24px;
   height: 24px;
   fill: currentColor;
 }
-[data-play-style="filled"]:not(.compact-mode) .transport__play:not(.has-skin-sprite):hover {
+[data-play-style="filled"]:not(.compact-mode) .transport__play:hover {
   color: var(--color-accent);
 }
 /* Aro de color */
-[data-play-style="accentRing"]:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
+[data-play-style="accentRing"]:not(.compact-mode) .transport__play {
   --play-size: 40px;
   border-radius: 50%;
   border: 2px solid var(--color-accent);
   color: var(--color-accent);
 }
-[data-play-style="accentRing"]:not(.compact-mode) .transport__play:not(.has-skin-sprite) svg {
+[data-play-style="accentRing"]:not(.compact-mode) .transport__play svg {
   fill: currentColor;
 }
-[data-play-style="accentRing"]:not(.compact-mode) .transport__play:not(.has-skin-sprite):hover {
+[data-play-style="accentRing"]:not(.compact-mode) .transport__play:hover {
   background: var(--color-accent);
   color: var(--color-on-accent, var(--color-white));
 }
 /* Cuadrado de color */
-[data-play-style="square"]:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
+[data-play-style="square"]:not(.compact-mode) .transport__play {
   --play-size: 38px;
   border-radius: 10px;
   background: var(--color-accent);
   color: var(--color-on-accent, var(--color-white));
 }
-[data-play-style="square"]:not(.compact-mode) .transport__play:not(.has-skin-sprite) svg {
+[data-play-style="square"]:not(.compact-mode) .transport__play svg {
   fill: currentColor;
 }
-[data-play-style="square"]:not(.compact-mode) .transport__play:not(.has-skin-sprite):hover {
+[data-play-style="square"]:not(.compact-mode) .transport__play:hover {
   color: var(--color-on-accent, var(--color-white));
 }
 /* Aro */
-[data-play-style="ring"]:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
+[data-play-style="ring"]:not(.compact-mode) .transport__play {
   --play-size: 38px;
   border-radius: 50%;
   border: 2px solid var(--color-text-primary);
   color: var(--color-text-primary);
 }
-[data-play-style="ring"]:not(.compact-mode) .transport__play:not(.has-skin-sprite):hover {
+[data-play-style="ring"]:not(.compact-mode) .transport__play:hover {
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
 /* Cuadrado suave */
-[data-play-style="soft"]:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
+[data-play-style="soft"]:not(.compact-mode) .transport__play {
   --play-size: 38px;
   border-radius: 13px;
   background: color-mix(in srgb, var(--color-accent) 20%, transparent);
   color: var(--color-accent);
 }
-[data-play-style="soft"]:not(.compact-mode) .transport__play:not(.has-skin-sprite):hover {
+[data-play-style="soft"]:not(.compact-mode) .transport__play:hover {
   background: color-mix(in srgb, var(--color-accent) 32%, transparent);
   color: var(--color-accent);
 }
 /* Píldora (más ancha que alta) */
-[data-play-style="pill"]:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
+[data-play-style="pill"]:not(.compact-mode) .transport__play {
   --play-size: 36px;
   width: 58px;
   border-radius: var(--radius-pill);
   background: var(--color-accent);
   color: var(--color-on-accent, var(--color-white));
 }
-[data-play-style="pill"]:not(.compact-mode) .transport__play:not(.has-skin-sprite):hover {
+[data-play-style="pill"]:not(.compact-mode) .transport__play:hover {
   color: var(--color-on-accent, var(--color-white));
 }
 
@@ -1737,28 +1737,6 @@ body[data-bar-layout="wide"]:not(.compact-mode) .player-bar .volume-popover {
 }
 .play-style-tile[data-play-style="pill"] .transport__play {
   margin-block: 2px;
-}
-
-/* ---------- Botones con el gráfico real de un skin importado (punto J) ---------- */
-
-.skin-btn-sprite {
-  display: inline-block;
-  background-repeat: no-repeat;
-  image-rendering: pixelated;
-  flex-shrink: 0;
-}
-.skin-btn-sprite--full {
-  width: 100%;
-  height: auto;
-  max-width: 34px;
-}
-/* El aro/relleno circular de siempre no pega con el gráfico propio de un
-   skin retro — se apaga cuando el botón muestra un sprite. */
-.transport__play.has-skin-sprite::before {
-  display: none;
-}
-.transport__play.has-skin-sprite:hover {
-  transform: none;
 }
 
 /* ---------- Menú contextual de canciones (punto 46-segundo) ---------- */
@@ -2996,19 +2974,6 @@ body.is-col-resizing * {
   padding: 24px;
   box-shadow: var(--shadow-elevated);
   z-index: 200;
-}
-/* Punto (cuarta ronda): abierto desde el mini-reproductor compacto, la
-   ventana entera puede ser más chica que el panel "normal" — se lo acota
-   a lo que realmente entra, con margen, en vez de terminar ocupando casi
-   toda la ventanita sin dejar ver nada más. */
-.eq-panel--compact {
-  right: 8px;
-  bottom: 8px;
-  left: 8px;
-  width: auto;
-  max-width: none;
-  max-height: min(70vh, calc(100vh - 16px));
-  padding: 14px;
 }
 .eq-header {
   display: flex;
@@ -4496,6 +4461,9 @@ body.burn-in-shift .cinema__now-playing {
 }
 .btn-secondary:active {
   transform: scale(0.97);
+}
+.btn-secondary[hidden] {
+  display: none;
 }
 
 /* ---------- Checkbox e interruptor custom (punto 9) ---------- */
@@ -8313,91 +8281,7 @@ body.burn-in-shift .app-shell {
   color: var(--color-bg);
 }
 
-/* ---------- Modo compacto / mini-reproductor (punto 18) ---------- */
-
-body.compact-mode .sidebar,
-body.compact-mode .main-view,
-body.compact-mode .side-panel {
-  display: none;
-}
-body.compact-mode .app-shell {
-  grid-template-columns: 1fr;
-  grid-template-rows: var(--titlebar-height) 1fr;
-}
-body.compact-mode .player-bar {
-  grid-column: 1;
-  grid-row: 2;
-  grid-template-columns: 1fr;
-  grid-template-rows: auto auto;
-  padding: 14px;
-  gap: 10px;
-  /* Red de seguridad: si algún día el contenido no entra en el tamaño fijo
-     de la ventana (ver compactSizeForConfig en title-bar.ts), esto permite
-     scrollear en vez de directamente perder los controles de abajo. */
-  overflow-y: auto;
-  /* Punto 4 (segunda vuelta): si el skin activo trae un fondo propio, el
-     mini-reproductor lo usa de verdad en vez de solo heredar los colores
-     — así se siente transformado a la skin, no solo "teñido". Sin skin,
-     --skin-window-bg vale "none" y esto no hace nada. */
-  background-image: var(--skin-window-bg, none);
-  background-size: cover;
-  background-position: center;
-}
-/* Punto 10: antes now-playing-mini quedaba SIEMPRE oculto acá — ahora se
-   muestra por defecto y son las clases .mini-cfg-hide (aplicadas desde
-   player-bar.ts según la config de src/lib/mini-player-config.ts) las que
-   ocultan portada/título/artista/álbum de a uno según lo elegido. Fuera
-   de compact-mode estas mismas clases no hacen nada (el now-playing-mini
-   normal siempre se ve completo). */
-body.compact-mode .now-playing-mini {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 8px;
-  max-width: none;
-  width: 100%;
-}
-body.compact-mode .now-playing-mini .mini-cfg-hide {
-  display: none;
-}
-/* Punto 1 (segunda ronda): la portada del mini-reproductor ocupa casi todo
-   el ancho de la ventana y es cuadrada, en vez de un tamaño fijo chico. */
-body.compact-mode .now-playing-mini__cover {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1 / 1;
-  border-radius: var(--radius);
-}
-body.compact-mode .now-playing-mini__text {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-}
-body.compact-mode .now-playing-mini__title,
-body.compact-mode .now-playing-mini__artist {
-  max-width: 100%;
-}
-/* Punto 1 (segunda ronda): en el mini-reproductor no hay a dónde navegar
-   (biblioteca/paneles quedan ocultos), así que el clic en título, artista,
-   álbum o género no serviría para nada ahí — se desactiva solo acá. */
-body.compact-mode .now-playing-mini__title--clickable,
-body.compact-mode .now-playing-mini__artist--clickable,
-body.compact-mode .np-extra__link {
-  cursor: default;
-  pointer-events: none;
-  text-decoration: none;
-}
-body.compact-mode .bar-volume {
-  display: none;
-}
-body.compact-mode .titlebar {
-  grid-column: 1;
-}
-body.compact-mode #sp-toggle {
-  display: none;
-}
+/* ---------- Mini reproductor ---------- */
 
 /* El mini reproductor propio (components/mini-player.ts). Todo se mide en `em` sobre un tamaño de letra que
    escala con la opción "Tamaño"; la ventana toma el alto de `.mini__body`. */
@@ -8805,22 +8689,6 @@ body:not(.anim-live) .mini--cover .mini__panel {
 .cine-opts--settings .cine-opt__choices:has(.mini-thumb--screen) {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   max-width: 560px;
-}
-
-/* Punto 10: línea de álbum propia del mini-reproductor — no tiene sentido
-   fuera de compact-mode (ahí ya existe .now-playing-mini__extra para
-   álbum/año/género/calidad, configurable aparte por el punto 45), así que
-   por defecto queda oculta y solo se muestra en compact-mode. */
-.now-playing-mini__album {
-  display: none;
-}
-body.compact-mode .now-playing-mini__album {
-  display: block;
-  color: var(--color-text-secondary);
-  font-size: var(--text-caption);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* ---------- Info extra configurable en el mini now-playing (punto 45) ---------- */
@@ -11531,9 +11399,6 @@ div.sharing__option {
 .np-heart.is-on svg,
 .cinema-menu .is-favorite svg {
   fill: currentColor;
-}
-body.compact-mode .np-heart {
-  display: none;
 }
 
 /* ---------- Modo ligero (lib/perf-mode.ts): equipos modestos o elegido en Configuración ---------- */

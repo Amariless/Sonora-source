@@ -1,0 +1,60 @@
+/* Reproductor de skin clásica (components/winamp-player.ts): el lienzo lo dibuja todo y los controles van
+   encima, invisibles, con sus posiciones puestas desde el código. */
+.winamp {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 900;
+  overflow: hidden;
+  background: #000000;
+  user-select: none;
+}
+.winamp canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+.winamp__controls > * {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+  touch-action: none;
+}
+.winamp__controls > *:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -1px;
+}
+.winamp__controls > .winamp__grip {
+  cursor: ns-resize;
+}
+.winamp__menu {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-hair);
+}
+.winamp__menu button {
+  padding: 4px 8px;
+  text-align: left;
+  font-size: var(--text-meta);
+  color: var(--color-text-primary);
+  background: transparent;
+  border: 0;
+}
+.winamp__menu button:hover,
+.winamp__menu button:focus-visible {
+  background: var(--color-surface-elevated);
+}
+/* La ventana es un rectángulo opaco, sin las esquinas redondeadas de la ventana grande. */
+html.win-round body.winamp-on {
+  clip-path: none !important;
+}
+body.winamp-on::after {
+  display: none;
+}
