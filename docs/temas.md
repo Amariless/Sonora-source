@@ -1,5 +1,7 @@
 # Temas vivos
 
+*[English](themes.md)*
+
 Un tema es una carpeta (o un `.zip`) con un archivo `theme.json` y, si quieres, imágenes, cursores y sonidos
 sueltos. Se instala desde **Configuración → Apariencia → Temas**. No puede traer código ni estilos propios: solo
 los valores de abajo. Lo que no se reconoce se ignora.

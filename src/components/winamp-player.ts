@@ -302,7 +302,6 @@ export function mountWinampPlayer(skin: WinampSkin, onResize: () => void): MiniP
     blit(balanceSheet, 9, Math.round(Math.abs(state.balance) * 27) * 15, 38, 13, 177, 57);
     blit(balanceSheet, pressed === "balance" ? 0 : 15, 422, 14, 11, 177 + Math.round(((state.balance + 1) / 2) * 24), 58);
 
-    blit("shufrep", 219 - 219, 61 + (s.eqBypass ? 0 : 0), 0, 0, 0, 0);
     blit("shufrep", pressed === "eq" ? 46 : 0, state.eq ? 73 : 61, 23, 12, 219, 58);
     blit("shufrep", pressed === "pl" ? 69 : 23, state.pl ? 73 : 61, 23, 12, 242, 58);
 
