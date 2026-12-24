@@ -54,3 +54,17 @@ export async function reapplyPersistedEq(): Promise<void> {
     .setEqBypass(!getPersistedEqActive())
     .catch((err) => console.error("No se pudo reaplicar el estado activo/bypass del EQ guardado:", err));
 }
+
+/** Interpola en escala logarítmica la ganancia de un perfil cualquiera en una frecuencia. */
+export function gainAt(profile: EqProfile, hz: number): number {
+  const bands = [...profile.bands].sort((a, b) => a.hz - b.hz);
+  if (!bands.length) return 0;
+  if (hz <= bands[0].hz) return bands[0].gain_db;
+  for (let i = 1; i < bands.length; i++) {
+    if (hz > bands[i].hz) continue;
+    const [a, b] = [bands[i - 1], bands[i]];
+    const t = Math.log(hz / a.hz) / Math.log(b.hz / a.hz || 1);
+    return a.gain_db + (b.gain_db - a.gain_db) * t;
+  }
+  return bands[bands.length - 1].gain_db;
+}

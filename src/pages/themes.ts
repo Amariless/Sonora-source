@@ -140,6 +140,8 @@ function sourceLabel(theme: Theme): string {
       return "Tema nativo";
     case "WinampWsz":
       return "Skin de Winamp importado";
+    case "WinampWal":
+      return "Skin moderna de Winamp (experimental)";
   }
 }
 
@@ -296,7 +298,7 @@ export function renderThemesPage(container: HTMLElement) {
       <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
         <button type="button" id="btn-install-theme" class="btn-secondary">${icon("upload", 15)} Instalar tema (.zip)</button>
         <button type="button" id="btn-install-folder" class="btn-secondary">${icon("upload", 15)} Instalar desde una carpeta</button>
-        <button type="button" id="btn-import-skin" class="btn-secondary">${icon("upload", 15)} Importar skin (.wsz)</button>
+        <button type="button" id="btn-import-skin" class="btn-secondary">${icon("upload", 15)} Importar skin (.wsz o .wal)</button>
       </div>
     </div>
     <div class="themes-text" style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:8px; max-width:640px;">
@@ -433,7 +435,7 @@ export function renderThemesPage(container: HTMLElement) {
     try {
       const selected = await open({
         multiple: false,
-        filters: [{ name: "Skins", extensions: ["wsz"] }],
+        filters: [{ name: "Skins", extensions: ["wsz", "wal"] }],
       });
       if (!selected) return;
       const theme = await api.importThemeSkin(selected as string);

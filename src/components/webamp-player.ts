@@ -3,7 +3,7 @@
 // ecualizador siguen siendo los de Sonora. Ocupa el mismo hueco que el mini reproductor propio (`MiniPlayer`).
 import "../styles/winamp.css";
 import Webamp, { type Middleware, type Track } from "webamp";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, type EqProfile, type TrackRow } from "../lib/invoke";
 import {
@@ -16,9 +16,12 @@ import {
   addToEndOfQueue,
   setKnownPosition,
   setShuffleEnabled,
+  sortUpcomingQueue,
+  type QueueViewEntry,
 } from "../lib/store";
 import { playTrackNow } from "../lib/playback";
 import {
+  gainAt,
   getPersistedEqActive,
   getPersistedEqProfile,
   reapplyPersistedEq,
@@ -82,20 +85,6 @@ function readState(): WinampState {
   }
 }
 
-/** Interpola en escala logarítmica la ganancia de un perfil cualquiera en una frecuencia. */
-function gainAt(profile: EqProfile, hz: number): number {
-  const bands = [...profile.bands].sort((a, b) => a.hz - b.hz);
-  if (!bands.length) return 0;
-  if (hz <= bands[0].hz) return bands[0].gain_db;
-  for (let i = 1; i < bands.length; i++) {
-    if (hz > bands[i].hz) continue;
-    const [a, b] = [bands[i - 1], bands[i]];
-    const t = Math.log(hz / a.hz) / Math.log(b.hz / a.hz || 1);
-    return a.gain_db + (b.gain_db - a.gain_db) * t;
-  }
-  return bands[bands.length - 1].gain_db;
-}
-
 /** Winamp mide las bandas de 0 a 100; Sonora, de -12 a +12 dB. */
 const toDb = (value: number) => Math.round(((value / 100) * 24 - 12) * 10) / 10;
 const fromDb = (db: number) => ((db + 12) / 24) * 100;
@@ -121,7 +110,8 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
   let destroyed = false;
   let cssPx = 1;
   let lastSize = "";
-  let presetsMenu: HTMLElement | null = null;
+  let menu: HTMLElement | null = null;
+  let menuButton: Element | null = null;
 
   // ---- Ecualizador: se lee lo guardado y solo se escribe cuando el usuario mueve algo. ----
   const saved = getPersistedEqProfile();
@@ -537,50 +527,148 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
     }
   }
 
-  // ---- Botones que Webamp no debe atender por su cuenta. Se interceptan antes de que lleguen a él. ----
-  function closePresets() {
-    presetsMenu?.remove();
-    presetsMenu = null;
+  // ---- Menús propios, con la misma pinta para los ajustes del ecualizador y lo que Webamp no trae. ----
+  interface Entry {
+    label: string;
+    run?: () => void;
   }
-  async function openPresets(button: Element) {
-    if (presetsMenu) return closePresets();
-    const presets = await api.getEqGenrePresets().catch(() => [] as EqProfile[]);
-    if (destroyed) return;
-    const menu = document.createElement("div");
-    menu.className = "winamp__menu";
-    menu.setAttribute("role", "menu");
-    for (const preset of presets) {
-      const item = document.createElement("button");
-      item.type = "button";
-      item.setAttribute("role", "menuitem");
-      item.textContent = tr(preset.name);
-      item.addEventListener("click", () => {
-        gains = EQ_FREQS.map((hz) => clamp(gainAt(preset, hz), -12, 12));
-        preamp = clamp(preset.preamp_db, -12, 12);
-        closePresets();
-        savePersistedEqActive(true);
-        applyEq();
-        store.set({ eqBypass: false });
-        apply(() => {
-          showEq();
-          dispatch({ type: "SET_EQ_ON" });
+  function closeMenu() {
+    menu?.remove();
+    menu = null;
+    menuButton = null;
+  }
+  /** Un segundo clic en el mismo botón lo cierra. Los renglones sin acción son solo texto. */
+  function openMenu(button: Element, entries: Entry[]) {
+    const again = menuButton === button;
+    closeMenu();
+    if (again || destroyed) return;
+    const list = document.createElement("div");
+    list.className = "winamp__menu";
+    list.setAttribute("role", "menu");
+    for (const entry of entries) {
+      const item = document.createElement(entry.run ? "button" : "p");
+      item.textContent = entry.label;
+      if (entry.run) {
+        item.setAttribute("type", "button");
+        item.setAttribute("role", "menuitem");
+        item.addEventListener("click", () => {
+          closeMenu();
+          entry.run!();
         });
-      });
-      menu.appendChild(item);
+      }
+      list.appendChild(item);
     }
-    presetsMenu = menu;
-    root.appendChild(menu);
+    menu = list;
+    menuButton = button;
+    root.appendChild(list);
     const rect = button.getBoundingClientRect();
     const box = root.getBoundingClientRect();
-    menu.style.right = `${box.right - rect.right}px`;
-    menu.style.top = `${rect.bottom - box.top}px`;
-    menu.style.maxHeight = `${box.bottom - rect.bottom - 4}px`;
-    menu.querySelector("button")?.focus();
+    // Junto al botón, hacia donde haya más sitio dentro de la ventana.
+    const below = box.bottom - rect.bottom;
+    const above = rect.top - box.top;
+    if (below >= above) list.style.top = `${rect.bottom - box.top}px`;
+    else list.style.bottom = `${box.bottom - rect.top}px`;
+    list.style.maxHeight = `${Math.max(below, above) - 4}px`;
+    if (rect.left - box.left < box.width / 2) list.style.left = `${rect.left - box.left}px`;
+    else list.style.right = `${box.right - rect.right}px`;
+    list.querySelector("button")?.focus();
+  }
+
+  async function openPresets(button: Element) {
+    if (menuButton === button) return closeMenu();
+    const presets = await api.getEqGenrePresets().catch(() => [] as EqProfile[]);
+    openMenu(
+      button,
+      presets.map((preset) => ({
+        label: tr(preset.name),
+        run: () => {
+          gains = EQ_FREQS.map((hz) => clamp(gainAt(preset, hz), -12, 12));
+          preamp = clamp(preset.preamp_db, -12, 12);
+          savePersistedEqActive(true);
+          applyEq();
+          store.set({ eqBypass: false });
+          apply(() => {
+            showEq();
+            dispatch({ type: "SET_EQ_ON" });
+          });
+        },
+      }))
+    );
   }
 
   function showEq() {
     dispatch({ type: "SET_BAND_VALUE", band: "preamp", value: fromDb(preamp) });
     EQ_FREQS.forEach((hz, i) => dispatch({ type: "SET_BAND_VALUE", band: hz, value: fromDb(gains[i]) }));
+  }
+
+  // Lo que en Winamp está en «Misc»: ordenar, datos de la canción, quitar repetidas y guardar la lista.
+  const nameOf = (track: TrackRow) => track.title ?? track.path.split(/[\\/]/).pop() ?? "";
+  function sortBy(order: (upcoming: QueueViewEntry[]) => QueueViewEntry[]) {
+    sortUpcomingQueue(order);
+    rebuildList();
+  }
+  const byText = (text: (track: TrackRow) => string) => () =>
+    sortBy((next) => [...next].sort((a, b) => text(a.track).localeCompare(text(b.track), undefined, { numeric: true })));
+  const sortEntries = (): Entry[] => [
+    { label: tr("Ordenar por título"), run: byText(nameOf) },
+    { label: tr("Ordenar por artista"), run: byText((t) => `${t.artist ?? ""} ${nameOf(t)}`) },
+    { label: tr("Ordenar por nombre de archivo"), run: byText((t) => t.path.split(/[\\/]/).pop() ?? "") },
+    { label: tr("Ordenar por ruta"), run: byText((t) => t.path) },
+    { label: tr("Invertir el orden"), run: () => sortBy((next) => [...next].reverse()) },
+    {
+      label: tr("Mezclar la lista"),
+      run: () =>
+        sortBy((next) => {
+          const list = [...next];
+          for (let i = list.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [list[i], list[j]] = [list[j], list[i]];
+          }
+          return list;
+        }),
+    },
+  ];
+
+  function removeDuplicates() {
+    const entries = getFullQueueView();
+    const seen = new Set<string>();
+    const repeated = entries.filter((e) => {
+      const twice = seen.has(e.track.path);
+      seen.add(e.track.path);
+      return twice;
+    });
+    removeFromQueue(repeated.map((e) => e.rawIndex));
+    rebuildList();
+  }
+
+  function fileInfo(button: Element) {
+    const id = view().playlist.selectedTracks[0];
+    const raw = id === undefined ? undefined : rawById.get(id);
+    const track = getFullQueueView().find((e) => e.rawIndex === raw)?.track ?? store.get().currentTrack;
+    if (!track) return openMenu(button, [{ label: tr("No hay ninguna canción") }]);
+    const length = Math.round(track.duration_secs);
+    const quality = [
+      track.path.split(".").pop()!.toUpperCase(),
+      track.bitrate_kbps ? `${track.bitrate_kbps} kbps` : "",
+      track.sample_rate ? `${track.sample_rate / 1000} kHz` : "",
+      `${Math.floor(length / 60)}:${String(length % 60).padStart(2, "0")}`,
+    ];
+    openMenu(button, [
+      { label: nameOf(track) },
+      ...[track.artist, track.album].filter((v): v is string => !!v).map((label) => ({ label })),
+      { label: quality.filter(Boolean).join(" · ") },
+      { label: track.path },
+      { label: tr("Mostrar en carpeta"), run: () => void api.revealInFolder(track.path).catch((err) => console.error(err)) },
+    ]);
+  }
+
+  async function saveList() {
+    const entries = getFullQueueView().map((e) => ({ path: e.track.path, duration_secs: e.track.duration_secs, display_title: nameOf(e.track) }));
+    if (!entries.length) return;
+    const path = await saveDialog({ defaultPath: `${tr("Lista")}.m3u8`, filters: [{ name: "M3U8", extensions: ["m3u8"] }] });
+    if (!path) return;
+    const name = path.split(/[\\/]/).pop()!.replace(/\.m3u8?$/i, "");
+    await api.savePlaylistFile({ name, entries }, path).catch((err) => console.error(err));
   }
 
   const intercepted: Record<string, (el: Element) => void> = {
@@ -593,12 +681,12 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
     ".add-url": () => {},
     ".load-list": () => void pickFiles(false),
     // Lo que Webamp no trae (saca un aviso en inglés) o solo ordenaría su copia de la lista, no la cola.
-    ".save-list": () => {},
-    ".file-info": () => {},
-    ".remove-misc": () => {},
-    ".sort-list": () => {},
-    ".misc-options": () => {},
-    "#about": () => {},
+    ".save-list": () => void saveList(),
+    ".file-info": fileInfo,
+    ".remove-misc": (el) => openMenu(el, [{ label: tr("Quitar canciones repetidas"), run: removeDuplicates }]),
+    ".sort-list": (el) => openMenu(el, sortEntries()),
+    ".misc-options": () => void api.openSettingsWindow("mini"),
+    "#about": (el) => openMenu(el, [{ label: "Webamp · Jordan Eldredge · MIT" }]),
     "#presets": (el) => void openPresets(el),
     "#option": () => void api.openSettingsWindow("mini"),
     "#button-o": () => void api.openSettingsWindow("mini"),
@@ -617,7 +705,7 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
   }
   function onPress(e: Event) {
     const target = e.target as Element;
-    if (presetsMenu && !presetsMenu.contains(target) && !target.closest("#presets")) closePresets();
+    if (menu && !menu.contains(target) && !menuButton?.contains(target)) closeMenu();
     // Webamp cambia al doble tamaño al soltar, no al hacer clic.
     if (target.closest("#button-d")) {
       e.stopPropagation();

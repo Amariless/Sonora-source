@@ -1,5 +1,6 @@
 pub mod living;
 pub mod schema;
+pub mod winamp_wal;
 pub mod winamp_wsz;
 
 pub use schema::{ColorTokens, Theme, ThemeSource};
@@ -16,7 +17,8 @@ use std::path::Path;
 pub fn import_skin(path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
     match path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()) {
         Some(ext) if ext == "wsz" => winamp_wsz::import(path, extract_dir),
-        other => Err(anyhow::anyhow!("Formato de skin no soportado: {other:?} (se esperaba .wsz)")),
+        Some(ext) if ext == "wal" => winamp_wal::import(path, extract_dir),
+        other => Err(anyhow::anyhow!("Formato de skin no soportado: {other:?} (se esperaba .wsz o .wal)")),
     }
 }
 

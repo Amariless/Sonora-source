@@ -1743,5 +1743,7 @@
  "Mezclar la lista": "Liste mischen",
  "No hay ninguna canción": "Kein Titel vorhanden",
  "Quitar canciones repetidas": "Doppelte Titel entfernen",
- "Tipo de letra": "Schriftart"
+ "Tipo de letra": "Schriftart",
+ "Importar skin (.wsz o .wal)": "Skin importieren (.wsz oder .wal)",
+ "Skin moderna de Winamp (experimental)": "Moderner Winamp-Skin (experimentell)"
 }

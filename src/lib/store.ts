@@ -420,6 +420,20 @@ export function moveInQueueView(fromPos: number, toPos: number) {
   rebuildQueue(order);
 }
 
+/// Reordena lo que viene después de la canción actual (ordenar, invertir, barajar). `order` recibe esas
+/// entradas y las devuelve en el orden nuevo.
+export function sortUpcomingQueue(order: (upcoming: QueueViewEntry[]) => QueueViewEntry[]) {
+  const view = getFullQueueView();
+  const current = view.findIndex((e) => e.isCurrent);
+  const head = view.slice(0, current + 1);
+  const next = [...head, ...order(view.slice(current + 1))].map((e) => e.rawIndex);
+  if (state.shuffleEnabled && state.shuffleStyle === "noRepeat" && state.shuffleOrder.length === state.queue.length) {
+    store.set({ shuffleOrder: next, shufflePos: Math.max(0, next.indexOf(state.queueIndex)) });
+    return;
+  }
+  rebuildQueue(next);
+}
+
 /// Salta directo a una posición puntual de la cola (clic en una canción de
 /// la lista de "a continuación" del panel lateral — punto 16). Si el
 /// aleatorio "sin repetir" está armado, también reubica `shufflePos` para

@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <style id="bitmap-css"></style>
+    <style id="truetypefont-css"></style>
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; user-select: none; }
+      /* Solo en la raíz: en el cuerpo recortaría la skin ampliada. */
+      html { overflow: hidden; }
+      /* La skin se amplía entera; los dibujos siguen nítidos. */
+      #web-amp { position: relative; transform-origin: 0 0; }
+    </style>
+  </head>
+  <body>
+    <div id="web-amp"></div>
+    <script type="module" src="/src/wal/main.js"></script>
+  </body>
+</html>

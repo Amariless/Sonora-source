@@ -1918,6 +1918,14 @@ pub fn winamp_skin_zip(state: State<'_, AppState>, main_path: String) -> Result<
         .map_err(|e| e.to_string())
 }
 
+/// El archivo de una skin .wal importada, para que la interfaz la abra con webamp-modern.
+#[tauri::command(async)]
+pub fn wal_skin_bytes(state: State<'_, AppState>, path: String) -> Result<tauri::ipc::Response, String> {
+    themes::winamp_wal::read(&PathBuf::from(path), &state.data_dir.join("themes"))
+        .map(tauri::ipc::Response::new)
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command(async)]
 pub fn install_theme(state: State<'_, AppState>, path: String) -> Result<themes::living::Installed, String> {
     themes::living::install(&PathBuf::from(path), &state.data_dir.join("living-themes"))

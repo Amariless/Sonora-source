@@ -106,6 +106,10 @@ export function createTitleBar(): HTMLElement {
     if (!theme) return null;
     const picture = theme.assets[0]?.image_path;
     if (!picture) return null;
+    if (theme.source === "WinampWal") {
+      const [{ mountWalPlayer }, bytes] = await Promise.all([import("./wal-player"), api.walSkinBytes(picture)]);
+      return { id: theme.id, mount: () => mountWalPlayer(new Uint8Array(bytes), () => void fitCompactWindow()) };
+    }
     const [{ mountWebampPlayer }, zip] = await Promise.all([import("./webamp-player"), api.winampSkinZip(picture)]);
     const skin = new Uint8Array(zip);
     return { id: theme.id, mount: () => mountWebampPlayer(skin, () => void fitCompactWindow()) };

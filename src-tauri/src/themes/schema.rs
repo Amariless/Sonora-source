@@ -50,4 +50,6 @@ pub struct Theme {
 pub enum ThemeSource {
     Native,
     WinampWsz,
+    /// Skin «moderna» (.wal): la dibuja webamp-modern.
+    WinampWal,
 }

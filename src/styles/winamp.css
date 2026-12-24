@@ -35,21 +35,32 @@
   min-width: 150px;
   overflow-y: auto;
   padding: 4px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  /* Colores fijos: los del tema salen de la skin y en algunas el texto no se leía. */
+  background: var(--color-ink);
+  border: 1px solid var(--color-white);
   border-radius: var(--radius-hair);
+}
+.winamp__menu p {
+  margin: 0;
+  padding: 2px 8px;
+  max-width: 250px;
+  font-size: var(--text-meta);
+  color: var(--color-white);
+  opacity: 0.75;
+  overflow-wrap: anywhere;
 }
 .winamp__menu button {
   padding: 4px 8px;
   text-align: left;
   font-size: var(--text-meta);
-  color: var(--color-text-primary);
+  color: var(--color-white);
   background: transparent;
   border: 0;
 }
 .winamp__menu button:hover,
 .winamp__menu button:focus-visible {
-  background: var(--color-surface-elevated);
+  background: var(--color-white);
+  color: var(--color-ink);
 }
 /* La ventana solo es lo que dibuja la skin: sin fondo (las skins con formas necesitan la transparencia) y sin las
    esquinas redondeadas ni el borde de la ventana grande. */
@@ -68,4 +79,12 @@ body.winamp-on::after {
 }
 body.winamp-on > .theme-backdrop {
   display: none;
+}
+
+/* Skins modernas (.wal): van en una página aparte, del tamaño justo de sus ventanas. */
+.winamp__frame {
+  display: block;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
 }

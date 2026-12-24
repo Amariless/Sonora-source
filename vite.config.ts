@@ -34,6 +34,8 @@ export default defineConfig({
   plugins: [sinSkinDeNullsoft],
   // Sin esto el servidor de desarrollo empaqueta Webamp por su cuenta y se salta el filtro de arriba.
   optimizeDeps: { exclude: ["webamp"] },
+  // webamp-modern (skins .wal) saca de los nombres de sus clases qué elemento crear: al minificar hay que conservarlos.
+  esbuild: { keepNames: true },
   clearScreen: false,
   css: { postcss: { plugins: [soloWoff2] } },
   server: {
@@ -50,7 +52,7 @@ export default defineConfig({
     // Sin mapas de código en la app que se publica: Tauri los metía dentro del programa (~1 MB) y nadie los usa.
     sourcemap: false,
     rollupOptions: {
-      input: { main: "index.html" },
+      input: { main: "index.html", wal: "wal.html" },
       output: {
         manualChunks: {
           butterchurn: ["butterchurn", "butterchurn-presets"],

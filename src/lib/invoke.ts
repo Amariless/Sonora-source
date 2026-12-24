@@ -172,7 +172,7 @@ export interface Theme {
   name: string;
   author: string | null;
   // Temas nativos y skins de Winamp (.wsz).
-  source: "Native" | "WinampWsz";
+  source: "Native" | "WinampWsz" | "WinampWal";
   colors: ThemeColorTokens;
   font_display: string | null;
   font_body: string | null;
@@ -282,6 +282,8 @@ export const api = {
   openUnwrapped: (year: number | null = null) => invoke<void>("open_unwrapped", { year }),
   setVolume: (volume: number) => invoke<void>("set_volume", { volume }),
   setBalance: (balance: number) => invoke<void>("set_balance", { balance }),
+  walSkinBytes: (path: string) =>
+    invoke<ArrayBuffer | number[]>("wal_skin_bytes", { path }).then((raw) => (raw instanceof ArrayBuffer ? raw : new Uint8Array(raw).buffer)),
   /** La skin de Winamp importada cuyo `main.bmp` es `mainPath`, empaquetada de nuevo como .wsz. */
   winampSkinZip: (mainPath: string) =>
     invoke<ArrayBuffer | number[]>("winamp_skin_zip", { mainPath }).then((raw) => (raw instanceof ArrayBuffer ? raw : new Uint8Array(raw).buffer)),
