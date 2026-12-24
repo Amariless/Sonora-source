@@ -434,7 +434,12 @@ pub async fn search_online(
             tokio::time::timeout(limit, netease::fetch(&a, &t, duration_secs)),
         );
         let lrclib = lrclib.ok().and_then(|r| r.ok()).flatten().filter(|l| !l.lines.is_empty());
-        let netease = netease.ok().flatten();
+        let netease = match netease.unwrap_or(netease::Found::Nothing) {
+            // LRCLIB es de aporte libre y a veces le cuelga letra a un instrumental.
+            netease::Found::Instrumental => return None,
+            netease::Found::Lyrics(l) => Some(l),
+            netease::Found::Nothing => None,
+        };
         if let Some(l) = lrclib.as_ref().filter(|l| !l.is_synthetic_sync) {
             return Some(l.clone());
         }
