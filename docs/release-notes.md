@@ -1,3 +1,11 @@
+## 1.4.0
+
+- Mini player: right-click opens a menu with your skins, its size, its position and its settings. Ctrl + wheel changes its size, and each skin remembers its own.
+- You can choose whether Sonora opens in the normal window, the mini player or console mode.
+- Windows Media Player skins (`.wmz`, Linux only): shuffle, repeat, star ratings, equalizer presets, drop-down menus and the cover in the video area now work, and more skins look right.
+- Those skins can also show Sonora's own visualizers. It is off by default: turn it on in *Settings → Appearance*.
+- Console mode: new screens with their own backdrop and sounds, and its options are also in *Settings*.
+
 ## 1.3.0
 
 - Windows Media Player skins (.wmz, Linux only) can open their extra windows, such as the playlist and the equalizer. More skins open, playlists fill, the window stays where you put it and buttons show their names on hover.
