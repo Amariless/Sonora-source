@@ -1139,6 +1139,7 @@ export function renderSettingsPage(container: HTMLElement) {
     <div id="tab-credits" class="tab-panel" data-tab-group="credits" role="tabpanel" style="display:none;">
       <div class="panel" style="margin-bottom:16px;">
         <h2>Créditos</h2>
+        <div class="settings-desc" id="app-credits-version"></div>
         <div class="settings-desc" style="margin-top:4px; display:flex; flex-direction:column; gap:4px;">
           <div>
             Ícono de la app: <a href="#" data-credit-url="https://www.instagram.com/raindropmemoryart"><strong>Teekatas Suwannakrua</strong></a> (raindropmemory),
@@ -3658,7 +3659,10 @@ export function renderSettingsPage(container: HTMLElement) {
   const updateProgressEl = container.querySelector<HTMLDivElement>("#app-update-progress")!;
   const updateProgressFill = container.querySelector<HTMLDivElement>("#app-update-progress-fill")!;
 
-  void getVersion().then((v) => (updateVersionEl.textContent = `Versión instalada: ${v}`));
+  void getVersion().then((v) => {
+    updateVersionEl.textContent = `Versión instalada: ${v}`;
+    container.querySelector("#app-credits-version")!.textContent = `Sonora ${v}`;
+  });
 
   const notifyToggle = container.querySelector<HTMLInputElement>("#app-update-notify")!;
   notifyToggle.checked = getUpdateNotify();

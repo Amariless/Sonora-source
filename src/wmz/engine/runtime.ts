@@ -224,7 +224,8 @@ export function objects(host: Host) {
     savepreference: (name: unknown, v: unknown) => localStorage.setItem(host.prefix + String(name), typeof v === "boolean" ? (v ? "True" : "False") : String(v)),
     loadstring: (ref: unknown) => resString(String(ref), log) ?? String(ref),
     opendialog: () => (log("theme.openDialog: there is nothing to open"), ""),
-    playsound: () => {},
+    // Sonora: el sonido sale por la app (la página aislada no puede reproducir nada).
+    playsound: (file: unknown) => host.send({ type: "sound", name: String(file) }),
     logstring: () => {},
   };
   // The effect is saved for the next launch (ATA-166); the first launch shows

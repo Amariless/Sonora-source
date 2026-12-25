@@ -55,14 +55,43 @@ async function play(kind: "click" | "track") {
     }
     voice = (voice + 1) % 4;
     await api.uwAudioPlay(9100 + voice, id, kind === "click" ? 0.22 : 0.3, false, 0);
-    window.clearTimeout(idle);
-    idle = window.setTimeout(() => {
-      release();
-      if (!isUnwrappedOpen()) void api.uwAudioClose().catch(() => {});
-    }, 20000);
+    closeSoon();
   } catch {
     release();
   }
+}
+
+/** Un sonido suelto de un archivo (los de las skins de Windows Media Player), por la misma salida. */
+export async function playSoundFile(path: string, gain: number) {
+  if (gain <= 0 || isUnwrappedOpen()) return;
+  try {
+    if (!rate) {
+      rate = await api.uwAudioOpen(getOutputDevice() ?? null);
+      await api.uwAudioMaster(1);
+    }
+    let id = loaded.get(path);
+    if (id === undefined) {
+      if (loaded.size >= 64) return;
+      id = 9000 + loaded.size;
+      loaded.set(path, id);
+      await api.uwAudioSong(id, path, 0, 10);
+    }
+    voice = (voice + 1) % 4;
+    await api.uwAudioPlay(9100 + voice, id, Math.min(1, gain), false, 0);
+    closeSoon();
+  } catch (err) {
+    loaded.delete(path);
+    console.warn("No se pudo tocar el sonido:", err);
+  }
+}
+
+/** La salida se suelta a los 20 s de silencio. */
+function closeSoon() {
+  window.clearTimeout(idle);
+  idle = window.setTimeout(() => {
+    release();
+    if (!isUnwrappedOpen()) void api.uwAudioClose().catch(() => {});
+  }, 20000);
 }
 
 export function setThemeSounds(next: { click?: string; track?: string } | undefined, themeDir = "") {

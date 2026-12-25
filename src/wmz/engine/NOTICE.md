@@ -9,5 +9,8 @@ Cambios de Sonora:
 - No se incluyen `main.ts` ni `index.html`: los sustituye `../page.ts`.
 - En cada `.ts`, una cabecera con su origen y `// @ts-nocheck` (se compila con la configuración de Sonora).
 - Al compilar, `localStorage` se sustituye por un almacén que guarda Sonora (ver `vite.config.ts`).
+- `engine.ts`: `alphaBlendTo` funde de verdad (con `onEndAlphaBlend`) y se añade `moveSizeTo`.
+- `runtime.ts`: `theme.playSound` se envía a Sonora, que lo reproduce por su salida de audio.
+- Los GIF animados se descomponen en `../gif.ts` y `../page.ts` va cambiando sus cuadros.
 - `engine.ts`, `effects.ts`, `runtime.ts`: los relojes salen de `../natives.ts`; una skin que define su propio
   `setTimeout` los dejaba sin efecto.

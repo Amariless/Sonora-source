@@ -102,6 +102,7 @@ class El {
   /** An effects element's peaks and trails. */
   readonly memory: Memory = { peaks: [], trail: null, milk: null };
   move: ReturnType<typeof setTimeout> | null = null;
+  fade: ReturnType<typeof setTimeout> | null = null;
   /** A playlist's average colour under it, when it names no background (Skin.draw). */
   under: number | null = null;
 
@@ -833,7 +834,7 @@ class El {
 }
 
 // Members every element has, beyond its attributes.
-const COMMON = new Set(["left", "top", "width", "height", "visible", "enabled", "value", "down", "id", "textwidth", "moveto", "alphablendto", "setfocus"]);
+const COMMON = new Set(["left", "top", "width", "height", "visible", "enabled", "value", "down", "id", "textwidth", "moveto", "movesizeto", "alphablendto", "setfocus"]);
 // Every member of WMP's skin elements, from the type library in wmp.dll
 // (ATA-218). WMP drops an attribute that is none of these, so scripts cannot
 // read it. ponytail: one list for all elements, where WMP has one per element.
@@ -1139,7 +1140,8 @@ export class Skin {
       case "textwidth": return e.kind === "text" ? e.textWidth() : 0;
       case "value": return e.kind === "text" ? e.text() : ["slider", "custom", "progress"].includes(e.kind) ? e.range()[2] : this.typed(this.str(e, "value"));
       case "moveto": return (x: unknown, y: unknown, ms: unknown) => this.moveTo(e, Number(x), Number(y), Number(ms));
-      case "alphablendto": return (alpha: unknown) => this.setProp(e, "alphablend", Number(alpha));
+      case "movesizeto": return (x: unknown, y: unknown, w: unknown, h: unknown, ms: unknown) => this.moveSizeTo(e, [Number(x), Number(y), Number(w), Number(h)], Number(ms));
+      case "alphablendto": return (alpha: unknown, ms: unknown) => this.fadeTo(e, Number(alpha), Number(ms));
       case "setfocus": return () => {};
       case "close": return () => this.close();
       case "minimize": return () => this.send({ type: "minimize" });
@@ -1199,6 +1201,36 @@ export class Skin {
     Object.assign(this.extras.mediacenter, { effecttype: type, effectpreset: preset });
     this.setProp(e, "currenteffecttype", type);
     this.setProp(e, "currentpreset", preset);
+  }
+
+  /** Calls `apply` with 0…1 over `ms`, then `done`; the timer lives in `e[slot]`. */
+  private tween(e: El, slot: "move" | "fade", ms: number, apply: (t: number) => void, done: () => void) {
+    if (e[slot]) clearTimeout(e[slot]);
+    const t0 = performance.now();
+    const step = () => {
+      const t = ms > 0 ? Math.min(1, (performance.now() - t0) / ms) : 1;
+      apply(t);
+      this.changed();
+      if (t < 1) e[slot] = setTimeout(step, 16);
+      else {
+        e[slot] = null;
+        done();
+      }
+    };
+    step();
+  }
+
+  /** WMP's alphaBlendTo: fades over `ms`, then runs onEndAlphaBlend. */
+  private fadeTo(e: El, alpha: number, ms: number) {
+    const from = this.num(e, "alphablend") ?? 255;
+    this.tween(e, "fade", ms, (t) => e.props.set("alphablend", Math.round(from + (alpha - from) * t)), () => this.fire(e, "onendalphablend"));
+  }
+
+  /** WMP's moveSizeTo: like moveTo, and the size changes with it. */
+  private moveSizeTo(e: El, to: number[], ms: number) {
+    const from = [e.x, e.y, e.w, e.h];
+    const names = ["left", "top", "width", "height"];
+    this.tween(e, "move", ms, (t) => names.forEach((n, i) => e.props.set(n, Math.round(from[i] + (to[i] - from[i]) * t))), () => this.fire(e, "onendmove"));
   }
 
   /** Slides an element to (x, y) over `ms`, then runs its onEndMove. */

@@ -2,7 +2,8 @@
 //! se vuelven a empaquetar; las dibuja el motor de `src/wmz` dentro de un iframe aislado.
 //!
 //! El archivo viene de fuera, así que cada entrada se descomprime aquí con tope (la cabecera del zip puede mentir)
-//! y ninguna imagen puede declararse enorme. Lo que llega a la interfaz es el zip rehecho con lo ya medido.
+//! y ninguna imagen puede declararse enorme. Lo que llega a la interfaz es el zip rehecho con lo ya medido; los
+//! sonidos se dejan aparte, en `sounds/`, para que los toque el mezclador de la app.
 
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
@@ -32,7 +33,7 @@ fn dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
 }
 
 /// Lee la skin con todos los topes y devuelve un zip limpio: nombres sueltos, sin repetidos.
-fn repack(wmz: &Path) -> anyhow::Result<Vec<u8>> {
+fn repack(wmz: &Path, sounds: &Path) -> anyhow::Result<Vec<u8>> {
     if std::fs::metadata(wmz)?.len() > MAX_FILE {
         anyhow::bail!("La skin es demasiado grande.");
     }
@@ -53,7 +54,7 @@ fn repack(wmz: &Path) -> anyhow::Result<Vec<u8>> {
         let name = name.rsplit('/').next().unwrap_or_default().to_string();
         let lower = name.to_lowercase();
         let extension = lower.rsplit('.').next().unwrap_or_default();
-        if !["wms", "js", "bmp", "gif", "png", "jpg", "jpeg"].contains(&extension) || !seen.insert(lower.clone()) {
+        if !["wms", "js", "bmp", "gif", "png", "jpg", "jpeg", "wav"].contains(&extension) || !seen.insert(lower.clone()) {
             continue;
         }
         let mut bytes = Vec::new();
@@ -61,6 +62,12 @@ fn repack(wmz: &Path) -> anyhow::Result<Vec<u8>> {
         total += bytes.len() as u64;
         if bytes.len() as u64 > MAX_ENTRY || total > MAX_UNPACKED {
             anyhow::bail!("La skin es demasiado grande.");
+        }
+        if extension == "wav" {
+            std::fs::create_dir_all(sounds)?;
+            // `lower` no tiene separadores (ver arriba), así que no puede salirse de la carpeta.
+            std::fs::write(sounds.join(&lower), &bytes)?;
+            continue;
         }
         if !["wms", "js"].contains(&extension) {
             // Una imagen que no se puede medir se deja fuera: la skin avisa que le falta.
@@ -81,7 +88,7 @@ fn repack(wmz: &Path) -> anyhow::Result<Vec<u8>> {
 }
 
 pub fn import(wmz: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
-    let clean = repack(wmz)?;
+    let clean = repack(wmz, &extract_dir.join("sounds"))?;
     std::fs::create_dir_all(extract_dir)?;
     let target = extract_dir.join(FILE_NAME);
     std::fs::write(&target, clean)?;
@@ -148,7 +155,7 @@ mod tests {
         let zeros = vec![0u8; MAX_ENTRY as usize + 1];
         assert!(import(&wmz(&tmp, "gorda.wmz", &[("a.wms", theme_xml), ("b.js", &zeros)]), &themes.join("gorda")).is_err());
 
-        let good = wmz(&tmp, "Buena.wmz", &[("sub/../../Skin.WMS", theme_xml), ("x.exe", b"MZ"), ("a.gif", &gif(2, 2))]);
+        let good = wmz(&tmp, "Buena.wmz", &[("sub/../../Skin.WMS", theme_xml), ("x.exe", b"MZ"), ("a.gif", &gif(2, 2)), ("../Click.WAV", b"RIFF")]);
         let theme = import(&good, &themes.join("Buena")).unwrap();
         let stored = std::path::PathBuf::from(&theme.assets[0].image_path);
         let zip = ZipArchive::new(Cursor::new(read(&stored, &themes).unwrap())).unwrap();
@@ -156,6 +163,7 @@ mod tests {
         names.sort();
         assert_eq!(names, ["Skin.WMS", "a.gif"]);
         assert!(read(&good, &themes).is_err());
+        assert!(themes.join("Buena").join("sounds").join("click.wav").is_file());
         std::fs::remove_dir_all(tmp).ok();
     }
 }

@@ -14,6 +14,7 @@ import { getMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
 import { getShortcutMap } from "../lib/shortcuts-config";
 import { createLightAnalyzer } from "../lib/light-viz";
 import { screenFit } from "../lib/screen-room";
+import { playSoundFile } from "../lib/theme-sounds";
 import { icon } from "../lib/icons";
 import type { MiniPlayer } from "./mini-player";
 
@@ -110,7 +111,7 @@ function takeSnapshot(id: string, skin: ArrayBuffer): Promise<string> {
   });
 }
 
-export function mountWmzPlayer(id: string, skin: ArrayBuffer, onResize: () => void): MiniPlayer {
+export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onResize: () => void): MiniPlayer {
   if (loading().includes(id)) throw new Error("esta skin no respondió la última vez y no se vuelve a abrir");
   const appWindow = getCurrentWindow();
   const root = document.createElement("div");
@@ -145,6 +146,15 @@ export function mountWmzPlayer(id: string, skin: ArrayBuffer, onResize: () => vo
   /** El volumen que había antes de silenciar desde la skin. */
   let mutedFrom: number | null = null;
   const analyze = createLightAnalyzer();
+  /** Los sonidos de la skin quedaron junto a ella al importarla. */
+  const sounds = path.replace(/[^\\/]+$/, "sounds/");
+  let lastSound = 0;
+  function playSound(name: unknown) {
+    const file = String(name).split(/[\\/]/).pop()!.toLowerCase();
+    if (!file.endsWith(".wav") || performance.now() - lastSound < 80) return;
+    lastSound = performance.now();
+    void playSoundFile(sounds + file, mutedFrom === null ? store.get().volume : 0);
+  }
 
   const profile = getPersistedEqProfile();
   const gains: number[] = EQ_FREQS.map((hz) => (profile ? clamp(gainAt(profile, hz), -12, 12) : 0));
@@ -362,6 +372,7 @@ export function mountWmzPlayer(id: string, skin: ArrayBuffer, onResize: () => vo
         return;
       case "drag": return void appWindow.startDragging();
       case "cycle": return cycleMiniSkin();
+      case "sound": return void playSound(msg.name);
       case "effects":
         effectsOn = !!msg.on;
         return runTimers();
