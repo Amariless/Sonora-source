@@ -123,7 +123,8 @@ export function objects(host: Host) {
     setiteminfo: (attr: unknown, v: unknown) => {
       if (String(attr).toLowerCase() !== "userrating") return log(`player.currentMedia.setItemInfo(${attr}) is not supported`);
       const n = clamp(v, 0, 99);
-      const stars = n <= 0 ? 0 : n < 13 ? 1 : n < 38 ? 2 : n < 63 ? 3 : n < 87 ? 4 : 5;
+      // Sirven las dos escalas que usan las skins: la de WMP (1, 25, 50, 75, 99) y la de 10, 40, 60, 80, 99.
+      const stars = n <= 0 ? 0 : n < 19 ? 1 : n < 45 ? 2 : n < 70 ? 3 : n < 90 ? 4 : 5;
       host.set({ rating: stars });
       host.send({ type: "rate", stars });
     },
@@ -277,6 +278,7 @@ export function objects(host: Host) {
     },
     videostretchtofit: true,
     videozoom: 100,
+    videoshrinktofit: true,
     contrastmode: "",
   };
   // Sonora: los ajustes son los del ecualizador de la app.
@@ -332,7 +334,7 @@ export function itemInfo(state: State, attr: string): string {
   if (a === "title" || a === "#title") return state.title;
   if (a === "author" || a === "artist" || a === "wm/albumartist") return state.author;
   if (a === "location") return state.location;
-  if (a === "userrating") return String([0, 1, 25, 50, 75, 99][state.rating ?? 0] ?? 0);
+  if (a === "userrating") return String([0, 10, 30, 60, 80, 99][state.rating ?? 0] ?? 0);
   return a === "type" ? "broadcast" : "";
 }
 

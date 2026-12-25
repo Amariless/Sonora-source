@@ -25,3 +25,5 @@ Cambios de Sonora:
   dibujarse) y los `jscript:if (…)` de un atributo se ejecutan.
 - `runtime.ts`, `engine.ts`: calificar (`setItemInfo("UserRating")`), unidad de discos vacía, `nextPreset`/`previousPreset`
   de los visualizadores y otros miembros que pedían las skins.
+- `engine.ts`: la ventana se ve aunque diga `visible="false"`, y el fondo blanco de un grupo de botones se recorta.
+- `engine.ts`: un botón se recorta con su `clippingImage`, y un `<popup>` se registra aunque no se dibuje.

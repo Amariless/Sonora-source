@@ -60,7 +60,7 @@ export function drawRibbon(ctx: CanvasRenderingContext2D, w: number, h: number, 
       const quad = [points[r][c], points[r][c + 1], points[r + 1][c + 1], points[r + 1][c]];
       const light = (quad[0][2] + quad[1][2] + quad[2][2] + quad[3][2]) / 4;
       if (light < 0.006) continue;
-      g.globalAlpha = Math.min(0.5, light * 0.55);
+      g.globalAlpha = Math.min(0.7, light * 0.9);
       g.beginPath();
       g.moveTo(px(quad[0]), py(quad[0]));
       for (let i = 1; i < 4; i++) g.lineTo(px(quad[i]), py(quad[i]));
@@ -148,6 +148,10 @@ export function drawCore(ctx: CanvasRenderingContext2D, w: number, h: number, ti
     ctx.fill();
   }
   ctx.restore();
+
+  // La lista pasa por encima: se rebaja el brillo para que se lea.
+  ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+  ctx.fillRect(0, 0, w, h);
 
   // Penumbra a la izquierda, donde va la lista.
   const shade = ctx.createLinearGradient(0, 0, w, 0);

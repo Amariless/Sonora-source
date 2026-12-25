@@ -59,7 +59,8 @@ type Kind = "container" | "button" | "group" | "element" | "slider" | "custom" |
 // Drawn later or never: the other playlists need menus. Sonora: `<video>` shows the cover art.
 const NOT_YET = new Set(["dropdownplaylist", "listbox", "editbox"]);
 // Elements with nothing to draw.
-const SILENT = new Set(["player", "network", "mediacenter", "equalizersettings", "videosettings", "theme"]);
+// Sonora: `popup` no se dibuja, pero sus guiones lo llenan y lo abren.
+const SILENT = new Set(["player", "network", "mediacenter", "equalizersettings", "videosettings", "theme", "popup"]);
 
 function kindOf(tag: string): Kind {
   if (tag === "view" || tag === "subview") return "container";
@@ -262,7 +263,8 @@ class El {
   }
 
   get visible(): boolean {
-    return this.skin.bool(this, "visible", true);
+    // Sonora: la ventana entera siempre se ve, aunque la skin la declare `visible="false"` (la del gnomo).
+    return !this.parent || this.skin.bool(this, "visible", true);
   }
 
   get enabled(): boolean {
@@ -371,7 +373,7 @@ class El {
     g.save();
     if (alpha !== null) g.globalAlpha = Math.min(1, Math.max(0, alpha / 255));
     if (this.kind === "container") this.paintContainer(g);
-    else if (this.kind === "button") this.drawImage(g, this.stateImage(this), this.x, this.y);
+    else if (this.kind === "button") this.paintButton(g);
     else if (this.kind === "group") this.paintGroup(g);
     else if (this.kind === "slider") this.paintSlider(g);
     else if (this.kind === "custom") this.paintCustom(g);
@@ -389,6 +391,22 @@ class El {
   /** Draws `img` with its transparencyColor (the element's, or `owner`'s) cut out. */
   drawImage(g: CanvasRenderingContext2D, img: Img | undefined, x: number, y: number, owner: El = this) {
     if (img) g.drawImage(this.skin.keyedImage(img, owner.keyColor()), x, y);
+  }
+
+  // Sonora: un botón también se recorta con su clippingImage o su clippingColor (los GIF magenta de las
+  // skins militares).
+  private paintButton(g: CanvasRenderingContext2D) {
+    const img = this.stateImage(this);
+    const clipColor = this.color("clippingcolor");
+    if (!img || clipColor === null) return this.drawImage(g, img, this.x, this.y);
+    const clipImg = this.img("clippingimage");
+    if (!clipImg) return void g.drawImage(this.skin.keyedImage(img, this.keyColor(), clipColor), this.x, this.y);
+    const part = this.canvas("button", img.width, img.height);
+    part.drawImage(this.skin.keyedImage(img, this.keyColor()), 0, 0);
+    part.globalCompositeOperation = "destination-out";
+    part.drawImage(this.skin.maskImage(clipImg, [clipColor]), 0, 0);
+    part.globalCompositeOperation = "source-over";
+    g.drawImage(part.canvas, this.x, this.y);
   }
 
   /** En los grupos de botones, el magenta puro es hueco aunque la skin no lo diga (la de Alienware). */
@@ -475,7 +493,12 @@ class El {
    * than up from that state's image, inside the element's mapped area. */
   private paintGroup(g: CanvasRenderingContext2D) {
     const map = this.img("mappingimage");
-    if (this.skin.bool(this, "showbackground", true)) this.drawImage(g, this.img("image"), this.x, this.y);
+    if (this.skin.bool(this, "showbackground", true)) {
+      const base = this.img("image");
+      const cut = base && map && this.keyColor() === 0xff00ff && this.color("clippingcolor") === null ? this.withoutBlank(base, map) : null;
+      if (cut) g.drawImage(cut, this.x, this.y);
+      else this.drawImage(g, base, this.x, this.y);
+    }
     if (!map) return;
     for (const el of this.kids) {
       if (el.kind !== "element" || !el.visible) continue;
@@ -490,6 +513,31 @@ class El {
       part.globalCompositeOperation = "source-over";
       g.drawImage(part.canvas, this.x, this.y);
     }
+  }
+
+  private blankCut: [Img, HTMLCanvasElement | null] | null = null;
+
+  /** Sonora: hay grupos cuya imagen trae el fondo en blanco puro (Mandalay), y WMP no lo mostraba. Si las cuatro
+   * esquinas son blancas, se quita el blanco que no cae sobre ningún botón. */
+  private withoutBlank(img: Img, map: Img): HTMLCanvasElement | null {
+    if (this.blankCut?.[0] === img) return this.blankCut[1];
+    const { width, height, data } = img;
+    const white = (d: Uint8ClampedArray, i: number) => d[i] === 255 && d[i + 1] === 255 && d[i + 2] === 255;
+    let out: HTMLCanvasElement | null = null;
+    if (map.width === width && map.height === height && [0, width - 1, (height - 1) * width, height * width - 1].every((p) => white(data, p * 4))) {
+      const used = new Set(this.kids.map((el) => el.color("mappingcolor")));
+      const pixels = new Uint8ClampedArray(data);
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (!white(pixels, i)) continue;
+        if (!used.has((map.data[i]! << 16) | (map.data[i + 1]! << 8) | map.data[i + 2]!)) pixels[i + 3] = 0;
+      }
+      out = document.createElement("canvas");
+      out.width = width;
+      out.height = height;
+      out.getContext("2d")!.putImageData(new ImageData(pixels, width, height), 0, 0);
+    }
+    this.blankCut = [img, out];
+    return out;
   }
 
   private paintSlider(g: CanvasRenderingContext2D) {
