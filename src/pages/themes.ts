@@ -1,32 +1,16 @@
 import { t, tr } from "../lib/i18n";
 import { open } from "@tauri-apps/plugin-dialog";
-import { emit } from "@tauri-apps/api/event";
-import { open as openExternal } from "@tauri-apps/plugin-shell";
 import { escapeHtml } from "../lib/escape-html";
 import { api, type Theme } from "../lib/invoke";
-import { activeSkinTheme, applyTheme } from "../lib/theme-engine";
+import { applyTheme } from "../lib/theme-engine";
+import { importedThemes, isSkinTheme } from "../lib/mini-skin";
 import { icon } from "../lib/icons";
 import { openThemeEditor } from "../components/theme-editor";
 import { confirmDestructiveAction } from "../components/confirm-dialog";
 import { getActiveRecolor, clearActiveRecolor, withActiveRecolor } from "../lib/theme-recolor-store";
 import { manifestOf, setThemeOption, themeOptions } from "../lib/living-themes";
+import { coverThumbSrc } from "../lib/cover-src";
 import { manifestTheme, parseManifest } from "../lib/theme-manifest";
-import { importSkin, THEMES_IMPORTED } from "../lib/skin-import";
-
-const SKIN_MUSEUM_URL = "https://skins.webamp.org/";
-
-/** Los temas importados viven en localStorage; si ese texto se dañó, la página no puede romperse: se ignora. */
-function parseImportedThemes(raw: string | null): any[] {
-  if (!raw) return [];
-  try {
-    const v = JSON.parse(raw);
-    // Solo quedan los formatos que la app sabe usar: una importación de un formato retirado no se muestra.
-    return Array.isArray(v) ? v.filter((t) => ["Native", "WinampWsz", "WinampWal"].includes(t?.source)) : [];
-  } catch {
-    return [];
-  }
-}
-
 
 interface ThemeGroup {
   groupId: string;
@@ -140,38 +124,60 @@ function miniMockupHtml(theme: Theme): string {
 // Capturas reales de la app con cada tema de fábrica (música de prueba).
 const SHOTS = import.meta.glob("../assets/theme-previews/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 
+// Dónde cae la portada en las capturas (560x350): la grande del panel y la miniatura de la barra. Las capturas
+// traen ahí un recuadro neutro; encima van portadas de la biblioteca de quien las mira. Radio de las esquinas,
+// en píxeles de la captura: [grande, miniatura (solo su lado izquierdo)].
+const COVER_RADII: Record<string, [number, number]> = {
+  cristal: [6, 8],
+  musgo: [12, 12],
+  neon: [10, 10],
+  surco: [9, 0],
+  traza: [0, 0],
+};
+
+function coverSlot(x: number, y: number, size: number, radius: string): string {
+  const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
+  return `<img class="theme-preview__cover" alt="" draggable="false" hidden style="left:${pct(x, 560)};top:${pct(y, 350)};width:${pct(size, 560)};height:${pct(size, 350)};border-radius:${radius};">`;
+}
+
 /** La captura, o el dibujo en bloques cuando no la hay o no sería fiel (tema importado, «Sistema» o colores cambiados). */
 function previewHtml(theme: Theme): string {
   const recolored = Object.keys(getActiveRecolor(theme.id)).length > 0;
   const shot = !recolored && theme.source === "Native" && !theme.extra.dir ? SHOTS[`../assets/theme-previews/${theme.id}.webp`] : undefined;
   if (!shot) return miniMockupHtml(theme);
-  return `<img class="theme-preview theme-preview--shot" src="${shot}" alt="" draggable="false" style="border-radius:${theme.corner_radius_px}px;">`;
+  const [side, bar] = COVER_RADII[theme.id] ?? [8, 8];
+  const pct = (r: number, size: number) => `${((r / size) * 100).toFixed(1)}%`;
+  const thumb =
+    theme.id === "surco" // en Surco la miniatura es un disco que gira
+      ? coverSlot(98, 301, 46, "50%")
+      : coverSlot(101, 307, 39, `${pct(bar, 39)} 0 0 ${pct(bar, 39)}`);
+  return `<div class="theme-preview theme-preview--shot" style="border-radius:${theme.corner_radius_px}px;"><img src="${shot}" alt="" draggable="false">${coverSlot(437, 23, 115, pct(side, 115))}${thumb}</div>`;
+}
+
+/** Hasta unas pocas portadas distintas de la biblioteca (las más recientes). Sin música, ninguna. */
+async function libraryCovers(): Promise<string[]> {
+  const seen = new Map<string, string>();
+  for (const track of await api.listTracks("", 300).catch(() => [])) {
+    if (track.cover_cache_path && !seen.has(track.cover_cache_path)) seen.set(track.cover_cache_path, coverThumbSrc(track, 240));
+    if (seen.size >= 12) break;
+  }
+  return [...seen.values()];
 }
 
 // Temas con animaciones sin fin: cuántas veces más procesador que «Sonora Oscuro» con música sonando
-// (medido, dic-2026). En pausa o en modo ligero no corren.
-const ANIMATED_COST: Record<string, number> = { surco: 4, traza: 3, musgo: 3, neon: 2, "nativo-dark": 2, "nativo-light": 2 };
+// (medido el 24-dic-2026: 6 % de un núcleo el normal; Surco 26 %, Traza y Musgo 21 %). Nativo y Neón quedan en
+// 9-10 %: no se avisa. En pausa o en modo ligero no corren.
+const ANIMATED_COST: Record<string, number> = { surco: 4, traza: 3, musgo: 3 };
 
 /** Lo que pesa de más frente a un tema de fábrica, medido. `null` = consume igual: no se dice nada. */
 function costLabel(theme: Theme): string | null {
   const times = ANIMATED_COST[theme.id];
-  if (times) return t("themes.costAnimated", { n: times });
-  if (theme.source === "WinampWsz") return "Consume más: con el mini reproductor, unas 3 veces más procesador al sonar.";
-  if (theme.source === "WinampWal")
-    return "Consume bastante más: con el mini reproductor, unas 4 veces más procesador al sonar y unos 400 MB más de memoria.";
-  return null;
+  return times ? t("themes.costAnimated", { n: times }) : null;
 }
 
 function sourceLabel(theme: Theme): string {
   if (theme.extra.manifest) return theme.extra.dir ? "Tema instalado" : "Tema vivo";
-  switch (theme.source) {
-    case "Native":
-      return "Tema nativo";
-    case "WinampWsz":
-      return "Skin de Winamp importado";
-    case "WinampWal":
-      return "Skin moderna de Winamp (experimental)";
-  }
+  return "Tema nativo";
 }
 
 // Punto 9/10: el mismo pool de temas (nativos + importados) ahora alimenta
@@ -190,12 +196,13 @@ function renderThemeGrid(
   pristineById: Map<string, Theme>,
   getActiveId: () => string | null,
   onSelect: (theme: Theme) => void,
-  onChanged: () => void
+  onChanged: () => void,
+  covers: Promise<string[]>
 ) {
   gridEl.innerHTML = "";
   const groups = groupThemes(allThemes);
 
-  function renderGroupCard(group: ThemeGroup) {
+  function renderGroupCard(group: ThemeGroup, index: number) {
     const activeId = getActiveId();
     const initialVariant = group.variants.find((v) => v.id === activeId) ?? group.variants[0];
     const card = document.createElement("div");
@@ -254,6 +261,14 @@ function renderThemeGrid(
           }
         </div>
       `;
+      // Cada tema con una portada distinta; sus variantes comparten la misma.
+      void covers.then((list) => {
+        if (!list.length) return;
+        card.querySelectorAll<HTMLImageElement>(".theme-preview__cover").forEach((img) => {
+          img.onload = () => (img.hidden = false);
+          img.src = list[index % list.length];
+        });
+      });
       const customizeBtn = card.querySelector<HTMLButtonElement>("#btn-customize");
       customizeBtn?.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -276,12 +291,10 @@ function renderThemeGrid(
           `Se borra <strong>${escapeHtml(stripParenthetical(activeVariant.name))}</strong> de la lista de temas importados.`
         );
         if (!ok) return;
-        // Tema #3: eliminar un tema importado (Winamp, o uno "guardado
+        // Tema #3: eliminar un tema importado (instalado, o uno "guardado
         // como nuevo tema" desde el personalizador de colores) — todos
         // viven en el mismo array de localStorage, se identifican por id.
-        const importedRaw = localStorage.getItem("sonora:importedThemes");
-        const imported: Theme[] = parseImportedThemes(importedRaw);
-        const stillThere = imported.filter((t) => t.id !== activeVariant.id);
+        const stillThere = importedThemes().filter((t) => t.id !== activeVariant.id);
         const dir = activeVariant.extra.dir;
         if (dir) await api.removeInstalledTheme(dir).catch((err) => console.error("No se pudo borrar la carpeta del tema:", err));
         localStorage.setItem("sonora:importedThemes", JSON.stringify(stillThere));
@@ -328,18 +341,9 @@ export function renderThemesPage(container: HTMLElement) {
       <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
         <button type="button" id="btn-install-theme" class="btn-secondary">${icon("upload", 15)} Instalar tema (.zip)</button>
         <button type="button" id="btn-install-folder" class="btn-secondary">${icon("upload", 15)} Instalar desde una carpeta</button>
-        <button type="button" id="btn-import-skin" class="btn-secondary">${icon("upload", 15)} Importar skin (.wsz o .wal)</button>
       </div>
     </div>
-    <div class="themes-text" style="color:var(--color-text-secondary); font-size:12.5px; margin-bottom:8px; max-width:640px;">
-      Un skin de Winamp queda disponible para elegir en la lista de abajo. Con un skin elegido, el mini reproductor es el Winamp clásico: ventana principal, ecualizador y lista.
-    </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button type="button" class="btn-secondary" id="btn-open-classic" hidden>Abrir el reproductor clásico</button>
-      <button type="button" class="btn-secondary" id="btn-skin-museum">Buscar skins en Winamp Skin Museum</button>
-    </div>
-
-    <div class="theme-grid-section is-collapsed" id="theme-section-main" style="margin-top:20px;">
+    <div class="theme-grid-section is-collapsed" id="theme-section-main" >
       <div class="theme-grid-section__clip">
         <div class="grid-cards" id="theme-grid-main"></div>
         <div class="theme-grid-section__fade"></div>
@@ -347,8 +351,8 @@ export function renderThemesPage(container: HTMLElement) {
       <button class="btn-secondary theme-grid-section__toggle" id="theme-toggle-main">Mostrar todos los temas</button>
     </div>
     <div class="themes-text theme-options" id="theme-options" hidden></div>
-    <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">El mini reproductor usa este mismo tema. Sus botones y su diseño se eligen en Configuración → Mini reproductor.</p>
-    <p class="themes-text" style="margin-top:8px; font-size:12.5px; color:var(--color-text-secondary);">El modo consola (botón del televisor o tecla G) usa unas 2 veces más procesador, también en pausa, y pide tarjeta gráfica: sin ella consume muchísimo más.</p>
+    <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">Las skins de Winamp son solo para el mini reproductor. <button type="button" class="btn-link" id="btn-goto-skins">Elegir la skin del mini reproductor</button></p>
+    <p class="themes-text" style="margin-top:8px; font-size:12.5px; color:var(--color-text-secondary);">El modo consola (botón del televisor o tecla G) usa unas 3 veces más procesador al sonar, sigue gastando en pausa y pide tarjeta gráfica: sin ella consume muchísimo más.</p>
   `;
 
   const gridMain = container.querySelector<HTMLDivElement>("#theme-grid-main")!;
@@ -366,25 +370,15 @@ export function renderThemesPage(container: HTMLElement) {
   }
   wireCollapseToggle("#theme-section-main", "#theme-toggle-main");
 
-  const classicBtn = container.querySelector<HTMLButtonElement>("#btn-open-classic")!;
-  // Configuración es otra ventana: el aviso tiene que viajar hasta la principal (igual que «Verlo ahora»).
-  classicBtn.addEventListener("click", () => void emit("open-mini"));
-  const syncClassicButton = async () => {
-    classicBtn.hidden = !(await activeSkinTheme().catch(() => null));
-  };
+  container
+    .querySelector("#btn-goto-skins")!
+    .addEventListener("click", () => window.dispatchEvent(new CustomEvent("sonora:goto-mini-settings")));
+
+  const covers = libraryCovers();
 
   async function loadThemes() {
-    void syncClassicButton();
     const builtin = await api.getBuiltinThemes();
-    const importedRaw = localStorage.getItem("sonora:importedThemes");
-    let imported: Theme[] = [];
-    if (importedRaw) {
-      try {
-        imported = JSON.parse(importedRaw);
-      } catch {
-        /* datos corruptos, se ignoran */
-      }
-    }
+    const imported = importedThemes().filter((t) => !isSkinTheme(t));
     // Punto 15 (ronda C): la vista previa de la tarjeta debe reflejar el
     // recolor activo (si hay uno) — si no, personalizar un tema "andaba"
     // pero la grilla seguía mostrando los colores de fábrica hasta volver
@@ -398,11 +392,9 @@ export function renderThemesPage(container: HTMLElement) {
       allThemes,
       pristineById,
       () => localStorage.getItem("sonora:lastThemeId"),
-      (theme) => {
-        applyTheme(theme);
-        void syncClassicButton();
-      },
-      loadThemes
+      (theme) => applyTheme(theme),
+      loadThemes,
+      covers
     );
     renderOptions(allThemes.find((t) => t.id === localStorage.getItem("sonora:lastThemeId")) ?? null);
   }
@@ -448,7 +440,7 @@ export function renderThemesPage(container: HTMLElement) {
         const parent =
           builtin.find((t) => t.id === manifest.extends) ?? builtin.find((t) => t.id === `sonora-${manifest.scheme ?? "dark"}`) ?? builtin[0];
         const theme = manifestTheme(manifest, parent, done.dir, `theme-${manifest.id}`);
-        const others = parseImportedThemes(localStorage.getItem("sonora:importedThemes")).filter((t) => t.id !== theme.id);
+        const others = importedThemes().filter((t) => t.id !== theme.id);
         localStorage.setItem("sonora:importedThemes", JSON.stringify([...others, theme]));
         applyTheme(theme);
       } catch (err) {
@@ -465,31 +457,12 @@ export function renderThemesPage(container: HTMLElement) {
   container.querySelector("#btn-install-theme")!.addEventListener("click", () => void install(false));
   container.querySelector("#btn-install-folder")!.addEventListener("click", () => void install(true));
 
-  container.querySelector("#btn-import-skin")!.addEventListener("click", async () => {
-    try {
-      const selected = await open({
-        multiple: false,
-        filters: [{ name: "Skins", extensions: ["wsz", "wal"] }],
-      });
-      if (!selected) return;
-      await importSkin(selected as string);
-    } catch (err) {
-      console.error("Error importando el skin:", err);
-      alert(tr(`No se pudo importar el skin: ${err}`));
-    }
-  });
-
-  container.querySelector("#btn-skin-museum")!.addEventListener("click", () => void openExternal(SKIN_MUSEUM_URL));
-
-  // Una skin puede llegar soltándola en esta ventana o en la principal.
-  const onImported = (e: Event) => {
-    if (!container.isConnected || !gridMain.isConnected) {
-      window.removeEventListener(THEMES_IMPORTED, onImported);
-      window.removeEventListener("storage", onImported);
-    } else if (!(e instanceof StorageEvent) || e.key === "sonora:importedThemes") void loadThemes();
+  // Un tema instalado o borrado desde otra ventana.
+  const onStorage = (e: StorageEvent) => {
+    if (!gridMain.isConnected) window.removeEventListener("storage", onStorage);
+    else if (e.key === "sonora:importedThemes") void loadThemes();
   };
-  window.addEventListener(THEMES_IMPORTED, onImported);
-  window.addEventListener("storage", onImported);
+  window.addEventListener("storage", onStorage);
 
   loadThemes();
 }

@@ -499,6 +499,7 @@ pub fn run() {
             commands::set_balance,
             commands::winamp_skin_zip,
             commands::wal_skin_bytes,
+            commands::skin_preview,
             commands::set_paused,
             commands::stop_playback,
             commands::get_position_secs,

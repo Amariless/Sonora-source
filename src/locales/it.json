@@ -1765,5 +1765,19 @@
  "whatsnew.v101.drop": "Trascina una skin di Winamp sulla finestra per aggiungerla. In Temi c’è un link al Winamp Skin Museum.",
  "whatsnew.v101.console": "In modalità console la riga selezionata si legge meglio.",
  "whatsnew.v101.safety": "Reimportare una skin la sostituisce invece di duplicarla.",
- "Repitiendo esta canción: pulsa para quitarlo": "Questo brano è in ripetizione: clicca per disattivare"
+ "Repitiendo esta canción: pulsa para quitarlo": "Questo brano è in ripetizione: clicca per disattivare",
+ "Abrir el mini reproductor": "Apri il mini lettore",
+ "Skin del mini reproductor": "Skin del mini lettore",
+ "Elegir una skin no cambia el tema de la app. Con skins instaladas, el clic derecho sobre el mini reproductor pasa a la siguiente.": "Scegliere una skin non cambia il tema dell'app. Con skin installate, il clic destro sul mini lettore passa alla successiva.",
+ "Usa el tema de la app": "Usa il tema dell'app",
+ "Skin clásica de Winamp": "Skin classica di Winamp",
+ "Eliminar esta skin": "Elimina questa skin",
+ "¿Eliminar esta skin?": "Eliminare questa skin?",
+ "de la lista de skins importadas.": "dall'elenco delle skin importate.",
+ "Con una skin de Winamp puesta, aquí solo cuentan el tamaño, la esquina y «siempre encima».": "Con una skin di Winamp attiva, qui contano solo dimensione, angolo e «sempre in primo piano».",
+ "Para volver a la ventana grande: el botón de la esquina o Esc.": "Per tornare alla finestra grande: il pulsante nell'angolo o Esc.",
+ "Las skins de Winamp son solo para el mini reproductor.": "Le skin di Winamp sono solo per il mini lettore.",
+ "Elegir la skin del mini reproductor": "Scegli la skin del mini lettore",
+ "El modo consola (botón del televisor o tecla G) usa unas 3 veces más procesador al sonar, sigue gastando en pausa y pide tarjeta gráfica: sin ella consume muchísimo más.": "La modalità console (pulsante TV o tasto G) usa circa 3 volte più processore durante la riproduzione, continua a usarne in pausa e richiede una scheda grafica: senza, consuma molto di più.",
+ "Consume bastante más: unas 3 veces más procesador al sonar que el mini de Sonora y unos 250 MB más de memoria.": "Consuma parecchio di più: circa 3 volte più processore del mini lettore di Sonora durante la riproduzione e circa 250 MB di memoria in più."
 }

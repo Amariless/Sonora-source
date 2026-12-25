@@ -145,7 +145,7 @@ pub fn repack(skin_dir: &Path, themes_root: &Path) -> anyhow::Result<Vec<u8>> {
 
 /// En un mapa de bits de 32 bits sin compresión el cuarto byte es relleno, y Winamp no lo mira. Algunas skins lo
 /// traen con restos y el navegador los toma por transparencia: la ventana entera sale invisible.
-fn opaque(bmp: &mut [u8]) {
+pub(super) fn opaque(bmp: &mut [u8]) {
     let word = |at: usize| bmp.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
     let half = |at: usize| bmp.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
     if bmp.get(..2) != Some(b"BM") || half(28) != Some(32) || word(30) != Some(0) {

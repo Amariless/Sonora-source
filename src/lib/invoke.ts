@@ -284,6 +284,9 @@ export const api = {
   setBalance: (balance: number) => invoke<void>("set_balance", { balance }),
   walSkinBytes: (path: string) =>
     invoke<ArrayBuffer | number[]>("wal_skin_bytes", { path }).then((raw) => (raw instanceof ArrayBuffer ? raw : new Uint8Array(raw).buffer)),
+  /** PNG con cómo se ve una skin importada (`path`: su `main.bmp` o su `skin.wal`). */
+  skinPreview: (path: string) =>
+    invoke<ArrayBuffer | number[]>("skin_preview", { path }).then((raw) => (raw instanceof ArrayBuffer ? raw : new Uint8Array(raw).buffer)),
   /** La skin de Winamp importada cuyo `main.bmp` es `mainPath`, empaquetada de nuevo como .wsz. */
   winampSkinZip: (mainPath: string) =>
     invoke<ArrayBuffer | number[]>("winamp_skin_zip", { mainPath }).then((raw) => (raw instanceof ArrayBuffer ? raw : new Uint8Array(raw).buffer)),

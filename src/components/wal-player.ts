@@ -1,5 +1,6 @@
-// El mini reproductor cuando el tema es una skin moderna de Winamp (.wal), experimental. La skin se dibuja con
+// El mini reproductor con una skin moderna de Winamp (.wal) elegida, experimental. La skin se dibuja con
 // webamp-modern dentro de un iframe (`wal.html`); el sonido, la cola y el ecualizador siguen siendo los de Sonora.
+import { cycleMiniSkin } from "../lib/mini-skin";
 import "../styles/winamp.css";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -166,6 +167,7 @@ export function mountWalPlayer(skin: Uint8Array, onResize: () => void): MiniPlay
       URL.revokeObjectURL(skinUrl);
       sync();
     },
+    cycle: cycleMiniSkin,
     failed(reason: string) {
       console.error("No se pudo abrir la skin:", reason);
       if (!destroyed) exit();

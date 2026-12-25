@@ -1765,5 +1765,19 @@
  "whatsnew.v101.drop": "Drop a Winamp skin on the window to add it. Themes has a link to the Winamp Skin Museum to find more.",
  "whatsnew.v101.console": "In console mode, the selected row is easier to read.",
  "whatsnew.v101.safety": "Importing the same skin again replaces it instead of adding a copy.",
- "Repitiendo esta canción: pulsa para quitarlo": "Repeating this song: click to turn it off"
+ "Repitiendo esta canción: pulsa para quitarlo": "Repeating this song: click to turn it off",
+ "Abrir el mini reproductor": "Open the mini player",
+ "Skin del mini reproductor": "Mini player skin",
+ "Elegir una skin no cambia el tema de la app. Con skins instaladas, el clic derecho sobre el mini reproductor pasa a la siguiente.": "Choosing a skin doesn't change the app theme. With skins installed, right-clicking the mini player switches to the next one.",
+ "Usa el tema de la app": "Uses the app theme",
+ "Skin clásica de Winamp": "Classic Winamp skin",
+ "Eliminar esta skin": "Delete this skin",
+ "¿Eliminar esta skin?": "Delete this skin?",
+ "de la lista de skins importadas.": "from the imported skins list.",
+ "Con una skin de Winamp puesta, aquí solo cuentan el tamaño, la esquina y «siempre encima».": "With a Winamp skin on, only size, corner and “always on top” apply here.",
+ "Para volver a la ventana grande: el botón de la esquina o Esc.": "To go back to the large window: the corner button or Esc.",
+ "Las skins de Winamp son solo para el mini reproductor.": "Winamp skins are only for the mini player.",
+ "Elegir la skin del mini reproductor": "Choose the mini player skin",
+ "El modo consola (botón del televisor o tecla G) usa unas 3 veces más procesador al sonar, sigue gastando en pausa y pide tarjeta gráfica: sin ella consume muchísimo más.": "Console mode (the TV button or the G key) uses about 3× more processor while playing, keeps using it when paused, and needs a graphics card: without one it uses far more.",
+ "Consume bastante más: unas 3 veces más procesador al sonar que el mini de Sonora y unos 250 MB más de memoria.": "Uses quite a bit more: about 3× more processor than the Sonora mini player while playing, and about 250 MB more memory."
 }

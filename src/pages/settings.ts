@@ -129,6 +129,7 @@ import {
   DEFAULT_SIDE_PANEL_FIELD_ORDER,
 } from "../lib/side-panel-config";
 import { renderMiniPlayerSettings, resetMiniPlayerSettings } from "../components/mini-player-settings";
+import { renderMiniSkinPicker } from "../components/mini-skin-picker";
 import {
   BUTTON_LABELS,
   DEFAULT_BUTTON_ORDER,
@@ -235,7 +236,6 @@ const SETTINGS_TABS: [string, Parameters<typeof icon>[0], string][] = [
   ["cinema", "film", "Modo cine"],
   ["shortcuts", "keyboard", "Atajos"],
   ["qol", "settings", "General"],
-  ["mini", "pictureInPicture2", "Mini reproductor"],
   ["share", "share2", "Compartir"],
   ["credits", "heart", "Créditos"],
 ];
@@ -1113,7 +1113,9 @@ export function renderSettingsPage(container: HTMLElement) {
       </div>
     </div>
 
-    <div id="tab-mini" class="tab-panel" data-tab-group="mini" role="tabpanel" style="display:none;">
+    <div class="settings-group-label tab-panel" id="settings-mini" data-tab-group="appearance" style="display:none;">Mini reproductor</div>
+    <div id="tab-mini" class="tab-panel" data-tab-group="appearance" role="tabpanel" style="display:none;">
+      <div id="mini-skin-picker"></div>
       <div class="panel mini-activate" style="margin-bottom:16px;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:16px;">
           <div>
@@ -1125,7 +1127,7 @@ export function renderSettingsPage(container: HTMLElement) {
           <label class="switch"><input type="checkbox" id="minimize-to-mini" /><span></span></label>
         </div>
         <button type="button" class="btn-secondary" id="btn-try-mini" style="margin-top:12px;">${icon("pictureInPicture2", 15)} Verlo ahora</button>
-        <div class="settings-desc" style="margin-top:10px;">Usa los colores del tema elegido. Para volver a la ventana grande: el botón de la esquina o Esc.</div>
+        <div class="settings-desc" style="margin-top:10px;">Para volver a la ventana grande: el botón de la esquina o Esc.</div>
       </div>
       <div id="mini-player-settings"></div>
     </div>
@@ -1241,27 +1243,36 @@ export function renderSettingsPage(container: HTMLElement) {
     });
   });
 
+  /** Abre una pestaña, baja hasta una de sus secciones y la marca un momento. */
+  function gotoSection(group: string, selector: string) {
+    container.querySelector<HTMLButtonElement>(`.tab[data-tab="${group}"]`)?.click();
+    const target = container.querySelector<HTMLElement>(selector);
+    if (!target) return;
+    const show = () => target.scrollIntoView({ block: "start" });
+    window.setTimeout(() => {
+      show();
+      target.animate(
+        [{ boxShadow: "0 0 0 2px var(--color-accent)" }, { boxShadow: "0 0 0 2px transparent" }],
+        { duration: 1400, easing: "ease-out" }
+      );
+    }, 60);
+    // La pestaña de arriba (temas) puede terminar de llenarse después y empujar la sección.
+    window.setTimeout(show, 450);
+  }
+  window.addEventListener("sonora:goto-mini-settings", () => gotoSection("appearance", "#settings-mini"));
+
   // Abrir Configuración directo en una parte (menú de la barra de reproducción → "Configuración").
   void listen<string>("settings-goto", (event) => {
     if (event.payload === "shortcuts") {
       container.querySelector<HTMLButtonElement>('.tab[data-tab="shortcuts"]')?.click();
       return;
     }
-    if (event.payload === "cinema" || event.payload === "mini") {
-      container.querySelector<HTMLButtonElement>(`.tab[data-tab="${event.payload}"]`)?.click();
+    if (event.payload === "cinema") {
+      container.querySelector<HTMLButtonElement>('.tab[data-tab="cinema"]')?.click();
       return;
     }
-    if (event.payload !== "player-bar") return;
-    container.querySelector<HTMLButtonElement>('.tab[data-tab="bar"]')?.click();
-    const target = container.querySelector<HTMLElement>("#settings-bar-layout");
-    if (!target) return;
-    window.setTimeout(() => {
-      target.scrollIntoView({ block: "start" });
-      target.animate(
-        [{ boxShadow: "0 0 0 2px var(--color-accent)" }, { boxShadow: "0 0 0 2px transparent" }],
-        { duration: 1400, easing: "ease-out" }
-      );
-    }, 60);
+    if (event.payload === "mini") gotoSection("appearance", "#settings-mini");
+    else if (event.payload === "player-bar") gotoSection("bar", "#settings-bar-layout");
   });
 
   // Calentar las pestañas: la primera vez que se muestra una, el navegador calcula estilos y
@@ -2916,7 +2927,7 @@ export function renderSettingsPage(container: HTMLElement) {
   minimizeToMini.addEventListener("change", () =>
     localStorage.setItem("sonora:minimizeToMini", String(minimizeToMini.checked))
   );
-  registerReset("mini", () => {
+  registerReset("appearance", () => {
     minimizeToMini.checked = false;
     minimizeToMini.dispatchEvent(new Event("change"));
   });
@@ -3582,7 +3593,8 @@ export function renderSettingsPage(container: HTMLElement) {
 
   const miniSettingsHost = container.querySelector<HTMLDivElement>("#mini-player-settings")!;
   renderMiniPlayerSettings(miniSettingsHost);
-  registerReset("mini", () => resetMiniPlayerSettings(miniSettingsHost));
+  renderMiniSkinPicker(container.querySelector<HTMLDivElement>("#mini-skin-picker")!, () => renderMiniPlayerSettings(miniSettingsHost));
+  registerReset("appearance", () => resetMiniPlayerSettings(miniSettingsHost));
   container.querySelector("#btn-try-mini")!.addEventListener("click", () => void emit("open-mini"));
 
   const closeToTrayToggle = container.querySelector<HTMLInputElement>("#close-to-tray")!;

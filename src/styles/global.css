@@ -5791,7 +5791,19 @@ body .grouped-browser__list::-webkit-scrollbar-thumb:hover {
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 10;
+}
+.theme-preview--shot > img:first-child {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+}
+.theme-preview__cover {
+  position: absolute;
+  object-fit: cover;
+}
+.theme-preview__cover[hidden] {
+  display: none;
 }
 .theme-card__cost {
   font-size: var(--text-meta);
@@ -11436,4 +11448,40 @@ body.is-light *:not([class*="spinner"]):not([class*="skeleton"]),
 body.is-light *:not([class*="spinner"]):not([class*="skeleton"])::before,
 body.is-light *:not([class*="spinner"]):not([class*="skeleton"])::after {
   animation-iteration-count: 1 !important;
+}
+
+/* Skin del mini reproductor (Configuración → Apariencia): la vista previa sale de los gráficos de cada skin. */
+.skin-grid {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  margin-top: 14px;
+}
+.skin-card__preview {
+  aspect-ratio: 275 / 116;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-hair);
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+}
+.skin-card__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.skin-card__preview img.is-pixel {
+  image-rendering: pixelated;
+}
+.btn-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.skin-card__preview .mini-thumb {
+  transform: scale(1.6);
 }

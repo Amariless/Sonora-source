@@ -1,6 +1,7 @@
-// El mini reproductor cuando el tema es una skin clásica de Winamp. Lo dibuja Webamp (ventana principal,
+// El mini reproductor con una skin clásica de Winamp elegida. Lo dibuja Webamp (ventana principal,
 // ecualizador y lista, con sus animaciones y cursores), pero aquí es solo la vista: el sonido, la cola y el
 // ecualizador siguen siendo los de Sonora. Ocupa el mismo hueco que el mini reproductor propio (`MiniPlayer`).
+import { cycleMiniSkin } from "../lib/mini-skin";
 import "../styles/winamp.css";
 import Webamp, { type Middleware, type Track } from "webamp";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -714,10 +715,12 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
       if (e.type === "pointerup") cycleSize();
     }
   }
-  // El menú de clic derecho de Webamp ofrece cosas que aquí no aplican y no cabe en la ventana.
+  // El menú de clic derecho de Webamp ofrece cosas que aquí no aplican y no cabe en la ventana: el clic
+  // derecho pasa a la siguiente skin.
   function onContextMenu(e: Event) {
     e.preventDefault();
     e.stopPropagation();
+    cycleMiniSkin();
   }
 
   function onMouseDown(e: MouseEvent) {

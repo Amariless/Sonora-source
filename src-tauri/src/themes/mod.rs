@@ -1,5 +1,6 @@
 pub mod living;
 pub mod schema;
+pub mod skin_preview;
 pub mod winamp_wal;
 pub mod winamp_wsz;
 

@@ -56,7 +56,11 @@ async function start() {
   host.ready();
 }
 
-document.addEventListener("contextmenu", (e) => e.preventDefault());
+// Clic derecho: pasa a la siguiente skin, salvo donde la propia skin ya lo use.
+document.addEventListener("contextmenu", (e) => {
+  if (!e.defaultPrevented) host.cycle();
+  e.preventDefault();
+});
 
 start().catch((err) => {
   console.error(err);

@@ -4,6 +4,7 @@ import { applyAppearanceOverrides } from "./appearance-store";
 import { withActiveRecolor } from "./theme-recolor-store";
 import { effectiveManifest, setThemeOption } from "./living-themes";
 import { setThemeShape } from "./theme-shape";
+import { importedThemes, isSkinTheme } from "./mini-skin";
 
 /// Escribe los tokens de color/tipografía/radio de un Theme como variables
 /// CSS en :root. Es el único lugar donde un tema "toca" el DOM — el resto
@@ -86,17 +87,12 @@ export function getCurrentTheme(): Theme | null {
   return currentTheme;
 }
 
-/// Busca entre los temas de fábrica y los importados (Winamp, o un
-/// nativo personalizado guardado por el usuario) el que tenga este id.
+/// Busca entre los temas de fábrica y los importados (instalados, o un
+/// nativo personalizado guardado por el usuario) el que tenga este id. Las
+/// skins de Winamp no cuentan: son solo del mini reproductor.
 async function resolveTheme(themeId: string | null): Promise<Theme | null> {
   const builtin = await api.getBuiltinThemes();
-  const importedRaw = localStorage.getItem("sonora:importedThemes");
-  let imported: Theme[] = [];
-  try {
-    imported = importedRaw ? JSON.parse(importedRaw) : [];
-  } catch {
-    /* datos corruptos, se ignoran */
-  }
+  const imported = importedThemes().filter((t) => !isSkinTheme(t));
   const found = [...builtin, ...imported].find((t) => t.id === themeId) ?? builtin[0] ?? null;
   return found ? withActiveRecolor(found) : null;
 }
@@ -129,10 +125,4 @@ export function installSystemThemeSync() {
   void listen("system-colors-changed", repaint);
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
   if (navigator.userAgent.includes("Windows")) window.addEventListener("focus", repaint);
-}
-
-/** El tema elegido, si es una skin con gráficos propios (Winamp): esas tienen su propio mini reproductor. */
-export async function activeSkinTheme(): Promise<Theme | null> {
-  const theme = await resolveTheme(localStorage.getItem("sonora:lastThemeId"));
-  return theme && theme.assets.length > 0 ? theme : null;
 }

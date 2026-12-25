@@ -4,8 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { icon } from "../lib/icons";
 import { getMiniPlayerConfig } from "../lib/mini-player-config";
-import { activeSkinTheme } from "../lib/theme-engine";
-import type { Theme } from "../lib/invoke";
+import { getMiniSkin, MINI_SKIN_CHANGED, MINI_SKIN_KEY } from "../lib/mini-skin";
 import { mountMiniPlayer, type MiniPlayer } from "./mini-player";
 import { api } from "../lib/invoke";
 import { getTitlebarConfig, type TitlebarExtraId } from "../lib/titlebar-config";
@@ -26,36 +25,24 @@ const TITLEBAR_EXTRA_HTML: Record<TitlebarExtraId, string> = {
   pin: `<button class="titlebar__btn titlebar__btn--pin" id="tb-pin" title="Mantener siempre visible">${icon("pin", 14)}</button>`,
   settings: `<button class="titlebar__btn" id="tb-settings" title="Configuración">${icon("settings", 14)}</button>`,
   cinema: `<button class="titlebar__btn" id="tb-cinema-shortcut" title="Modo cine">${icon("maximize", 14)}</button>`,
+  mini: `<button class="titlebar__btn" id="tb-mini" title="Mini reproductor" aria-label="Mini reproductor">${icon("pictureInPicture2", 14)}</button>`,
   console: `<button class="titlebar__btn" id="tb-console" title="Modo consola" aria-label="Modo consola">${icon("tv", 14)}</button>`,
 };
 
 export function createTitleBar(): HTMLElement {
   const appWindow = getCurrentWindow();
-  const { visible: titlebarExtras } = getTitlebarConfig();
-  const extrasHtml = titlebarExtras.map((id) => TITLEBAR_EXTRA_HTML[id]).join("");
   const el = document.createElement("div");
   el.className = "titlebar";
   el.innerHTML = `
     <div class="titlebar__brand" data-tauri-drag-region>Sonora<span>.</span></div>
     <div class="titlebar__spacer" data-tauri-drag-region></div>
     <div class="titlebar__controls">
-      ${extrasHtml}
+      <div class="titlebar__extras" style="display:contents"></div>
       <button class="titlebar__btn" id="tb-minimize" title="Minimizar" aria-label="Minimizar">${icon("minus", 16)}</button>
       <button class="titlebar__btn" id="tb-maximize" title="Maximizar" aria-label="Maximizar">${icon("square", 14)}</button>
       <button class="titlebar__btn titlebar__btn--close" id="tb-close" title="Cerrar" aria-label="Cerrar">${icon("x", 16)}</button>
     </div>
   `;
-
-  el.querySelector("#tb-console")?.addEventListener("click", () => {
-    window.dispatchEvent(new CustomEvent("sonora:open-console"));
-  });
-  el.querySelector("#tb-settings")?.addEventListener("click", () => {
-    void api.openSettingsWindow();
-  });
-  el.querySelector("#tb-cinema-shortcut")?.addEventListener("pointerenter", () => window.dispatchEvent(new CustomEvent("sonora:prewarm-cinema")));
-  el.querySelector("#tb-cinema-shortcut")?.addEventListener("click", () => {
-    window.dispatchEvent(new CustomEvent("sonora:open-cinema"));
-  });
 
   const maximizeBtn = el.querySelector<HTMLButtonElement>("#tb-maximize")!;
 
@@ -70,11 +57,10 @@ export function createTitleBar(): HTMLElement {
   updateMaximizeIcon();
   appWindow.onResized(() => updateMaximizeIcon());
 
-  const pinBtn = el.querySelector<HTMLButtonElement>("#tb-pin");
   let pinned = false;
   let inCompactMode = false;
 
-  pinBtn?.addEventListener("click", async () => {
+  async function togglePin(pinBtn: HTMLButtonElement) {
     pinned = !pinned;
     pinBtn.classList.toggle("is-active", pinned);
     try {
@@ -85,9 +71,26 @@ export function createTitleBar(): HTMLElement {
       pinned = !pinned;
       pinBtn.classList.toggle("is-active", pinned);
     }
-  });
+  }
 
-  // El mini reproductor: el propio, o el de la skin de Winamp cuando el tema elegido es una.
+  // Los botones opcionales se vuelven a armar cuando cambian en Configuración.
+  const extras = el.querySelector<HTMLDivElement>(".titlebar__extras")!;
+  function paintExtras() {
+    extras.innerHTML = getTitlebarConfig().visible.map((id) => TITLEBAR_EXTRA_HTML[id] ?? "").join("");
+    const pin = extras.querySelector<HTMLButtonElement>("#tb-pin");
+    pin?.classList.toggle("is-active", pinned);
+    pin?.addEventListener("click", () => void togglePin(pin));
+    extras.querySelector("#tb-mini")?.addEventListener("click", () => void enterCompactMode());
+    extras.querySelector("#tb-console")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("sonora:open-console")));
+    extras.querySelector("#tb-settings")?.addEventListener("click", () => void api.openSettingsWindow());
+    const cinema = extras.querySelector("#tb-cinema-shortcut");
+    cinema?.addEventListener("pointerenter", () => window.dispatchEvent(new CustomEvent("sonora:prewarm-cinema")));
+    cinema?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("sonora:open-cinema")));
+  }
+  paintExtras();
+  window.addEventListener("sonora:titlebar-config-changed", paintExtras);
+
+  // El mini reproductor: el propio, o la skin de Winamp elegida para él.
   let mini: MiniPlayer | null = null;
   let mountedSkin: string | null = null;
   let entering = false;
@@ -100,9 +103,9 @@ export function createTitleBar(): HTMLElement {
     return { width: size.width * appliedZoom(), height: size.height * appliedZoom() };
   }
 
-  /** La skin del tema elegido, ya cargada; `null` si el tema no es una o no se puede leer. El código solo se trae aquí. */
+  /** La skin elegida, ya cargada; `null` si es el mini propio o no se puede leer. El código solo se trae aquí. */
   async function loadSkin() {
-    const theme: Theme | null = await activeSkinTheme().catch(() => null);
+    const theme = getMiniSkin();
     if (!theme) return null;
     const picture = theme.assets[0]?.image_path;
     if (!picture) return null;
@@ -181,17 +184,25 @@ export function createTitleBar(): HTMLElement {
     if (wasMaximized) await appWindow.maximize();
   }
 
-  // Cambiar de tema con el mini abierto puede poner o quitar la skin.
-  window.addEventListener("sonora:theme-applied", () => {
+  // Cambiar de skin con el mini abierto (clic derecho, o desde Configuración, que es otra ventana).
+  const swapSkin = () => {
     if (!inCompactMode) return;
     void loadSkin()
-      .catch(() => null)
+      .catch((err) => {
+        console.error("No se pudo abrir la skin:", err);
+        return null;
+      })
       .then((skin) => {
-        if (!inCompactMode || (skin?.id ?? null) === mountedSkin) return;
+        // Si entretanto se eligió otra, manda esa (su propio aviso ya viene detrás).
+        if (!inCompactMode || (skin?.id ?? null) === mountedSkin || (skin && skin.id !== getMiniSkin()?.id)) return;
         mini?.destroy();
         mountMini(skin);
         void fitCompactWindow();
       });
+  };
+  window.addEventListener(MINI_SKIN_CHANGED, swapSkin);
+  window.addEventListener("storage", (e) => {
+    if (e.key === MINI_SKIN_KEY || e.key === "sonora:importedThemes") swapSkin();
   });
   // "Probarlo ahora" (Configuración → Mini reproductor).
   window.addEventListener("sonora:request-compact-mode", () => {

@@ -12,7 +12,7 @@ import {
 import { choiceRow, toggleRow } from "./cinema-modes";
 import { wireDragReorder } from "../lib/drag-reorder";
 import { icon } from "../lib/icons";
-import { activeSkinTheme } from "../lib/theme-engine";
+import { getMiniSkin } from "../lib/mini-skin";
 
 const BUTTON_LABELS: Record<MiniButtonId, string> = {
   shuffle: "Aleatorio",
@@ -129,21 +129,20 @@ export function renderMiniPlayerSettings(host: HTMLElement) {
     )
   );
 
-  // Con un skin de Winamp el mini reproductor es otro: se quitan los ajustes que no le hacen nada.
-  void activeSkinTheme().then((skin) => {
-    if (!skin) return;
+  // Con una skin de Winamp el mini reproductor es otro: se quitan los ajustes que no le hacen nada.
+  if (getMiniSkin()) {
     const note = document.createElement("p");
     note.className = "settings-desc";
     note.style.margin = "14px 2px 16px";
     note.textContent =
-      "Con un skin de Winamp elegido, el mini reproductor es el Winamp clásico: aquí solo cuentan el tamaño, la esquina y «siempre encima».";
+      "Con una skin de Winamp puesta, aquí solo cuentan el tamaño, la esquina y «siempre encima».";
     host.querySelectorAll(":scope > .panel").forEach((box, i) => {
       if (i > 1) box.remove();
     });
     layout.remove();
     align.remove();
     host.prepend(note);
-  });
+  }
 }
 
 export function resetMiniPlayerSettings(host: HTMLElement) {

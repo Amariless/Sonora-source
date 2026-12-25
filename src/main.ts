@@ -17,6 +17,7 @@ import { installDropImport } from "./lib/drop-import";
 import { installScrobbler } from "./lib/scrobbler";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { applyActiveTheme, installSystemThemeSync } from "./lib/theme-engine";
+import { migrateSkinTheme } from "./lib/mini-skin";
 import { installLivingTheme } from "./lib/living-theme";
 import { THEME_OPTIONS_KEY } from "./lib/living-themes";
 import { getUiScale, scaledNormalSize } from "./lib/ui-scale-config";
@@ -84,6 +85,7 @@ window.addEventListener("contextmenu", (e) => e.preventDefault());
 
 async function bootstrapSettingsWindow() {
   loadAllCustomFontFaces();
+  migrateSkinTheme();
   await applyActiveTheme();
   void applySettingsScale(false);
   window.addEventListener("sonora:ui-scale-staged", () => void applySettingsScale(true));
@@ -1000,6 +1002,7 @@ async function bootstrap() {
   installLivingTheme();
   // Un tema importado roto no debe impedir que arranque el resto de la app.
   try {
+    migrateSkinTheme();
     await applyActiveTheme();
   } catch (err) {
     console.error("No se pudo aplicar el tema:", err);

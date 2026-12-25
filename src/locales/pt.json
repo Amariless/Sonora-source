@@ -1765,5 +1765,19 @@
  "whatsnew.v101.drop": "Solte uma skin do Winamp na janela para adicioná-la. Em Temas há um link para o Winamp Skin Museum.",
  "whatsnew.v101.console": "No modo console, a linha selecionada ficou mais legível.",
  "whatsnew.v101.safety": "Importar a mesma skin de novo a substitui em vez de duplicá-la.",
- "Repitiendo esta canción: pulsa para quitarlo": "Repetindo esta música: clique para desativar"
+ "Repitiendo esta canción: pulsa para quitarlo": "Repetindo esta música: clique para desativar",
+ "Abrir el mini reproductor": "Abrir o mini reprodutor",
+ "Skin del mini reproductor": "Skin do mini reprodutor",
+ "Elegir una skin no cambia el tema de la app. Con skins instaladas, el clic derecho sobre el mini reproductor pasa a la siguiente.": "Escolher uma skin não muda o tema do app. Com skins instaladas, o clique direito no mini reprodutor passa para a próxima.",
+ "Usa el tema de la app": "Usa o tema do app",
+ "Skin clásica de Winamp": "Skin clássica do Winamp",
+ "Eliminar esta skin": "Excluir esta skin",
+ "¿Eliminar esta skin?": "Excluir esta skin?",
+ "de la lista de skins importadas.": "da lista de skins importadas.",
+ "Con una skin de Winamp puesta, aquí solo cuentan el tamaño, la esquina y «siempre encima».": "Com uma skin do Winamp ativa, aqui só valem o tamanho, o canto e «sempre em cima».",
+ "Para volver a la ventana grande: el botón de la esquina o Esc.": "Para voltar à janela grande: o botão do canto ou Esc.",
+ "Las skins de Winamp son solo para el mini reproductor.": "As skins do Winamp são só para o mini reprodutor.",
+ "Elegir la skin del mini reproductor": "Escolher a skin do mini reprodutor",
+ "El modo consola (botón del televisor o tecla G) usa unas 3 veces más procesador al sonar, sigue gastando en pausa y pide tarjeta gráfica: sin ella consume muchísimo más.": "O modo console (botão da TV ou tecla G) usa cerca de 3× mais processador ao tocar, continua consumindo em pausa e precisa de placa de vídeo: sem ela consome muito mais.",
+ "Consume bastante más: unas 3 veces más procesador al sonar que el mini de Sonora y unos 250 MB más de memoria.": "Consome bem mais: cerca de 3× mais processador que o mini do Sonora ao tocar e uns 250 MB a mais de memória."
 }

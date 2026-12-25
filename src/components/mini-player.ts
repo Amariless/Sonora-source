@@ -1,6 +1,7 @@
 // El mini reproductor: una pantalla propia dentro de la ventana principal, achicada. Usa los colores y letras del
-// tema elegido; el diseño, los botones y lo que muestra salen de lib/mini-player-config.ts. (Los skins de Winamp
-// siguen dibujando el suyo con la barra de reproducción.)
+// tema elegido; el diseño, los botones y lo que muestra salen de lib/mini-player-config.ts. (Las skins de Winamp
+// dibujan el suyo: webamp-player.ts y wal-player.ts.)
+import { cycleMiniSkin } from "../lib/mini-skin";
 import { api, type TrackRow } from "../lib/invoke";
 import { store, getInterpolatedPositionSecs, setKnownPosition, setShuffleEnabled } from "../lib/store";
 import { getMiniPlayerConfig, type MiniButtonId, type MiniPlayerConfig } from "../lib/mini-player-config";
@@ -230,6 +231,12 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
         window.dispatchEvent(new CustomEvent("sonora:request-exit-compact-mode"));
         break;
     }
+  });
+
+  // Clic derecho: pasa a la siguiente skin instalada (sin skins no hace nada).
+  root.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    cycleMiniSkin();
   });
 
   const setVolume = (volume: number) => {

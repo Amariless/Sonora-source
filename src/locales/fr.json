@@ -1765,5 +1765,19 @@
  "whatsnew.v101.drop": "Déposez un skin Winamp sur la fenêtre pour l’ajouter. Dans Thèmes, un lien mène au Winamp Skin Museum.",
  "whatsnew.v101.console": "En mode console, la ligne sélectionnée se lit mieux.",
  "whatsnew.v101.safety": "Réimporter un skin le remplace au lieu de le dupliquer.",
- "Repitiendo esta canción: pulsa para quitarlo": "Ce morceau est en boucle : cliquez pour arrêter"
+ "Repitiendo esta canción: pulsa para quitarlo": "Ce morceau est en boucle : cliquez pour arrêter",
+ "Abrir el mini reproductor": "Ouvrir le mini-lecteur",
+ "Skin del mini reproductor": "Skin du mini-lecteur",
+ "Elegir una skin no cambia el tema de la app. Con skins instaladas, el clic derecho sobre el mini reproductor pasa a la siguiente.": "Choisir une skin ne change pas le thème de l'application. Avec des skins installées, un clic droit sur le mini-lecteur passe à la suivante.",
+ "Usa el tema de la app": "Utilise le thème de l'application",
+ "Skin clásica de Winamp": "Skin Winamp classique",
+ "Eliminar esta skin": "Supprimer cette skin",
+ "¿Eliminar esta skin?": "Supprimer cette skin ?",
+ "de la lista de skins importadas.": "de la liste des skins importées.",
+ "Con una skin de Winamp puesta, aquí solo cuentan el tamaño, la esquina y «siempre encima».": "Avec une skin Winamp active, seuls la taille, le coin et « toujours au premier plan » comptent ici.",
+ "Para volver a la ventana grande: el botón de la esquina o Esc.": "Pour revenir à la grande fenêtre : le bouton dans le coin ou Échap.",
+ "Las skins de Winamp son solo para el mini reproductor.": "Les skins Winamp sont réservées au mini-lecteur.",
+ "Elegir la skin del mini reproductor": "Choisir la skin du mini-lecteur",
+ "El modo consola (botón del televisor o tecla G) usa unas 3 veces más procesador al sonar, sigue gastando en pausa y pide tarjeta gráfica: sin ella consume muchísimo más.": "Le mode console (bouton TV ou touche G) utilise environ 3 fois plus de processeur en lecture, continue d'en utiliser en pause et demande une carte graphique : sans elle, il consomme bien plus.",
+ "Consume bastante más: unas 3 veces más procesador al sonar que el mini de Sonora y unos 250 MB más de memoria.": "Consomme nettement plus : environ 3 fois plus de processeur que le mini-lecteur de Sonora en lecture et environ 250 Mo de mémoire en plus."
 }

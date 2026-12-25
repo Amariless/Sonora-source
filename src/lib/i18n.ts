@@ -62,7 +62,6 @@ const SCOPES = [
   ".main-view .themes-text",
   ".main-view .theme-card",
   ".main-view .theme-grid-section__toggle",
-  ".main-view #btn-import-skin",
   ".main-view .track-table thead",
   ".main-view .grouped-browser__hint",
   ".main-view .search-bar",
