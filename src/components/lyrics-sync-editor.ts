@@ -252,9 +252,9 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     <div class="lyrics-sync__wave-toolbar">
       <span class="lyrics-sync__wave-hint">Rueda sobre la onda: zoom · Mayús+rueda o botón central: mover · Alt+arrastrar un marcador: mueve todos</span>
       <div class="lyrics-sync__wave-controls">
-        <div class="lyrics-sync__shift" title="Mueve TODOS los marcadores (o solo los seleccionados) un poquito: clic = 50 ms, Mayús+clic = 10 ms. También Alt + ← / →">
+        <div class="lyrics-sync__shift" title="Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →">
           <button type="button" class="lyrics-sync__wave-type-btn" id="lsync-shift-left" aria-label="Adelantar los marcadores">${icon("chevronLeft", 14)}</button>
-          <span class="lyrics-sync__shift-label mono" id="lsync-shift-label">0 ms</span>
+          <input type="text" class="lyrics-sync__shift-label mono" id="lsync-shift-label" value="0 ms" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Corrimiento de los marcadores en milisegundos" />
           <button type="button" class="lyrics-sync__wave-type-btn" id="lsync-shift-right" aria-label="Retrasar los marcadores">${icon("chevronRight", 14)}</button>
         </div>
         <!-- Punto (pedido del usuario): "los botones de pico y realzar
@@ -338,7 +338,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   const volIconBtn = overlay.querySelector<HTMLButtonElement>("#lsync-vol-icon-btn")!;
   const waveTypeBtn = overlay.querySelector<HTMLButtonElement>("#lsync-wave-type")!;
   const waveDisplayModeBtn = overlay.querySelector<HTMLButtonElement>("#lsync-wave-display-mode")!;
-  const shiftLabel = overlay.querySelector<HTMLSpanElement>("#lsync-shift-label")!;
+  const shiftLabel = overlay.querySelector<HTMLInputElement>("#lsync-shift-label")!;
   const playheadEl = overlay.querySelector<HTMLDivElement>("#lsync-playhead")!;
   const markersEl = overlay.querySelector<HTMLDivElement>("#lsync-markers")!;
   const timeEl = overlay.querySelector<HTMLSpanElement>("#lsync-time")!;
@@ -1439,7 +1439,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   let shiftTotalMs = 0;
   let lastShiftAt = 0;
   function renderShiftLabel() {
-    shiftLabel.textContent = `${shiftTotalMs > 0 ? "+" : ""}${shiftTotalMs} ms`;
+    if (document.activeElement !== shiftLabel) shiftLabel.value = `${shiftTotalMs > 0 ? "+" : ""}${shiftTotalMs} ms`;
     shiftLabel.classList.toggle("is-offset", shiftTotalMs !== 0);
   }
   // Un marcador que llega a una pared (el borde de la canción o un vecino que no se mueve) se queda quieto, pero
@@ -1985,8 +1985,85 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     else showResetConfirm();
   });
 
-  overlay.querySelector("#lsync-shift-left")!.addEventListener("click", (e) => shiftMarkers(-((e as MouseEvent).shiftKey ? SHIFT_FINE_MS : SHIFT_STEP_MS)));
-  overlay.querySelector("#lsync-shift-right")!.addEventListener("click", (e) => shiftMarkers((e as MouseEvent).shiftKey ? SHIFT_FINE_MS : SHIFT_STEP_MS));
+  // Mantener pulsado ◀ ▶ sigue moviendo, a pasos cada vez más grandes; con Mayús siempre en pasos finos.
+  let shiftHoldTimer = 0;
+  function stopShiftHold() {
+    window.clearTimeout(shiftHoldTimer);
+    shiftHoldTimer = 0;
+  }
+  function wireShiftButton(btn: HTMLButtonElement, dir: 1 | -1) {
+    btn.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      stopShiftHold();
+      btn.setPointerCapture(e.pointerId);
+      const fine = e.shiftKey;
+      const since = performance.now();
+      const step = () => {
+        const held = performance.now() - since;
+        shiftMarkers(dir * (fine ? SHIFT_FINE_MS : held < 1500 ? SHIFT_STEP_MS : held < 3500 ? 200 : 500));
+      };
+      const repeat = () => {
+        step();
+        shiftHoldTimer = window.setTimeout(repeat, 70);
+      };
+      step();
+      shiftHoldTimer = window.setTimeout(repeat, 350);
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) btn.addEventListener(type, stopShiftHold);
+    // Con el teclado (Intro o espacio sobre el botón) no hay `pointerdown`: un clic, un paso.
+    btn.addEventListener("click", (e) => {
+      if (e.detail === 0) shiftMarkers(dir * (e.shiftKey ? SHIFT_FINE_MS : SHIFT_STEP_MS));
+    });
+  }
+  wireShiftButton(overlay.querySelector<HTMLButtonElement>("#lsync-shift-left")!, -1);
+  wireShiftButton(overlay.querySelector<HTMLButtonElement>("#lsync-shift-right")!, 1);
+  window.addEventListener("blur", stopShiftHold);
+
+  // El número se puede escribir. Con todos los marcadores es el corrimiento total (0 los devuelve a donde
+  // estaban); con varios seleccionados, cuánto moverlos. Sin unidad son milisegundos; "2 s" son segundos.
+  let shiftTyped = false;
+  function applyTypedShift() {
+    const match = /^\s*([+−-]?)\s*(\d+(?:[.,]\d+)?)\s*(ms|s)?\s*$/i.exec(shiftLabel.value);
+    if (!match) return;
+    const sign = match[1] === "-" || match[1] === "−" ? -1 : 1;
+    const unit = match[3]?.toLowerCase() === "s" ? 1000 : 1;
+    const limit = duration * 1000;
+    const typed = Math.max(-limit, Math.min(limit, Math.round(sign * Number(match[2]!.replace(",", ".")) * unit)));
+    const delta = selectedSet.size > 1 ? typed : typed - shiftTotalMs;
+    if (delta !== 0) shiftMarkers(delta);
+  }
+  shiftLabel.addEventListener("mousedown", (e) => {
+    if (document.activeElement === shiftLabel) return;
+    e.preventDefault(); // si no, WebKit deshace la selección del texto al soltar
+    shiftLabel.focus();
+  });
+  shiftLabel.addEventListener("focus", () => {
+    shiftTyped = false;
+    shiftLabel.value = String(selectedSet.size > 1 ? 0 : shiftTotalMs);
+    shiftLabel.select();
+  });
+  shiftLabel.addEventListener("input", () => (shiftTyped = true));
+  shiftLabel.addEventListener("blur", () => {
+    if (shiftTyped) applyTypedShift();
+    shiftTyped = false;
+    renderShiftLabel();
+  });
+  shiftLabel.addEventListener("keydown", (e) => {
+    e.stopPropagation(); // mientras se escribe, las teclas del editor (espacio, Mayús, Supr…) no actúan
+    if (e.key === "Enter") shiftLabel.blur();
+    else if (e.key === "Escape") {
+      shiftTyped = false;
+      shiftLabel.blur();
+    }
+  });
+  // La onda y los renglones no quitan el foco solos: un clic fuera del campo lo cierra.
+  overlay.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.target !== shiftLabel && document.activeElement === shiftLabel) shiftLabel.blur();
+    },
+    true,
+  );
 
   // ── Teclas configurables ──────────────────────────────────────────
   function renderKeyLabels() {
@@ -2330,6 +2407,8 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     window.removeEventListener("keydown", keyHandler);
     window.removeEventListener("keyup", keyUpHandler);
     window.removeEventListener("blur", endNudge);
+    window.removeEventListener("blur", stopShiftHold);
+    stopShiftHold();
     endNudge();
     setExternalControlCapture(null);
     window.removeEventListener("resize", onWindowResize);

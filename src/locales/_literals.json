@@ -632,7 +632,6 @@
 "Moverse por las canciones (con Tab entras a la lista)",
 "Muestra la ventana apenas la app está lista, sin esperar a que termine la animación de la pantalla de carga.",
 "Muestra lo que suena en tu perfil",
-"Mueve TODOS los marcadores (o solo los seleccionados) un poquito: clic = 50 ms, Mayús+clic = 10 ms. También Alt + ← / →",
 "Muy reactivo",
 "Más antiguo primero",
 "Más canciones primero",
@@ -1406,5 +1405,7 @@
   "Las colecciones que elijas",
   "Todos",
   "Cinta azul",
-  "Núcleo verde"
+  "Núcleo verde",
+  "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →",
+  "Corrimiento de los marcadores en milisegundos"
 ]

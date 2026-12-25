@@ -1173,7 +1173,6 @@
  "Miles de presets ya convertidos (.json)": "Milhares de presets já convertidos (.json)",
  "Mismo peso = se mezclan. Menor peso = primero.": "Mesmo peso = misturam. Menor peso = primeiro.",
  "Mostrar menos": "Mostrar menos",
- "Mueve TODOS los marcadores (o solo los seleccionados) un poquito: clic = 50 ms, Mayús+clic = 10 ms. También Alt + ← / →": "Move TODOS os marcadores (ou só os selecionados) um pouco: clique = 50 ms, Shift+clique = 10 ms. Também Alt + ← / →",
  "Más antiguo primero": "Mais antigos primeiro",
  "Más canciones primero": "Mais músicas primeiro",
  "Máximo de reproducciones": "Máximo de reproduções",
@@ -1861,5 +1860,7 @@
  "Las colecciones que elijas": "As coleções que você escolher",
  "Todos": "Todos",
  "Cinta azul": "Fita azul",
- "Núcleo verde": "Núcleo verde"
+ "Núcleo verde": "Núcleo verde",
+ "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →": "Move TODOS os marcadores (ou os selecionados): clique = 50 ms, Shift+clique = 10 ms. Mantenha pressionado para continuar a mover, ou escreva o número. Também Alt + ← / →",
+ "Corrimiento de los marcadores en milisegundos": "Deslocamento dos marcadores em milissegundos"
 }

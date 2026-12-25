@@ -1173,7 +1173,6 @@
  "Miles de presets ya convertidos (.json)": "Thousands of ready-converted presets (.json)",
  "Mismo peso = se mezclan. Menor peso = primero.": "Same weight = mixed. Lower weight = first.",
  "Mostrar menos": "Show less",
- "Mueve TODOS los marcadores (o solo los seleccionados) un poquito: clic = 50 ms, Mayús+clic = 10 ms. También Alt + ← / →": "Nudges ALL markers (or only the selected ones): click = 50 ms, Shift+click = 10 ms. Also Alt + ← / →",
  "Más antiguo primero": "Oldest first",
  "Más canciones primero": "Most songs first",
  "Máximo de reproducciones": "Maximum plays",
@@ -1861,5 +1860,7 @@
  "Las colecciones que elijas": "The collections you choose",
  "Todos": "All",
  "Cinta azul": "Blue Ribbon",
- "Núcleo verde": "Green Core"
+ "Núcleo verde": "Green Core",
+ "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →": "Move ALL markers (or the selected ones): click = 50 ms, Shift+click = 10 ms. Hold to keep moving, or type the number. Also Alt + ← / →",
+ "Corrimiento de los marcadores en milisegundos": "Marker offset in milliseconds"
 }

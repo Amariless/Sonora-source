@@ -7377,9 +7377,23 @@ body.burn-in-shift .app-shell {
   gap: 2px;
 }
 .lyrics-sync__shift-label {
-  min-width: 52px;
+  width: 72px;
+  padding: 2px 4px;
   text-align: center;
   font-size: var(--text-caption);
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: text;
+  user-select: text;
+}
+.lyrics-sync__shift-label:hover,
+.lyrics-sync__shift-label:focus {
+  background: var(--color-surface);
+}
+.lyrics-sync__shift-label:focus {
+  border-color: var(--color-accent);
 }
 .lyrics-sync__shift-label.is-offset {
   color: var(--color-accent);
