@@ -400,5 +400,9 @@
  "dup.skinBody": "«{name}» ya está en tu lista. Si la vuelves a importar, se reemplaza la que tienes.",
  "dup.themeTitle": "Ya tienes este tema",
  "dup.themeBody": "«{name}» ya está instalado. Si lo vuelves a instalar, se reemplaza el que tienes.",
- "dup.replace": "Reemplazar"
+ "dup.replace": "Reemplazar",
+ "whatsnew.v130.windows": "En Linux, las skins de Windows Media Player (.wmz) ya abren sus ventanas extra, como la lista y el ecualizador, y gastan menos memoria.",
+ "whatsnew.v130.welcome": "La bienvenida tiene un paso opcional para personalizar la barra de reproducción, el botón de reproducir, el mini reproductor y el modo consola.",
+ "whatsnew.v130.duplicate": "Sonora pregunta antes de reemplazar una skin o un tema que ya tienes.",
+ "whatsnew.v130.console": "Modo consola: su icono ya se mueve y el botón de salir forma parte de la pantalla."
 }

@@ -1,31 +1,76 @@
-// Las imágenes de una skin. Algunas traen animaciones de cientos de cuadros sueltos (la de Alienware, 568): todos
-// decodificados a la vez ocuparían cientos de megas, así que las secuencias largas se decodifican al usarse, un
-// poco por delante, y solo se guardan las últimas.
+// Las imágenes de una skin. Cada ventana es una página aparte, así que solo decodifica de entrada lo que ella
+// nombra (su parte del .wms y los guiones), y hasta un tope; lo demás, al usarse. Los bytes pendientes son trozos
+// del mismo archivo, que comparten todas las ventanas: aquí no se guarda ninguna copia.
+// Algunas skins traen además animaciones de cientos de cuadros sueltos (la de Alienware, 568): todos a la vez
+// ocuparían cientos de megas, así que de las secuencias largas solo se guardan los últimos.
 import type { Img } from "./engine/engine";
+import type { Node } from "./engine/wms";
 
 const SEQUENCE = /^(.*?)(\d+)(\.(?:bmp|png|jpe?g))$/;
+const QUOTED = /["']([^"'\r\n]+\.(?:bmp|gif|png|jpe?g))["']/gi;
 /** Más cuadros que esto ya no se decodifican de entrada. */
 const LONG = 40;
 const AHEAD = 12;
 const KEEP = 60;
+/** Píxeles que una ventana decodifica de entrada (cada uno ocupa 8 bytes: los datos y el mapa de bits). */
+const EAGER_PIXELS = 40_000_000;
 
 type Family = { names: string[]; at: number; shown?: Img };
+type Later = { source: Blob; family?: Family; at: number };
+
+const basename = (path: string) => path.trim().toLowerCase().replace(/^.*[\\/]/, "");
+
+/** Los nombres de imagen que aparecen en una ventana (con sus hijos) y en los guiones. */
+export function named(view: Node | undefined, scripts: Iterable<string>): Set<string> {
+  const names = new Set<string>();
+  const scan = (text: string) => {
+    for (const [, name] of text.matchAll(QUOTED)) names.add(basename(name!));
+  };
+  const walk = (node: Node) => {
+    for (const value of Object.values(node.attrs)) {
+      names.add(basename(value));
+      scan(value);
+    }
+    node.children.forEach(walk);
+  };
+  if (view) walk(view);
+  for (const text of scripts) scan(text);
+  return names;
+}
+
+/** Ancho por alto según la cabecera, sin decodificar. 0 si no se reconoce. */
+function pixels(b: Uint8Array): number {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 26) return 0;
+  if (b[0] === 0x42 && b[1] === 0x4d) return Math.abs(v.getInt32(18, true) * v.getInt32(22, true));
+  if (b[0] === 0x89 && b[1] === 0x50) return v.getUint32(16) * v.getUint32(20);
+  if (b[0] === 0x47 && b[1] === 0x49) return v.getUint16(6, true) * v.getUint16(8, true);
+  for (let i = 2; b[0] === 0xff && i + 9 < b.length; ) {
+    const mark = b[i + 1]!;
+    if (mark >= 0xc0 && mark <= 0xcf && mark !== 0xc4 && mark !== 0xc8 && mark !== 0xcc) return v.getUint16(i + 5) * v.getUint16(i + 7);
+    i += 2 + v.getUint16(i + 2);
+  }
+  return 0;
+}
 
 export class SkinImages extends Map<string, Img> {
-  private later = new Map<string, { bytes: Uint8Array; family: Family; at: number }>();
+  private later = new Map<string, Later>();
   private pending = new Set<string>();
   private kept: string[] = [];
   private wanted = "";
 
   constructor(
-    private decode: (bytes: Uint8Array) => Promise<Img>,
+    private decode: (source: Blob) => Promise<Img>,
     private arrived: () => void,
   ) {
     super();
   }
 
-  /** Aparta las secuencias largas y devuelve el resto, que se decodifica ya. */
-  defer(files: [string, Uint8Array][]): [string, Uint8Array][] {
+  /**
+   * Aparta lo que puede esperar y devuelve el resto, que se decodifica ya. `keep` da el trozo del archivo donde
+   * están esos bytes. Los GIF van siempre: tienen su propio tope.
+   */
+  defer(files: [string, Uint8Array][], used: Set<string>, keep: (bytes: Uint8Array) => Blob): [string, Uint8Array][] {
     const groups = new Map<string, [number, string, Uint8Array][]>();
     for (const [name, bytes] of files) {
       const found = SEQUENCE.exec(name);
@@ -33,22 +78,38 @@ export class SkinImages extends Map<string, Img> {
       (groups.get(key) ?? groups.set(key, []).get(key)!).push([Number(found?.[2] ?? 0), name, bytes]);
     }
     const now: [string, Uint8Array][] = [];
+    let budget = EAGER_PIXELS;
     for (const group of groups.values()) {
-      if (group.length <= LONG) {
-        for (const [, name, bytes] of group) now.push([name, bytes]);
+      if (group.length > LONG) {
+        group.sort((a, b) => a[0] - b[0]);
+        const family: Family = { names: group.map(([, name]) => name), at: 0 };
+        group.forEach(([, name, bytes], at) => this.later.set(name, { source: keep(bytes), family, at }));
         continue;
       }
-      group.sort((a, b) => a[0] - b[0]);
-      const family: Family = { names: group.map(([, name]) => name), at: 0 };
-      group.forEach(([, name, bytes], at) => this.later.set(name, { bytes, family, at }));
+      for (const [, name, bytes] of group) {
+        const size = pixels(bytes);
+        if (name.endsWith(".gif") || (used.has(name) && size <= budget)) {
+          budget -= size;
+          now.push([name, bytes]);
+        } else this.later.set(name, { source: keep(bytes), at: 0 });
+      }
     }
     return now;
+  }
+
+  override has(name: string): boolean {
+    return super.has(name) || this.later.has(name);
   }
 
   override get(name: string): Img | undefined {
     const entry = this.later.get(name);
     if (!entry) return super.get(name);
     const { family, at } = entry;
+    if (!family) {
+      const image = super.get(name);
+      if (!image) this.fetch(name);
+      return image;
+    }
     // Las skins también las recorren hacia atrás (persianas que se cierran).
     const step = at < family.at ? -1 : 1;
     family.at = at;
@@ -66,9 +127,12 @@ export class SkinImages extends Map<string, Img> {
   private fetch(name: string) {
     if (super.has(name) || this.pending.has(name)) return;
     this.pending.add(name);
-    void this.decode(this.later.get(name)!.bytes)
+    const { source, family } = this.later.get(name)!;
+    void this.decode(source)
       .then((image) => {
         this.set(name, image);
+        // Las sueltas se quedan: solo se decodifican las que de verdad se dibujan.
+        if (!family) return this.arrived();
         this.kept.push(name);
         while (this.kept.length > KEEP) this.delete(this.kept.shift()!);
         if (name !== this.wanted) return;

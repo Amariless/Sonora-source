@@ -1333,8 +1333,10 @@ export class Skin {
     if (!name) return undefined;
     if (/^res:/i.test(name)) return this.resImage(name);
     // Los archivos van sueltos: «png24/cuadro1.png» es «cuadro1.png».
-    const img = this.images.get(name.trim().toLowerCase().replace(/^.*[\\/]/, ""));
-    if (!img) this.log(`missing image ${name}`);
+    const file = name.trim().toLowerCase().replace(/^.*[\\/]/, "");
+    const img = this.images.get(file);
+    // «has» es cierto también para las que aún se están decodificando.
+    if (!img && !this.images.has(file)) this.log(`missing image ${name}`);
     return img;
   }
 

@@ -1825,5 +1825,9 @@
  "Lo que más se nota. Todo esto, y mucho más, está en Configuración.": "Ce qui se voit le plus. Tout ceci, et bien plus, est dans les Réglages.",
  "Lista y paneles": "Liste et panneaux",
  "Panel de letra y cola a la derecha": "Panneau des paroles et de la file à droite",
- "La biblioteca como en una tele antigua. Se abre con la tecla G.": "La bibliothèque comme sur une vieille télé. S’ouvre avec la touche G."
+ "La biblioteca como en una tele antigua. Se abre con la tecla G.": "La bibliothèque comme sur une vieille télé. S’ouvre avec la touche G.",
+ "whatsnew.v130.windows": "Sous Linux, les skins Windows Media Player (.wmz) ouvrent leurs fenêtres supplémentaires, comme la liste et l’égaliseur, et utilisent moins de mémoire.",
+ "whatsnew.v130.welcome": "L’accueil propose une étape facultative pour personnaliser la barre de lecture, le bouton de lecture, le mini lecteur et le mode console.",
+ "whatsnew.v130.duplicate": "Sonora demande avant de remplacer un skin ou un thème que tu as déjà.",
+ "whatsnew.v130.console": "Mode console : son icône s’anime et le bouton de sortie fait partie de l’écran."
 }

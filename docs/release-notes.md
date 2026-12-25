@@ -1,3 +1,11 @@
+## 1.3.0
+
+- Windows Media Player skins (.wmz, Linux only) can open their extra windows, such as the playlist and the equalizer. More skins open, playlists fill, the window stays where you put it and buttons show their names on hover.
+- Skins use less memory: their windows share one copy of the file and only load what they draw.
+- Sonora asks before replacing a skin or theme you already have.
+- The welcome tour has an optional step to customize the player bar, the play button, the mini player and console mode.
+- Console mode: the title bar icon moves on hover, and the exit button is part of the screen.
+
 ## 1.2.1
 
 - Windows Media Player skins (.wmz) now move and sound: fades, animated size changes, animated GIFs and their own sounds. If you had already imported one, import it again to hear its sounds.

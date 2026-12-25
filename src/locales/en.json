@@ -1825,5 +1825,9 @@
  "Lo que más se nota. Todo esto, y mucho más, está en Configuración.": "The things you notice most. All of this, and much more, is in Settings.",
  "Lista y paneles": "List and panels",
  "Panel de letra y cola a la derecha": "Lyrics and queue panel on the right",
- "La biblioteca como en una tele antigua. Se abre con la tecla G.": "Your library on an old TV. Opens with the G key."
+ "La biblioteca como en una tele antigua. Se abre con la tecla G.": "Your library on an old TV. Opens with the G key.",
+ "whatsnew.v130.windows": "On Linux, Windows Media Player skins (.wmz) can open their extra windows, such as the playlist and the equalizer, and use less memory.",
+ "whatsnew.v130.welcome": "The welcome tour has an optional step to customize the player bar, the play button, the mini player and console mode.",
+ "whatsnew.v130.duplicate": "Sonora asks before replacing a skin or theme you already have.",
+ "whatsnew.v130.console": "Console mode: its title bar icon now moves, and the exit button is part of the screen."
 }

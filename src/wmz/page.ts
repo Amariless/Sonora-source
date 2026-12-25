@@ -3,7 +3,7 @@
 import "./lockdown";
 import { queueMicrotask, setTimeout } from "./natives";
 import { decodeGif, type Gif } from "./gif";
-import { SkinImages } from "./frames";
+import { named, SkinImages } from "./frames";
 import { unzip } from "./engine/wmz";
 import { decode, parse } from "./engine/wms";
 import { EFFECTS } from "./engine/effects";
@@ -21,9 +21,9 @@ let prefs = new Map<string, string>();
   },
 };
 
-async function decodeImage(bytes: Uint8Array): Promise<Img> {
+async function decodeImage(source: Blob | Uint8Array): Promise<Img> {
   // Sin gestión de color: los colores de recorte y de mapa tienen que quedar exactos.
-  const bitmap = await createImageBitmap(new Blob([bytes as BlobPart]), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+  const bitmap = await createImageBitmap(source instanceof Blob ? source : new Blob([source as BlobPart]), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
   const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
   g.drawImage(bitmap, 0, 0);
   const { data } = g.getImageData(0, 0, bitmap.width, bitmap.height);
@@ -90,16 +90,30 @@ function send(msg: { type: string; [k: string]: unknown }) {
   host(msg);
 }
 
-async function load(zip: ArrayBuffer, view: string, labels: Record<string, string>) {
-  const files = await unzip(new Uint8Array(zip));
+// Fuera de `load` a propósito: una función que sobrevive a la carga y nace dentro de ella retendría el archivo entero.
+const repaint = () => skin?.animate("all");
+
+async function load(file: Blob, view: string, labels: Record<string, string>) {
+  // Se lee entero para abrir el zip y se suelta al terminar; lo que espera queda como trozos del mismo archivo.
+  const whole = new Uint8Array(await file.arrayBuffer());
+  const files = await unzip(whole);
   const wms = [...files.keys()].find((name) => name.endsWith(".wms"));
   if (!wms) throw new Error("la skin no trae un archivo .wms");
-  const images = new SkinImages(decodeImage, () => skin?.animate("all"));
+  const scripts = new Map([...files].filter(([name]) => name.endsWith(".js")).map(([name, bytes]) => [name, decode(bytes)]));
+  const theme = parse(decode(files.get(wms)!));
+  const views = theme.children.filter((n) => n.tag === "view");
+  const node = view ? views.find((n) => n.attrs.id?.toLowerCase() === view) : views[0];
+  if (view && !node) return host({ type: "noview" });
+  const images = new SkinImages(decodeImage, repaint);
   const moving: [string, Img[], Gif][] = [];
   let budget = ANIMATION_PIXELS;
   await Promise.all(
     images
-      .defer([...files].filter(([name]) => /\.(bmp|gif|png|jpe?g)$/.test(name)))
+      .defer(
+        [...files].filter(([name]) => /\.(bmp|gif|png|jpe?g)$/.test(name)),
+        named(node, scripts.values()),
+        (bytes) => (bytes.buffer === whole.buffer ? file.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) : new Blob([bytes as BlobPart])),
+      )
       .map(async ([name, bytes]) => {
         try {
           const gif = name.endsWith(".gif") ? decodeGif(bytes, budget) : null;
@@ -114,12 +128,9 @@ async function load(zip: ArrayBuffer, view: string, labels: Record<string, strin
         }
       }),
   );
-  const scripts = new Map([...files].filter(([name]) => name.endsWith(".js")).map(([name, bytes]) => [name, decode(bytes)]));
-  const theme = parse(decode(files.get(wms)!));
-  if (view && !theme.children.some((n) => n.tag === "view" && n.attrs.id?.toLowerCase() === view)) return host({ type: "noview" });
   skin = new Skin(theme, images, send, scripts, `${wms}:`, view);
   skin.labels = labels;
-  still = images.get(theme.children.find((n) => n.tag === "view")?.attrs.backgroundimage?.toLowerCase() ?? "");
+  still = images.get(views[0]?.attrs.backgroundimage?.toLowerCase() ?? "");
   document.body.append(skin.canvas);
   skin.start();
   for (const [name, frames, gif] of moving) animate(images, name, frames, gif);

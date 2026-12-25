@@ -45,7 +45,7 @@ async function wmzPreview(id: string, path: string): Promise<string | null> {
   if (stored) return stored;
   try {
     const [{ snapshotWmz }, bytes] = await Promise.all([import("./wmz-player"), api.wmzSkinBytes(path)]);
-    const url = await snapshotWmz(id, bytes);
+    const url = await snapshotWmz(id, new Blob([bytes]));
     if (url.length < 400_000) localStorage.setItem(key, url);
     return url;
   } catch (err) {

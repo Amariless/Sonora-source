@@ -81,7 +81,7 @@ function readPrefs(id: string): Record<string, string> {
 }
 
 /** Una imagen de cómo abre la skin, para su tarjeta en Configuración: la dibuja el propio motor, aislada. */
-export function snapshotWmz(id: string, skin: ArrayBuffer): Promise<string> {
+export function snapshotWmz(id: string, skin: Blob): Promise<string> {
   // De una en una: así, si una cuelga la ventana, se sabe cuál fue y las demás no quedan marcadas.
   const next = snapshots.catch(() => {}).then(() => takeSnapshot(id, skin));
   snapshots = next;
@@ -90,7 +90,7 @@ export function snapshotWmz(id: string, skin: ArrayBuffer): Promise<string> {
 
 let snapshots: Promise<unknown> = Promise.resolve();
 
-function takeSnapshot(id: string, skin: ArrayBuffer): Promise<string> {
+function takeSnapshot(id: string, skin: Blob): Promise<string> {
   if (loading().includes(id)) return Promise.reject(new Error("esta skin no respondió la última vez"));
   return new Promise((resolve, reject) => {
     const frame = sandbox();
@@ -121,7 +121,7 @@ function takeSnapshot(id: string, skin: ArrayBuffer): Promise<string> {
   });
 }
 
-export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onResize: (keep: boolean) => void): MiniPlayer {
+export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (keep: boolean) => void): MiniPlayer {
   if (loading().includes(id)) throw new Error("esta skin no respondió la última vez y no se vuelve a abrir");
   const appWindow = getCurrentWindow();
   const root = document.createElement("div");
