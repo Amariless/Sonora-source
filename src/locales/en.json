@@ -1757,10 +1757,10 @@
  "whatsnew.v100.install": "You can install themes from a folder or a zip, and the folder image is used as cover when a song has none.",
  "whatsnew.v100.fixes": "Opening no longer hangs while the sound system answers, and Sonora is now free software under the GPL license.",
  "themes.costAnimated": "Uses more while playing: about {n}× more processor, because of its animations.",
- "drop.skin_one": "Skin added: choose it in Settings → Themes",
- "drop.skin_other": "{n} skins added: choose them in Settings → Themes",
+ "drop.skin_one": "Skin added: choose it in Settings → Appearance",
+ "drop.skin_other": "{n} skins added: choose them in Settings → Appearance",
  "drop.skinFailed": "That skin could not be opened",
- "drop.skinHint": "The skin is added to your list of themes.",
+ "drop.skinHint": "The skin is added to the mini player’s skins.",
  "Buscar skins en Winamp Skin Museum": "Find skins at Winamp Skin Museum",
  "whatsnew.v101.drop": "Drop a Winamp skin on the window to add it. Themes has a link to the Winamp Skin Museum to find more.",
  "whatsnew.v101.console": "In console mode, the selected row is easier to read.",
@@ -1795,5 +1795,10 @@
  "Retroceso · Esc": "Backspace · Esc",
  "En el modo cine": "In cinema mode",
  "En el modo consola": "In console mode",
- "Botón en la barra de título": "Button in the title bar"
+ "Botón en la barra de título": "Button in the title bar",
+ "Importar skin (.wsz, .wal o .wmz)": "Import skin (.wsz, .wal or .wmz)",
+ "Skin de Windows Media Player (experimental)": "Windows Media Player skin (experimental)",
+ "Las skins de Windows Media Player (.wmz) son experimentales: muchas funcionan solo a medias. Todavía no tienen vídeo, vistas secundarias (ventanas de ecualizador o de lista aparte), listas desplegables, preajustes del ecualizador, Milkdrop, aleatorio ni repetir, y sus zonas transparentes no dejan pasar los clics.": "Windows Media Player skins (.wmz) are experimental: many only work partly. They don’t have video, secondary views (separate equalizer or playlist windows), drop-down lists, equalizer presets, Milkdrop, shuffle or repeat yet, and clicks don’t pass through their transparent areas.",
+ "Skins .wmz:": ".wmz skins:",
+ ", de Ata Tuna (MIT)": ", by Ata Tuna (MIT)"
 }

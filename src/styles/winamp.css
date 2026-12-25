@@ -88,3 +88,24 @@ body.winamp-on > .theme-backdrop {
   background: transparent;
   color-scheme: normal;
 }
+
+/* Skins de Windows Media Player: la salida queda arriba a la izquierda, a la vista al pasar el mouse. */
+.wmz__expand {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--scrim);
+  color: var(--color-white);
+  cursor: pointer;
+  opacity: 0;
+}
+.wmz:hover .wmz__expand,
+.wmz__expand:focus-visible {
+  opacity: 1;
+}

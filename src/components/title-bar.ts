@@ -103,6 +103,10 @@ export function createTitleBar(): HTMLElement {
     if (!theme) return null;
     const picture = theme.assets[0]?.image_path;
     if (!picture) return null;
+    if (theme.source === "WmpWmz") {
+      const [{ mountWmzPlayer }, bytes] = await Promise.all([import("./wmz-player"), api.wmzSkinBytes(picture)]);
+      return { id: theme.id, mount: () => mountWmzPlayer(theme.id, bytes, () => void fitCompactWindow()) };
+    }
     if (theme.source === "WinampWal") {
       const [{ mountWalPlayer }, bytes] = await Promise.all([import("./wal-player"), api.walSkinBytes(picture)]);
       return { id: theme.id, mount: () => mountWalPlayer(new Uint8Array(bytes), () => void fitCompactWindow()) };
@@ -114,7 +118,14 @@ export function createTitleBar(): HTMLElement {
 
   function mountMini(skin: Awaited<ReturnType<typeof loadSkin>>) {
     mountedSkin = skin?.id ?? null;
-    mini = skin ? skin.mount() : mountMiniPlayer(() => void fitCompactWindow());
+    try {
+      mini = skin ? skin.mount() : mountMiniPlayer(() => void fitCompactWindow());
+    } catch (err) {
+      // Una skin que no se puede abrir no deja la ventana vacía: queda el mini reproductor propio.
+      console.error("No se pudo abrir la skin:", err);
+      mountedSkin = null;
+      mini = mountMiniPlayer(() => void fitCompactWindow());
+    }
   }
 
   async function fitCompactWindow() {

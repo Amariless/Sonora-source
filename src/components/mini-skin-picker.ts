@@ -19,6 +19,10 @@ const previews = new Map<string, Promise<string | null>>();
 function previewUrl(theme: Theme): Promise<string | null> {
   const path = theme.assets[0].image_path;
   let url = previews.get(path);
+  if (!url && theme.source === "WmpWmz") {
+    url = wmzPreview(theme.id, path);
+    previews.set(path, url);
+  }
   if (!url) {
     url = api.skinPreview(path).then(
       (bytes) => URL.createObjectURL(new Blob([bytes], { type: "image/png" })),
@@ -31,6 +35,28 @@ function previewUrl(theme: Theme): Promise<string | null> {
   }
   return url;
 }
+
+/** Las .wmz se ven como abren de verdad: las dibuja su motor una vez y la imagen se guarda. */
+async function wmzPreview(id: string, path: string): Promise<string | null> {
+  const key = `sonora:wmzPreview:${id}`;
+  const stored = localStorage.getItem(key);
+  if (stored) return stored;
+  try {
+    const [{ snapshotWmz }, bytes] = await Promise.all([import("./wmz-player"), api.wmzSkinBytes(path)]);
+    const url = await snapshotWmz(id, bytes);
+    if (url.length < 400_000) localStorage.setItem(key, url);
+    return url;
+  } catch (err) {
+    console.error("No se pudo dibujar la vista previa de la skin:", err);
+    return null;
+  }
+}
+
+const SKIN_KIND = {
+  WinampWsz: "Skin clásica de Winamp",
+  WinampWal: "Skin moderna de Winamp (experimental)",
+  WmpWmz: "Skin de Windows Media Player (experimental)",
+} as const;
 
 function card(id: string | null, name: string, kind: string, note: string | null, preview: string): string {
   const chosen = (getMiniSkin()?.id ?? null) === id;
@@ -62,8 +88,11 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
       </div>
       <div class="grid-cards skin-grid"></div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
-        <button type="button" class="btn-secondary" data-act="import">${icon("upload", 15)} Importar skin (.wsz o .wal)</button>
+        <button type="button" class="btn-secondary" data-act="import">${icon("upload", 15)} Importar skin (.wsz, .wal o .wmz)</button>
         <button type="button" class="btn-secondary" data-act="museum">Buscar skins en Winamp Skin Museum</button>
+      </div>
+      <div class="settings-desc" style="margin-top:14px;">
+        Las skins de Windows Media Player (.wmz) son experimentales: muchas funcionan solo a medias. Todavía no tienen vídeo, vistas secundarias (ventanas de ecualizador o de lista aparte), listas desplegables, preajustes del ecualizador, Milkdrop, aleatorio ni repetir, y sus zonas transparentes no dejan pasar los clics.
       </div>
     </div>`;
   const grid = host.querySelector<HTMLDivElement>(".skin-grid")!;
@@ -83,7 +112,7 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
         card(
           skin.id,
           skin.name,
-          skin.source === "WinampWal" ? "Skin moderna de Winamp (experimental)" : "Skin clásica de Winamp",
+          SKIN_KIND[skin.source as keyof typeof SKIN_KIND],
           // Medido el 24-dic-2026 frente al mini propio (12 % de un núcleo): clásica 19-20 %, no se avisa; moderna
           // 34 % y unos 260 MB más.
           skin.source === "WinampWal"
@@ -145,7 +174,7 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
 
   host.querySelector('[data-act="import"]')!.addEventListener("click", async () => {
     try {
-      const selected = await open({ multiple: false, filters: [{ name: "Skins", extensions: ["wsz", "wal"] }] });
+      const selected = await open({ multiple: false, filters: [{ name: "Skins", extensions: ["wsz", "wal", "wmz"] }] });
       if (!selected) return;
       // Importada desde aquí, queda puesta en el mini reproductor (el tema de la app no se toca).
       setMiniSkin((await importSkin(selected as string)).id);

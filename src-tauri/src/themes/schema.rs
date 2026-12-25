@@ -52,4 +52,6 @@ pub enum ThemeSource {
     WinampWsz,
     /// Skin «moderna» (.wal): la dibuja webamp-modern.
     WinampWal,
+    /// Skin de Windows Media Player (.wmz): la dibuja el motor de src/wmz.
+    WmpWmz,
 }

@@ -2,6 +2,7 @@ pub mod living;
 pub mod schema;
 pub mod skin_preview;
 pub mod winamp_wal;
+pub mod wmp_wmz;
 pub mod winamp_wsz;
 
 pub use schema::{ColorTokens, Theme, ThemeSource};
@@ -14,12 +15,13 @@ use std::path::Path;
 /// (recomendado: una subcarpeta con el nombre del tema dentro del
 /// directorio de datos de la app, ver `commands.rs`).
 ///
-/// Solo se importan skins de Winamp (.wsz).
+/// Se importan skins de Winamp (.wsz, .wal) y de Windows Media Player (.wmz).
 pub fn import_skin(path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
     match path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()) {
         Some(ext) if ext == "wsz" => winamp_wsz::import(path, extract_dir),
         Some(ext) if ext == "wal" => winamp_wal::import(path, extract_dir),
-        other => Err(anyhow::anyhow!("Formato de skin no soportado: {other:?} (se esperaba .wsz o .wal)")),
+        Some(ext) if ext == "wmz" => wmp_wmz::import(path, extract_dir),
+        other => Err(anyhow::anyhow!("Formato de skin no soportado: {other:?} (se esperaba .wsz, .wal o .wmz)")),
     }
 }
 

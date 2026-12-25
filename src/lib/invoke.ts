@@ -172,7 +172,7 @@ export interface Theme {
   name: string;
   author: string | null;
   // Temas nativos y skins de Winamp (.wsz).
-  source: "Native" | "WinampWsz" | "WinampWal";
+  source: "Native" | "WinampWsz" | "WinampWal" | "WmpWmz";
   colors: ThemeColorTokens;
   font_display: string | null;
   font_body: string | null;
@@ -286,6 +286,11 @@ export const api = {
   setBalance: (balance: number) => invoke<void>("set_balance", { balance }),
   walSkinBytes: (path: string) =>
     invoke<ArrayBuffer | number[]>("wal_skin_bytes", { path }).then((raw) => (raw instanceof ArrayBuffer ? raw : new Uint8Array(raw).buffer)),
+  /** Avisa que se empieza (o se termina) de abrir una skin ajena: si no termina, Rust reinicia la ventana colgada. */
+  skinGuard: (opening: boolean) => invoke<void>("skin_guard", { opening }),
+  /** El zip de una skin .wmz importada. */
+  wmzSkinBytes: (path: string) =>
+    invoke<ArrayBuffer | number[]>("wmz_skin_bytes", { path }).then((raw) => (raw instanceof ArrayBuffer ? raw : new Uint8Array(raw).buffer)),
   /** PNG con cómo se ve una skin importada (`path`: su `main.bmp` o su `skin.wal`). */
   skinPreview: (path: string) =>
     invoke<ArrayBuffer | number[]>("skin_preview", { path }).then((raw) => (raw instanceof ArrayBuffer ? raw : new Uint8Array(raw).buffer)),

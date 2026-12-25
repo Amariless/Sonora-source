@@ -2,6 +2,8 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+    <!-- Los marcos de dentro (skins) no pueden irse a otra dirección: es lo que les impide sacar datos navegando. -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'self' blob:" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sonora</title>
     <link rel="stylesheet" href="/src/styles/fonts.css" />

@@ -1757,10 +1757,10 @@
  "whatsnew.v100.install": "Vous pouvez installer des thèmes depuis un dossier ou un zip, et l'image du dossier sert de pochette aux chansons qui n'en ont pas.",
  "whatsnew.v100.fixes": "L'ouverture ne bloque plus en attendant le système audio, et Sonora est désormais un logiciel libre sous licence GPL.",
  "themes.costAnimated": "Consomme plus en lecture : environ {n} fois plus de processeur, à cause de ses animations.",
- "drop.skin_one": "Skin ajouté : choisissez-le dans Paramètres → Thèmes",
- "drop.skin_other": "{n} skins ajoutés : choisissez-les dans Paramètres → Thèmes",
+ "drop.skin_one": "Skin ajouté : choisissez-le dans Paramètres → Apparence",
+ "drop.skin_other": "{n} skins ajoutés : choisissez-les dans Paramètres → Apparence",
  "drop.skinFailed": "Impossible d’ouvrir ce skin",
- "drop.skinHint": "Le skin rejoint votre liste de thèmes.",
+ "drop.skinHint": "Le skin s’ajoute à ceux du mini lecteur.",
  "Buscar skins en Winamp Skin Museum": "Chercher des skins sur Winamp Skin Museum",
  "whatsnew.v101.drop": "Déposez un skin Winamp sur la fenêtre pour l’ajouter. Dans Thèmes, un lien mène au Winamp Skin Museum.",
  "whatsnew.v101.console": "En mode console, la ligne sélectionnée se lit mieux.",
@@ -1795,5 +1795,10 @@
  "Retroceso · Esc": "Retour arrière · Échap",
  "En el modo cine": "En mode cinéma",
  "En el modo consola": "En mode console",
- "Botón en la barra de título": "Bouton dans la barre de titre"
+ "Botón en la barra de título": "Bouton dans la barre de titre",
+ "Importar skin (.wsz, .wal o .wmz)": "Importer un skin (.wsz, .wal ou .wmz)",
+ "Skin de Windows Media Player (experimental)": "Skin Windows Media Player (expérimental)",
+ "Las skins de Windows Media Player (.wmz) son experimentales: muchas funcionan solo a medias. Todavía no tienen vídeo, vistas secundarias (ventanas de ecualizador o de lista aparte), listas desplegables, preajustes del ecualizador, Milkdrop, aleatorio ni repetir, y sus zonas transparentes no dejan pasar los clics.": "Les skins Windows Media Player (.wmz) sont expérimentaux : beaucoup ne fonctionnent qu’en partie. Ils n’ont pas encore la vidéo, les vues secondaires (fenêtres d’égaliseur ou de liste à part), les listes déroulantes, les préréglages d’égaliseur, Milkdrop, la lecture aléatoire ni la répétition, et les clics ne traversent pas leurs zones transparentes.",
+ "Skins .wmz:": "Skins .wmz :",
+ ", de Ata Tuna (MIT)": ", d’Ata Tuna (MIT)"
 }

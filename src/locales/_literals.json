@@ -1362,5 +1362,10 @@
   "Retroceso · Esc",
   "En el modo cine",
   "En el modo consola",
-  "Botón en la barra de título"
+  "Botón en la barra de título",
+  "Importar skin (.wsz, .wal o .wmz)",
+  "Skin de Windows Media Player (experimental)",
+  "Las skins de Windows Media Player (.wmz) son experimentales: muchas funcionan solo a medias. Todavía no tienen vídeo, vistas secundarias (ventanas de ecualizador o de lista aparte), listas desplegables, preajustes del ecualizador, Milkdrop, aleatorio ni repetir, y sus zonas transparentes no dejan pasar los clics.",
+  "Skins .wmz:",
+  ", de Ata Tuna (MIT)"
 ]

@@ -11458,6 +11458,8 @@ body.is-light *:not([class*="spinner"]):not([class*="skeleton"])::after {
 .skin-card__preview {
   aspect-ratio: 275 / 116;
   display: grid;
+  /* Sin esto una imagen más alta que la caja la desborda y se ve recortada. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   overflow: hidden;
   border-radius: var(--radius-hair);
@@ -11484,4 +11486,11 @@ body.is-light *:not([class*="spinner"]):not([class*="skeleton"])::after {
 
 .skin-card__preview .mini-thumb {
   transform: scale(1.6);
+}
+
+/* Los avisos flotantes no caben en el mini reproductor y se asomaban por las zonas transparentes de las skins;
+   vuelven a verse en la ventana grande. */
+body.compact-mode > .uw-invite,
+body.compact-mode > .drop-toast {
+  display: none;
 }

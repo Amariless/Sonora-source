@@ -893,6 +893,7 @@ async fn ensure_settings_window(app: &tauri::AppHandle) -> Result<tauri::Webview
     let window = window
         .build()
         .map_err(|e| e.to_string())?;
+    cut_webview_network(&window);
     // Cerrarla con la X la oculta nomás (se reabre al instante, sin reconstruirla).
     let window_for_close = window.clone();
     window.on_window_event(move |event| {
@@ -1474,6 +1475,95 @@ pub fn uw_audio_master(gain: f32) -> Result<(), String> {
     uw_mixer::send(UwCmd::Master(gain))
 }
 
+/// Vueltas de apertura de skins por ventana: la última sin cerrar es la que se vigila.
+static SKIN_TURNS: std::sync::Mutex<std::collections::BTreeMap<String, u64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+const SKIN_OPEN_LIMIT: std::time::Duration = std::time::Duration::from_secs(12);
+
+fn skin_turn(label: &str, next: bool) -> u64 {
+    let mut turns = SKIN_TURNS.lock().unwrap_or_else(|e| e.into_inner());
+    let turn = turns.entry(label.to_string()).or_insert(0);
+    *turn += u64::from(next);
+    *turn
+}
+
+/// Vigila la apertura de una skin ajena. Su guion corre en la misma hebra que la ventana: si no termina, la página
+/// no puede ni avisarlo. Si en el plazo no llega `opening: false`, en Linux se reinicia ese proceso web. La página
+/// deja anotada la skin antes de abrirla y no la vuelve a intentar.
+#[tauri::command]
+pub fn skin_guard(app: tauri::AppHandle, window: tauri::WebviewWindow, opening: bool) {
+    let label = window.label().to_string();
+    let turn = skin_turn(&label, true);
+    if !opening {
+        return;
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(SKIN_OPEN_LIMIT);
+        if skin_turn(&label, false) != turn {
+            return;
+        }
+        log::warn!("Una skin dejó colgada la ventana {label}: se reinicia");
+        restart_hung_window(&app, &label);
+    });
+}
+
+fn restart_hung_window(app: &tauri::AppHandle, label: &str) {
+    #[cfg(target_os = "linux")]
+    if let Some(window) = app.get_webview_window(label) {
+        let main = label == "main";
+        let target = window.clone();
+        let _ = window.with_webview(move |webview| {
+            use webkit2gtk::WebViewExt;
+            let view = webview.inner();
+            view.terminate_web_process();
+            if !main {
+                // Configuración se vuelve a crear la próxima vez que se abra.
+                let _ = target.destroy();
+                return;
+            }
+            // La ventana pudo quedar del tamaño del mini reproductor: vuelve a la grande antes de recargar.
+            let _ = target.set_always_on_top(false);
+            let _ = target.set_resizable(true);
+            let _ = target.set_max_size(None::<tauri::LogicalSize<f64>>);
+            let (min_w, min_h) = fit_to_screen(&target, MAIN_MIN_SIZE.0, MAIN_MIN_SIZE.1);
+            let (w, h) = fit_to_screen(&target, BASE_WINDOW_SIZE.0, BASE_WINDOW_SIZE.1);
+            let _ = target.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
+            let _ = target.set_size(tauri::LogicalSize::new(w, h));
+            view.reload();
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = (app, label);
+}
+
+/// La interfaz no usa internet: todo lo que sale a la red lo hace Rust. En Linux se le corta la red al motor web
+/// (con un proxy que no existe) y se apaga WebRTC, así una skin ajena no tiene por dónde sacar nada aunque su
+/// aislamiento fallara. En Windows solo queda el aislamiento de la propia skin.
+pub fn cut_webview_network(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "linux")]
+    {
+        // En desarrollo la página viene de un servidor local.
+        let dev = tauri::is_dev();
+        let _ = window.with_webview(move |webview| {
+            use webkit2gtk::{SettingsExt, WebContextExt, WebViewExt, WebsiteDataManagerExt};
+            let view = webview.inner();
+            if let Some(settings) = WebViewExt::settings(&view) {
+                settings.set_enable_webrtc(false);
+                settings.set_enable_media_stream(false);
+                settings.set_enable_dns_prefetching(false);
+            }
+            if dev {
+                return;
+            }
+            if let Some(data) = view.context().and_then(|ctx| ctx.website_data_manager()) {
+                let mut nowhere = webkit2gtk::NetworkProxySettings::new(Some("http://127.0.0.1:9"), &[]);
+                data.set_network_proxy_settings(webkit2gtk::NetworkProxyMode::Custom, Some(&mut nowhere));
+            }
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = window;
+}
+
 /// Scroll suave (inercia de la rueda) o por saltos. Solo tiene efecto en
 /// Linux: WebKitGTK lo trae apagado y se puede cambiar en vivo. En Windows
 /// WebView2 ya desplaza suave y no ofrece un interruptor en caliente.
@@ -1935,6 +2025,14 @@ pub fn skin_preview(state: State<'_, AppState>, path: String) -> Result<tauri::i
 #[tauri::command(async)]
 pub fn wal_skin_bytes(state: State<'_, AppState>, path: String) -> Result<tauri::ipc::Response, String> {
     themes::winamp_wal::read(&PathBuf::from(path), &state.data_dir.join("themes"))
+        .map(tauri::ipc::Response::new)
+        .map_err(|e| e.to_string())
+}
+
+/// El zip de una skin .wmz importada (ya comprobado al importarla).
+#[tauri::command(async)]
+pub fn wmz_skin_bytes(state: State<'_, AppState>, path: String) -> Result<tauri::ipc::Response, String> {
+    themes::wmp_wmz::read(&PathBuf::from(path), &state.data_dir.join("themes"))
         .map(tauri::ipc::Response::new)
         .map_err(|e| e.to_string())
 }

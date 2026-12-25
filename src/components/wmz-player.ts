@@ -1,0 +1,408 @@
+// El mini reproductor con una skin de Windows Media Player (.wmz), experimental. La skin trae dibujos y guiones
+// ajenos: corre entera en un iframe `sandbox="allow-scripts"` (origen opaco, sin Tauri) y sin red. Desde allí solo
+// llegan mensajes, y cada uno se comprueba. El sonido, la cola y el ecualizador siguen siendo los de Sonora.
+import page, { hash } from "virtual:wmz-page";
+import "../styles/winamp.css";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { api, type EqProfile, type TrackRow } from "../lib/invoke";
+import { store, getFullQueueView, getInterpolatedPositionSecs, jumpToQueueIndex, setKnownPosition } from "../lib/store";
+import { playTrackNow } from "../lib/playback";
+import { gainAt, getPersistedEqActive, getPersistedEqProfile, savePersistedEqProfile } from "../lib/eq-store";
+import { coverThumbSrc } from "../lib/cover-src";
+import { cycleMiniSkin } from "../lib/mini-skin";
+import { getMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
+import { getShortcutMap } from "../lib/shortcuts-config";
+import { createLightAnalyzer } from "../lib/light-viz";
+import { screenFit } from "../lib/screen-room";
+import { icon } from "../lib/icons";
+import type { MiniPlayer } from "./mini-player";
+
+const SCALE: Record<MiniSize, number> = { s: 1, m: 1, l: 2 };
+/** Las diez bandas del ecualizador de Windows Media Player. */
+const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
+const LIST_SIZE = 300;
+const LIST_BEFORE = 50;
+const MAX_PREFS = 32 * 1024;
+// Sin 'unsafe-inline' en los guiones: solo corre el nuestro (por su huella), también en los marcos que la skin cree.
+const CSP = `default-src 'none'; script-src '${hash}' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'`;
+/** Lo único que una skin puede hacer con el teclado: lo que ya hace con sus botones, y cerrar el mini. */
+const KEY_ACTIONS = new Set(["playPause", "next", "prev", "seekForward", "seekBackward", "volumeUp", "volumeDown", "mute", "shuffle", "repeat", "toggleMiniPlayer", "nextMiniSkin"]);
+
+// Una skin mal hecha puede quedarse en un bucle y colgar la ventana. Se anota antes de abrirla y se borra cuando
+// responde; además Rust vigila el plazo y reinicia la ventana colgada. Una que siga anotada no se intenta otra vez.
+const LOADING_KEY = "sonora:wmzLoading";
+
+function loading(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOADING_KEY) ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+function guard(id: string, opening: boolean): Promise<void> {
+  const rest = loading().filter((other) => other !== id);
+  localStorage.setItem(LOADING_KEY, JSON.stringify(opening ? [...rest, id] : rest));
+  return api.skinGuard(opening).catch((err) => console.error(err));
+}
+
+const clamp = (v: unknown, min: number, max: number) => Math.min(max, Math.max(min, Number(v) || 0));
+
+function sandbox(): HTMLIFrameElement {
+  const frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.className = "winamp__frame";
+  frame.title = "Windows Media Player";
+  frame.srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><style>html,body{margin:0;overflow:hidden;background:transparent;user-select:none}canvas{display:block;image-rendering:pixelated}</style><body><script>${page}</script>`;
+  return frame;
+}
+
+const prefsKey = (id: string) => `sonora:wmzPrefs:${id}`;
+
+function readPrefs(id: string): Record<string, string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(prefsKey(id)) ?? "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Una imagen de cómo abre la skin, para su tarjeta en Configuración: la dibuja el propio motor, aislada. */
+export function snapshotWmz(id: string, skin: ArrayBuffer): Promise<string> {
+  // De una en una: así, si una cuelga la ventana, se sabe cuál fue y las demás no quedan marcadas.
+  const next = snapshots.catch(() => {}).then(() => takeSnapshot(id, skin));
+  snapshots = next;
+  return next;
+}
+
+let snapshots: Promise<unknown> = Promise.resolve();
+
+function takeSnapshot(id: string, skin: ArrayBuffer): Promise<string> {
+  if (loading().includes(id)) return Promise.reject(new Error("esta skin no respondió la última vez"));
+  return new Promise((resolve, reject) => {
+    const frame = sandbox();
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.cssText = "position:fixed; left:-9999px; top:0; width:800px; height:600px; visibility:hidden;";
+    const finish = (url: string | null, why = "") => {
+      window.clearTimeout(limit);
+      window.removeEventListener("message", listen);
+      frame.remove();
+      void guard(id, false);
+      if (url) resolve(url);
+      else reject(new Error(why));
+    };
+    const listen = (e: MessageEvent) => {
+      if (e.source !== frame.contentWindow) return;
+      const msg = e.data;
+      if (msg?.type === "boot") void guard(id, true).then(() => frame.contentWindow?.postMessage({ type: "load", bytes: skin, prefs: readPrefs(id) }, "*"));
+      else if (msg?.type === "ready") {
+        void guard(id, false);
+        window.setTimeout(() => frame.contentWindow?.postMessage({ type: "snapshot" }, "*"), 600);
+      }
+      else if (msg?.type === "snapshot" && typeof msg.url === "string" && msg.url.startsWith("data:image/png;base64,")) finish(msg.url);
+      else if (msg?.type === "error") finish(null, String(msg.message));
+    };
+    const limit = window.setTimeout(() => finish(null, "la skin tardó demasiado"), 8000);
+    window.addEventListener("message", listen);
+    document.body.appendChild(frame);
+  });
+}
+
+export function mountWmzPlayer(id: string, skin: ArrayBuffer, onResize: () => void): MiniPlayer {
+  if (loading().includes(id)) throw new Error("esta skin no respondió la última vez y no se vuelve a abrir");
+  const appWindow = getCurrentWindow();
+  const root = document.createElement("div");
+  root.className = "winamp wmz";
+  const corner = document.createElement("button");
+  corner.type = "button";
+  corner.className = "wmz__expand";
+  corner.title = "Volver a la ventana grande (Esc)";
+  corner.setAttribute("aria-label", corner.title);
+  corner.innerHTML = icon("maximize", 12);
+  const frame = sandbox();
+  root.append(frame, corner);
+  document.body.classList.add("winamp-on");
+  document.documentElement.classList.add("winamp-on");
+
+  const exit = () => window.dispatchEvent(new CustomEvent("sonora:request-exit-compact-mode"));
+  corner.addEventListener("click", exit);
+  const post = (msg: Record<string, unknown>) => frame.contentWindow?.postMessage(msg, "*");
+
+  let destroyed = false;
+  let ready = false;
+  /** Hasta que no se toca la skin, sus guiones no cambian la reproducción. */
+  let touched = false;
+  let natural = { width: 320, height: 240 };
+  let zoom = 1;
+  let effectsOn = false;
+  let stateTimer = 0;
+  let visTimer = 0;
+  let asking = false;
+  let artFor = "";
+  let balance = 0;
+  /** El volumen que había antes de silenciar desde la skin. */
+  let mutedFrom: number | null = null;
+  const analyze = createLightAnalyzer();
+
+  const profile = getPersistedEqProfile();
+  const gains: number[] = EQ_FREQS.map((hz) => (profile ? clamp(gainAt(profile, hz), -12, 12) : 0));
+  let applyTimer = 0;
+  function applyEq() {
+    const next: EqProfile = { name: "Windows Media Player", preamp_db: getPersistedEqProfile()?.preamp_db ?? 0, bands: EQ_FREQS.map((hz, i) => ({ hz, gain_db: gains[i]!, q: 1.41 })) };
+    savePersistedEqProfile(next);
+    window.clearTimeout(applyTimer);
+    applyTimer = window.setTimeout(() => {
+      void api
+        .applyEqProfile(next)
+        .then(() => api.setEqBypass(!getPersistedEqActive()))
+        .catch((err) => console.error(err));
+    }, 40);
+  }
+
+  // La lista: un tramo de la cola alrededor de la canción que suena.
+  let entries: { track: TrackRow; rawIndex: number }[] = [];
+  let currentIndex = 0;
+  let listRefs: unknown[] = [];
+  let listStart = 0;
+  function syncList() {
+    const s = store.get();
+    let all = getFullQueueView();
+    if (!all.length && s.currentTrack) all = [{ track: s.currentTrack, rawIndex: -1, isCurrent: true, isPast: false }];
+    const current = all.findIndex((e) => e.isCurrent);
+    const refs = [s.queue, s.shuffleOrder, s.shuffleEnabled, s.currentTrack && !s.queue.length ? s.currentTrack.path : ""];
+    const outside = current >= 0 && (current < listStart || current >= listStart + LIST_SIZE);
+    if (outside || refs.some((v, i) => v !== listRefs[i])) {
+      listRefs = refs;
+      listStart = clamp(current - LIST_BEFORE, 0, Math.max(0, all.length - LIST_SIZE));
+      entries = all.slice(listStart, listStart + LIST_SIZE);
+    }
+    currentIndex = current < 0 ? 0 : current - listStart;
+  }
+
+  const title = (t: TrackRow) => t.title ?? t.path.split(/[\\/]/).pop() ?? "";
+
+  function sendState() {
+    if (!ready || destroyed) return;
+    syncList();
+    const s = store.get();
+    const track = s.currentTrack;
+    const time = getInterpolatedPositionSecs();
+    post({
+      type: "state",
+      state: {
+        playState: !track ? "stopped" : s.isPlaying ? "playing" : time > 0.5 ? "paused" : "stopped",
+        channel: currentIndex,
+        title: track ? title(track) : "",
+        // Ni rutas ni direcciones: la skin no necesita saber dónde están los archivos.
+        url: "",
+        author: track?.artist ?? "",
+        location: track?.album ?? "",
+        link: "",
+        items: entries.map((e) => title(e.track)),
+        time,
+        duration: track?.duration_secs ?? 0,
+        volume: mutedFrom ?? s.volume,
+        mute: mutedFrom !== null,
+        balance,
+        eq: gains,
+        level: 0,
+        covered: document.hidden,
+      },
+    });
+    sendArt(track);
+    runTimers();
+  }
+
+  function sendArt(track: TrackRow | null) {
+    const src = track ? coverThumbSrc(track, 320) : "";
+    if (src === artFor) return;
+    artFor = src;
+    if (!src) return post({ type: "art", image: null });
+    void fetch(src)
+      .then((r) => r.blob())
+      .then(
+        (blob) =>
+          new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+          }),
+      )
+      .then((image) => src === artFor && post({ type: "art", image }))
+      .catch((err) => console.warn("No se pudo pasar la portada a la skin:", err));
+  }
+
+  /** Los relojes solo corren mientras suena; el del espectro, además, con un visualizador a la vista. */
+  function runTimers() {
+    const playing = store.get().isPlaying && !destroyed;
+    if (playing && !stateTimer) stateTimer = window.setInterval(() => !document.hidden && sendState(), 250);
+    else if (!playing && stateTimer) {
+      window.clearInterval(stateTimer);
+      stateTimer = 0;
+    }
+    const vis = playing && effectsOn;
+    if (vis && !visTimer) {
+      visTimer = window.setInterval(() => {
+        if (document.hidden || asking) return;
+        asking = true;
+        void api
+          .getVisualizerSamples()
+          .then((pcm) => {
+            const { bands } = analyze(pcm, "", "");
+            const wave = Array.from({ length: 128 }, (_, i) => 128 + Math.round(clamp(pcm[Math.floor((i * pcm.length) / 128)], -1, 1) * 127));
+            post({ type: "vis", frame: { bars: Array.from(bands, (v) => Math.round(v * 255)), wave } });
+          })
+          .finally(() => (asking = false));
+      }, 50);
+    } else if (!vis && visTimer) {
+      window.clearInterval(visTimer);
+      visTimer = 0;
+    }
+  }
+
+  function fit() {
+    const dpr = window.devicePixelRatio || 1;
+    zoom = Math.max(1, Math.round(SCALE[getMiniPlayerConfig().size] * dpr)) / dpr;
+    zoom *= screenFit(natural.width * zoom, natural.height * zoom);
+    frame.style.width = `${natural.width * zoom}px`;
+    frame.style.height = `${natural.height * zoom}px`;
+    post({ type: "zoom", zoom });
+    onResize();
+  }
+
+  const press = (selector: string) => document.querySelector<HTMLButtonElement>(selector)?.click();
+  function seek(position: number) {
+    if (!store.get().currentTrack) return;
+    setKnownPosition(position);
+    void api.seekTo(position);
+    sendState();
+  }
+  function setVolume(volume: number) {
+    store.set({ volume });
+    void api.setVolume(volume);
+  }
+
+  /** Órdenes que cambian lo que suena: solo cuando ya se tocó la skin. */
+  function command(msg: Record<string, unknown>) {
+    const playing = store.get().isPlaying;
+    switch (msg.type) {
+      case "play": return void (!playing && press("#btn-play"));
+      case "pause": return void (playing && press("#btn-play"));
+      case "stop": {
+        if (playing) press("#btn-play");
+        return seek(0);
+      }
+      case "next": return void press("#btn-next");
+      case "previous": return void press("#btn-prev");
+      case "seek": return seek(clamp(msg.seconds, 0, store.get().currentTrack?.duration_secs ?? 0));
+      case "volume":
+        mutedFrom = null;
+        return setVolume(clamp(msg.value, 0, 1));
+      case "mute":
+        if (msg.value && mutedFrom === null) {
+          mutedFrom = store.get().volume;
+          setVolume(0);
+        } else if (!msg.value && mutedFrom !== null) {
+          setVolume(mutedFrom);
+          mutedFrom = null;
+        }
+        return sendState();
+      case "balance":
+        balance = clamp(msg.value, -1, 1);
+        return void api.setBalance(balance).catch((err) => console.error(err));
+      case "eq": {
+        const band = Number(msg.band);
+        if (!Number.isInteger(band) || band < 0 || band >= EQ_FREQS.length) return;
+        gains[band] = Math.round(clamp(msg.gain, -12, 12) * 10) / 10;
+        return applyEq();
+      }
+      case "select": {
+        const entry = entries[Number(msg.index)];
+        if (!entry || Number(msg.index) === currentIndex) return;
+        const track = jumpToQueueIndex(entry.rawIndex);
+        if (track) playTrackNow(track);
+        return;
+      }
+      case "minimize": return void appWindow.minimize();
+      case "close": return exit();
+    }
+  }
+
+  function fail(why: string) {
+    console.error("No se pudo abrir la skin:", why);
+    void guard(id, false);
+    if (!destroyed) exit();
+  }
+
+  const listen = (e: MessageEvent) => {
+    if (e.source !== frame.contentWindow || destroyed) return;
+    const msg = e.data;
+    switch (msg?.type) {
+      case "boot":
+        fit();
+        return void guard(id, true).then(() => !destroyed && post({ type: "load", bytes: skin, prefs: readPrefs(id) }));
+      case "ready":
+        ready = true;
+        void guard(id, false);
+        window.clearTimeout(limit);
+        fit();
+        artFor = "?";
+        return sendState();
+      case "error":
+        window.clearTimeout(limit);
+        return fail(String(msg.message));
+      case "size":
+        natural = { width: Math.round(clamp(msg.width, 32, 2048)), height: Math.round(clamp(msg.height, 32, 2048)) };
+        return fit();
+      case "touched":
+        touched = true;
+        return;
+      case "drag": return void appWindow.startDragging();
+      case "cycle": return cycleMiniSkin();
+      case "effects":
+        effectsOn = !!msg.on;
+        return runTimers();
+      case "prefs": {
+        const json = JSON.stringify(msg.prefs ?? {});
+        if (json.length <= MAX_PREFS) localStorage.setItem(prefsKey(id), json);
+        return;
+      }
+      case "key": {
+        const combo = [msg.ctrlKey && "Ctrl", msg.altKey && "Alt", msg.shiftKey && "Shift", String(msg.code)].filter(Boolean).join("+");
+        if (msg.code !== "Escape" && !KEY_ACTIONS.has(getShortcutMap().get(combo) ?? "")) return;
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: String(msg.code), key: String(msg.key), ctrlKey: !!msg.ctrlKey, shiftKey: !!msg.shiftKey, altKey: !!msg.altKey, repeat: !!msg.repeat, bubbles: true, cancelable: true }));
+        return;
+      }
+      default:
+        if (touched) command(msg);
+    }
+  };
+
+  window.addEventListener("message", listen);
+  const unsubscribe = store.subscribe(sendState);
+  window.addEventListener("sonora:mini-player-config-changed", fit);
+  const limit = window.setTimeout(() => fail("la skin tardó demasiado"), 10000);
+  document.body.appendChild(root);
+
+  return {
+    size: () => ({ width: natural.width * zoom, height: natural.height * zoom }),
+    destroy() {
+      destroyed = true;
+      unsubscribe();
+      window.clearTimeout(limit);
+      // Cerrar a mitad de la carga no es que la skin se haya colgado.
+      if (!ready) void guard(id, false);
+      window.clearInterval(stateTimer);
+      window.clearInterval(visTimer);
+      window.removeEventListener("message", listen);
+      window.removeEventListener("sonora:mini-player-config-changed", fit);
+      if (balance) void api.setBalance(0).catch(() => {});
+      document.body.classList.remove("winamp-on");
+      document.documentElement.classList.remove("winamp-on");
+      root.remove();
+    },
+  };
+}

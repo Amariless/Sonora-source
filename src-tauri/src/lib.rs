@@ -180,6 +180,7 @@ pub fn run() {
                 builder = builder.background_color(tauri::window::Color(10, 10, 16, 255));
             }
             let main_window = builder.build()?;
+            commands::cut_webview_network(&main_window);
             // Una app, no un navegador: sin caché de páginas para «atrás» ni cachés grandes de recursos en memoria.
             #[cfg(target_os = "linux")]
             let _ = main_window.with_webview(|wv| {
@@ -499,6 +500,8 @@ pub fn run() {
             commands::set_balance,
             commands::winamp_skin_zip,
             commands::wal_skin_bytes,
+            commands::wmz_skin_bytes,
+            commands::skin_guard,
             commands::skin_preview,
             commands::set_paused,
             commands::stop_playback,

@@ -1,0 +1,161 @@
+//! Skins de Windows Media Player (.wmz): un zip con un `.wms` (XML), dibujos y guiones. Aquí solo se comprueban y
+//! se vuelven a empaquetar; las dibuja el motor de `src/wmz` dentro de un iframe aislado.
+//!
+//! El archivo viene de fuera, así que cada entrada se descomprime aquí con tope (la cabecera del zip puede mentir)
+//! y ninguna imagen puede declararse enorme. Lo que llega a la interfaz es el zip rehecho con lo ya medido.
+
+use std::collections::{HashMap, HashSet};
+use std::io::{Cursor, Read, Write};
+use std::path::Path;
+
+use uuid::Uuid;
+use zip::write::SimpleFileOptions;
+use zip::{ZipArchive, ZipWriter};
+
+use super::schema::{SkinAsset, Theme, ThemeSource};
+
+const MAX_FILE: u64 = 20 * 1024 * 1024;
+const MAX_ENTRY: u64 = 16 * 1024 * 1024;
+const MAX_UNPACKED: u64 = 60 * 1024 * 1024;
+const MAX_ENTRIES: usize = 1000;
+const MAX_SIDE: u32 = 4096;
+const MAX_PIXELS: u64 = 40_000_000;
+const FILE_NAME: &str = "skin.wmz";
+
+/// Ancho y alto que declara una imagen, leídos de su cabecera. `None` si no es un formato que use una skin.
+fn dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    if bytes.starts_with(b"GIF8") {
+        let side = |at: usize| Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?) as u32);
+        return Some((side(6)?, side(8)?));
+    }
+    image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?.into_dimensions().ok()
+}
+
+/// Lee la skin con todos los topes y devuelve un zip limpio: nombres sueltos, sin repetidos.
+fn repack(wmz: &Path) -> anyhow::Result<Vec<u8>> {
+    if std::fs::metadata(wmz)?.len() > MAX_FILE {
+        anyhow::bail!("La skin es demasiado grande.");
+    }
+    let mut archive = ZipArchive::new(std::fs::File::open(wmz)?)?;
+    if archive.len() > MAX_ENTRIES {
+        anyhow::bail!("La skin trae demasiados archivos.");
+    }
+    let mut out = ZipWriter::new(Cursor::new(Vec::new()));
+    let (mut total, mut pixels) = (0u64, 0u64);
+    let mut seen = HashSet::new();
+    let mut has_wms = false;
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i)?;
+        if entry.is_dir() {
+            continue;
+        }
+        let name = entry.name()?.replace('\\', "/");
+        let name = name.rsplit('/').next().unwrap_or_default().to_string();
+        let lower = name.to_lowercase();
+        let extension = lower.rsplit('.').next().unwrap_or_default();
+        if !["wms", "js", "bmp", "gif", "png", "jpg", "jpeg"].contains(&extension) || !seen.insert(lower.clone()) {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        entry.by_ref().take(MAX_ENTRY + 1).read_to_end(&mut bytes)?;
+        total += bytes.len() as u64;
+        if bytes.len() as u64 > MAX_ENTRY || total > MAX_UNPACKED {
+            anyhow::bail!("La skin es demasiado grande.");
+        }
+        if !["wms", "js"].contains(&extension) {
+            // Una imagen que no se puede medir se deja fuera: la skin avisa que le falta.
+            let Some((w, h)) = dimensions(&bytes) else { continue };
+            pixels += w as u64 * h as u64;
+            if w > MAX_SIDE || h > MAX_SIDE || pixels > MAX_PIXELS {
+                anyhow::bail!("La skin trae imágenes demasiado grandes.");
+            }
+        }
+        has_wms |= extension == "wms";
+        out.start_file(name, SimpleFileOptions::default())?;
+        out.write_all(&bytes)?;
+    }
+    if !has_wms {
+        anyhow::bail!("Ese archivo no es una skin .wmz (no trae un .wms).");
+    }
+    Ok(out.finish()?.into_inner())
+}
+
+pub fn import(wmz: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
+    let clean = repack(wmz)?;
+    std::fs::create_dir_all(extract_dir)?;
+    let target = extract_dir.join(FILE_NAME);
+    std::fs::write(&target, clean)?;
+
+    let colors = super::builtin_themes().swap_remove(0).colors;
+    Ok(Theme {
+        id: Uuid::new_v4().to_string(),
+        name: wmz.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
+        author: None,
+        source: ThemeSource::WmpWmz,
+        colors,
+        font_display: None,
+        font_body: None,
+        corner_radius_px: 8,
+        assets: vec![SkinAsset {
+            control: "wmz".into(),
+            image_path: target.to_string_lossy().into_owned(),
+            sprite_rect: None,
+        }],
+        extra: HashMap::new(),
+    })
+}
+
+/// El zip de una skin .wmz ya importada. Solo lee dentro de la carpeta de temas.
+pub fn read(path: &Path, themes_root: &Path) -> anyhow::Result<Vec<u8>> {
+    let file = path.canonicalize()?;
+    if !file.starts_with(themes_root.canonicalize()?) || file.file_name().is_none_or(|n| n != FILE_NAME) {
+        anyhow::bail!("Ese archivo no es una skin importada.");
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(file)?.take(MAX_UNPACKED).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wmz(dir: &Path, name: &str, files: &[(&str, &[u8])]) -> std::path::PathBuf {
+        let path = dir.join(name);
+        let mut zip = ZipWriter::new(std::fs::File::create(&path).unwrap());
+        for (entry, bytes) in files {
+            zip.start_file(*entry, SimpleFileOptions::default()).unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        zip.finish().unwrap();
+        path
+    }
+
+    fn gif(w: u16, h: u16) -> Vec<u8> {
+        [b"GIF89a".as_slice(), &w.to_le_bytes(), &h.to_le_bytes(), &[0, 0, 0, b';']].concat()
+    }
+
+    #[test]
+    fn importa_con_topes_y_rehace_el_zip() {
+        let tmp = std::env::temp_dir().join(format!("sonora-wmz-{}", Uuid::new_v4()));
+        let themes = tmp.join("themes");
+        std::fs::create_dir_all(&themes).unwrap();
+        let theme_xml: &[u8] = b"<theme><view/></theme>";
+
+        assert!(import(&wmz(&tmp, "sin.wmz", &[("a.bmp", &gif(2, 2))]), &themes.join("sin")).is_err());
+        let huge = gif(60000, 60000);
+        assert!(import(&wmz(&tmp, "bomba.wmz", &[("a.wms", theme_xml), ("a.gif", &huge)]), &themes.join("bomba")).is_err());
+        let zeros = vec![0u8; MAX_ENTRY as usize + 1];
+        assert!(import(&wmz(&tmp, "gorda.wmz", &[("a.wms", theme_xml), ("b.js", &zeros)]), &themes.join("gorda")).is_err());
+
+        let good = wmz(&tmp, "Buena.wmz", &[("sub/../../Skin.WMS", theme_xml), ("x.exe", b"MZ"), ("a.gif", &gif(2, 2))]);
+        let theme = import(&good, &themes.join("Buena")).unwrap();
+        let stored = std::path::PathBuf::from(&theme.assets[0].image_path);
+        let zip = ZipArchive::new(Cursor::new(read(&stored, &themes).unwrap())).unwrap();
+        let mut names: Vec<_> = zip.file_names().map(|n| n.unwrap().to_string()).collect();
+        names.sort();
+        assert_eq!(names, ["Skin.WMS", "a.gif"]);
+        assert!(read(&good, &themes).is_err());
+        std::fs::remove_dir_all(tmp).ok();
+    }
+}

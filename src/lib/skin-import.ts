@@ -1,4 +1,4 @@
-// Importar una skin de Winamp (.wsz o .wal), desde el botón de Temas o soltándola en la ventana.
+// Importar una skin de Winamp (.wsz, .wal o .wmz), desde el botón de Temas o soltándola en la ventana.
 
 import { api, type Theme } from "./invoke";
 
@@ -6,7 +6,7 @@ const KEY = "sonora:importedThemes";
 /** Avisa a la página de temas de esta misma ventana; a las demás les llega el evento «storage». */
 export const THEMES_IMPORTED = "sonora:themes-imported";
 
-export const isSkinFile = (path: string) => /\.(wsz|wal)$/i.test(path);
+export const isSkinFile = (path: string) => /\.(wsz|wal|wmz)$/i.test(path);
 
 function importedThemes(): Theme[] {
   try {
@@ -30,6 +30,11 @@ export async function importSkin(path: string): Promise<Theme> {
     theme.id = all[old].id;
     all[old] = theme;
   } else all.push(theme);
+  // Volver a importar una .wmz cambia sus dibujos y sus preferencias dejan de valer.
+  if (theme.source === "WmpWmz") {
+    localStorage.removeItem(`sonora:wmzPreview:${theme.id}`);
+    localStorage.removeItem(`sonora:wmzPrefs:${theme.id}`);
+  }
   localStorage.setItem(KEY, JSON.stringify(all));
   window.dispatchEvent(new CustomEvent(THEMES_IMPORTED));
   return theme;

@@ -7,14 +7,14 @@ export const MINI_SKIN_CHANGED = "sonora:mini-skin-changed";
 const IMPORTED_KEY = "sonora:importedThemes";
 const THEME_KEY = "sonora:lastThemeId";
 
-export const isSkinTheme = (theme: Theme) => theme.source === "WinampWsz" || theme.source === "WinampWal";
+export const isSkinTheme = (theme: Theme) => theme.source === "WinampWsz" || theme.source === "WinampWal" || theme.source === "WmpWmz";
 
 /** Temas y skins importados. Viven en localStorage; si ese texto se dañó, se ignora. */
 export function importedThemes(): Theme[] {
   try {
     const list = JSON.parse(localStorage.getItem(IMPORTED_KEY) ?? "[]");
     // Solo quedan los formatos que la app sabe usar: una importación de un formato retirado no se muestra.
-    return Array.isArray(list) ? list.filter((t) => ["Native", "WinampWsz", "WinampWal"].includes(t?.source)) : [];
+    return Array.isArray(list) ? list.filter((t) => ["Native", "WinampWsz", "WinampWal", "WmpWmz"].includes(t?.source)) : [];
   } catch {
     return [];
   }

@@ -1,4 +1,7 @@
-import { defineConfig } from "vite";
+import { createHash } from "node:crypto";
+import { resolve } from "node:path";
+import { build } from "esbuild";
+import { defineConfig, type Plugin } from "vite";
 
 // Configuración pensada para Tauri: puerto fijo (coincide con tauri.conf.json),
 // no vaciar el output cuando Tauri hace watch, e ignorar el directorio del
@@ -30,8 +33,33 @@ const sinSkinDeNullsoft = {
   },
 };
 
+// La página de las skins .wmz va entera dentro de un iframe aislado y sin red: se compila aparte a un solo texto.
+// Allí no existe `localStorage`, así que el motor usa el almacén que le pone `src/wmz/page.ts`.
+const paginaWmz: Plugin = {
+  name: "pagina-wmz",
+  resolveId: (id) => (id === "virtual:wmz-page" ? "\0wmz-page" : null),
+  async load(id) {
+    if (id !== "\0wmz-page") return null;
+    const out = await build({
+      entryPoints: ["src/wmz/page.ts"],
+      bundle: true,
+      write: false,
+      metafile: true,
+      format: "iife",
+      minify: true,
+      target: "es2022",
+      define: { localStorage: "__wmzStore" },
+    });
+    for (const file of Object.keys(out.metafile.inputs)) this.addWatchFile(resolve(file));
+    // El texto tal cual irá dentro de <script>, y su huella: la CSP de la página solo deja correr ese guion.
+    const code = out.outputFiles[0]!.text.replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!--");
+    const hash = `sha256-${createHash("sha256").update(code).digest("base64")}`;
+    return `export default ${JSON.stringify(code)};\nexport const hash = ${JSON.stringify(hash)};`;
+  },
+};
+
 export default defineConfig({
-  plugins: [sinSkinDeNullsoft],
+  plugins: [sinSkinDeNullsoft, paginaWmz],
   // Sin esto el servidor de desarrollo empaqueta Webamp por su cuenta y se salta el filtro de arriba.
   optimizeDeps: { exclude: ["webamp"] },
   // webamp-modern (skins .wal) saca de los nombres de sus clases qué elemento crear: al minificar hay que conservarlos.

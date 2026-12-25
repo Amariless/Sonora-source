@@ -1757,10 +1757,10 @@
  "whatsnew.v100.install": "Puoi installare temi da una cartella o uno zip, e l'immagine della cartella fa da copertina quando il brano non ne ha.",
  "whatsnew.v100.fixes": "L'apertura non si blocca più in attesa del sistema audio, e Sonora ora è software libero con licenza GPL.",
  "themes.costAnimated": "Consuma di più in riproduzione: circa {n} volte più processore, per le sue animazioni.",
- "drop.skin_one": "Skin aggiunta: sceglila in Impostazioni → Temi",
- "drop.skin_other": "{n} skin aggiunte: sceglile in Impostazioni → Temi",
+ "drop.skin_one": "Skin aggiunta: sceglila in Impostazioni → Aspetto",
+ "drop.skin_other": "{n} skin aggiunte: sceglile in Impostazioni → Aspetto",
  "drop.skinFailed": "Impossibile aprire questa skin",
- "drop.skinHint": "La skin si aggiunge al tuo elenco di temi.",
+ "drop.skinHint": "La skin si aggiunge a quelle del mini lettore.",
  "Buscar skins en Winamp Skin Museum": "Cerca skin su Winamp Skin Museum",
  "whatsnew.v101.drop": "Trascina una skin di Winamp sulla finestra per aggiungerla. In Temi c’è un link al Winamp Skin Museum.",
  "whatsnew.v101.console": "In modalità console la riga selezionata si legge meglio.",
@@ -1795,5 +1795,10 @@
  "Retroceso · Esc": "Backspace · Esc",
  "En el modo cine": "In modalità cinema",
  "En el modo consola": "In modalità console",
- "Botón en la barra de título": "Pulsante nella barra del titolo"
+ "Botón en la barra de título": "Pulsante nella barra del titolo",
+ "Importar skin (.wsz, .wal o .wmz)": "Importa skin (.wsz, .wal o .wmz)",
+ "Skin de Windows Media Player (experimental)": "Skin di Windows Media Player (sperimentale)",
+ "Las skins de Windows Media Player (.wmz) son experimentales: muchas funcionan solo a medias. Todavía no tienen vídeo, vistas secundarias (ventanas de ecualizador o de lista aparte), listas desplegables, preajustes del ecualizador, Milkdrop, aleatorio ni repetir, y sus zonas transparentes no dejan pasar los clics.": "Le skin di Windows Media Player (.wmz) sono sperimentali: molte funzionano solo in parte. Non hanno ancora il video, le viste secondarie (finestre separate di equalizzatore o scaletta), gli elenchi a discesa, le preimpostazioni dell’equalizzatore, Milkdrop, la riproduzione casuale né la ripetizione, e i clic non attraversano le zone trasparenti.",
+ "Skins .wmz:": "Skin .wmz:",
+ ", de Ata Tuna (MIT)": ", di Ata Tuna (MIT)"
 }
