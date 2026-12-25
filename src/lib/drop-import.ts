@@ -44,15 +44,17 @@ export function installDropImport(handlers: Handlers | null) {
 
   const acceptSkins = async (paths: string[]) => {
     let added = 0;
+    let failed = 0;
     for (const path of paths) {
       try {
-        await importSkin(path);
-        added++;
+        if (await importSkin(path)) added++;
       } catch (err) {
         console.error("Sonora: no se pudo importar la skin:", err);
+        failed++;
       }
     }
-    say(added === paths.length ? t("drop.skin", { count: added, n: added }) : t("drop.skinFailed"));
+    if (failed > 0) say(t("drop.skinFailed"));
+    else if (added > 0) say(t("drop.skin", { count: added, n: added }));
   };
 
   const accept = async (dropped: string[]) => {

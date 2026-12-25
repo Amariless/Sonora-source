@@ -415,7 +415,7 @@ export const api = {
   // Importación de skins .wsz de Winamp.
   importThemeSkin: (path: string) => invoke<Theme>("import_theme_skin", { path }),
   getBuiltinThemes: () => invoke<Theme[]>("get_builtin_themes"),
-  installTheme: (path: string) => invoke<{ dir: string; manifest: string }>("install_theme", { path }),
+  installTheme: (path: string, replace = false) => invoke<{ dir: string; manifest: string }>("install_theme", { path, replace }),
   removeInstalledTheme: (dir: string) => invoke<void>("remove_installed_theme", { dir }),
 
   fetchLyrics: (artist: string, title: string, album: string | null, durationSecs: number | null) =>

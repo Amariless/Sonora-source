@@ -1808,5 +1808,22 @@
  "Skin de Windows Media Player (experimental)": "Skin Windows Media Player (expérimental)",
  "Las skins de Windows Media Player (.wmz) son experimentales: muchas funcionan solo a medias. Todavía no tienen vídeo, vistas secundarias (ventanas de ecualizador o de lista aparte), listas desplegables, preajustes del ecualizador, Milkdrop, aleatorio ni repetir, y sus zonas transparentes no dejan pasar los clics.": "Les skins Windows Media Player (.wmz) sont expérimentaux : beaucoup ne fonctionnent qu’en partie. Ils n’ont pas encore la vidéo, les vues secondaires (fenêtres d’égaliseur ou de liste à part), les listes déroulantes, les préréglages d’égaliseur, Milkdrop, la lecture aléatoire ni la répétition, et les clics ne traversent pas leurs zones transparentes.",
  "Skins .wmz:": "Skins .wmz :",
- ", de Ata Tuna (MIT)": ", d’Ata Tuna (MIT)"
+ ", de Ata Tuna (MIT)": ", d’Ata Tuna (MIT)",
+ "dup.skinTitle": "Tu as déjà ce skin",
+ "dup.skinBody": "« {name} » est déjà dans ta liste. L’importer à nouveau remplace celui que tu as.",
+ "dup.themeTitle": "Tu as déjà ce thème",
+ "dup.themeBody": "« {name} » est déjà installé. L’installer à nouveau remplace celui que tu as.",
+ "dup.replace": "Remplacer",
+ "Ya tenías ese perfil: se ha reemplazado.": "Tu avais déjà ce profil : il a été remplacé.",
+ "Pausa": "Pause",
+ "Silenciar": "Couper le son",
+ "Volver a la ventana grande": "Revenir à la grande fenêtre",
+ "Continuar": "Continuer",
+ "Personalizar un poco más": "Personnaliser un peu plus",
+ "La barra de reproducción, el botón de reproducir, el mini reproductor y el modo consola.": "La barre de lecture, le bouton de lecture, le mini lecteur et le mode console.",
+ "Personaliza un poco más": "Personnalise un peu plus",
+ "Lo que más se nota. Todo esto, y mucho más, está en Configuración.": "Ce qui se voit le plus. Tout ceci, et bien plus, est dans les Réglages.",
+ "Lista y paneles": "Liste et panneaux",
+ "Panel de letra y cola a la derecha": "Panneau des paroles et de la file à droite",
+ "La biblioteca como en una tele antigua. Se abre con la tecla G.": "La bibliothèque comme sur une vieille télé. S’ouvre avec la touche G."
 }

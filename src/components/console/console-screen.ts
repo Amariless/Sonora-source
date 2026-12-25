@@ -119,6 +119,11 @@ function currentProfile(): CustomProfile {
   return { name, profile: { ...profile, ...allTweaks()[name] } };
 }
 
+/** Las pantallas disponibles y la elegida, para escogerla desde fuera de la consola (bienvenida). */
+export const consoleProfileChoices = () => allProfiles().map((p) => ({ value: p.name, label: themeLabel(p.name) }));
+export const getConsoleProfileName = () => baseProfile().name;
+export const setConsoleProfileName = (name: string) => localStorage.setItem(PROFILE_KEY, name);
+
 export function createConsoleScreen() {
   let root: HTMLElement | null = null;
   let crtCanvas: HTMLCanvasElement;
@@ -151,7 +156,9 @@ export function createConsoleScreen() {
   let scale = 2;
   let margin = 16;
   /** Zonas donde se puede hacer clic, en píxeles del contenido. */
-  let hits: { x: number; y: number; w: number; h: number; run: (at: number) => void }[] = [];
+  let hits: { x: number; y: number; w: number; h: number; run: (at: number) => void; exit?: boolean }[] = [];
+  /** El ratón está sobre la X de salir. */
+  let overExit = false;
 
   const iconCache = new Map<string, HTMLImageElement>();
   function iconImage(name: IconName, color: string): HTMLImageElement {
@@ -509,10 +516,12 @@ export function createConsoleScreen() {
     let name = parsed.name || file;
     if (BUILTIN_PROFILES.some((p) => p.name === name)) name = `${name} (${file})`;
     const saved = { name, profile: parsed.profile };
+    const known = customProfiles().some((p) => p.name === name);
     localStorage.setItem(CUSTOM_KEY, JSON.stringify([...customProfiles().filter((p) => p.name !== name), saved]));
     saveTweaks(name, null);
     openIds.add("screen/profiles");
     useProfile(saved);
+    if (known) notice(tr("Ya tenías ese perfil: se ha reemplazado."));
     if (parsed.clamped.length) {
       console.warn("Perfil CRT con valores fuera de rango, recortados:", parsed.clamped.join(", "));
       notice(tr("El perfil tenía valores fuera de rango; se han ajustado."));
@@ -602,6 +611,20 @@ export function createConsoleScreen() {
     ctx.restore();
   }
 
+  /** La X de salir es parte de la pantalla: sin fondo, con el color y el cristal del perfil. */
+  function drawExit(cx: number, cy: number, color: string) {
+    const r = overExit ? 5 : 4;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - r, cy - r);
+    ctx.lineTo(cx + r, cy + r);
+    ctx.moveTo(cx + r, cy - r);
+    ctx.lineTo(cx - r, cy + r);
+    ctx.stroke();
+    hits.push({ x: cx - 10, y: cy - 10, w: 20, h: 20, run: close, exit: true });
+  }
+
   function draw() {
     const { width: w, height: h } = source;
     blinking = currentProfile().profile.blinkingCursor;
@@ -630,7 +653,8 @@ export function createConsoleScreen() {
     put(colors.decor === "c64" ? "**** SONORA 64 ****" : "SONORA", left, margin + 7);
     ctx.textAlign = "right";
     ctx.fillStyle = colors.clock;
-    put(new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }), right, margin + 7);
+    put(new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }), right - 20, margin + 7);
+    drawExit(right - 4, margin + 7, overExit ? colors.brand : colors.clock);
     decorate(colors, left, right);
 
     // Categorías: la elegida siempre en el mismo sitio; las demás corren a los lados.
@@ -908,14 +932,28 @@ export function createConsoleScreen() {
     move(selected + Math.sign(notches));
   }
 
-  function onClick(e: MouseEvent) {
+  /** Punto del ratón en el contenido (deshaciendo la curvatura) y la zona que hay debajo. */
+  function hitAt(e: MouseEvent) {
     const rect = crtCanvas.getBoundingClientRect();
     let u = (e.clientX - rect.left) / rect.width;
     let v = (e.clientY - rect.top) / rect.height;
     if (renderer) [u, v] = renderer.toContent(u, v);
     const x = u * source.width;
     const y = v * source.height;
-    const hit = hits.find((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
+    return { x, hit: hits.find((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) };
+  }
+
+  function onMove(e: MouseEvent) {
+    const { hit } = hitAt(e);
+    crtCanvas.style.cursor = hit ? "pointer" : "";
+    crtCanvas.title = hit?.exit ? tr("Salir del modo consola") : "";
+    if (!!hit?.exit === overExit) return;
+    overExit = !overExit;
+    dirty = true;
+  }
+
+  function onClick(e: MouseEvent) {
+    const { x, hit } = hitAt(e);
     if (hit) hit.run(x);
     // Un clic en cualquier otro punto de la pantalla pausa o reanuda.
     else if (!tuning && store.get().currentTrack) press("#btn-play");
@@ -932,14 +970,7 @@ export function createConsoleScreen() {
     const drag = document.createElement("div");
     drag.className = "console__drag";
     drag.setAttribute("data-tauri-drag-region", "");
-    const exit = document.createElement("button");
-    exit.type = "button";
-    exit.className = "console__exit";
-    exit.innerHTML = icon("x", 16);
-    exit.title = tr("Salir del modo consola");
-    exit.setAttribute("aria-label", exit.title);
-    exit.addEventListener("click", close);
-    root.append(crtCanvas, drag, exit);
+    root.append(crtCanvas, drag);
     document.body.appendChild(root);
     root.focus();
 
@@ -974,6 +1005,8 @@ export function createConsoleScreen() {
     window.addEventListener("resize", resize);
     root.addEventListener("wheel", onWheel, { passive: false });
     crtCanvas.addEventListener("click", onClick);
+    crtCanvas.addEventListener("mousemove", onMove);
+    overExit = false;
     let last = "";
     const unsubscribe = store.subscribe((s) => {
       const key = `${s.currentTrack?.path}|${s.isPlaying}|${s.shuffleEnabled}|${s.repeatMode}`;

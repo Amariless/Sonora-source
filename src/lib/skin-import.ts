@@ -1,5 +1,8 @@
 // Importar una skin de Winamp (.wsz, .wal o .wmz), desde el botón de Temas o soltándola en la ventana.
 
+import { confirmDialog } from "../components/confirm-dialog";
+import { escapeHtml } from "./escape-html";
+import { t } from "./i18n";
 import { api, type Theme } from "./invoke";
 
 const KEY = "sonora:importedThemes";
@@ -17,14 +20,31 @@ function importedThemes(): Theme[] {
   }
 }
 
-/** Carpeta donde quedó extraída: lleva el nombre del archivo importado. */
-const skinFolder = (theme: Theme) => theme.assets[0]?.image_path.replace(/[^\\/]+$/, "");
+/** Carpeta donde quedó extraída una skin: lleva el nombre del archivo importado. */
+const skinFolder = (theme: Theme) => /[\\/]themes[\\/]([^\\/]+)/.exec(theme.assets[0]?.image_path ?? "")?.[1];
 
-/** La deja en la lista sin aplicarla: una skin cambia toda la app. Importar la misma otra vez la reemplaza. */
-export async function importSkin(path: string): Promise<Theme> {
+/** Sin extensión, sin el « (1)» que añaden las descargas repetidas y sin mayúsculas. */
+const sameSkinKey = (name: string) => name.replace(/\s*\(\d+\)$/, "").toLowerCase();
+
+/**
+ * La deja en la lista sin aplicarla: una skin cambia toda la app. Si ya estaba, pregunta antes de
+ * reemplazarla; devuelve null si se decide dejar la que había.
+ */
+export async function importSkin(path: string): Promise<Theme | null> {
+  const key = sameSkinKey(path.replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, ""));
+  const known = importedThemes().find((other) => sameSkinKey(skinFolder(other) ?? "") === key);
+  if (known) {
+    const replace = await confirmDialog(
+      t("dup.skinTitle"),
+      escapeHtml(t("dup.skinBody", { name: known.name })),
+      t("dup.replace")
+    );
+    if (!replace) return null;
+  }
   const theme = await api.importThemeSkin(path);
+  // Se relee: pudo cambiar mientras se preguntaba.
   const all = importedThemes();
-  const old = all.findIndex((other) => other.source === theme.source && skinFolder(other) === skinFolder(theme));
+  const old = all.findIndex((other) => other.id === known?.id);
   if (old >= 0) {
     // Con el mismo id, si era el tema elegido lo sigue siendo.
     theme.id = all[old].id;

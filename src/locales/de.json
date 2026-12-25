@@ -1808,5 +1808,22 @@
  "Skin de Windows Media Player (experimental)": "Windows-Media-Player-Skin (experimentell)",
  "Las skins de Windows Media Player (.wmz) son experimentales: muchas funcionan solo a medias. Todavía no tienen vídeo, vistas secundarias (ventanas de ecualizador o de lista aparte), listas desplegables, preajustes del ecualizador, Milkdrop, aleatorio ni repetir, y sus zonas transparentes no dejan pasar los clics.": "Skins für den Windows Media Player (.wmz) sind experimentell: Viele funktionieren nur teilweise. Es fehlen noch Video, Nebenansichten (eigene Equalizer- oder Listenfenster), Ausklapplisten, Equalizer-Voreinstellungen, Milkdrop, Zufallswiedergabe und Wiederholen, und Klicks gehen nicht durch ihre durchsichtigen Bereiche.",
  "Skins .wmz:": ".wmz-Skins:",
- ", de Ata Tuna (MIT)": ", von Ata Tuna (MIT)"
+ ", de Ata Tuna (MIT)": ", von Ata Tuna (MIT)",
+ "dup.skinTitle": "Du hast diesen Skin schon",
+ "dup.skinBody": "„{name}“ ist schon in deiner Liste. Ein erneuter Import ersetzt den vorhandenen.",
+ "dup.themeTitle": "Du hast dieses Design schon",
+ "dup.themeBody": "„{name}“ ist schon installiert. Eine erneute Installation ersetzt das vorhandene.",
+ "dup.replace": "Ersetzen",
+ "Ya tenías ese perfil: se ha reemplazado.": "Dieses Profil hattest du schon: Es wurde ersetzt.",
+ "Pausa": "Pause",
+ "Silenciar": "Stumm",
+ "Volver a la ventana grande": "Zurück zum großen Fenster",
+ "Continuar": "Weiter",
+ "Personalizar un poco más": "Noch etwas anpassen",
+ "La barra de reproducción, el botón de reproducir, el mini reproductor y el modo consola.": "Wiedergabeleiste, Wiedergabetaste, Miniplayer und Konsolenmodus.",
+ "Personaliza un poco más": "Pass noch etwas an",
+ "Lo que más se nota. Todo esto, y mucho más, está en Configuración.": "Das, was am meisten auffällt. All das und viel mehr findest du in den Einstellungen.",
+ "Lista y paneles": "Liste und Seitenleisten",
+ "Panel de letra y cola a la derecha": "Songtext und Warteschlange rechts",
+ "La biblioteca como en una tele antigua. Se abre con la tecla G.": "Deine Musik auf einem alten Fernseher. Öffnet sich mit der Taste G."
 }

@@ -10,6 +10,8 @@ const MAX_MANIFEST: u64 = 64 * 1024;
 const MAX_FILE: u64 = 5 * 1024 * 1024;
 const MAX_TOTAL: u64 = 20 * 1024 * 1024;
 const MAX_FILES: usize = 40;
+/// Prefijo del error cuando el tema ya está; detrás va su nombre.
+const ALREADY_INSTALLED: &str = "ya-instalado:";
 const NOT_A_THEME: &str = "No hay un theme.json: esto no es un tema de Sonora.";
 const TOO_BIG: &str = "El tema es demasiado grande (máximo 5 MB por archivo y 20 MB en total).";
 
@@ -83,7 +85,7 @@ fn read_zip(path: &Path) -> Result<Files, String> {
 }
 
 /// Copia el tema a `root/<id>` (si ya estaba, lo reemplaza) y devuelve la carpeta y la ficha.
-pub fn install(source: &Path, root: &Path) -> Result<Installed, String> {
+pub fn install(source: &Path, root: &Path, replace: bool) -> Result<Installed, String> {
     let files = if source.is_dir() { read_folder(source)? } else { read_zip(source)? };
     let manifest = files.iter().find(|(n, _)| n == "theme.json").ok_or(NOT_A_THEME)?;
     if manifest.1.len() as u64 > MAX_MANIFEST {
@@ -100,6 +102,10 @@ pub fn install(source: &Path, root: &Path) -> Result<Installed, String> {
         })
         .ok_or("La ficha del tema necesita «id» (minúsculas, números y guiones) y «name».")?;
     let dir = root.join(id);
+    if dir.exists() && !replace {
+        // Sin tocar nada: la interfaz pregunta y vuelve a pedirlo con `replace`.
+        return Err(format!("{ALREADY_INSTALLED}{}", value["name"].as_str().unwrap_or(id)));
+    }
     if dir.exists() {
         fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
     }
@@ -149,9 +155,12 @@ mod tests {
         fs::write(source.join("theme.json"), r#"{"id":"mi-tema","name":"Mío"}"#).unwrap();
         fs::write(source.join("fondo.png"), b"png").unwrap();
         fs::write(source.join("script.js"), b"alert(1)").unwrap();
-        let done = install(&source, &base.join("temas")).unwrap();
+        let done = install(&source, &base.join("temas"), false).unwrap();
         let dir = Path::new(&done.dir);
         assert!(dir.join("fondo.png").is_file() && !dir.join("script.js").exists());
+        assert!(install(&source, &base.join("temas"), false).is_err_and(|e| e == "ya-instalado:Mío"));
+        assert!(dir.join("fondo.png").is_file());
+        install(&source, &base.join("temas"), true).unwrap();
         remove(dir, &base.join("temas")).unwrap();
         assert!(!dir.exists());
         assert!(remove(&source, &base.join("temas")).is_err());
@@ -163,7 +172,7 @@ mod tests {
         let base = temp("zip");
         let file = base.join("t.zip");
         zip_with(&file, &[("tema/theme.json", br#"{"id":"zipeado","name":"Z"}"#), ("tema/../../fuera.png", b"x"), ("tema/ok.wav", b"x")]);
-        let done = install(&file, &base.join("temas")).unwrap();
+        let done = install(&file, &base.join("temas"), false).unwrap();
         assert!(Path::new(&done.dir).join("ok.wav").is_file());
         assert!(!base.join("fuera.png").exists() && !base.parent().unwrap().join("fuera.png").exists());
         fs::remove_dir_all(base).unwrap();
@@ -174,9 +183,9 @@ mod tests {
         let base = temp("malo");
         let file = base.join("t.zip");
         zip_with(&file, &[("fondo.png", b"x")]);
-        assert!(install(&file, &base.join("temas")).is_err());
+        assert!(install(&file, &base.join("temas"), false).is_err());
         zip_with(&file, &[("theme.json", br#"{"id":"../x","name":"Z"}"#)]);
-        assert!(install(&file, &base.join("temas")).is_err());
+        assert!(install(&file, &base.join("temas"), false).is_err());
         fs::remove_dir_all(base).unwrap();
     }
 }

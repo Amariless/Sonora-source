@@ -1808,5 +1808,22 @@
  "Skin de Windows Media Player (experimental)": "Windows Media Player skin (experimental)",
  "Las skins de Windows Media Player (.wmz) son experimentales: muchas funcionan solo a medias. Todavía no tienen vídeo, vistas secundarias (ventanas de ecualizador o de lista aparte), listas desplegables, preajustes del ecualizador, Milkdrop, aleatorio ni repetir, y sus zonas transparentes no dejan pasar los clics.": "Windows Media Player skins (.wmz) are experimental: many only work partly. They don’t have video, secondary views (separate equalizer or playlist windows), drop-down lists, equalizer presets, Milkdrop, shuffle or repeat yet, and clicks don’t pass through their transparent areas.",
  "Skins .wmz:": ".wmz skins:",
- ", de Ata Tuna (MIT)": ", by Ata Tuna (MIT)"
+ ", de Ata Tuna (MIT)": ", by Ata Tuna (MIT)",
+ "dup.skinTitle": "You already have this skin",
+ "dup.skinBody": "“{name}” is already in your list. Importing it again replaces the one you have.",
+ "dup.themeTitle": "You already have this theme",
+ "dup.themeBody": "“{name}” is already installed. Installing it again replaces the one you have.",
+ "dup.replace": "Replace",
+ "Ya tenías ese perfil: se ha reemplazado.": "You already had that profile: it has been replaced.",
+ "Pausa": "Pause",
+ "Silenciar": "Mute",
+ "Volver a la ventana grande": "Back to the full window",
+ "Continuar": "Continue",
+ "Personalizar un poco más": "Customize a bit more",
+ "La barra de reproducción, el botón de reproducir, el mini reproductor y el modo consola.": "The player bar, the play button, the mini player and console mode.",
+ "Personaliza un poco más": "Make it a bit more yours",
+ "Lo que más se nota. Todo esto, y mucho más, está en Configuración.": "The things you notice most. All of this, and much more, is in Settings.",
+ "Lista y paneles": "List and panels",
+ "Panel de letra y cola a la derecha": "Lyrics and queue panel on the right",
+ "La biblioteca como en una tele antigua. Se abre con la tecla G.": "Your library on an old TV. Opens with the G key."
 }

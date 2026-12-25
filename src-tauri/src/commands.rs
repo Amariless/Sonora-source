@@ -2038,8 +2038,8 @@ pub fn wmz_skin_bytes(state: State<'_, AppState>, path: String) -> Result<tauri:
 }
 
 #[tauri::command(async)]
-pub fn install_theme(state: State<'_, AppState>, path: String) -> Result<themes::living::Installed, String> {
-    themes::living::install(&PathBuf::from(path), &state.data_dir.join("living-themes"))
+pub fn install_theme(state: State<'_, AppState>, path: String, replace: bool) -> Result<themes::living::Installed, String> {
+    themes::living::install(&PathBuf::from(path), &state.data_dir.join("living-themes"), replace)
 }
 
 #[tauri::command(async)]

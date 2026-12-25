@@ -395,5 +395,10 @@
  "whatsnew.v120.screen": "Todas las ventanas caben en tu pantalla.",
  "whatsnew.v101.drop": "Suelta una skin de Winamp en la ventana para añadirla. En Temas hay un enlace al Winamp Skin Museum para buscar más.",
  "whatsnew.v101.console": "En el modo consola, la fila elegida se lee mejor.",
- "whatsnew.v101.safety": "Importar la misma skin otra vez la reemplaza en lugar de duplicarla."
+ "whatsnew.v101.safety": "Importar la misma skin otra vez la reemplaza en lugar de duplicarla.",
+ "dup.skinTitle": "Ya tienes esta skin",
+ "dup.skinBody": "«{name}» ya está en tu lista. Si la vuelves a importar, se reemplaza la que tienes.",
+ "dup.themeTitle": "Ya tienes este tema",
+ "dup.themeBody": "«{name}» ya está instalado. Si lo vuelves a instalar, se reemplaza el que tienes.",
+ "dup.replace": "Reemplazar"
 }

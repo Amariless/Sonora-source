@@ -8,6 +8,11 @@ import { getConfirmDestructiveActions } from "../lib/confirmations-config";
 // toque en `true` sin mostrar nada.
 export function confirmDestructiveAction(title: string, body: string, confirmLabel = "Eliminar"): Promise<boolean> {
   if (!getConfirmDestructiveActions()) return Promise.resolve(true);
+  return confirmDialog(title, body, confirmLabel);
+}
+
+/** Pregunta siempre, aunque las confirmaciones de borrado estén apagadas. `body` es HTML: escapar lo ajeno. */
+export function confirmDialog(title: string, body: string, confirmLabel: string): Promise<boolean> {
 
   return new Promise((resolve) => {
     const overlay = document.createElement("div");

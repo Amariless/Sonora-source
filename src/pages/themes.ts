@@ -6,7 +6,7 @@ import { applyTheme } from "../lib/theme-engine";
 import { importedThemes, isSkinTheme } from "../lib/mini-skin";
 import { icon } from "../lib/icons";
 import { openThemeEditor } from "../components/theme-editor";
-import { confirmDestructiveAction } from "../components/confirm-dialog";
+import { confirmDestructiveAction, confirmDialog } from "../components/confirm-dialog";
 import { getActiveRecolor, clearActiveRecolor, withActiveRecolor } from "../lib/theme-recolor-store";
 import { manifestOf, setThemeOption, themeOptions } from "../lib/living-themes";
 import { coverThumbSrc } from "../lib/cover-src";
@@ -433,7 +433,14 @@ export function renderThemesPage(container: HTMLElement) {
         filters: directory ? undefined : [{ name: "Tema de Sonora", extensions: ["zip"] }],
       });
       if (!selected) return;
-      const done = await api.installTheme(selected as string);
+      // Si el tema ya está, Rust no toca nada y contesta con su nombre para preguntar.
+      const done = await api.installTheme(selected as string).catch(async (err) => {
+        const name = String(err).split("ya-instalado:")[1];
+        if (name === undefined) throw err;
+        const replace = await confirmDialog(t("dup.themeTitle"), escapeHtml(t("dup.themeBody", { name })), t("dup.replace"));
+        return replace ? api.installTheme(selected as string, true) : null;
+      });
+      if (!done) return;
       try {
         const manifest = parseManifest(JSON.parse(done.manifest));
         const builtin = await api.getBuiltinThemes();

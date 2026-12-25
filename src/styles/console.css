@@ -16,28 +16,8 @@
 }
 .console__drag {
   position: absolute;
-  inset: 0 48px auto 0;
+  inset: 0 0 auto 0;
   height: 24px;
-}
-.console__exit {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--scrim);
-  color: var(--color-white);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--duration-medium);
-}
-.console:hover .console__exit,
-.console__exit:focus-visible {
-  opacity: 1;
 }
 /* «Ajustar la pantalla»: un cajón a la derecha, sobre la pantalla, para ver cada cambio al momento. */
 .console__tune {

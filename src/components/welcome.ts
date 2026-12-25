@@ -15,13 +15,15 @@ import { createStyledSelect } from "../lib/styled-select";
 import { speedFactor } from "../lib/motion";
 import { createWelcomeBackground } from "../lib/welcome-shader";
 import { ACCENT_SWATCHES, createAccentSource } from "./theme-editor";
+import { createWelcomeExtras } from "./welcome-extras";
+import { applyPlayButtonStyle } from "../lib/play-button-style";
 import { getCoverColorMode, isSongAccent, setCoverColorMode, setSongAccent } from "../lib/cover-color";
 import { createColorPicker, parseHex } from "./color-picker";
 import { clearActiveRecolor, getActiveRecolor, getCustomizableTokens, setActiveRecolor, withActiveRecolor } from "../lib/theme-recolor-store";
 
 // Asistente de bienvenida: la primera vez que se abre Sonora (sin carpetas de música todavía) deja la app
-// lista en seis pantallas cortas — idioma, música, apariencia, playlists, sonido/letras y un resumen — y
-// aplica todo al final. Se puede volver a ver desde Configuración → Extras o con Ctrl+Shift+B.
+// lista en seis pantallas cortas — idioma, música, apariencia, playlists, sonido/letras y un resumen (y, si se
+// pide, una séptima para personalizar; welcome-extras.ts) — y aplica todo al final. Se puede volver a ver desde Configuración → Extras o con Ctrl+Shift+B.
 // Nada de esto sale a internet (salvo la búsqueda de letras, si se deja activada).
 
 const DONE_KEY = "sonora:welcomeDone";
@@ -42,7 +44,10 @@ const STEPS: { label: string; icon: IconName }[] = [
   { label: "Playlists", icon: "listMusic" },
   { label: "Sonido y letras", icon: "audioWaveform" },
   { label: "Listo", icon: "check" },
+  { label: "Personalizar", icon: "slidersHorizontal" },
 ];
+/** El resumen; la pantalla de después solo existe si se pide. */
+const DONE_STEP = 5;
 
 let openNow = false;
 
@@ -90,6 +95,10 @@ export async function openWelcome() {
   const startScale = scale;
   let step = 0;
   let busy = false;
+  /** «Personalizar un poco más»: se marca en el resumen y añade una pantalla. */
+  let more = false;
+  const total = () => (more ? STEPS.length : DONE_STEP + 1);
+  const extras = createWelcomeExtras();
 
   const overlay = document.createElement("div");
   overlay.className = "welcome";
@@ -136,27 +145,28 @@ export async function openWelcome() {
       b.classList.toggle("is-on", i === step);
       b.classList.toggle("is-done", i < step);
       b.disabled = i > step;
+      b.hidden = i >= total();
     });
-    progressEl.querySelector(".welcome__crumb span")!.textContent = t("welcome.stepOf", { n: step + 1, total: STEPS.length });
+    progressEl.querySelector(".welcome__crumb span")!.textContent = t("welcome.stepOf", { n: step + 1, total: total() });
     progressEl.querySelector(".welcome__crumb b")!.textContent = STEPS[step].label;
-    skipEl.hidden = step === STEPS.length - 1;
-    const last = step === STEPS.length - 1;
+    skipEl.hidden = step >= DONE_STEP;
+    const last = step === total() - 1;
     footEl.innerHTML = `
       <button class="welcome__back" data-back ${step === 0 ? "hidden" : ""}>${icon("chevronLeft", 16)} Atrás</button>
-      <button class="welcome__primary" data-next>${step === 0 ? "Comenzar" : last ? "Empezar a escuchar" : "Siguiente"} ${last ? "" : icon("chevronRight", 16)}</button>`;
+      <button class="welcome__primary" data-next>${step === 0 ? "Comenzar" : last ? "Empezar a escuchar" : step === DONE_STEP ? "Continuar" : "Siguiente"} ${last ? "" : icon("chevronRight", 16)}</button>`;
     footEl.querySelector("[data-back]")!.addEventListener("click", () => void go(step - 1));
     footEl.querySelector("[data-next]")!.addEventListener("click", () => void next());
   }
 
   async function next() {
     if (step === 3 && !validatePlaylists()) return;
-    if (step === STEPS.length - 1) return void finish();
+    if (step === total() - 1) return void finish();
     await go(step + 1);
   }
 
   /** Cambia de pantalla: la que sale se corre un poco y se desvanece, la nueva entra por piezas. */
   async function go(to: number) {
-    if (busy || to === step || to < 0 || to >= STEPS.length) return;
+    if (busy || to === step || to < 0 || to >= total()) return;
     busy = true;
     const dir = to > step ? 1 : -1;
     const k = speedFactor();
@@ -178,7 +188,7 @@ export async function openWelcome() {
     const page = document.createElement("section");
     page.className = "welcome__page";
     stageEl.appendChild(page);
-    [pageHello, pageFolders, pageLook, pagePlaylists, pageSound, pageDone][step](page);
+    [pageHello, pageFolders, pageLook, pagePlaylists, pageSound, pageDone, pageMore][step](page);
     const k = speedFactor();
     if (k === 0) return;
     // Cada pieza de la pantalla entra un poco después que la anterior.
@@ -523,7 +533,23 @@ export async function openWelcome() {
         <li>${icon("volume2", 17)} <span>${deviceLabel}</span></li>
         <li>${icon("search", 17)} <span>${lyricsSearch ? "Sonora busca las letras por ti" : "Sin búsqueda de letras en internet"}</span></li>
         <li>${icon("type", 17)} <span>${lyricsOnline ? "Letras sincronizadas automáticamente" : "Letras con sincronización manual"}</span></li>
-      </ul>`;
+      </ul>
+      <button type="button" role="switch" aria-checked="${more}" class="welcome__opt welcome__more-toggle${more ? " is-on" : ""}" data-more>
+        <span class="welcome__opt-ic">${icon("slidersHorizontal", 20)}</span><span><b>Personalizar un poco más</b><small>La barra de reproducción, el botón de reproducir, el mini reproductor y el modo consola.</small></span><i class="welcome__opt-dot"></i></button>`;
+    const toggle = page.querySelector<HTMLButtonElement>("[data-more]")!;
+    toggle.addEventListener("click", () => {
+      more = !more;
+      toggle.classList.toggle("is-on", more);
+      toggle.setAttribute("aria-checked", String(more));
+      paintChrome();
+    });
+  }
+
+  // --- 7. personalizar (opcional) ---------------------------------------------------------------------
+  function pageMore(page: HTMLElement) {
+    page.classList.add("welcome__page--more");
+    page.innerHTML = head("slidersHorizontal", "Personaliza un poco más", "Lo que más se nota. Todo esto, y mucho más, está en Configuración.");
+    page.appendChild(extras.render());
   }
 
   async function finish() {
@@ -544,6 +570,7 @@ export async function openWelcome() {
       else localStorage.removeItem(EXTERNAL_FOLDER_KEY);
       await applyPlaylistsMode(mode);
       await importPlaylistsFromFolders();
+      if (more) extras.apply();
       localStorage.setItem(DONE_KEY, "true");
       close(false);
       if (roots.size) void api.scanLibrary([...roots]).then(() => window.dispatchEvent(new CustomEvent("sonora:playlists-changed")));
@@ -572,6 +599,7 @@ export async function openWelcome() {
     }
     document.removeEventListener("keydown", onKey, true);
     offLang();
+    applyPlayButtonStyle();
     overlay.classList.add("is-leaving");
     window.setTimeout(() => {
       stopBg();
@@ -602,9 +630,9 @@ export async function openWelcome() {
   skipEl.addEventListener("click", () => close(true));
   const offLang = onLanguageChange(() => {
     paintChrome();
-    if (step === STEPS.length - 1) {
+    if (step >= DONE_STEP) {
       const page = stageEl.firstElementChild as HTMLElement | null;
-      if (page) pageDone(page);
+      if (page) [pageDone, pageMore][step - DONE_STEP](page);
     }
   });
 

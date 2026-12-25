@@ -1808,5 +1808,22 @@
  "Skin de Windows Media Player (experimental)": "Skin do Windows Media Player (experimental)",
  "Las skins de Windows Media Player (.wmz) son experimentales: muchas funcionan solo a medias. Todavía no tienen vídeo, vistas secundarias (ventanas de ecualizador o de lista aparte), listas desplegables, preajustes del ecualizador, Milkdrop, aleatorio ni repetir, y sus zonas transparentes no dejan pasar los clics.": "As skins do Windows Media Player (.wmz) são experimentais: muitas funcionam só em parte. Ainda não têm vídeo, vistas secundárias (janelas de equalizador ou de lista à parte), listas suspensas, predefinições do equalizador, Milkdrop, ordem aleatória nem repetição, e os cliques não atravessam as suas zonas transparentes.",
  "Skins .wmz:": "Skins .wmz:",
- ", de Ata Tuna (MIT)": ", de Ata Tuna (MIT)"
+ ", de Ata Tuna (MIT)": ", de Ata Tuna (MIT)",
+ "dup.skinTitle": "Já tens esta skin",
+ "dup.skinBody": "“{name}” já está na tua lista. Importá-la de novo substitui a que tens.",
+ "dup.themeTitle": "Já tens este tema",
+ "dup.themeBody": "“{name}” já está instalado. Instalá-lo de novo substitui o que tens.",
+ "dup.replace": "Substituir",
+ "Ya tenías ese perfil: se ha reemplazado.": "Já tinhas esse perfil: foi substituído.",
+ "Pausa": "Pausa",
+ "Silenciar": "Silenciar",
+ "Volver a la ventana grande": "Voltar à janela grande",
+ "Continuar": "Continuar",
+ "Personalizar un poco más": "Personalizar um pouco mais",
+ "La barra de reproducción, el botón de reproducir, el mini reproductor y el modo consola.": "A barra de reprodução, o botão de reproduzir, o mini leitor e o modo consola.",
+ "Personaliza un poco más": "Personaliza um pouco mais",
+ "Lo que más se nota. Todo esto, y mucho más, está en Configuración.": "O que mais se nota. Tudo isto, e muito mais, está nas Definições.",
+ "Lista y paneles": "Lista e painéis",
+ "Panel de letra y cola a la derecha": "Painel de letra e fila à direita",
+ "La biblioteca como en una tele antigua. Se abre con la tecla G.": "A biblioteca como numa TV antiga. Abre com a tecla G."
 }

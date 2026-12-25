@@ -179,7 +179,8 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
       const selected = await open({ multiple: false, filters: [{ name: "Skins", extensions: ["wsz", "wal", ...(WMZ ? ["wmz"] : [])] }] });
       if (!selected) return;
       // Importada desde aquí, queda puesta en el mini reproductor (el tema de la app no se toca).
-      setMiniSkin((await importSkin(selected as string)).id);
+      const skin = await importSkin(selected as string);
+      if (skin) setMiniSkin(skin.id);
     } catch (err) {
       console.error("Error importando el skin:", err);
       alert(tr(`No se pudo importar el skin: ${err}`));

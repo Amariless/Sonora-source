@@ -570,6 +570,21 @@ M["monitor"] = (svg) => {
     });
   };
 };
+M["tv"] = (svg, [antenna, screen]) => {
+  // La antena busca señal y la pantalla se enciende como un tubo: una raya que se abre y luego dos renglones.
+  const beam = extra(svg, "path", { d: "M6 14.5h12" });
+  const rows = ["M6.5 12h9", "M6.5 17h6"].map((d) => extra(svg, "path", { d }));
+  return (k) => {
+    tf(antenna, { r: keys(k, [[0, 0], [0.12, -16], [0.26, 12], [0.4, -7], [0.54, 0]]), cy: 7 });
+    tf(screen, { s: 1 + 0.07 * pulse(k, 0.14, 0.36), cy: 14.5 });
+    tf(beam, { sx: out(seg(k, 0.04, 0.2)), cy: 14.5 });
+    op(beam, k < 0.04 ? 0 : 1 - seg(k, 0.22, 0.32));
+    rows.forEach((row, i) => {
+      trim(row, 0, io(seg(k, 0.32 + i * 0.2, 0.52 + i * 0.2)));
+      op(row, 1 - seg(k, 0.84, 0.95));
+    });
+  };
+};
 M["palette"] = (svg, e) => (k) => {
   [1, 2, 3, 4].forEach((n, i) => tf(e[n], { s: 1 + 0.9 * pulse(k, 0.1 + i * 0.14, 0.38 + i * 0.14), cx: e[n].cx.baseVal.value, cy: e[n].cy.baseVal.value }));
   const r = keys(k, [[0, 0], [0.2, -8], [0.55, 6], [0.85, 0]]);
@@ -1251,7 +1266,7 @@ const MS = {
   x: 1500, minus: 2200, square: 1700, pin: 1700, "external-link": 1300, search: 2000, "star-off": 2000, "captions-off": 2000, "eye-off": 2000,
   "panel-left": 1400, "panel-right": 1400, "panel-bottom": 1400, music: 1600, "chevron-up": 900, "chevron-down": 900, "chevron-left": 900,
   "chevron-right": 900, "chevrons-right": 1000, "move-horizontal": 1800, "grip-vertical": 1400, "more-vertical": 1300, triangle: 1900,
-  "refresh-cw": 1400, "rotate-cw": 1600, "rotate-ccw": 1600, "disc-3": 2200, clock: 1300, keyboard: 1600, monitor: 2200, palette: 1600,
+  "refresh-cw": 1400, "rotate-cw": 1600, "rotate-ccw": 1600, "disc-3": 2200, clock: 1300, keyboard: 1600, monitor: 2200, tv: 2200, palette: 1600,
   "layout-grid": 2000, user: 1500, tag: 1700, headphones: 1500, image: 2000, type: 3000, "folder-open": 2200, "sliders-horizontal": 2400,
   pipette: 2200, "list-video": 1700, scissors: 1500, "bar-chart-2": 2000, "audio-waveform": 2000, contrast: 1500, footprints: 1800,
   dumbbell: 2200, activity: 1900, zap: 1700, bike: 2200, moon: 2600, waves: 2400, coffee: 2600, leaf: 2600, "cloud-rain": 2400,

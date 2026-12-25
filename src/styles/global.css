@@ -11494,3 +11494,57 @@ body.compact-mode > .uw-invite,
 body.compact-mode > .drop-toast {
   display: none;
 }
+
+/* Bienvenida: la casilla del resumen y la pantalla opcional «Personalizar». */
+.welcome__more-toggle {
+  width: 100%;
+}
+.welcome__page--more {
+  width: min(100%, 880px);
+}
+.welcome__more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.welcome__card {
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  align-content: start;
+}
+.welcome__card--wide {
+  grid-column: 1 / -1;
+}
+.welcome__card h3 {
+  margin: 0;
+  font-size: var(--text-lead);
+}
+.welcome__card .cine-opt__choice svg {
+  width: 100%;
+  max-width: 190px;
+  height: auto;
+}
+/* Cuatro diseños de barra en una fila. */
+.welcome__card .cine-opt__choices:has(svg) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.welcome__play {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.welcome__play .play-style-tile {
+  padding: 10px 6px;
+  gap: 6px;
+  font: inherit;
+  font-size: var(--text-meta);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .welcome__more {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
