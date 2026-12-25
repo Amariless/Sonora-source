@@ -1862,5 +1862,6 @@
  "Cinta azul": "Fita azul",
  "Núcleo verde": "Núcleo verde",
  "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →": "Move TODOS os marcadores (ou os selecionados): clique = 50 ms, Shift+clique = 10 ms. Mantenha pressionado para continuar a mover, ou escreva o número. Também Alt + ← / →",
- "Corrimiento de los marcadores en milisegundos": "Deslocamento dos marcadores em milissegundos"
+ "Corrimiento de los marcadores en milisegundos": "Deslocamento dos marcadores em milissegundos",
+ "whatsnew.v141.shift": "Sincronizar letra: mantenha ◀ ▶ pressionado para continuar a mover os marcadores, ou clique no número e escreva quanto."
 }

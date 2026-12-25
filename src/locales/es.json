@@ -409,5 +409,6 @@
  "whatsnew.v130.windows": "En Linux, las skins de Windows Media Player (.wmz) ya abren sus ventanas extra, como la lista y el ecualizador, y gastan menos memoria.",
  "whatsnew.v130.welcome": "La bienvenida tiene un paso opcional para personalizar la barra de reproducción, el botón de reproducir, el mini reproductor y el modo consola.",
  "whatsnew.v130.duplicate": "Sonora pregunta antes de reemplazar una skin o un tema que ya tienes.",
- "whatsnew.v130.console": "Modo consola: su icono ya se mueve y el botón de salir forma parte de la pantalla."
+ "whatsnew.v130.console": "Modo consola: su icono ya se mueve y el botón de salir forma parte de la pantalla.",
+ "whatsnew.v141.shift": "Sincronizar letra: mantén pulsado ◀ ▶ para seguir moviendo los marcadores, o haz clic en el número y escribe cuánto."
 }

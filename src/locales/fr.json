@@ -1862,5 +1862,6 @@
  "Cinta azul": "Ruban bleu",
  "Núcleo verde": "Noyau vert",
  "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →": "Déplace TOUS les repères (ou ceux sélectionnés) : clic = 50 ms, Maj+clic = 10 ms. Maintenez pour continuer, ou saisissez le nombre. Aussi Alt + ← / →",
- "Corrimiento de los marcadores en milisegundos": "Décalage des repères en millisecondes"
+ "Corrimiento de los marcadores en milisegundos": "Décalage des repères en millisecondes",
+ "whatsnew.v141.shift": "Synchro des paroles : maintenez ◀ ▶ pour continuer à déplacer les repères, ou cliquez sur le nombre et saisissez la valeur."
 }

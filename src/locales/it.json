@@ -1862,5 +1862,6 @@
  "Cinta azul": "Nastro blu",
  "Núcleo verde": "Nucleo verde",
  "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →": "Sposta TUTTI i marcatori (o quelli selezionati): clic = 50 ms, Maiusc+clic = 10 ms. Tieni premuto per continuare, oppure scrivi il numero. Anche Alt + ← / →",
- "Corrimiento de los marcadores en milisegundos": "Spostamento dei marcatori in millisecondi"
+ "Corrimiento de los marcadores en milisegundos": "Spostamento dei marcatori in millisecondi",
+ "whatsnew.v141.shift": "Sincronizza testo: tieni premuto ◀ ▶ per continuare a spostare i marcatori, oppure clicca sul numero e scrivi di quanto."
 }

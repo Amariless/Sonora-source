@@ -1862,5 +1862,6 @@
  "Cinta azul": "Blue Ribbon",
  "Núcleo verde": "Green Core",
  "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →": "Move ALL markers (or the selected ones): click = 50 ms, Shift+click = 10 ms. Hold to keep moving, or type the number. Also Alt + ← / →",
- "Corrimiento de los marcadores en milisegundos": "Marker offset in milliseconds"
+ "Corrimiento de los marcadores en milisegundos": "Marker offset in milliseconds",
+ "whatsnew.v141.shift": "Lyrics sync: hold ◀ ▶ to keep moving the markers, or click the number and type how much."
 }
