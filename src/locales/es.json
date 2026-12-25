@@ -385,6 +385,8 @@
  "drop.skin_other": "{n} skins añadidas: elígelas en Configuración → Apariencia",
  "drop.skinFailed": "Esa skin no se pudo abrir",
  "drop.skinHint": "La skin se suma a las del mini reproductor.",
+ "whatsnew.v121.moves": "Las skins de Windows Media Player (.wmz) ahora tienen fundidos, movimiento, imágenes animadas y sonidos.",
+ "whatsnew.v121.again": "Si ya tenías una importada, vuelve a importarla para que suene.",
  "whatsnew.v120.mini": "Las skins de Winamp cambian solo el mini reproductor, con vista previa real. El clic derecho pasa a la siguiente.",
  "whatsnew.v120.wmz": "En Linux, el mini reproductor también acepta skins de Windows Media Player (.wmz). Es experimental: muchas funcionan a medias.",
  "whatsnew.v120.repeat": "Si se está repitiendo una sola canción, siempre se ve, aunque hayas quitado el botón.",

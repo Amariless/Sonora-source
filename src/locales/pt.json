@@ -1762,6 +1762,8 @@
  "drop.skinFailed": "Não foi possível abrir essa skin",
  "drop.skinHint": "A skin é adicionada às do mini player.",
  "Buscar skins en Winamp Skin Museum": "Procurar skins no Winamp Skin Museum",
+ "whatsnew.v121.moves": "As skins do Windows Media Player (.wmz) agora têm transições, movimento, imagens animadas e sons.",
+ "whatsnew.v121.again": "Se você já tinha importado uma, importe-a de novo para ouvir os sons.",
  "whatsnew.v120.mini": "As skins do Winamp agora mudam só o mini player, com uma prévia real. O clique direito passa para a próxima.",
  "whatsnew.v120.wmz": "No Linux, o mini player também aceita skins do Windows Media Player (.wmz). É experimental: muitas funcionam só em parte.",
  "whatsnew.v120.repeat": "Quando uma única música está em repetição, o Sonora sempre mostra isso, mesmo que você tenha tirado o botão.",

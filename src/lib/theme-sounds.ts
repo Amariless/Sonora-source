@@ -11,6 +11,9 @@ let rate = 0;
 let voice = 0;
 let idle = 0;
 const loaded = new Map<string, number>();
+/** Números sin repetir (hasta 9099: desde 9100 son las voces): uno que falló al cargar no deja el suyo a otro. */
+let lastId = 0;
+const nextId = () => 9000 + (lastId++ % 100);
 
 /** Los sonidos de fábrica se calculan: estéreo intercalado a la frecuencia del dispositivo. */
 function synth(name: string, sr: number): Float32Array {
@@ -48,7 +51,7 @@ async function play(kind: "click" | "track") {
     }
     let id = loaded.get(name);
     if (id === undefined) {
-      id = 9000 + loaded.size;
+      id = nextId();
       if (name.includes(".")) await api.uwAudioSong(id, `${dir}/${name}`, 0, 1.5);
       else await api.uwAudioLoad(id, synth(name, rate));
       loaded.set(name, id);
@@ -72,7 +75,7 @@ export async function playSoundFile(path: string, gain: number) {
     let id = loaded.get(path);
     if (id === undefined) {
       if (loaded.size >= 64) return;
-      id = 9000 + loaded.size;
+      id = nextId();
       loaded.set(path, id);
       await api.uwAudioSong(id, path, 0, 10);
     }

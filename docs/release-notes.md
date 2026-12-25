@@ -1,3 +1,8 @@
+## 1.2.1
+
+- Windows Media Player skins (.wmz) now move and sound: fades, animated size changes, animated GIFs and their own sounds. If you had already imported one, import it again to hear its sounds.
+- Settings → Credits shows the version of Sonora.
+
 ## 1.2.0
 
 - On Linux, the mini player also takes Windows Media Player skins (.wmz). This is experimental: many of them only work in part. Skins run isolated, without access to your files, to Sonora or to the internet.
