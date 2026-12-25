@@ -11,6 +11,7 @@ import { icon } from "../lib/icons";
 import { tr } from "../lib/i18n";
 import { nudgeSkip, setPlayPause, syncRepeat, syncShuffle } from "../lib/transport-motion";
 import { buildLyricsDisplayLines, findActiveLyricIndex, loadLyricsForTrack, type LyricsDisplayLine } from "../lib/lyrics-loader";
+import { screenFit } from "../lib/screen-room";
 
 const WIDTHS = { card: 300, cover: 300, strip: 440 } as const;
 const SCALES = { s: 0.82, m: 1, l: 1.3 } as const;
@@ -52,6 +53,25 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
     return `<button type="button" class="mini__btn mini__btn--${id}" data-mini="${id}" title="${meta.label}" aria-label="${meta.label}">${icon(meta.icon, meta.size)}</button>`;
   }
 
+  function applyScale(k: number) {
+    root.style.setProperty("--mini-k", String(k));
+    root.style.width = `${WIDTHS[cfg.layout] * k}px`;
+  }
+
+  /** El tamaño elegido, encogido si en esta pantalla no cabe. */
+  function fittedSize(): { width: number; height: number } {
+    const height = () => root.querySelector<HTMLElement>(".mini__body")!.offsetHeight;
+    let k: number = SCALES[cfg.size];
+    applyScale(k);
+    // Márgenes y bordes no encogen en la misma proporción: se acerca en varias pasadas.
+    for (let pass = 0; pass < 6; pass++) {
+      const fit = screenFit(WIDTHS[cfg.layout] * k, height());
+      if (fit >= 1) break;
+      applyScale((k *= fit * 0.995));
+    }
+    return { width: Math.ceil(WIDTHS[cfg.layout] * k), height: Math.ceil(height()) };
+  }
+
   function render() {
     cfg = getMiniPlayerConfig();
     const hidden = new Set(cfg.hiddenButtons);
@@ -60,8 +80,7 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
     const buttons = cfg.buttonOrder.filter((id) => !hidden.has(id) || (id === "repeat" && forcedRepeat));
     const art = cfg.showCover || cfg.layout === "cover";
     root.className = `mini mini--${cfg.layout} mini--${cfg.align}`;
-    root.style.setProperty("--mini-k", String(SCALES[cfg.size]));
-    root.style.width = `${WIDTHS[cfg.layout] * SCALES[cfg.size]}px`;
+    applyScale(SCALES[cfg.size]);
     root.setAttribute("data-tauri-drag-region", "");
     const info = [
       cfg.showTitle ? `<div class="mini__title" data-tauri-drag-region data-no-i18n></div>` : "",
@@ -277,7 +296,7 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
   render();
 
   return {
-    size: () => ({ width: Math.ceil(WIDTHS[cfg.layout] * SCALES[cfg.size]), height: Math.ceil(root.querySelector<HTMLElement>(".mini__body")!.offsetHeight) }),
+    size: fittedSize,
     destroy() {
       unsubscribe();
       window.clearInterval(tick);

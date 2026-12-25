@@ -875,10 +875,13 @@ async fn ensure_settings_window(app: &tauri::AppHandle) -> Result<tauri::Webview
         return Ok(window);
     }
     SETTINGS_PAGE_READY.store(false, Ordering::SeqCst);
+    let room = app.get_webview_window("main").and_then(|main| available_logical(&main));
+    let (width, height) = room.map_or(SETTINGS_SIZE, |r| fit_size(SETTINGS_SIZE, r));
+    let (min_width, min_height) = room.map_or(SETTINGS_MIN, |r| fit_size(SETTINGS_MIN, r));
     let window = tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App("index.html?view=settings".into()))
         .title("Configuración de Sonora")
-        .inner_size(860.0, 820.0)
-        .min_inner_size(560.0, 480.0)
+        .inner_size(width, height)
+        .min_inner_size(min_width, min_height)
         .center()
         .visible(false)
         .decorations(false)
@@ -928,6 +931,8 @@ pub async fn open_settings_window(app: tauri::AppHandle, section: Option<String>
     // minimizada), un clic de nuevo en "Configuración" debe traerla al frente —
     // antes solo se pedía el foco, que en Windows no alcanza si está minimizada.
     let _ = window.unminimize();
+    // Puede haberse quedado con el tamaño de un monitor más grande.
+    refit_window(&window, SETTINGS_MIN);
     window.show().map_err(|e| e.to_string())?;
     let _ = window.emit("settings-shown", ());
     // Abrir directo en una parte de Configuración (p. ej. "player-bar").
@@ -2381,7 +2386,7 @@ pub fn shrink_for_boot(app: &tauri::AppHandle, data_dir: &std::path::Path) {
 fn grow_after_boot(app: &tauri::AppHandle) {
     let Some((w, h)) = BOOT_FINAL_SIZE.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
     let Some(window) = app.get_webview_window("main") else { return };
-    let (min_w, min_h) = fit_to_screen(&window, 1040.0, 700.0);
+    let (min_w, min_h) = fit_to_screen(&window, MAIN_MIN_SIZE.0, MAIN_MIN_SIZE.1);
     let _ = window.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
     let _ = window.set_size(tauri::LogicalSize::new(w, h));
     place_centered(&window, w, h);
@@ -2402,8 +2407,7 @@ fn place_window(window: &tauri::WebviewWindow, center: (i32, i32), size: (u32, u
         let _ = window.set_size(tauri::PhysicalSize::new(size.0, size.1));
         return;
     };
-    let area = monitor.work_area();
-    let area = (area.position.x, area.position.y, area.size.width, area.size.height);
+    let area = usable_area(&monitor);
     // El borde invisible de la ventana (sombra) cuenta para la posición, no para el tamaño pedido.
     let extra = match (window.outer_size(), window.inner_size()) {
         (Ok(o), Ok(i)) => (o.width.saturating_sub(i.width), o.height.saturating_sub(i.height)),
@@ -2479,12 +2483,26 @@ pub fn apply_saved_ui_scale(app: &tauri::AppHandle, data_dir: &std::path::Path) 
     BOOT_UI_ZOOM_BITS.store(factor.to_bits(), Ordering::SeqCst);
 }
 
-/// Espacio libre de la pantalla (sin barras del sistema) en píxeles lógicos. `None` si no se puede saber.
+/// Alto (lógico) que se deja para la barra de tareas cuando el sistema no dice cuánto ocupa.
+const PANEL_RESERVE: f64 = 64.0;
+
+/// Área útil (x, y, ancho, alto) de un monitor, en píxeles reales. En Wayland el «área de trabajo» llega como la
+/// pantalla entera, así que se reserva sitio para la barra.
+fn usable_area(monitor: &tauri::Monitor) -> (i32, i32, u32, u32) {
+    let area = monitor.work_area();
+    let mut height = area.size.height;
+    if cfg!(target_os = "linux") && height >= monitor.size().height {
+        height = height.saturating_sub((PANEL_RESERVE * monitor.scale_factor()).round() as u32);
+    }
+    (area.position.x, area.position.y, area.size.width, height)
+}
+
+/// Espacio libre de la pantalla en píxeles lógicos. `None` si no se puede saber.
 fn available_logical(window: &tauri::WebviewWindow) -> Option<(f64, f64)> {
     let monitor = window.current_monitor().ok().flatten().or_else(|| window.primary_monitor().ok().flatten())?;
-    let area = monitor.work_area();
+    let (_, _, width, height) = usable_area(&monitor);
     let scale = monitor.scale_factor().max(0.5);
-    Some((area.size.width as f64 / scale, area.size.height as f64 / scale))
+    Some((width as f64 / scale, height as f64 / scale))
 }
 
 /// Pone la ventana (de `w`x`h` lógicos) en el centro del espacio útil de su pantalla. `center()` lee el tamaño
@@ -2494,22 +2512,61 @@ fn place_centered(window: &tauri::WebviewWindow, w: f64, h: f64) {
         let _ = window.center();
         return;
     };
-    let area = monitor.work_area();
+    let (ax, ay, aw, ah) = usable_area(&monitor);
     let scale = monitor.scale_factor().max(0.5);
-    let x = area.position.x as f64 / scale + ((area.size.width as f64 / scale) - w) / 2.0;
-    let y = area.position.y as f64 / scale + ((area.size.height as f64 / scale) - h) / 2.0;
+    let x = ax as f64 / scale + ((aw as f64 / scale) - w) / 2.0;
+    let y = ay as f64 / scale + ((ah as f64 / scale) - h) / 2.0;
     let _ = window.set_position(tauri::LogicalPosition::new(x.max(0.0), y.max(0.0)));
 }
 
 /// Margen que se deja alrededor de la ventana para que no toque los bordes de la pantalla.
 const SCREEN_MARGIN: f64 = 24.0;
 
-/// Recorta un tamaño pedido para que la ventana entera quepa en la pantalla (en 1366x768 la de 1280x800 salía por arriba).
+/// Tamaños de la ventana principal (mínimo, el mismo de tauri.conf.json) y de la de Configuración.
+const MAIN_MIN_SIZE: (f64, f64) = (1040.0, 700.0);
+const SETTINGS_SIZE: (f64, f64) = (860.0, 820.0);
+const SETTINGS_MIN: (f64, f64) = (560.0, 480.0);
+
+/// Recorta un tamaño pedido para que la ventana entera quepa en el espacio libre `room`.
+fn fit_size(want: (f64, f64), room: (f64, f64)) -> (f64, f64) {
+    (want.0.min(room.0 - SCREEN_MARGIN), want.1.min(room.1 - SCREEN_MARGIN))
+}
+
 fn fit_to_screen(window: &tauri::WebviewWindow, w: f64, h: f64) -> (f64, f64) {
-    match available_logical(window) {
-        Some((aw, ah)) => (w.min((aw - SCREEN_MARGIN).max(640.0)), h.min((ah - SCREEN_MARGIN).max(480.0))),
-        None => (w, h),
+    available_logical(window).map_or((w, h), |room| fit_size((w, h), room))
+}
+
+/// Ajusta una ventana ya creada a la pantalla en la que está ahora: baja su mínimo y, si no cabe, su tamaño.
+pub fn refit_window(window: &tauri::WebviewWindow, min: (f64, f64)) {
+    if window.is_maximized().unwrap_or(false) || window.is_fullscreen().unwrap_or(false) {
+        return;
     }
+    let Some(room) = available_logical(window) else { return };
+    let (min_w, min_h) = fit_size(min, room);
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
+    let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) else { return };
+    let size = size.to_logical::<f64>(scale);
+    let (w, h) = fit_size((size.width, size.height), room);
+    if w < size.width - 1.0 || h < size.height - 1.0 {
+        let _ = window.set_size(tauri::LogicalSize::new(w, h));
+    }
+}
+
+/// Espacio libre para una ventana en la pantalla actual, en píxeles lógicos y con su margen ya descontado.
+#[tauri::command]
+pub fn get_screen_room(window: tauri::WebviewWindow) -> Option<(f64, f64)> {
+    available_logical(&window).map(|(w, h)| (w - SCREEN_MARGIN, h - SCREEN_MARGIN))
+}
+
+/// Repone la ventana principal al salir del mini reproductor, recortada a la pantalla. Devuelve el tamaño usado.
+#[tauri::command]
+pub fn fit_main_window(app: tauri::AppHandle, width: f64, height: f64) -> Result<(f64, f64), String> {
+    let window = app.get_webview_window("main").ok_or("no hay ventana principal")?;
+    let (w, h) = fit_to_screen(&window, width, height);
+    let (min_w, min_h) = fit_to_screen(&window, MAIN_MIN_SIZE.0, MAIN_MIN_SIZE.1);
+    window.set_size(tauri::LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
+    window.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h))).map_err(|e| e.to_string())?;
+    Ok((w, h))
 }
 
 /// Al abrir: tamaño y tamaño mínimo de la ventana principal según la pantalla, centrada. El mínimo de la
@@ -2517,7 +2574,7 @@ fn fit_to_screen(window: &tauri::WebviewWindow, w: f64, h: f64) -> (f64, f64) {
 pub fn fit_window_to_screen(app: &tauri::AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
     let (w, h) = fit_to_screen(&window, BASE_WINDOW_SIZE.0, BASE_WINDOW_SIZE.1);
-    let (min_w, min_h) = fit_to_screen(&window, 1040.0, 700.0);
+    let (min_w, min_h) = fit_to_screen(&window, MAIN_MIN_SIZE.0, MAIN_MIN_SIZE.1);
     let _ = window.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
     if (w, h) != BASE_WINDOW_SIZE {
         let _ = window.set_size(tauri::LogicalSize::new(w, h));
@@ -2991,5 +3048,24 @@ mod window_tests {
         assert_eq!(fit_window((640, 360), (1920, 1200), (0, 0, 1280, 752)), ((0, 0), (1280, 752)));
         // Segundo monitor a la izquierda (coordenadas negativas).
         assert_eq!(fit_window((-960, 520), (1280, 800), (-1920, 0, 1920, 1040)), ((-1600, 120), (1280, 800)));
+    }
+}
+
+#[cfg(test)]
+mod window_fit_tests {
+    use super::*;
+
+    #[test]
+    fn el_tamano_inicial_y_el_minimo_caben_en_la_pantalla() {
+        for (screen_w, screen_h) in [(1366.0, 768.0), (1280.0, 720.0), (1024.0, 768.0), (1920.0, 1080.0)] {
+            for scale in [1.0, 1.25, 1.5] {
+                let room = (screen_w / scale, screen_h / scale - PANEL_RESERVE);
+                for want in [BASE_WINDOW_SIZE, MAIN_MIN_SIZE, SETTINGS_SIZE, SETTINGS_MIN] {
+                    let (w, h) = fit_size(want, room);
+                    assert!(w <= room.0 && h <= room.1 && w > 0.0 && h > 0.0, "{want:?} en {room:?} dio {w}x{h}");
+                }
+            }
+        }
+        assert_eq!(fit_size(BASE_WINDOW_SIZE, (1920.0, 1016.0)), BASE_WINDOW_SIZE);
     }
 }

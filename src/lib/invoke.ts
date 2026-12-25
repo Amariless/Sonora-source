@@ -241,6 +241,8 @@ export const api = {
     invoke<boolean>("arrange_window", { corner, keepAbove, width, height }),
   /** Crea Configuración (oculta) por adelantado, para que abrirla después sea instantáneo. */
   prepareSettingsWindow: () => invoke<void>("prepare_settings_window"),
+  /** Pone la ventana principal a ese tamaño (recortado a la pantalla) con su mínimo; devuelve el usado. */
+  fitMainWindow: (width: number, height: number) => invoke<[number, number]>("fit_main_window", { width, height }),
   settingsWindowReady: () => invoke<void>("settings_window_ready"),
 
   listTracks: (search: string, limit = 200, offset = 0, defaultSort = "mtime_desc") =>

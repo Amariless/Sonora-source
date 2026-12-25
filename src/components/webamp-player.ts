@@ -33,6 +33,7 @@ import { getMiniPlayerConfig, saveMiniPlayerConfig, type MiniSize } from "../lib
 import { tr } from "../lib/i18n";
 import { byteSpectrum } from "../lib/spectrum";
 import type { MiniPlayer } from "./mini-player";
+import { screenFit } from "../lib/screen-room";
 
 /** Medidas de Winamp, en píxeles de la skin. */
 const WIDTH = 275;
@@ -454,15 +455,18 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
   }
 
   /** Cada píxel de la skin ocupa un número entero de píxeles de pantalla: así se ve nítida a cualquier escala. */
-  function scaleStage() {
+  function scaleStage(natural?: { width: number; height: number }) {
     const dpr = window.devicePixelRatio || 1;
     cssPx = Math.max(1, Math.round(SCALE[getMiniPlayerConfig().size] * dpr)) / dpr;
+    // En una pantalla chica manda que quepa, aunque deje de ser un número entero de píxeles.
+    if (natural) cssPx *= screenFit(natural.width * cssPx, natural.height * cssPx);
     stage.style.zoom = String(cssPx);
   }
 
   function fit() {
     if (destroyed || !ready) return;
     const { width, height, positions } = stack();
+    scaleStage({ width, height });
     stage.style.width = `${width}px`;
     stage.style.height = `${height}px`;
     const gen = view().windows.genWindows;

@@ -57,7 +57,7 @@ fn kwin_script(pid: u32, corner: &str, keep_above: bool, width: f64, height: f64
   const corner = "{corner}";
   if (corner === "keep") continue;
   const area = workspace.clientArea(KWin.PlacementArea, w);
-  const width = Math.round({width}), height = Math.round({height}), margin = {MARGIN};
+  const width = Math.min(area.width, Math.round({width})), height = Math.min(area.height, Math.round({height})), margin = {MARGIN};
   let x = area.x + (area.width - width) / 2, y = area.y + (area.height - height) / 2;
   if (corner !== "center") {{
     x = corner.endsWith("l") ? area.x + margin : area.x + area.width - width - margin;

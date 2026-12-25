@@ -1,4 +1,6 @@
+import { listen } from "@tauri-apps/api/event";
 import { appliedZoom } from "../lib/ui-scale-apply";
+import { refreshScreenRoom } from "../lib/screen-room";
 import { playCloseAnimation } from "../lib/close-animation";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalSize } from "@tauri-apps/api/dpi";
@@ -9,14 +11,6 @@ import { mountMiniPlayer, type MiniPlayer } from "./mini-player";
 import { api } from "../lib/invoke";
 import { getTitlebarConfig, type TitlebarExtraId } from "../lib/titlebar-config";
 import { scaledNormalSize } from "../lib/ui-scale-config";
-
-// El mínimo de la ventana normal (el mismo de tauri.conf.json): en modo mini hay que quitarlo, o la
-// ventana no puede achicarse.
-// El mínimo normal, recortado a la pantalla (en un portátil de 1366x768 el de 1040x700 no deja ver la barra de título entera).
-const NORMAL_MIN = {
-  width: Math.min(1040, Math.max(640, window.screen.availWidth - 24)),
-  height: Math.min(700, Math.max(480, window.screen.availHeight - 24)),
-};
 
 // Punto 103: HTML de cada botón opcional de la barra de título — separado
 // del template principal para poder armar solo los que estén activos en
@@ -142,6 +136,7 @@ export function createTitleBar(): HTMLElement {
     if (entering) return;
     entering = true;
     try {
+      await refreshScreenRoom();
       const skin = await loadSkin().catch((err) => {
         console.error("No se pudo abrir la skin:", err);
         return null;
@@ -177,10 +172,10 @@ export function createTitleBar(): HTMLElement {
     const normalSize = sizeBefore
       ? { width: Math.round(sizeBefore.width * appliedZoom()), height: Math.round(sizeBefore.height * appliedZoom()) }
       : scaledNormalSize();
-    await appWindow.setSize(new LogicalSize(normalSize.width, normalSize.height));
-    await appWindow.setMinSize(new LogicalSize(NORMAL_MIN.width, NORMAL_MIN.height));
+    // El tamaño y el mínimo los recorta Rust a la pantalla en la que está ahora.
+    const [width, height] = await api.fitMainWindow(normalSize.width, normalSize.height);
     // Si el mini estaba en una esquina, la ventana grande se saldría de la pantalla: vuelve al centro.
-    await api.arrangeWindow("center", pinned, normalSize.width, normalSize.height).catch((err) => console.error(err));
+    await api.arrangeWindow("center", pinned, width, height).catch((err) => console.error(err));
     if (wasMaximized) await appWindow.maximize();
   }
 
@@ -210,6 +205,12 @@ export function createTitleBar(): HTMLElement {
   });
 
   // Botón "cerrar" del reproductor de skin y "volver a la ventana grande" del mini propio.
+  // Al volver de la bandeja puede haber cambiado la pantalla (un portátil que ya no tiene el monitor grande).
+  void listen("main-shown", async () => {
+    if (inCompactMode || (await appWindow.isMaximized()) || (await appWindow.isFullscreen())) return;
+    const size = (await appWindow.innerSize()).toLogical(await appWindow.scaleFactor());
+    await api.fitMainWindow(size.width, size.height).catch((err) => console.error(err));
+  });
   window.addEventListener("sonora:request-exit-compact-mode", () => {
     if (inCompactMode) void exitCompactMode();
   });

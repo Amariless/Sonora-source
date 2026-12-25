@@ -591,6 +591,8 @@ pub fn run() {
             window_place::set_settings_pinned,
             commands::prepare_settings_window,
             commands::settings_window_ready,
+            commands::fit_main_window,
+            commands::get_screen_room,
             commands::settings_window_shown,
             commands::taskbar_media_set_playing,
             commands::taskbar_media_set_extra_buttons,

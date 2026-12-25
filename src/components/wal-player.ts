@@ -26,6 +26,7 @@ import { coverThumbSrc } from "../lib/cover-src";
 import { getMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
 import { tr } from "../lib/i18n";
 import type { MiniPlayer } from "./mini-player";
+import { screenFit } from "../lib/screen-room";
 
 /** Las skins modernas ya son grandes: se amplían menos que las clásicas, y por números enteros para no deformarlas. */
 const SCALE: Record<MiniSize, number> = { s: 1, m: 1, l: 2 };
@@ -152,6 +153,7 @@ export function mountWalPlayer(skin: Uint8Array, onResize: () => void): MiniPlay
   function fit() {
     const dpr = window.devicePixelRatio || 1;
     zoom = Math.max(1, Math.round(SCALE[getMiniPlayerConfig().size] * dpr)) / dpr;
+    zoom *= screenFit(natural.width * zoom, natural.height * zoom);
     frame.style.width = `${natural.width * zoom}px`;
     frame.style.height = `${natural.height * zoom}px`;
     const stage = frame.contentDocument?.getElementById("web-amp");
