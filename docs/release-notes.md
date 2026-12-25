@@ -1,3 +1,17 @@
+## 1.1.0
+
+- Winamp skins are now a choice for the mini player only. They never change the theme of the app, and each one shows a real preview. If you were using a skin as your theme, it stays on the mini player.
+- Right-click the mini player to switch between your skins.
+- Optional title bar buttons for the mini player and for console mode.
+- Mini player settings moved to Appearance.
+- Theme previews use covers from your own library.
+- When one song is set to repeat, Sonora always shows it, even if you hid the repeat button.
+- Console mode: color themes with several tones, a new Acid Orb theme, and softer Long Persistence and Worn Television. Click to pause.
+- Console mode fixes: the wheel no longer skips buttons, sliders keep following the mouse, colors can be reset too, and short fades no longer flicker.
+- Keyboard shortcuts for every mode, which you can change in Settings.
+- Every window fits the screen it opens on, including settings and the mini players.
+- The warning about processor use only appears on themes where the difference is large.
+
 ## 1.0.1
 
 - Drop a Winamp skin (.wsz or .wal) on the window to add it to your themes.

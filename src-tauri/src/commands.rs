@@ -2529,7 +2529,7 @@ const SETTINGS_MIN: (f64, f64) = (560.0, 480.0);
 
 /// Recorta un tamaño pedido para que la ventana entera quepa en el espacio libre `room`.
 fn fit_size(want: (f64, f64), room: (f64, f64)) -> (f64, f64) {
-    (want.0.min(room.0 - SCREEN_MARGIN), want.1.min(room.1 - SCREEN_MARGIN))
+    (want.0.min((room.0 - SCREEN_MARGIN).max(320.0)), want.1.min((room.1 - SCREEN_MARGIN).max(240.0)))
 }
 
 fn fit_to_screen(window: &tauri::WebviewWindow, w: f64, h: f64) -> (f64, f64) {
