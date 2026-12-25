@@ -11,6 +11,8 @@ import { getMiniSkin, importedThemes, installedSkins, MINI_SKIN_CHANGED, MINI_SK
 import { importSkin, THEMES_IMPORTED } from "../lib/skin-import";
 import { confirmDestructiveAction } from "./confirm-dialog";
 
+/** Las .wmz, solo en Linux por ahora (ver themes/mod.rs). */
+const WMZ = /linux/i.test(navigator.userAgent);
 const SKIN_MUSEUM_URL = "https://skins.webamp.org/";
 
 const previews = new Map<string, Promise<string | null>>();
@@ -88,7 +90,7 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
       </div>
       <div class="grid-cards skin-grid"></div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
-        <button type="button" class="btn-secondary" data-act="import">${icon("upload", 15)} Importar skin (.wsz, .wal o .wmz)</button>
+        <button type="button" class="btn-secondary" data-act="import">${icon("upload", 15)} ${WMZ ? "Importar skin (.wsz, .wal o .wmz)" : "Importar skin (.wsz o .wal)"}</button>
         <button type="button" class="btn-secondary" data-act="museum">Buscar skins en Winamp Skin Museum</button>
       </div>
       <div class="settings-desc" style="margin-top:14px;">
@@ -174,7 +176,7 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
 
   host.querySelector('[data-act="import"]')!.addEventListener("click", async () => {
     try {
-      const selected = await open({ multiple: false, filters: [{ name: "Skins", extensions: ["wsz", "wal", "wmz"] }] });
+      const selected = await open({ multiple: false, filters: [{ name: "Skins", extensions: ["wsz", "wal", ...(WMZ ? ["wmz"] : [])] }] });
       if (!selected) return;
       // Importada desde aquí, queda puesta en el mini reproductor (el tema de la app no se toca).
       setMiniSkin((await importSkin(selected as string)).id);

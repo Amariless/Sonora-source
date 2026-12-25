@@ -1,3 +1,9 @@
+## 1.2.0
+
+- On Linux, the mini player also takes Windows Media Player skins (.wmz). This is experimental: many of them only work in part. Skins run isolated, without access to your files, to Sonora or to the internet.
+- On Linux, the interface can no longer reach the internet by itself. Lyrics, scrobbling and updates work as before.
+- A skin that cannot be opened no longer leaves the mini player empty.
+
 ## 1.1.0
 
 - Winamp skins are now a choice for the mini player only. They never change the theme of the app, and each one shows a real preview. If you were using a skin as your theme, it stays on the mini player.
