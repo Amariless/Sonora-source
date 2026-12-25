@@ -1779,5 +1779,21 @@
  "Las skins de Winamp son solo para el mini reproductor.": "Winamp-Skins gelten nur für den Mini-Player.",
  "Elegir la skin del mini reproductor": "Skin des Mini-Players wählen",
  "El modo consola (botón del televisor o tecla G) usa unas 3 veces más procesador al sonar, sigue gastando en pausa y pide tarjeta gráfica: sin ella consume muchísimo más.": "Der Konsolenmodus (TV-Schaltfläche oder Taste G) braucht beim Abspielen etwa 3-mal mehr Prozessor, auch in der Pause, und eine Grafikkarte: ohne sie deutlich mehr.",
- "Consume bastante más: unas 3 veces más procesador al sonar que el mini de Sonora y unos 250 MB más de memoria.": "Braucht deutlich mehr: beim Abspielen etwa 3-mal so viel Prozessor wie der Sonora-Mini-Player und rund 250 MB mehr Speicher."
+ "Consume bastante más: unas 3 veces más procesador al sonar que el mini de Sonora y unos 250 MB más de memoria.": "Braucht deutlich mehr: beim Abspielen etwa 3-mal so viel Prozessor wie der Sonora-Mini-Player und rund 250 MB mehr Speicher.",
+ "Orbe ácido": "Säure-Orb",
+ "Modos": "Modi",
+ "Modo cine: cambiar el fondo": "Kinomodus: Hintergrund wechseln",
+ "Modo cine: mostrar/ocultar letra": "Kinomodus: Liedtext ein-/ausblenden",
+ "Modo consola: siguiente tema": "Konsolenmodus: nächstes Design",
+ "Abrir o cerrar el mini reproductor": "Mini-Player öffnen oder schließen",
+ "Mini reproductor: siguiente skin": "Mini-Player: nächste Skin",
+ "Abrir mi Unwrapped": "Mein Unwrapped öffnen",
+ "Cambiar de visualizador": "Visualizer wechseln",
+ "Moverse por el menú": "Im Menü bewegen",
+ "Elegir o desplegar": "Wählen oder aufklappen",
+ "Volver o salir": "Zurück oder beenden",
+ "Retroceso · Esc": "Rücktaste · Esc",
+ "En el modo cine": "Im Kinomodus",
+ "En el modo consola": "Im Konsolenmodus",
+ "Botón en la barra de título": "Schaltfläche in der Titelleiste"
 }

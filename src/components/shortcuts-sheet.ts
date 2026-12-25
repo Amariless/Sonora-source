@@ -14,6 +14,15 @@ const LIST_KEYS: [string, string][] = [
   ["Menú · Mayús+F10", "Abrir el menú de clic derecho"],
   ["Esc", "Borrar la búsqueda"],
 ];
+const CINEMA_KEYS: [string, string][] = [
+  ["← →", "Cambiar de visualizador"],
+  ["Esc", "Salir del modo cine"],
+];
+const CONSOLE_KEYS: [string, string][] = [
+  ["← → · ↑ ↓", "Moverse por el menú"],
+  ["Intro", "Elegir o desplegar"],
+  ["Retroceso · Esc", "Volver o salir"],
+];
 const QUEUE_KEYS: [string, string][] = [
   ["Alt+↑ · Alt+↓", "Mover una canción de la cola"],
   ["Supr", "Quitarla de la cola"],
@@ -46,6 +55,8 @@ export function openShortcutsSheet() {
         ${[...groups.entries()].map(([g, rows]) => `<section><h3>${escapeHtml(g)}</h3>${rows.join("")}</section>`).join("")}
         ${fixed("En las listas", LIST_KEYS)}
         ${fixed("En la cola", QUEUE_KEYS)}
+        ${fixed("En el modo cine", CINEMA_KEYS)}
+        ${fixed("En el modo consola", CONSOLE_KEYS)}
       </div>
       <div class="confirm-dialog__actions">
         <button type="button" class="btn-secondary" id="shortcuts-sheet-settings">Cambiar atajos</button>

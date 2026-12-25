@@ -5,9 +5,11 @@ import { isLightMode } from "../../lib/perf-mode";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { BUILTIN_PROFILES, formatCrtProfile, parseCrtProfile, type CrtProfile } from "../../lib/crt/profiles";
+import { MONOCHROME, paletteFor, type ConsolePalette } from "../../lib/crt/palettes";
 import { createCrtRenderer, type CrtRenderer } from "../../lib/crt/renderer";
 import { CRT_FONTS, DEFAULT_CRT_FONT, loadCrtFont } from "../../lib/crt/fonts";
 import { coverThumbSrc } from "../../lib/cover-src";
+import { getTitlebarConfig, saveTitlebarConfig } from "../../lib/titlebar-config";
 import { isFavorite, setFavorite } from "../../lib/favorites";
 import { icon, type IconName } from "../../lib/icons";
 import { t, tr } from "../../lib/i18n";
@@ -35,6 +37,7 @@ const THEME_LABELS: Record<string, string> = {
   "Worn Television": "Televisor gastado",
   "Long Persistence": "Persistencia larga",
   "Clean LCD": "LCD limpio",
+  "Acid Orb": "Orbe ácido",
 };
 const themeLabel = (name: string) => (Object.prototype.hasOwnProperty.call(THEME_LABELS, name) ? tr(THEME_LABELS[name]) : name);
 
@@ -151,17 +154,17 @@ export function createConsoleScreen() {
   let hits: { x: number; y: number; w: number; h: number; run: (at: number) => void }[] = [];
 
   const iconCache = new Map<string, HTMLImageElement>();
-  function iconImage(name: IconName): HTMLImageElement {
-    let image = iconCache.get(name);
+  function iconImage(name: IconName, color: string): HTMLImageElement {
+    let image = iconCache.get(name + color);
     if (!image) {
       image = new Image();
       image.onload = () => (dirty = true);
       // `icon()` deja `width` y `height` repetidos: como XML no vale, así que se quitan los del original.
       const svg = icon(name, 48)
-        .replace(/currentColor/g, "#ffffff")
+        .replace(/currentColor/g, color)
         .replace(/(<svg\s[^>]*?style="[^"]*")([^>]*)>/, (_, head, rest) => `${head}${rest.replace(/\s(width|height)="[^"]*"/g, "")}>`);
       image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-      iconCache.set(name, image);
+      iconCache.set(name + color, image);
     }
     return image;
   }
@@ -274,6 +277,15 @@ export function createConsoleScreen() {
       { id: "screen/tune", label: tr("Ajustar la pantalla…"), run: openTuning },
       { id: "screen/import", label: tr("Cargar un perfil CRT…"), run: () => void importProfile() },
       { id: "screen/sounds", label: tr("Sonidos del menú"), detail: sound ? tr("Sí") : tr("No"), run: () => localStorage.setItem(SOUNDS_KEY, sound ? "0" : "1") },
+      {
+        id: "screen/titlebar",
+        label: tr("Botón en la barra de título"),
+        detail: getTitlebarConfig().visible.includes("console") ? tr("Sí") : tr("No"),
+        run: () => {
+          const visible = getTitlebarConfig().visible;
+          saveTitlebarConfig({ visible: visible.includes("console") ? visible.filter((id) => id !== "console") : [...visible, "console"] });
+        },
+      },
       { id: "screen/exit", label: tr("Salir del modo consola"), run: close },
       { id: "screen/credit", label: tr("Efecto CRT: cool-retro-term, de Filippo Scognamiglio (GPL-3)") },
     ];
@@ -423,6 +435,14 @@ export function createConsoleScreen() {
     void reload();
   }
 
+  /** El siguiente tema de pantalla de la lista (atajo de teclado). */
+  function nextTheme() {
+    const list = allProfiles();
+    const next = list[(list.findIndex((p) => p.name === baseProfile().name) + 1) % list.length];
+    useProfile(next);
+    notice(themeLabel(next.name));
+  }
+
   let tuning: HTMLElement | null = null;
 
   function openTuning() {
@@ -536,22 +556,82 @@ export function createConsoleScreen() {
     return `${text.slice(0, lo)}…`;
   }
 
+  /** Franjas o cabecera propias del tema, bajo la línea de arriba. */
+  function decorate(colors: ConsolePalette, left: number, right: number) {
+    const y = margin + 17;
+    const stripes =
+      colors.decor === "bars"
+        ? ["#d8d8d8", "#d8d800", "#00d8d8", "#00d800", "#d800d8", "#d80000", "#0000d8"]
+        : colors.decor === "stripes"
+          ? ["#ff6f5e", "#ff9f45", "#ffd34d"]
+          : null;
+    if (!stripes) return;
+    stripes.forEach((color, i) => {
+      ctx.fillStyle = color;
+      if (colors.decor === "bars") {
+        const from = Math.round(left + ((right - left) * i) / stripes.length);
+        ctx.fillRect(from, y, Math.round(left + ((right - left) * (i + 1)) / stripes.length) - from, 3);
+      } else ctx.fillRect(left, y + i * 3, right - left, 2);
+    });
+  }
+
+  /** El orbe del tema «Orbe ácido»: una esfera de luz con anillos, quieta, detrás de la lista. */
+  function drawOrb(cx: number, cy: number, r: number) {
+    ctx.save(); // hereda la opacidad de quien lo pide
+    const halo = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.8);
+    halo.addColorStop(0, "rgba(150, 255, 20, 0.22)");
+    halo.addColorStop(1, "rgba(150, 255, 20, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(cx - r * 1.8, cy - r * 1.8, r * 3.6, r * 3.6);
+    const ball = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.05, cx, cy, r);
+    ball.addColorStop(0, "#d9ff8a");
+    ball.addColorStop(0.3, "#63b400");
+    ball.addColorStop(0.75, "#1b4a00");
+    ball.addColorStop(1, "#0a1f00");
+    ctx.fillStyle = ball;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(200, 255, 90, 0.5)";
+    for (const [tilt, flat] of [[-0.5, 0.32], [0.6, 0.55], [1.5, 0.22]]) {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, r * 1.22, r * flat, tilt, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function draw() {
     const { width: w, height: h } = source;
     blinking = currentProfile().profile.blinkingCursor;
+    const colors = paletteFor(currentProfile().name);
     hits = [];
     ctx.clearRect(0, 0, w, h);
     ctx.textBaseline = "middle";
     const left = margin;
     const right = w - margin;
 
+    if (colors.decor === "orb") {
+      // Abajo a la derecha y atenuado: que no le quite contraste a la lista.
+      ctx.globalAlpha = 0.55;
+      drawOrb(w * 0.78, h * 0.66, h * 0.22);
+      ctx.globalAlpha = 1;
+    }
+
     // Cabecera.
     ctx.font = font(-1);
-    ctx.fillStyle = "#fff";
+    if (colors.decor === "dos") {
+      ctx.fillStyle = "#00aaaa";
+      ctx.fillRect(left - 4, margin - 1, right - left + 8, 16);
+    }
+    ctx.fillStyle = colors.brand;
     ctx.textAlign = "left";
-    put("SONORA", left, margin + 7);
+    put(colors.decor === "c64" ? "**** SONORA 64 ****" : "SONORA", left, margin + 7);
     ctx.textAlign = "right";
+    ctx.fillStyle = colors.clock;
     put(new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }), right, margin + 7);
+    decorate(colors, left, right);
 
     // Categorías: la elegida siempre en el mismo sitio; las demás corren a los lados.
     const anchor = Math.round(Math.max(left + 40, w * 0.2));
@@ -564,12 +644,14 @@ export function createConsoleScreen() {
       const size = active ? 34 : 24;
       // Las que no caben enteras no se dibujan a medias.
       if (x - size / 2 < left - 8 || x + size / 2 > right) return;
+      const color = colors.categories[i % colors.categories.length];
       ctx.globalAlpha = active ? 1 : 0.45;
-      const image = iconImage(c.icon);
+      const image = iconImage(c.icon, color);
       if (image.complete && image.naturalWidth) ctx.drawImage(image, x - size / 2, barY - size / 2, size, size);
       if (active) {
         ctx.textAlign = "center";
         ctx.font = font(-1);
+        ctx.fillStyle = color;
         put(c.label, x, barY + 30);
       }
       ctx.globalAlpha = 1;
@@ -608,17 +690,18 @@ export function createConsoleScreen() {
       if (chosen) {
         // Barra tenue con un borde encendido y el texto a plena luz: una barra brillante derramaba su resplandor
         // sobre las letras y en los temas de fósforo apenas se leían.
-        ctx.fillStyle = "#1e1e1e";
+        ctx.fillStyle = colors.bar;
         ctx.fillRect(x - 18, y + 1, listRight - x + 18, rowH - 2);
-        ctx.fillStyle = "#fff";
+        ctx.fillStyle = colors.barEdge;
         ctx.fillRect(x - 18, y + 1, 4, rowH - 2);
       }
-      ctx.fillStyle = "#fff";
       ctx.font = font(0, chosen);
       ctx.textAlign = "left";
       ctx.globalAlpha = chosen ? 1 : row.run || row.children ? 0.85 : 0.5;
       const mark = row.children ? (row.open ? "▾" : "▸") : row.marked ? "●" : "";
+      ctx.fillStyle = colors.mark;
       if (mark) put(mark, x - 14, y + rowH / 2);
+      ctx.fillStyle = chosen && colors !== MONOCHROME ? "#ffffff" : colors.text;
       const detail = row.detail ?? "";
       const detailWidth = detail ? measure(detail) + 16 : 0;
       const label = fit(row.label, listRight - x - detailWidth - 8);
@@ -629,6 +712,7 @@ export function createConsoleScreen() {
       }
       if (detail) {
         ctx.textAlign = "right";
+        ctx.fillStyle = colors.detail;
         put(detail, listRight - 6, y + rowH / 2);
       }
       ctx.globalAlpha = 1;
@@ -648,7 +732,7 @@ export function createConsoleScreen() {
     }
     ctx.restore();
 
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = colors.text;
     if (!rows.length && !loading) return;
     if (!rows.length) {
       ctx.textAlign = "left";
@@ -679,11 +763,13 @@ export function createConsoleScreen() {
       ctx.font = font(-2);
       const barW = right - left - measure(time) - 14;
       const ratio = track.duration_secs > 0 ? clamp(position / track.duration_secs, 0, 1) : 0;
+      ctx.fillStyle = colors.progress;
       ctx.globalAlpha = 0.3;
       ctx.fillRect(left, footY + 20, barW, 5);
       ctx.globalAlpha = 1;
       ctx.fillRect(left, footY + 20, Math.round(barW * ratio), 5);
       ctx.textAlign = "right";
+      ctx.fillStyle = colors.text;
       put(time, right, footY + 23);
       hits.push({
         x: left,
@@ -884,6 +970,7 @@ export function createConsoleScreen() {
     }
 
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("sonora:console-next-theme", nextTheme);
     window.addEventListener("resize", resize);
     root.addEventListener("wheel", onWheel, { passive: false });
     crtCanvas.addEventListener("click", onClick);
@@ -899,6 +986,7 @@ export function createConsoleScreen() {
     window.addEventListener("sonora:favorite-changed", onFavorites);
     cleanup = [
       () => window.removeEventListener("keydown", onKey, true),
+      () => window.removeEventListener("sonora:console-next-theme", nextTheme),
       () => window.removeEventListener("resize", resize),
       () => window.removeEventListener("sonora:favorite-changed", onFavorites),
       unsubscribe,

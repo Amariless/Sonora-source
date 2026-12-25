@@ -5,6 +5,7 @@
 // reescrito en TypeScript para Sonora (diciembre de 2026).
 // Licencia GPL-3.0-or-later; sin ninguna garantía. Texto completo en el archivo LICENSE.
 import { DEFAULT_CRT_FONT, knownFont } from "./fonts";
+import { PALETTES } from "./palettes";
 import THEMES from "./themes.json";
 
 /** Las mismas claves con las que cool-retro-term guarda un perfil. Escala 0..1 salvo las de líneas y fundido. */
@@ -165,10 +166,38 @@ export function parseCrtProfile(text: string): CrtProfileResult {
   return { ok: true, name, profile, clamped };
 }
 
-export const BUILTIN_PROFILES: { name: string; profile: CrtProfile }[] = THEMES.map(({ name, parameters }) => {
-  const parsed = parseCrtProfile(JSON.stringify({ format: "crt-profile", formatVersion: MAX_VERSION, name, parameters }));
-  return { name, profile: parsed.ok ? parsed.profile : DEFAULT_PROFILE };
-});
+/**
+ * Lo que Sonora cambia de fábrica. Estos dos cansaban con su rastro largo y su ruido; los valores originales
+ * siguen al alcance en «Ajustar la pantalla», y quien ya los tenía retocados conserva sus retoques.
+ */
+const SOFTER: Record<string, Partial<CrtProfile>> = {
+  "Worn Television": {
+    staticNoise: 0.12, flickering: 0.1, horizontalSync: 0.12, jitter: 0.15, rgbShift: 0.05, glowingLine: 0.15,
+    burnIn: 0.45, fadeDuration: 1.1, fadeIntensity: 0.7, fadeCurve: 1.8,
+  },
+  "Long Persistence": { burnIn: 0.65, fadeDuration: 1.6, fadeIntensity: 0.6, fadeCurve: 2 },
+};
+
+/** El tema propio de Sonora: verde ácido sobre negro, con un orbe. */
+const ACID_ORB: Partial<CrtProfile> = {
+  backgroundColor: "#020a00", frameColor: "#1b2614", screenCurvature: 0.12, screenRadius: 0.2, margin: 0.35, frameSize: 0.12,
+  frameShininess: 0.35, ambientLight: 0.15, bloom: 0.75, saturationColor: 0, contrast: 0.95, brightness: 0.55,
+  staticNoise: 0.03, flickering: 0.02, horizontalSync: 0, jitter: 0, rgbShift: 0, rasterization: 0, glowingLine: 0.08,
+  burnIn: 0.3, fadeDuration: 0.5, fadeIntensity: 0.6, fadeCurve: 1.4, fontName: "JETBRAINS_MONO",
+};
+
+/** Un tema a color pinta con sus propios tonos: texto blanco y el color original al máximo, o se verían de uno solo. */
+const inColor = (name: string, profile: CrtProfile): CrtProfile =>
+  Object.prototype.hasOwnProperty.call(PALETTES, name) ? { ...profile, fontColor: "#ffffff", chromaColor: 1 } : profile;
+
+export const BUILTIN_PROFILES: { name: string; profile: CrtProfile }[] = [
+  ...THEMES.map(({ name, parameters }) => {
+    const parsed = parseCrtProfile(JSON.stringify({ format: "crt-profile", formatVersion: MAX_VERSION, name, parameters }));
+    const profile = { ...(parsed.ok ? parsed.profile : DEFAULT_PROFILE), ...SOFTER[name] };
+    return { name, profile: inColor(name, profile) };
+  }),
+  { name: "Acid Orb", profile: inColor("Acid Orb", { ...DEFAULT_PROFILE, ...ACID_ORB }) },
+];
 
 /** El perfil como archivo `crt-profile` versión 2, el que leen cool-retro-term y Sonora. */
 export function formatCrtProfile(name: string, p: CrtProfile): string {

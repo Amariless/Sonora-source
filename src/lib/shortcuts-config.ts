@@ -18,6 +18,11 @@ export type ShortcutActionId =
   | "repeat"
   | "cinemaMode"
   | "consoleMode"
+  | "consoleNextTheme"
+  | "nextMiniSkin"
+  | "cinemaBackground"
+  | "cinemaLyrics"
+  | "openUnwrapped"
   | "fullscreen"
   | "focusSearch"
   | "toggleSidePanel"
@@ -56,12 +61,17 @@ export const SHORTCUT_ACTIONS: ShortcutActionDef[] = [
   { id: "mute", label: "Silenciar / restaurar volumen", group: "Reproducción", defaults: ["KeyM"] },
   { id: "shuffle", label: "Alternar aleatorio", group: "Reproducción", defaults: ["KeyS"] },
   { id: "repeat", label: "Ciclar modo repetir", group: "Reproducción", defaults: ["KeyR"] },
-  { id: "cinemaMode", label: "Abrir modo cine", group: "Ventana", defaults: ["KeyF"] },
-  { id: "consoleMode", label: "Abrir modo consola", group: "Ventana", defaults: ["KeyG"] },
+  { id: "cinemaMode", label: "Abrir modo cine", group: "Modos", defaults: ["KeyF"] },
+  { id: "cinemaBackground", label: "Modo cine: cambiar el fondo", group: "Modos", defaults: ["KeyB"] },
+  { id: "cinemaLyrics", label: "Modo cine: mostrar/ocultar letra", group: "Modos", defaults: ["KeyL"] },
+  { id: "consoleMode", label: "Abrir modo consola", group: "Modos", defaults: ["KeyG"] },
+  { id: "consoleNextTheme", label: "Modo consola: siguiente tema", group: "Modos", defaults: ["Shift+KeyG"] },
+  { id: "toggleMiniPlayer", label: "Abrir o cerrar el mini reproductor", group: "Modos", defaults: ["KeyP"] },
+  { id: "nextMiniSkin", label: "Mini reproductor: siguiente skin", group: "Modos", defaults: ["Shift+KeyP"] },
+  { id: "openUnwrapped", label: "Abrir mi Unwrapped", group: "Modos", defaults: ["KeyU"] },
   { id: "fullscreen", label: "Pantalla completa", group: "Ventana", defaults: ["F11"] },
   { id: "focusSearch", label: "Buscar en la biblioteca", group: "Ventana", defaults: ["Ctrl+KeyF"] },
   { id: "toggleSidePanel", label: "Mostrar/ocultar panel lateral", group: "Ventana", defaults: [] },
-  { id: "toggleMiniPlayer", label: "Minimizar a mini-reproductor", group: "Ventana", defaults: [] },
   { id: "openSettings", label: "Abrir Configuración", group: "Ventana", defaults: ["Ctrl+Comma"] },
   { id: "goToLibrary", label: "Ir a la biblioteca completa", group: "Ventana", defaults: [] },
   { id: "showLyricsTab", label: "Panel lateral: mostrar letra", group: "Ventana", defaults: [] },
@@ -95,7 +105,9 @@ export function getShortcutKeys(action: ShortcutActionId): string[] {
   const bindings = readBindings();
   const stored = bindings[action];
   if (stored) return stored;
-  return SHORTCUT_ACTIONS.find((a) => a.id === action)?.defaults ?? [];
+  // Una tecla de fábrica que ya diste a otra acción sigue siendo de esa: no hay choques al añadir atajos nuevos.
+  const taken = new Set(Object.values(bindings).flat());
+  return (SHORTCUT_ACTIONS.find((a) => a.id === action)?.defaults ?? []).filter((combo) => !taken.has(combo));
 }
 
 /// Todo el mapa combo -> acción, para el listener global (una sola pasada

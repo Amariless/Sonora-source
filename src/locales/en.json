@@ -1779,5 +1779,21 @@
  "Las skins de Winamp son solo para el mini reproductor.": "Winamp skins are only for the mini player.",
  "Elegir la skin del mini reproductor": "Choose the mini player skin",
  "El modo consola (botón del televisor o tecla G) usa unas 3 veces más procesador al sonar, sigue gastando en pausa y pide tarjeta gráfica: sin ella consume muchísimo más.": "Console mode (the TV button or the G key) uses about 3× more processor while playing, keeps using it when paused, and needs a graphics card: without one it uses far more.",
- "Consume bastante más: unas 3 veces más procesador al sonar que el mini de Sonora y unos 250 MB más de memoria.": "Uses quite a bit more: about 3× more processor than the Sonora mini player while playing, and about 250 MB more memory."
+ "Consume bastante más: unas 3 veces más procesador al sonar que el mini de Sonora y unos 250 MB más de memoria.": "Uses quite a bit more: about 3× more processor than the Sonora mini player while playing, and about 250 MB more memory.",
+ "Orbe ácido": "Acid Orb",
+ "Modos": "Modes",
+ "Modo cine: cambiar el fondo": "Cinema mode: change the background",
+ "Modo cine: mostrar/ocultar letra": "Cinema mode: show/hide lyrics",
+ "Modo consola: siguiente tema": "Console mode: next theme",
+ "Abrir o cerrar el mini reproductor": "Open or close the mini player",
+ "Mini reproductor: siguiente skin": "Mini player: next skin",
+ "Abrir mi Unwrapped": "Open my Unwrapped",
+ "Cambiar de visualizador": "Change visualizer",
+ "Moverse por el menú": "Move through the menu",
+ "Elegir o desplegar": "Choose or expand",
+ "Volver o salir": "Go back or exit",
+ "Retroceso · Esc": "Backspace · Esc",
+ "En el modo cine": "In cinema mode",
+ "En el modo consola": "In console mode",
+ "Botón en la barra de título": "Button in the title bar"
 }

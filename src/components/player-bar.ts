@@ -35,6 +35,7 @@ import { getCrossfadeOnManualSkip } from "../lib/crossfade-config";
 import { getGapless, getReplayGainMode, REPLAY_GAIN_KEY } from "../lib/playback-config";
 import { getRepeatButtonMode } from "../lib/repeat-config";
 import { getShortcutMap, comboFromEvent, isTypingTarget, type ShortcutActionId } from "../lib/shortcuts-config";
+import { cycleMiniSkin } from "../lib/mini-skin";
 import { effectiveBluetoothGestures, type SmtcButtonId } from "../lib/bluetooth-gestures-config";
 import { toggleAppFullscreen } from "../lib/fullscreen";
 import { openCoverLightbox } from "./cover-lightbox";
@@ -1759,6 +1760,21 @@ export function createPlayerBar(): HTMLElement {
       case "consoleMode":
         window.dispatchEvent(new CustomEvent("sonora:open-console"));
         break;
+      case "consoleNextTheme":
+        window.dispatchEvent(new CustomEvent("sonora:console-next-theme"));
+        break;
+      case "cinemaBackground":
+        document.querySelector<HTMLButtonElement>(".cinema:not(.is-leaving) #viz-visibility")?.click();
+        break;
+      case "cinemaLyrics":
+        document.querySelector<HTMLButtonElement>(".cinema:not(.is-leaving) #lyrics-toggle")?.click();
+        break;
+      case "nextMiniSkin":
+        cycleMiniSkin();
+        break;
+      case "openUnwrapped":
+        void api.openUnwrapped().catch((err) => console.error(err));
+        break;
       case "fullscreen":
         void toggleAppFullscreen();
         break;
@@ -1769,6 +1785,8 @@ export function createPlayerBar(): HTMLElement {
         document.getElementById("sp-toggle")?.click();
         break;
       case "toggleMiniPlayer":
+        // Con el modo cine o la consola encima, la ventana chica no tendría sentido.
+        if (document.querySelector(".cinema, .console")) break;
         window.dispatchEvent(new CustomEvent("sonora:request-toggle-compact-mode"));
         break;
       case "openSettings":

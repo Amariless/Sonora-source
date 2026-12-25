@@ -214,15 +214,9 @@ export function createTitleBar(): HTMLElement {
     if (inCompactMode) void exitCompactMode();
   });
 
-  // Punto 101: atajo de teclado configurable para minimizar a
-  // mini-reproductor — mismo criterio que el botón de minimizar (solo si
-  // la config está prendida), pero alternando en vez de solo entrar.
+  // Atajo de teclado (o gesto): abre o cierra el mini reproductor.
   window.addEventListener("sonora:request-toggle-compact-mode", () => {
-    if (inCompactMode) {
-      void exitCompactMode();
-    } else if (localStorage.getItem("sonora:minimizeToMini") === "true") {
-      void enterCompactMode();
-    }
+    void (inCompactMode ? exitCompactMode() : enterCompactMode());
   });
 
   // Escape también vuelve a la ventana normal.

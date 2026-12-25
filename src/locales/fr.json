@@ -1779,5 +1779,21 @@
  "Las skins de Winamp son solo para el mini reproductor.": "Les skins Winamp sont réservées au mini-lecteur.",
  "Elegir la skin del mini reproductor": "Choisir la skin du mini-lecteur",
  "El modo consola (botón del televisor o tecla G) usa unas 3 veces más procesador al sonar, sigue gastando en pausa y pide tarjeta gráfica: sin ella consume muchísimo más.": "Le mode console (bouton TV ou touche G) utilise environ 3 fois plus de processeur en lecture, continue d'en utiliser en pause et demande une carte graphique : sans elle, il consomme bien plus.",
- "Consume bastante más: unas 3 veces más procesador al sonar que el mini de Sonora y unos 250 MB más de memoria.": "Consomme nettement plus : environ 3 fois plus de processeur que le mini-lecteur de Sonora en lecture et environ 250 Mo de mémoire en plus."
+ "Consume bastante más: unas 3 veces más procesador al sonar que el mini de Sonora y unos 250 MB más de memoria.": "Consomme nettement plus : environ 3 fois plus de processeur que le mini-lecteur de Sonora en lecture et environ 250 Mo de mémoire en plus.",
+ "Orbe ácido": "Orbe acide",
+ "Modos": "Modes",
+ "Modo cine: cambiar el fondo": "Mode cinéma : changer le fond",
+ "Modo cine: mostrar/ocultar letra": "Mode cinéma : afficher/masquer les paroles",
+ "Modo consola: siguiente tema": "Mode console : thème suivant",
+ "Abrir o cerrar el mini reproductor": "Ouvrir ou fermer le mini-lecteur",
+ "Mini reproductor: siguiente skin": "Mini-lecteur : skin suivante",
+ "Abrir mi Unwrapped": "Ouvrir mon Unwrapped",
+ "Cambiar de visualizador": "Changer de visualiseur",
+ "Moverse por el menú": "Se déplacer dans le menu",
+ "Elegir o desplegar": "Choisir ou déplier",
+ "Volver o salir": "Revenir ou quitter",
+ "Retroceso · Esc": "Retour arrière · Échap",
+ "En el modo cine": "En mode cinéma",
+ "En el modo consola": "En mode console",
+ "Botón en la barra de título": "Bouton dans la barre de titre"
 }
