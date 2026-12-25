@@ -42,6 +42,7 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
   let lyrics: LyricsDisplayLine[] = [];
   let lyricsFor = "";
   let trackKey = "";
+  let forcedRepeat = false;
 
   const q = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T & HTMLElement>(sel);
 
@@ -53,7 +54,9 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
   function render() {
     cfg = getMiniPlayerConfig();
     const hidden = new Set(cfg.hiddenButtons);
-    const buttons = cfg.buttonOrder.filter((id) => !hidden.has(id));
+    // «Repetir canción» puesto se ve siempre, aunque el botón esté quitado: si no, no se sabe por qué no avanza.
+    forcedRepeat = hidden.has("repeat") && store.get().repeatMode === "one";
+    const buttons = cfg.buttonOrder.filter((id) => !hidden.has(id) || (id === "repeat" && forcedRepeat));
     const art = cfg.showCover || cfg.layout === "cover";
     root.className = `mini mini--${cfg.layout} mini--${cfg.align}`;
     root.style.setProperty("--mini-k", String(SCALES[cfg.size]));
@@ -141,6 +144,11 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
 
   function paintState() {
     const s = store.get();
+    if (forcedRepeat !== (s.repeatMode === "one" && cfg.hiddenButtons.includes("repeat"))) {
+      render();
+      onResize();
+      return;
+    }
     const play = q('[data-mini="play"]');
     if (play) setPlayPause(play, s.isPlaying, 20);
     const shuffle = q('[data-mini="shuffle"]');

@@ -538,7 +538,7 @@ export function createConsoleScreen() {
 
   function draw() {
     const { width: w, height: h } = source;
-    const blinking = currentProfile().profile.blinkingCursor;
+    blinking = currentProfile().profile.blinkingCursor;
     hits = [];
     ctx.clearRect(0, 0, w, h);
     ctx.textBaseline = "middle";
@@ -624,7 +624,7 @@ export function createConsoleScreen() {
       const label = fit(row.label, listRight - x - detailWidth - 8);
       put(label, x, y + rowH / 2);
       // El cursor de terminal de los temas que lo llevan: un bloque que parpadea tras la fila elegida.
-      if (chosen && blinking && Math.floor(performance.now() / 500) % 2 === 0) {
+      if (chosen && blinking && blinkPhase(performance.now()) === 0) {
         ctx.fillRect(x + measure(label) + 3, y + 4, 7 * face.sx, rowH - 8);
       }
       if (detail) {
@@ -726,6 +726,16 @@ export function createConsoleScreen() {
   // En modo ligero o con «reducir movimiento», el efecto se refresca menos: es lo que más gasta de la consola.
   const effectStep = isLightMode() || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 / 12 : 1 / 31;
 
+  const blinkPhase = (now: number) => Math.floor(now / 500) % 2;
+  let lastTick = "";
+  /** Lo dice el perfil; se anota al dibujar para no leerlo de disco en cada cuadro. */
+  let blinking = false;
+  function contentTick(now: number): string {
+    const blink = blinking ? blinkPhase(now) : 0;
+    const position = store.get().currentTrack ? Math.floor(getInterpolatedPositionSecs() * 2) : 0;
+    return `${blink}|${position}|${new Date().getMinutes()}`;
+  }
+
   function loop(now: number) {
     frame = requestAnimationFrame(loop);
     if (document.hidden) return;
@@ -738,7 +748,14 @@ export function createConsoleScreen() {
       scroll = scrollTarget;
       slide = 0;
     }
-    // Como en cool-retro-term, el efecto se refresca a saltos (unos 30 por segundo); el contenido, cuando cambia.
+    // El contenido se vuelve a dibujar solo cuando cambia algo que se ve: el cursor al parpadear y, mientras
+    // suena, el segundero y la barra.
+    const tick = contentTick(now);
+    if (tick !== lastTick) {
+      lastTick = tick;
+      dirty = true;
+    }
+    // Como en cool-retro-term, el efecto se refresca a saltos (unos 30 por segundo).
     if (!dirty && time - lastDraw < effectStep) return;
     lastDraw = time;
     if (dirty) {
@@ -792,11 +809,17 @@ export function createConsoleScreen() {
   function onWheel(e: WheelEvent) {
     if (tuning && e.target instanceof Node && tuning.contains(e.target)) return;
     e.preventDefault();
-    wheel += e.deltaY;
-    const steps = Math.trunc(wheel / 40);
-    if (!steps) return;
-    wheel -= steps * 40;
-    move(selected + clamp(steps, -5, 5));
+    // Una muesca, una casilla. Los píxeles por muesca cambian según el sistema y la velocidad elegida (con 120
+    // por muesca se saltaban tres filas), así que se cuentan muescas (wheelDelta = 120 cada una). Las ruedas de
+    // alta resolución y los touchpads mandan fracciones: se juntan hasta completar una.
+    const raw = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+    const notches = raw ? -raw / 120 : e.deltaY / 100;
+    if (!notches) return;
+    if (Math.sign(notches) !== Math.sign(wheel)) wheel = 0;
+    wheel += notches;
+    if (Math.abs(wheel) < 1) return;
+    wheel = 0;
+    move(selected + Math.sign(notches));
   }
 
   function onClick(e: MouseEvent) {
@@ -807,7 +830,9 @@ export function createConsoleScreen() {
     const x = u * source.width;
     const y = v * source.height;
     const hit = hits.find((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
-    hit?.run(x);
+    if (hit) hit.run(x);
+    // Un clic en cualquier otro punto de la pantalla pausa o reanuda.
+    else if (!tuning && store.get().currentTrack) press("#btn-play");
   }
 
   async function openScreen() {
@@ -872,12 +897,10 @@ export function createConsoleScreen() {
     });
     const onFavorites = () => void reload();
     window.addEventListener("sonora:favorite-changed", onFavorites);
-    const clockTimer = window.setInterval(() => (dirty = true), 500);
     cleanup = [
       () => window.removeEventListener("keydown", onKey, true),
       () => window.removeEventListener("resize", resize),
       () => window.removeEventListener("sonora:favorite-changed", onFavorites),
-      () => window.clearInterval(clockTimer),
       unsubscribe,
       () => {
         shell?.style.removeProperty("opacity");

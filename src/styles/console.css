@@ -47,7 +47,7 @@
   bottom: 12px;
   display: flex;
   flex-direction: column;
-  width: min(340px, calc(100% - 24px));
+  width: min(370px, calc(100% - 24px));
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -110,6 +110,20 @@
   gap: 10px;
   min-height: 34px;
   font-size: 13px;
+}
+.console__tune-row > span:first-child {
+  flex: 1;
+}
+.console__tune-row input[type="range"] {
+  width: 112px;
+  flex: none;
+}
+.console__tune-row output {
+  width: 5ch;
+  flex: none;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 .console__tune-swatch {
   width: 44px;

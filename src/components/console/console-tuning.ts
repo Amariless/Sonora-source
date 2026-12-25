@@ -8,8 +8,8 @@
 // Queda fuera la opacidad de la ventana, que es de la terminal. Los textos van en español y se traducen solos
 // (lib/i18n.ts).
 import { createColorPicker } from "../color-picker";
-import { createDragScrubber } from "../drag-scrubber";
 import { icon } from "../../lib/icons";
+import { tr } from "../../lib/i18n";
 import type { CrtProfile } from "../../lib/crt/profiles";
 import { CRT_FONTS } from "../../lib/crt/fonts";
 import { createStyledSelect } from "../../lib/styled-select";
@@ -139,6 +139,19 @@ export function createTuningPanel(options: TuningOptions): HTMLElement {
     onChange(key, value);
   };
 
+  /** El botón de volver al valor del tema. Ocupa su sitio siempre, para que nada se mueva al aparecer. */
+  function resetButton(line: HTMLElement, apply: () => void) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "drag-scrubber-reset";
+    button.title = tr("Restablecer");
+    button.setAttribute("aria-label", button.title);
+    button.innerHTML = icon("rotateCcw", 12);
+    button.addEventListener("click", apply);
+    line.append(button);
+    return (changed: boolean) => (button.style.visibility = changed ? "visible" : "hidden");
+  }
+
   function row(control: Control): HTMLElement {
     const line = document.createElement("div");
     line.className = "console__tune-row";
@@ -148,67 +161,108 @@ export function createTuningPanel(options: TuningOptions): HTMLElement {
     line.append(label);
 
     if (control.type === "number") {
+      // La posición del ratón dentro del riel es el valor: no hace falta arrastrar más allá del panel (que
+      // está pegado al borde de la pantalla) y el gesto sigue aunque el puntero salga de la ventana.
+      const { key } = control;
       const step = control.step ?? 0.01;
-      line.append(
-        createDragScrubber({
-          min: control.min ?? 0,
-          max: control.max ?? 1,
-          step,
-          decimals: step < 1 ? 2 : 0,
-          unit: control.unit,
-          value: profile[control.key],
-          defaultValue: base[control.key],
-          onChange: (value) => set(control.key, value),
-        })
-      );
-    } else if (control.type === "enum") {
-      const select = createStyledSelect({
-        options: control.options.map((text, i) => ({ value: String(i), label: text })),
-        // El tipo 4 («Modern») de la terminal solo cambia la letra: aquí equivale a ninguna.
-        value: String(profile[control.key] < control.options.length ? profile[control.key] : 0),
-        onChange: (value) => set(control.key, Number(value)),
+      const format = (v: number) => `${v.toFixed(step < 1 ? 2 : 0)}${control.unit ?? ""}`;
+      const range = document.createElement("input");
+      range.type = "range";
+      range.min = String(control.min ?? 0);
+      range.max = String(control.max ?? 1);
+      range.step = String(step);
+      range.value = String(profile[key]);
+      range.setAttribute("aria-label", control.label);
+      const value = document.createElement("output");
+      line.append(range, value);
+      const paint = () => {
+        value.textContent = format(profile[key]);
+        show(Math.abs(profile[key] - base[key]) > step / 2);
+      };
+      const show = resetButton(line, () => {
+        range.value = String(base[key]);
+        set(key, base[key]);
+        paint();
       });
-      line.append(select.el);
-    } else if (control.type === "font") {
-      const select = createStyledSelect({
-        options: Object.entries(CRT_FONTS).map(([value, font]) => ({ value, label: font.label })),
-        value: profile.fontName,
-        onChange: (value) => set("fontName", value),
+      range.addEventListener("input", () => {
+        set(key, Number(range.value));
+        paint();
       });
+      paint();
+    } else if (control.type === "enum" || control.type === "font") {
+      const { key } = control;
+      const options =
+        control.type === "enum"
+          ? control.options.map((text, i) => ({ value: String(i), label: text }))
+          : Object.entries(CRT_FONTS).map(([value, font]) => ({ value, label: font.label }));
+      // El tipo de línea 4 («Modern») de la terminal solo cambia la letra: aquí equivale a ninguna.
+      const shown = (v: number | string) => String(control.type === "enum" && Number(v) >= options.length ? 0 : v);
+      const apply = (v: string) => {
+        if (control.type === "enum") set(control.key, Number(v));
+        else set("fontName", v);
+        show(shown(profile[key]) !== shown(base[key]));
+      };
+      const select = createStyledSelect({ options, value: shown(profile[key]), onChange: apply });
       line.append(select.el);
+      const show = resetButton(line, () => {
+        select.setValue(shown(base[key]));
+        set(key, base[key]);
+        show(false);
+      });
+      show(shown(profile[key]) !== shown(base[key]));
     } else if (control.type === "bool") {
+      const { key } = control;
       const toggle = document.createElement("label");
       toggle.className = "switch";
       toggle.innerHTML = `<input type="checkbox" /><span></span>`;
       const input = toggle.querySelector("input")!;
-      input.checked = profile[control.key];
+      input.checked = profile[key];
       input.setAttribute("aria-label", control.label);
-      input.addEventListener("change", () => set(control.key, input.checked));
       line.append(toggle);
+      const show = resetButton(line, () => {
+        input.checked = base[key];
+        set(key, base[key]);
+        show(false);
+      });
+      input.addEventListener("change", () => {
+        set(key, input.checked);
+        show(profile[key] !== base[key]);
+      });
+      show(profile[key] !== base[key]);
     } else {
+      const { key } = control;
       const wrap = document.createElement("div");
       const swatch = document.createElement("button");
       swatch.type = "button";
       swatch.className = "console__tune-swatch";
-      swatch.style.background = profile[control.key];
+      swatch.style.background = profile[key];
       swatch.setAttribute("aria-label", control.label);
       swatch.setAttribute("aria-expanded", "false");
       line.append(swatch);
       wrap.append(line);
       let picker: HTMLElement | null = null;
-      swatch.addEventListener("click", () => {
-        if (picker) {
-          picker.remove();
-          picker = null;
-        } else {
-          picker = createColorPicker(profile[control.key], (hex) => {
+      const toggle = (open: boolean) => {
+        picker?.remove();
+        picker = null;
+        if (open) {
+          picker = createColorPicker(profile[key], (hex) => {
             swatch.style.background = hex;
-            set(control.key, hex);
+            set(key, hex);
+            paint();
           }).el;
           wrap.append(picker);
         }
-        swatch.setAttribute("aria-expanded", String(!!picker));
+        swatch.setAttribute("aria-expanded", String(open));
+      };
+      const paint = () => show(profile[key].toLowerCase() !== base[key].toLowerCase());
+      const show = resetButton(line, () => {
+        swatch.style.background = base[key];
+        set(key, base[key]);
+        if (picker) toggle(true);
+        paint();
       });
+      swatch.addEventListener("click", () => toggle(!picker));
+      paint();
       return wrap;
     }
     return line;

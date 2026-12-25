@@ -9,6 +9,9 @@
 // (scanlineIntensity, scanlineSpacing, sweepThickness/Speed/Direction, fadeIntensity y fadeCurve).
 // Licencia GPL-3.0-or-later: puedes redistribuirlo y modificarlo bajo sus términos; se distribuye SIN
 // NINGUNA GARANTÍA. El texto completo está en el archivo LICENSE del repositorio.
+//
+// Cambio de Sonora en el rastro: cada punto guarda su brillo de partida y su edad (en el canal alfa), en vez
+// de restar brillo en cada dibujo. Así la curva de caída es continua y no late cuando cambia el contenido.
 
 /** Pantalla completa en un solo triángulo. `uFlip` = 1 solo en el paso que va a la pantalla. */
 export const QUAD_VERT = `#version 300 es
@@ -173,9 +176,8 @@ void main() {
 
 #if CRT_BURN_IN == 1
   vec4 txt_blur = texture(burnInSource, staticCoords);
-  float blurDecay = clamp((time - burnInLastUpdate) * burnInTime, 0.0, 1.0);
-  blurDecay = pow(blurDecay, fadeCurve);
-  vec3 burnInColor = 0.65 * fadeIntensity * (txt_blur.rgb - vec3(blurDecay)) * (1.0 - txt_blur.a);
+  float age = clamp(txt_blur.a + (time - burnInLastUpdate) * burnInTime, 0.0, 1.0);
+  vec3 burnInColor = 0.65 * fadeIntensity * (txt_blur.rgb - vec3(pow(age, fadeCurve)));
   txt_color = max(txt_color, burnInColor);
 #endif
 
@@ -270,20 +272,23 @@ out vec4 fragColor;
 uniform float burnInLastUpdate;
 uniform float burnInTime;
 uniform float prevLastUpdate;
+uniform float fadeCurve;
 uniform sampler2D txt_source;
 uniform sampler2D burnInSource;
 
 float rgb2grey(vec3 v) { return dot(v, vec3(0.21, 0.72, 0.04)); }
 
+// rgb: brillo desde el que se apaga; a: edad de 0 a 1 (0 = todavía está en el contenido).
+const float NEWBORN = 1.0 / 255.0;
+
 void main() {
   vec3 txtColor = texture(txt_source, vUv).rgb;
-  vec4 accColor = texture(burnInSource, vUv);
-  float prevMask = accColor.a;
-  float blurDecay = clamp((burnInLastUpdate - prevLastUpdate) * burnInTime, 0.0, 1.0);
-  blurDecay = max(0.0, blurDecay - prevMask);
-  vec3 color = max(accColor.rgb - vec3(blurDecay), txtColor);
-  float currMask = step(rgb2grey(color), rgb2grey(txtColor));
-  fragColor = vec4(color, currMask);
+  vec4 acc = texture(burnInSource, vUv);
+  // Lo que estaba en el contenido hasta este dibujo empieza a envejecer ahora.
+  float age = acc.a < NEWBORN * 0.5 ? 0.0 : acc.a + (burnInLastUpdate - prevLastUpdate) * burnInTime;
+  age = clamp(age, 0.0, 1.0);
+  vec3 shown = max(acc.rgb - vec3(pow(age, fadeCurve)), 0.0);
+  fragColor = rgb2grey(txtColor) >= rgb2grey(shown) ? vec4(txtColor, 0.0) : vec4(acc.rgb, max(age, NEWBORN));
 }`;
 
 export const FRAME_FRAG = `

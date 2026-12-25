@@ -284,6 +284,7 @@ export function createCrtRenderer(canvas: HTMLCanvasElement, onReady: () => void
           burnInLastUpdate: lastUpdate,
           prevLastUpdate,
           burnInTime: derived.burnInTime,
+          fadeCurve: profile.fadeCurve,
         });
         burn = [next, previous];
       }
@@ -326,7 +327,8 @@ export function createCrtRenderer(canvas: HTMLCanvasElement, onReady: () => void
           sweepThickness: profile.sweepThickness,
           sweepSpeed: profile.sweepSpeed,
           sweepDirection: profile.sweepUp ? -1 : 1,
-          fadeIntensity: profile.fadeIntensity,
+          // Un rastro de menos de 0,4 s no se ve como rastro, sino como un fogonazo de lo anterior: se atenúa.
+          fadeIntensity: profile.fadeIntensity * smoothstep(0, 0.4, 1 / derived.burnInTime),
           fadeCurve: profile.fadeCurve,
         }
       );

@@ -312,6 +312,7 @@ export interface CinemaMode {
 
 export function createCinemaMode(): CinemaMode {
   let el: HTMLElement | null = null;
+  let forcedRepeat = false;
   let visualizer: Visualizer | null = null;
   // El lienzo y el visualizador ya creados, para la próxima apertura.
   let kept: { canvas: HTMLCanvasElement; visualizer: Visualizer } | null = null;
@@ -535,7 +536,9 @@ export function createCinemaMode(): CinemaMode {
   // ventana, ej. Configuración), sin rearmar el modo cine entero (que
   // reiniciaría el visualizador, la letra, etc.).
   function transportButtonsInnerHtml(): string {
-    const { transportExtras } = getCinemaSettings();
+    // «Repetir canción» puesto se ve aunque se haya quitado de la fila, para saber por qué no avanza.
+    forcedRepeat = store.get().repeatMode === "one" && !getCinemaSettings().transportExtras.includes("repeat");
+    const transportExtras: CinemaTransportExtraId[] = [...getCinemaSettings().transportExtras, ...(forcedRepeat ? (["repeat"] as const) : [])];
     const extrasHtml = transportExtras.map(transportExtraButtonHtml).join("");
     return `
           <button class="cinema__transport-btn" id="cinema-prev" title="Anterior" aria-label="Anterior">${icon("skipBack", 18)}</button>
@@ -581,8 +584,7 @@ export function createCinemaMode(): CinemaMode {
     shuffleBtn?.classList.toggle("is-active", store.get().shuffleEnabled);
     const repeatBtn = el!.querySelector<HTMLButtonElement>("#cinema-repeat");
     if (repeatBtn) {
-      repeatBtn.classList.toggle("is-active", store.get().repeatMode !== "off");
-      repeatBtn.innerHTML = icon(store.get().repeatMode === "one" ? "music" : "repeat", 16);
+      syncRepeat(repeatBtn, store.get().repeatMode, 16);
     }
   }
 
@@ -737,6 +739,7 @@ export function createCinemaMode(): CinemaMode {
       if (shuffleBtn) syncShuffle(shuffleBtn, s.shuffleEnabled);
       const repeatBtn = el?.querySelector<HTMLButtonElement>("#cinema-repeat");
       if (repeatBtn) syncRepeat(repeatBtn, s.repeatMode, 16);
+      if (forcedRepeat !== (s.repeatMode === "one" && !getCinemaSettings().transportExtras.includes("repeat"))) rebuildTransportRow();
 
       const newPath = s.currentTrack?.path ?? null;
       if (newPath !== lastTrackPathForLyrics) {

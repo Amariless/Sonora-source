@@ -573,7 +573,21 @@ export function createPlayerBar(): HTMLElement {
       const id = slot.dataset.buttonId as TransportButtonId;
       slot.style.display = v[id] ? "" : "none";
     });
+    repeatSlotFor = null;
+    syncRepeatSlot(store.get().repeatMode);
   });
+  // Con «repetir canción» puesto y el botón quitado de la barra, la canción se repetía sin que nada lo dijera:
+  // mientras dure, el botón se ve (marcado con el 1) y con un clic se apaga.
+  let repeatSlotFor: string | null = null;
+  function syncRepeatSlot(mode: "off" | "all" | "one") {
+    if (mode === repeatSlotFor) return;
+    repeatSlotFor = mode;
+    const forced = mode === "one" && !getButtonVisibility().repeat;
+    if (!getButtonVisibility().repeat) repeatBtn.parentElement!.style.display = forced ? "" : "none";
+    const label = translateText(forced ? "Repitiendo esta canción: pulsa para quitarlo" : "Repetir");
+    repeatBtn.title = label;
+    repeatBtn.setAttribute("aria-label", label);
+  }
   // Hallazgo 9 (auditoría): reordena los slots ya existentes según el nuevo
   // orden (sin reconstruir HTML ni listeners) — mismo criterio que el
   // listener de visibilidad de arriba.
@@ -891,6 +905,7 @@ export function createPlayerBar(): HTMLElement {
     playBtn.classList.toggle("transport__play--optical-nudge", !state.isPlaying);
     syncShuffle(shuffleBtn, state.shuffleEnabled);
     syncRepeat(repeatBtn, state.repeatMode, 17);
+    syncRepeatSlot(state.repeatMode);
     // Punto 3/145: la vista previa de la barra de tareas necesita que se le
     // avise cada vez que cualquiera de los dos cambia — a diferencia del
     // resto de este bloque, no tiene forma de leer el estado del store por

@@ -1764,5 +1764,6 @@
  "Buscar skins en Winamp Skin Museum": "Find skins at Winamp Skin Museum",
  "whatsnew.v101.drop": "Drop a Winamp skin on the window to add it. Themes has a link to the Winamp Skin Museum to find more.",
  "whatsnew.v101.console": "In console mode, the selected row is easier to read.",
- "whatsnew.v101.safety": "Importing the same skin again replaces it instead of adding a copy."
+ "whatsnew.v101.safety": "Importing the same skin again replaces it instead of adding a copy.",
+ "Repitiendo esta canción: pulsa para quitarlo": "Repeating this song: click to turn it off"
 }

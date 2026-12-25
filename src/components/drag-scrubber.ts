@@ -83,7 +83,8 @@ export function createDragScrubber(opts: DragScrubberOptions): HTMLDivElement {
     valueEl.textContent = formatNumber(value);
     if (resetBtn) {
       const atDefault = opts.defaultValue !== undefined && Math.abs(value - opts.defaultValue) < 1e-9;
-      resetBtn.style.display = atDefault ? "none" : "flex";
+      // Conserva su hueco: al aparecer no corre la caja que se está arrastrando.
+      resetBtn.style.visibility = atDefault ? "hidden" : "visible";
     }
   }
   paint();
