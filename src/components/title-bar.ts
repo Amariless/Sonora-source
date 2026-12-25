@@ -164,7 +164,7 @@ export function createTitleBar(): HTMLElement {
     await appWindow.setMinSize(null);
     await appWindow.setMaxSize(null);
     // En Wayland quien sujeta la ventana mientras cambia de tamaño es KWin; en el resto se recoloca aquí.
-    await api.anchorWindow(keepCenter ? "center" : fit === "grow" ? "corner" : "off").catch((err) => console.error(err));
+    await api.anchorWindow(fit === "zoom" ? "pointer" : keepCenter ? "center" : fit === "grow" ? "corner" : "off").catch((err) => console.error(err));
     const before = keepCenter ? await windowCenter() : null;
     await appWindow.setSize(size);
     await appWindow.setMinSize(size);

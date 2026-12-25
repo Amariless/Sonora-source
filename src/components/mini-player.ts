@@ -3,7 +3,7 @@
 // dibujan el suyo: webamp-player.ts y wal-player.ts.)
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openMiniMenu } from "../lib/mini-menu";
-import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom } from "../lib/mini-zoom";
+import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom, wheelNotches } from "../lib/mini-zoom";
 import { api, type TrackRow } from "../lib/invoke";
 import { store, getInterpolatedPositionSecs, setKnownPosition, setShuffleEnabled } from "../lib/store";
 import { getMiniPlayerConfig, type MiniButtonId, type MiniPlayerConfig } from "../lib/mini-player-config";
@@ -285,7 +285,7 @@ export function mountMiniPlayer(onResize: (fit: MiniFit) => void): MiniPlayer {
     "wheel",
     (e) => {
       e.preventDefault();
-      if (e.ctrlKey) return wheelMiniZoom(e.deltaY);
+      if (e.ctrlKey) return wheelMiniZoom(wheelNotches(e));
       setVolume(Math.min(1, Math.max(0, store.get().volume + (e.deltaY < 0 ? 0.05 : -0.05))));
     },
     { passive: false }

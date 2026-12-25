@@ -2,7 +2,7 @@
 // ecualizador y lista, con sus animaciones y cursores), pero aquí es solo la vista: el sonido, la cola y el
 // ecualizador siguen siendo los de Sonora. Ocupa el mismo hueco que el mini reproductor propio (`MiniPlayer`).
 import { openMiniMenu } from "../lib/mini-menu";
-import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom } from "../lib/mini-zoom";
+import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom, wheelNotches } from "../lib/mini-zoom";
 import "../styles/winamp.css";
 import Webamp, { type Middleware, type Track } from "webamp";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -810,7 +810,7 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => 
     if (!e.ctrlKey) return;
     e.preventDefault();
     e.stopPropagation();
-    wheelMiniZoom(e.deltaY);
+    wheelMiniZoom(wheelNotches(e));
   }
 
   root.addEventListener("click", onClick, true);

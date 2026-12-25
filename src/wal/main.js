@@ -67,7 +67,7 @@ document.addEventListener(
     if (!e.ctrlKey) return;
     e.preventDefault();
     e.stopPropagation();
-    host.zoomWheel(e.deltaY);
+    host.zoomWheel(e.wheelDeltaY ? -e.wheelDeltaY / 120 : Math.sign(e.deltaY));
   },
   { capture: true, passive: false },
 );

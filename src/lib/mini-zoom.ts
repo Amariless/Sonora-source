@@ -34,14 +34,25 @@ export function setMiniZoom(zoom: number) {
 }
 
 let heldUntil = 0;
-/** Las ruedas finas mandan fracciones: se juntan hasta valer una muesca. */
+/** Los movimientos seguidos y finos (panel táctil, ruedas suaves) se juntan hasta valer una muesca. */
 let pending = 0;
+let lastAt = 0;
 
-export function wheelMiniZoom(deltaY: number) {
-  if (performance.now() < heldUntil) return;
-  if (Math.sign(deltaY) !== Math.sign(pending)) pending = 0;
-  pending += deltaY;
-  if (Math.abs(pending) < 40) return;
+/** Muescas de la rueda, positivas hacia abajo. No vale `deltaY`: WebKitGTK lo calcula según el alto de la
+ * ventana, y en un mini bajo una muesca daba tan pocos píxeles que hacían falta varias para un paso. */
+export const wheelNotches = (e: WheelEvent) => {
+  const legacy = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+  return legacy ? -legacy / 120 : Math.sign(e.deltaY);
+};
+
+export function wheelMiniZoom(notches: number) {
+  const at = performance.now();
+  if (!notches || at < heldUntil) return;
+  const alone = at - lastAt > 150; // una muesca suelta da un paso, por poco que traiga
+  lastAt = at;
+  if (alone || Math.sign(notches) !== Math.sign(pending)) pending = 0;
+  pending += notches;
+  if (!alone && Math.abs(pending) < 1) return;
   const direction = pending < 0 ? 1 : -1;
   pending = 0;
   const now = getMiniZoom();

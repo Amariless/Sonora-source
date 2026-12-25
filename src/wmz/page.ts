@@ -204,7 +204,8 @@ window.addEventListener(
     if (!e.ctrlKey) return;
     e.preventDefault();
     e.stopPropagation();
-    host({ type: "zoomWheel", delta: e.deltaY });
+    const legacy = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+    host({ type: "zoomWheel", delta: legacy ? -legacy / 120 : Math.sign(e.deltaY) });
   },
   { capture: true, passive: false },
 );
