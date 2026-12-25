@@ -1365,6 +1365,8 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
   interface SyncSnapshot {
     committed: CommittedLine[];
     pendingChunks: string[][];
+    /** El corrimiento que se mostraba: si no volviera con los marcadores, escribir 0 los movería de más. */
+    shiftTotalMs: number;
   }
   const undoStack: SyncSnapshot[] = [];
   const MAX_UNDO_STEPS = 50;
@@ -1372,6 +1374,7 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     undoStack.push({
       committed: committed.map((l) => ({ ...l })),
       pendingChunks: pendingChunks.map((c) => [...c]),
+      shiftTotalMs,
     });
     if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
   }
@@ -1382,6 +1385,8 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     committed.push(...snap.committed);
     pendingChunks.length = 0;
     pendingChunks.push(...snap.pendingChunks);
+    shiftTotalMs = snap.shiftTotalMs;
+    renderShiftLabel();
     clearSelection();
     splitAt = null;
     editingIdx = null;
@@ -1483,14 +1488,16 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     }
     sess.offset = nextOffset;
     const changed = idxs.some((i, k) => committed[i]!.startMs !== target[k]);
-    if (idxs.length === committed.length) shiftTotalMs += deltaMs;
+    const total = idxs.length === committed.length ? shiftTotalMs + deltaMs : shiftTotalMs;
     if (!changed) {
+      shiftTotalMs = total;
       renderShiftLabel();
       return;
     }
     const now = performance.now();
     if (now - lastShiftAt > 900) pushUndoSnapshot(); // una pulsación tras otra cuentan como un solo paso de "deshacer"
     lastShiftAt = now;
+    shiftTotalMs = total; // después de la foto para deshacer, que guarda el de antes
     idxs.forEach((i, k) => (committed[i]!.startMs = target[k]!));
     sess.last = [...target];
     renderShiftLabel();
@@ -1940,6 +1947,8 @@ export function openLyricsSyncEditor(opts: LyricsSyncEditorOptions) {
     committed.length = 0;
     pendingChunks.length = 0;
     pendingChunks.push(...initial.allTextLines.map((line) => line.split(/\s+/)));
+    shiftTotalMs = 0;
+    renderShiftLabel();
     clearSelection();
     splitAt = null;
     renderLyrics();
