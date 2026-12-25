@@ -29,7 +29,7 @@ const RETRY_FAILED_MS = [20_000, 60_000, 5 * 60_000];
 const REOPEN_MIN_GAP_MS = 60_000;
 const LATER_QUIET_MS = 30 * 60_000;
 /** Pantallas que no se interrumpen: se espera a que se cierren. */
-const BUSY = ".welcome, .cinema, .uw, .uw-invite, .confirm-overlay, .cut-editor, .lyrics-sync, .cover-lightbox";
+const BUSY = ".welcome, .cinema, .console, .uw, .uw-invite, .confirm-overlay, .cut-editor, .lyrics-sync, .cover-lightbox";
 
 type UpdateInfo = Awaited<ReturnType<typeof api.updateCheck>>;
 

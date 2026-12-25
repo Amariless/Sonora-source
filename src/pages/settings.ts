@@ -52,8 +52,6 @@ import {
   setBluetoothRemapOn,
 } from "../lib/bluetooth-gestures-config";
 import {
-  TITLEBAR_EXTRA_LABELS,
-  getTitlebarConfig,
   saveTitlebarConfig,
   DEFAULT_TITLEBAR_CONFIG,
   type TitlebarExtraId,
@@ -131,6 +129,8 @@ import {
 } from "../lib/side-panel-config";
 import { renderMiniPlayerSettings, resetMiniPlayerSettings } from "../components/mini-player-settings";
 import { renderMiniSkinPicker } from "../components/mini-skin-picker";
+import { renderTitlebarSettings } from "../components/titlebar-settings";
+import { getStartMode, setStartMode, START_MODE_OPTIONS, type StartMode } from "../lib/start-mode";
 import {
   BUTTON_LABELS,
   DEFAULT_BUTTON_ORDER,
@@ -233,8 +233,10 @@ const SETTINGS_TABS: [string, Parameters<typeof icon>[0], string][] = [
   ["playback", "play", "Reproducción"],
   ["sound", "volume2", "Sonido"],
   ["appearance", "palette", "Apariencia"],
+  ["titlebar", "panelTop", "Barra de título"],
   ["bar", "panelBottom", "Barra de reproducción"],
   ["cinema", "film", "Modo cine"],
+  ["console", "tv", "Modo consola"],
   ["shortcuts", "keyboard", "Atajos"],
   ["qol", "settings", "General"],
   ["share", "share2", "Compartir"],
@@ -405,6 +407,25 @@ export function renderSettingsPage(container: HTMLElement) {
     <div class="settings-group-label tab-panel" data-tab-group="appearance" style="display:none;">Temas</div>
     <div id="tab-themes" class="tab-panel" data-tab-group="appearance" role="tabpanel" style="display:none;"></div>
 
+    <div class="settings-group-label tab-panel" id="settings-mini" data-tab-group="appearance" style="display:none;">Mini reproductor</div>
+    <div id="tab-mini" class="tab-panel" data-tab-group="appearance" role="tabpanel" style="display:none;">
+      <div id="mini-skin-picker"></div>
+      <div class="panel mini-activate" style="margin-bottom:16px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:16px;">
+          <div>
+            <h2 style="margin-bottom:4px;">Al minimizar, usar el mini reproductor</h2>
+            <div class="settings-desc">
+              El botón de minimizar deja una ventana pequeña con lo que suena, en vez de esconderla en la barra de tareas.
+            </div>
+          </div>
+          <label class="switch"><input type="checkbox" id="minimize-to-mini" /><span></span></label>
+        </div>
+        <button type="button" class="btn-secondary" id="btn-try-mini" style="margin-top:12px;">${icon("pictureInPicture2", 15)} Verlo ahora</button>
+        <div class="settings-desc" style="margin-top:10px;">Para volver a la ventana grande: el botón de la esquina o Esc.</div>
+      </div>
+      <div id="mini-player-settings"></div>
+    </div>
+
     <div id="tab-lyrics" class="tab-panel" data-tab-group="playback" role="tabpanel" style="display:none;">
       <div class="settings-group-label">Letras</div>
       <div class="panel" style="display:flex; align-items:center; justify-content:space-between;">
@@ -461,6 +482,21 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <div id="lyrics-sync-offset-slot"></div>
       </div>
+    </div>
+
+    <div id="tab-titlebar" class="tab-panel" data-tab-group="titlebar" role="tabpanel" style="display:none;">
+      <div class="panel" style="margin-bottom:16px;">
+        <h2>Botones de la barra de título</h2>
+        <div class="settings-desc" style="margin-bottom:12px;">
+          Activa o quita los botones de la esquina de arriba. Minimizar, maximizar y cerrar siempre están.
+        </div>
+        <div id="titlebar-preview" class="titlebar-preview" aria-hidden="true"></div>
+        <div id="titlebar-extras-list" class="cine-opts cine-opts--settings" style="margin-top:14px;"></div>
+      </div>
+    </div>
+
+    <div id="tab-console" class="tab-panel" data-tab-group="console" role="tabpanel" style="display:none;">
+      <div class="panel" style="margin-bottom:16px;" id="console-settings"></div>
     </div>
 
     <div id="tab-cinema" class="tab-panel" data-tab-group="cinema" role="tabpanel" style="display:none;">
@@ -740,13 +776,6 @@ export function renderSettingsPage(container: HTMLElement) {
           <label class="switch"><input type="checkbox" id="smooth-scroll-toggle" /><span></span></label>
         </div>
       </div>
-      <div class="panel" style="margin-top:16px;">
-        <h2>Botones extra en la barra de título</h2>
-        <div class="settings-desc" style="margin-bottom:10px;">
-          Minimizar, maximizar y cerrar siempre están. Estos son opcionales.
-        </div>
-        <div id="titlebar-extras-list" style="display:flex; flex-direction:column; gap:8px;"></div>
-      </div>
     </div>
 
     <div id="tab-player" class="tab-panel" data-tab-group="playback" role="tabpanel" style="display:none;">
@@ -970,6 +999,15 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <div id="language-status" style="color:var(--color-accent); font-size:12px; margin-top:8px;"></div>
       </div>
+      <div class="panel" style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+        <div>
+          <div style="font-weight:600;">Al abrir Sonora</div>
+          <div class="settings-desc" style="margin-top:4px;">
+            Con qué se abre la app. Desde el mini o la consola se vuelve a la ventana normal con Esc.
+          </div>
+        </div>
+        <div id="start-mode-slot" style="flex:none; min-width:200px;"></div>
+      </div>
       <div class="panel" style="margin-bottom:16px;">
         <div style="display:flex; align-items:center; justify-content:space-between;">
           <div>
@@ -1086,25 +1124,6 @@ export function renderSettingsPage(container: HTMLElement) {
         </div>
         <button class="btn-secondary" id="btn-open-unwrapped">${icon("sparkles", 15)} Ver mi Unwrapped</button>
       </div>
-    </div>
-
-    <div class="settings-group-label tab-panel" id="settings-mini" data-tab-group="appearance" style="display:none;">Mini reproductor</div>
-    <div id="tab-mini" class="tab-panel" data-tab-group="appearance" role="tabpanel" style="display:none;">
-      <div id="mini-skin-picker"></div>
-      <div class="panel mini-activate" style="margin-bottom:16px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:16px;">
-          <div>
-            <h2 style="margin-bottom:4px;">Al minimizar, usar el mini reproductor</h2>
-            <div class="settings-desc">
-              El botón de minimizar deja una ventana pequeña con lo que suena, en vez de esconderla en la barra de tareas.
-            </div>
-          </div>
-          <label class="switch"><input type="checkbox" id="minimize-to-mini" /><span></span></label>
-        </div>
-        <button type="button" class="btn-secondary" id="btn-try-mini" style="margin-top:12px;">${icon("pictureInPicture2", 15)} Verlo ahora</button>
-        <div class="settings-desc" style="margin-top:10px;">Para volver a la ventana grande: el botón de la esquina o Esc.</div>
-      </div>
-      <div id="mini-player-settings"></div>
     </div>
 
     <div id="tab-share" class="tab-panel" data-tab-group="share" role="tabpanel" style="display:none;">
@@ -3263,38 +3282,27 @@ export function renderSettingsPage(container: HTMLElement) {
     smoothScrollToggle.dispatchEvent(new Event("change"));
   });
 
-  // Punto 103: botones opcionales de la barra de título.
-  const titlebarExtrasList = container.querySelector<HTMLDivElement>("#titlebar-extras-list")!;
-  {
-    const current = new Set(getTitlebarConfig().visible);
-    const checkboxes: HTMLInputElement[] = [];
-    (Object.keys(TITLEBAR_EXTRA_LABELS) as TitlebarExtraId[]).forEach((id) => {
-      const row = document.createElement("label");
-      row.style.cssText = "display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12.5px;";
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = current.has(id);
-      checkbox.addEventListener("change", () => {
-        if (checkbox.checked) current.add(id);
-        else current.delete(id);
-        saveTitlebarConfig({ visible: (Object.keys(TITLEBAR_EXTRA_LABELS) as TitlebarExtraId[]).filter((k) => current.has(k)) });
-      });
-      checkboxes.push(checkbox);
-      const span = document.createElement("span");
-      span.textContent = TITLEBAR_EXTRA_LABELS[id];
-      row.appendChild(checkbox);
-      row.appendChild(span);
-      titlebarExtrasList.appendChild(row);
-    });
-    registerReset("appearance", () => {
-      current.clear();
-      DEFAULT_TITLEBAR_CONFIG.visible.forEach((id) => current.add(id));
-      saveTitlebarConfig({ visible: [...DEFAULT_TITLEBAR_CONFIG.visible] });
-      (Object.keys(TITLEBAR_EXTRA_LABELS) as TitlebarExtraId[]).forEach((id, i) => {
-        checkboxes[i].checked = current.has(id);
-      });
-    });
-  }
+  const startModeSelect = createStyledSelect({
+    options: START_MODE_OPTIONS,
+    value: getStartMode(),
+    onChange: (value) => setStartMode(value as StartMode),
+  });
+  container.querySelector("#start-mode-slot")!.appendChild(startModeSelect.el);
+  registerReset("qol", () => {
+    setStartMode("normal");
+    startModeSelect.setValue("normal");
+  });
+
+  // Barra de título y modo consola: cada uno en su sección.
+  renderTitlebarSettings(container.querySelector<HTMLDivElement>("#tab-titlebar")!);
+  registerReset("titlebar", () => {
+    saveTitlebarConfig({ visible: [...DEFAULT_TITLEBAR_CONFIG.visible] });
+  });
+  const consoleHost = container.querySelector<HTMLDivElement>("#console-settings")!;
+  void import("../components/console/console-settings").then(({ renderConsoleSettings, resetConsoleSettings }) => {
+    renderConsoleSettings(consoleHost);
+    registerReset("console", () => resetConsoleSettings(consoleHost));
+  });
 
   // --- Reproductor (orden de botones + info extra, punto 45) ---
   const buttonOrderList = container.querySelector<HTMLDivElement>("#button-order-list")!;

@@ -69,6 +69,9 @@ export type Memory = { peaks: number[]; trail: HTMLCanvasElement | null; milk: M
 /** Draws effect `index` into (x, y, w, h). `frame` is null when nothing
  * plays: the screen stays dark, as WMP's does. `fg` is the skin's
  * foregroundColor, if it gave one; `art` the show's picture, if any. */
+/** Sonora: el último cuadro de un visualizador de la app (efectos de tipo "Sonora"), que dibuja Sonora fuera. */
+export const external: { image: ImageBitmap | null } = { image: null };
+
 export function drawEffect(g: CanvasRenderingContext2D, index: number, frame: Frame | null, art: HTMLImageElement | null, box: [number, number, number, number], bg: string, fg: string | null, mem: Memory) {
   const [x, y, w, h] = box;
   if (w <= 0 || h <= 0) return;
@@ -77,7 +80,11 @@ export function drawEffect(g: CanvasRenderingContext2D, index: number, frame: Fr
   g.rect(x, y, w, h);
   g.clip();
   const title = EFFECTS[index].title;
-  if (title === "Ambience") ambience(g, frame, box, bg, mem);
+  if (EFFECTS[index].type === "Sonora") {
+    g.fillStyle = "#000";
+    g.fillRect(x, y, w, h);
+    if (external.image) g.drawImage(external.image, x, y, w, h);
+  } else if (title === "Ambience") ambience(g, frame, box, bg, mem);
   else if (title === "Milkdrop") milkdrop(g, frame, EFFECTS[index].preset, box, bg, mem);
   else {
     g.fillStyle = bg;

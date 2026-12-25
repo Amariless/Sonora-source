@@ -62,8 +62,11 @@ const readRoots = (): string[] => {
 
 /** La primera vez (sin carpetas ni asistente visto) se muestra solo. */
 /** Abre la bienvenida si es el primer uso. Devuelve si la abrió (o ya estaba abierta). */
+/** Primer uso: todavía no se completó la bienvenida ni hay carpetas. */
+export const needsWelcome = () => localStorage.getItem(DONE_KEY) !== "true" && readRoots().length === 0;
+
 export function maybeShowWelcome(): boolean {
-  if (localStorage.getItem(DONE_KEY) === "true" || readRoots().length > 0) return false;
+  if (!needsWelcome()) return false;
   void openWelcome();
   return true;
 }

@@ -1,7 +1,8 @@
 // El mini reproductor con una skin clásica de Winamp elegida. Lo dibuja Webamp (ventana principal,
 // ecualizador y lista, con sus animaciones y cursores), pero aquí es solo la vista: el sonido, la cola y el
 // ecualizador siguen siendo los de Sonora. Ocupa el mismo hueco que el mini reproductor propio (`MiniPlayer`).
-import { cycleMiniSkin } from "../lib/mini-skin";
+import { openMiniMenu } from "../lib/mini-menu";
+import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom } from "../lib/mini-zoom";
 import "../styles/winamp.css";
 import Webamp, { type Middleware, type Track } from "webamp";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -32,7 +33,7 @@ import {
 import { getMiniPlayerConfig, saveMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
 import { tr } from "../lib/i18n";
 import { byteSpectrum } from "../lib/spectrum";
-import type { MiniPlayer } from "./mini-player";
+import type { MiniFit, MiniPlayer } from "./mini-player";
 import { screenFit } from "../lib/screen-room";
 
 /** Medidas de Winamp, en píxeles de la skin. */
@@ -92,7 +93,7 @@ function readState(): WinampState {
 const toDb = (value: number) => Math.round(((value / 100) * 24 - 12) * 10) / 10;
 const fromDb = (db: number) => ((db + 12) / 24) * 100;
 
-export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniPlayer {
+export function mountWebampPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => void): MiniPlayer {
   const state = readState();
   const save = () => localStorage.setItem(STATE_KEY, JSON.stringify(state));
   const appWindow = getCurrentWindow();
@@ -457,12 +458,16 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
   /** Cada píxel de la skin ocupa un número entero de píxeles de pantalla: así se ve nítida a cualquier escala. */
   function scaleStage(natural?: { width: number; height: number }) {
     const dpr = window.devicePixelRatio || 1;
-    cssPx = Math.max(1, Math.round(SCALE[getMiniPlayerConfig().size] * dpr)) / dpr;
+    cssPx = (Math.max(1, Math.round(SCALE[getMiniPlayerConfig().size] * dpr)) / dpr) * getMiniZoom();
+    // Con un aumento que no da píxeles enteros, suavizada se ve mejor que con escalones.
+    stage.classList.toggle("is-smooth", !Number.isInteger(Math.round(cssPx * dpr * 100) / 100));
     // En una pantalla chica manda que quepa, aunque deje de ser un número entero de píxeles.
     if (natural) cssPx *= screenFit(natural.width * cssPx, natural.height * cssPx);
     stage.style.zoom = String(cssPx);
   }
 
+  /** Lo que pidió el cambio de ajustes o de aumento, hasta el siguiente ajuste de tamaño. */
+  let nextFit: MiniFit | null = null;
   function fit() {
     if (destroyed || !ready) return;
     const { width, height, positions } = stack();
@@ -475,8 +480,10 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
     }
     const size = `${width * cssPx}x${height * cssPx}`;
     if (size !== lastSize) {
+      // La primera vez va a su sitio; los cambios de la propia skin (abrir la lista) la dejan donde está.
+      onResize(nextFit ?? (lastSize ? "grow" : "place"));
       lastSize = size;
-      onResize();
+      nextFit = null;
     }
   }
 
@@ -719,12 +726,13 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
       if (e.type === "pointerup") cycleSize();
     }
   }
-  // El menú de clic derecho de Webamp ofrece cosas que aquí no aplican y no cabe en la ventana: el clic
-  // derecho pasa a la siguiente skin.
+  // El menú de Webamp ofrece cosas que aquí no aplican y no cabe en la ventana: va el del mini. Sobre el
+  // visualizador, el clic derecho sigue siendo del visualizador: pasa al siguiente.
   function onContextMenu(e: Event) {
     e.preventDefault();
     e.stopPropagation();
-    cycleMiniSkin();
+    if ((e.target as Element).closest("#visualizer, canvas")) dispatch({ type: "TOGGLE_VISUALIZER_STYLE" });
+    else openMiniMenu(e as MouseEvent);
   }
 
   function onMouseDown(e: MouseEvent) {
@@ -790,17 +798,28 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
     if (listDirty) queueMicrotask(rebuildList);
     rememberSoon();
   };
-  const onConfig = () => {
+  const refit = (kind: MiniFit) => {
+    nextFit = kind;
     scaleStage();
     lastSize = "";
     fit();
   };
+  const onConfig = () => refit("place");
+  const onZoom = () => refit("zoom");
+  function onWheel(e: WheelEvent) {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    wheelMiniZoom(e.deltaY);
+  }
 
   root.addEventListener("click", onClick, true);
   root.addEventListener("pointerdown", onPress, true);
   root.addEventListener("pointerup", onPress, true);
   root.addEventListener("mousedown", onMouseDown, true);
   root.addEventListener("contextmenu", onContextMenu, true);
+  root.addEventListener("wheel", onWheel, { capture: true, passive: false });
+  window.addEventListener(MINI_ZOOM_CHANGED, onZoom);
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", rememberSoon);
   window.addEventListener("mouseup", onRelease);
@@ -869,6 +888,7 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: () => void): MiniP
       window.removeEventListener("keyup", rememberSoon);
       window.removeEventListener("mouseup", onRelease);
       window.removeEventListener("sonora:mini-player-config-changed", onConfig);
+      window.removeEventListener(MINI_ZOOM_CHANGED, onZoom);
       window.removeEventListener("sonora:track-metadata-updated", rebuildList);
       webamp.dispose();
       // Fuera de este modo no hay control de balance: vuelve al centro.

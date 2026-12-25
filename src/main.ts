@@ -12,7 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { beginPanelResize, endPanelResize, perFrame } from "./lib/panel-resize";
 import { installSmoothScroll } from "./lib/smooth-scroll";
-import { maybeShowWelcome, openWelcome } from "./components/welcome";
+import { maybeShowWelcome, needsWelcome, openWelcome } from "./components/welcome";
 import { installDropImport } from "./lib/drop-import";
 import { installScrobbler } from "./lib/scrobbler";
 import { LogicalSize } from "@tauri-apps/api/dpi";
@@ -52,6 +52,7 @@ import { installExternalMedia } from "./lib/external-media";
 import { installDeviceBehaviorSync } from "./lib/device-behavior";
 import { snapshotView, armViewEnter, playViewEnter, discardSnapshot } from "./lib/view-transition";
 import { markAppShown, firstContentReady, appShown } from "./lib/boot";
+import { getStartMode } from "./lib/start-mode";
 import { readLibraryRoots } from "./lib/library-folders";
 import { installSearchBarBehavior } from "./lib/search-bar";
 import { installIconAnimations } from "./lib/icon-anim";
@@ -963,14 +964,24 @@ async function bootstrap() {
   });
 
   // El modo consola trae el efecto CRT entero: se carga la primera vez que se pide.
-  let consoleScreen: { open: () => Promise<void>; close: () => void; isOpen: () => boolean } | null = null;
-  window.addEventListener("sonora:open-console", async () => {
+  let consoleScreen: { open: () => Promise<void>; close: () => void; isOpen: () => boolean; tune: () => void } | null = null;
+  async function loadConsole() {
     if (!consoleScreen) {
       const { createConsoleScreen } = await import("./components/console/console-screen");
       consoleScreen ??= createConsoleScreen();
     }
-    if (consoleScreen.isOpen()) consoleScreen.close();
-    else await consoleScreen.open();
+    return consoleScreen;
+  }
+  window.addEventListener("sonora:open-console", async () => {
+    const screen = await loadConsole();
+    if (screen.isOpen()) screen.close();
+    else await screen.open();
+  });
+  // Desde Configuración (otra ventana): se abre, o se deja abierta, con o sin el panel de ajustes a la vista.
+  void listen<boolean>("open-console", async (event) => {
+    const screen = await loadConsole();
+    await screen.open();
+    if (event.payload) screen.tune();
   });
 
   let cinema: CinemaMode | null = null;
@@ -1206,6 +1217,9 @@ async function signalAppReady() {
   } catch {
     /* sin almacenamiento: animación completa */
   }
+  // «Al abrir Sonora»: el mini o la consola. La bienvenida va antes.
+  const startMode = needsWelcome() ? "normal" : getStartMode();
+  if (startMode !== "normal") fastOpen = true;
   // Ventana opaca (modo ligero o sin compositor) o equipo modesto: sin la espera para ver la animación completa;
   // abrir ya es lo que importa y esa animación cuesta CPU.
   if (document.documentElement.classList.contains("no-comp") || document.body.classList.contains("is-light")) fastOpen = true;
@@ -1222,7 +1236,8 @@ async function signalAppReady() {
   }
   // Primer uso: la bienvenida se arma ANTES de destapar la app, así la biblioteca vacía nunca se ve.
   await showWelcomeBeforeReveal();
-  revealApp();
+  if (startMode === "normal") revealApp();
+  else await revealInMode(startMode);
   // Aviso de fin de año ("tu Unwrapped está listo"): un rato después de abrir, sin pisar la entrada.
   window.setTimeout(() => void maybeShowUnwrappedInvite(), 3500);
   // Novedades de la versión (solo la primera vez que se abre una versión nueva).
@@ -1243,6 +1258,24 @@ async function blankBootCard() {
     new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
     new Promise((r) => setTimeout(r, 100)),
   ]);
+}
+
+/** Abre directamente en el mini o en la consola: se cambia con la capa de arranque todavía encima, así la
+ * ventana grande no llega a verse. */
+async function revealInMode(mode: "mini" | "console") {
+  await Promise.race([
+    mode === "mini"
+      ? new Promise<void>((done) => window.dispatchEvent(new CustomEvent("sonora:request-compact-mode", { detail: done })))
+      : Promise.resolve(window.dispatchEvent(new CustomEvent("sonora:open-console"))),
+    new Promise((r) => setTimeout(r, 2500)),
+  ]);
+  // La consola se carga la primera vez: se espera a que esté puesta.
+  for (let i = 0; mode === "console" && i < 100 && !document.querySelector(".console"); i++) await new Promise((r) => setTimeout(r, 20));
+  markAppShown();
+  document.body.classList.remove("is-booting");
+  document.documentElement.classList.remove("booting");
+  document.getElementById("boot-overlay")?.remove();
+  (window as unknown as { __stopBootWaves?: () => void }).__stopBootWaves?.();
 }
 
 /** Primer uso: abre la bienvenida y espera (poco) a que esté en pantalla, para destapar la app ya con ella encima. */

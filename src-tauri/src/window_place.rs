@@ -42,30 +42,34 @@ fn is_wayland() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some() && std::env::var("GDK_BACKEND").map_or(true, |v| !v.starts_with("x11"))
 }
 
-/// Con `on`, la ventana crece y encoge desde su esquina de arriba a la izquierda. Lo usan las skins que cambian
-/// de tamaño al abrir paneles: en Wayland, KWin repartiría el cambio a los dos lados. En X11 y Windows ya es así.
+/// Cómo se sujeta la ventana mientras cambia de tamaño: `"corner"`, desde su esquina de arriba a la izquierda (las
+/// skins que abren paneles); `"center"`, alrededor de su centro (al abrir una skin y con Ctrl + rueda); `"off"`, nada.
+/// En Wayland KWin repartiría el cambio a su manera; en X11 y Windows ya se hace desde la interfaz.
 #[tauri::command(async)]
-pub fn anchor_window(on: bool) {
+pub fn anchor_window(mode: String) {
     #[cfg(target_os = "linux")]
     if is_wayland() {
-        let name = format!("sonora-anchor-{}", std::process::id());
-        // Cargado una vez sigue escuchando: no se vuelve a cargar en cada cambio.
-        let loaded = std::process::Command::new("dbus-send")
-            .args(["--session", "--print-reply", "--dest=org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.isScriptLoaded", &format!("string:{name}")])
-            .output()
-            .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("boolean true"));
-        if on && !loaded {
-            load_kwin_script("anchor", &anchor_script(std::process::id()));
-        } else if !on {
-            kwin_call("org.kde.kwin.Scripting.unloadScript", &[format!("string:{name}")]);
+        for kind in ["corner", "center"] {
+            let name = format!("sonora-{kind}-{}", std::process::id());
+            // Cargado una vez sigue escuchando: no se vuelve a cargar en cada cambio.
+            let loaded = std::process::Command::new("dbus-send")
+                .args(["--session", "--print-reply", "--dest=org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.isScriptLoaded", &format!("string:{name}")])
+                .output()
+                .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("boolean true"));
+            if mode == kind && !loaded {
+                load_kwin_script(kind, &anchor_script(std::process::id(), kind == "center"));
+            } else if mode != kind && loaded {
+                kwin_call("org.kde.kwin.Scripting.unloadScript", &[format!("string:{name}")]);
+            }
         }
     }
-    let _ = on;
+    let _ = mode;
 }
 
-/// Sigue a la ventana: al moverla apunta dónde está; al cambiar de tamaño la devuelve ahí (sin salirse).
+/// Sigue a la ventana: al moverla apunta dónde está; al cambiar de tamaño la deja con la misma esquina o el mismo
+/// centro (sin salirse de la pantalla).
 #[cfg(target_os = "linux")]
-fn anchor_script(pid: u32) -> String {
+fn anchor_script(pid: u32, center: bool) -> String {
     format!(
         r#"for (const w of workspace.windowList()) {{
   if (w.pid !== {pid} || w.caption !== "Sonora" || !w.normalWindow) continue;
@@ -75,8 +79,10 @@ fn anchor_script(pid: u32) -> String {
     let x = g.x, y = g.y;
     if (g.width !== last.width || g.height !== last.height) {{
       const area = workspace.clientArea(KWin.PlacementArea, w);
-      x = Math.max(area.x, Math.min(last.x, area.x + area.width - g.width));
-      y = Math.max(area.y, Math.min(last.y, area.y + area.height - g.height));
+      const wantX = {center} ? Math.round(last.x + (last.width - g.width) / 2) : last.x;
+      const wantY = {center} ? Math.round(last.y + (last.height - g.height) / 2) : last.y;
+      x = Math.max(area.x, Math.min(wantX, area.x + area.width - g.width));
+      y = Math.max(area.y, Math.min(wantY, area.y + area.height - g.height));
     }}
     const moved = x !== g.x || y !== g.y;
     last = {{ x: x, y: y, width: g.width, height: g.height }};

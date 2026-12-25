@@ -11,7 +11,7 @@ import { getSidePanelVisible } from "../lib/side-panel-config";
 import { createStyledSelect } from "../lib/styled-select";
 import { getTitlebarConfig, saveTitlebarConfig, type TitlebarExtraId } from "../lib/titlebar-config";
 import { choiceRow, toggleRow } from "./cinema-modes";
-import { consoleProfileChoices, getConsoleProfileName, setConsoleProfileName } from "./console/console-screen";
+import { consoleProfileChoices, getConsoleProfileName, setConsoleProfileName } from "./console/console-profiles";
 
 export function createWelcomeExtras() {
   const start = {

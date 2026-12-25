@@ -39,6 +39,12 @@ export type State = {
   mute: boolean;
   balance: number;
   eq: number[];
+  /** Sonora: aleatorio, repetir y el ajuste de ecualizador elegido (-1 = ninguno). */
+  shuffle?: boolean;
+  loop?: boolean;
+  preset?: number;
+  /** Sonora: las estrellas de la canción (0–5). */
+  rating?: number;
   level: number;
   /** Whether other windows hide the player: scrolling text stops then (ATA-191). */
   covered?: boolean;
@@ -48,10 +54,10 @@ export type Send = (msg: { type: string; [k: string]: unknown }) => void;
 /** The playlist's scroll bar width, in px: WMP's list draws Windows' own, about this wide at 96 dpi. */
 const BAR = 16;
 
-type Kind = "container" | "button" | "group" | "element" | "slider" | "custom" | "progress" | "text" | "effects" | "playlist" | "none";
+type Kind = "container" | "button" | "group" | "element" | "slider" | "custom" | "progress" | "text" | "effects" | "playlist" | "video" | "none";
 
-// Drawn later or never: video needs media, the other playlists and popups need menus.
-const NOT_YET = new Set(["video", "wmpvideo", "dropdownplaylist", "popup"]);
+// Drawn later or never: the other playlists need menus. Sonora: `<video>` shows the cover art.
+const NOT_YET = new Set(["dropdownplaylist", "listbox", "editbox"]);
 // Elements with nothing to draw.
 const SILENT = new Set(["player", "network", "mediacenter", "equalizersettings", "videosettings", "theme"]);
 
@@ -61,6 +67,7 @@ function kindOf(tag: string): Kind {
   if (tag === "customslider") return "custom";
   if (tag === "progressbar") return "progress";
   if (tag === "effects" || tag === "wmpeffects") return "effects";
+  if (tag === "video" || tag === "wmpvideo") return "video";
   // `itemsplaylist` es la lista de las skins más viejas.
   if (tag === "playlist" || tag === "itemsplaylist") return "playlist";
   if (tag.endsWith("button")) return "button"; // button, imagebutton, playbutton, …
@@ -106,6 +113,8 @@ class El {
   fade: ReturnType<typeof setTimeout> | null = null;
   /** A playlist's average colour under it, when it names no background (Skin.draw). */
   under: number | null = null;
+  /** Sonora: las opciones de un `<popup>`. */
+  items?: string[];
 
   readonly node: Node;
   readonly parent: El | null;
@@ -318,13 +327,24 @@ class El {
    * click, a script, a binding), or by the player's mute. */
   shownDown(): boolean {
     if (this.role === "mute" && !this.has("down")) return this.down || this.skin.state.mute;
+    // Sonora: un botón de aleatorio o repetir sigue al reproductor, salvo que un guion le haya puesto `down`.
+    const mode = this.mode();
+    if (mode && !this.props.has("down")) return this.down || !!this.skin.state[mode];
     return this.down || this.skin.bool(this, "down", false);
+  }
+
+  /** "shuffle" o "loop" si el elemento es un botón de aleatorio o repetir. */
+  mode(): "shuffle" | "loop" | null {
+    if (this.role === "shuffle") return "shuffle";
+    if (this.role === "repeat") return "loop";
+    const m = /player\.settings\.getmode\s*\(\s*['"](shuffle|loop)['"]/i.exec(this.node.attrs.down ?? "");
+    return m ? (m[1]!.toLowerCase() as "shuffle" | "loop") : null;
   }
 
   tooltip(): string {
     const pick = (name: string) => this.skin.str(this, name);
     // Los botones predefinidos (cerrar, siguiente…) traían su texto puesto por Windows Media Player.
-    return (this.shownDown() && pick("downtooltip")) || pick("uptooltip") || pick("tooltip") || ((this.kind === "button" || this.kind === "element") && this.skin.labels[this.role]) || "";
+    return (this.shownDown() && pick("downtooltip")) || pick("uptooltip") || pick("tooltip") || (["button", "element", "slider", "custom"].includes(this.kind) && this.skin.labels[this.role]) || "";
   }
 
   interactive(): boolean {
@@ -346,7 +366,7 @@ class El {
   paint(g: CanvasRenderingContext2D) {
     if (!this.visible || this.kind === "none" || this.kind === "element") return;
     // Visualisations and text are drawn inside the window's shape, not part of it.
-    if (this.skin.shaping && (this.kind === "effects" || this.kind === "text")) return;
+    if (this.skin.shaping && (this.kind === "effects" || this.kind === "text" || this.kind === "video")) return;
     const alpha = this.skin.num(this, "alphablend");
     g.save();
     if (alpha !== null) g.globalAlpha = Math.min(1, Math.max(0, alpha / 255));
@@ -362,6 +382,7 @@ class El {
       else this.paintPlaylist(g);
     }
     else if (this.kind === "effects") this.paintEffects(g);
+    else if (this.kind === "video") this.paintVideo(g);
     g.restore();
   }
 
@@ -607,13 +628,42 @@ class El {
     this.skin.later(delay - (t % delay), this.skin.overFx(this));
   }
 
+  /** Sonora: donde la skin pondría el vídeo va la portada, entera. Si comparte sitio con una visualización a la
+   * vista, manda la visualización. */
+  private paintVideo(g: CanvasRenderingContext2D) {
+    const art = this.skin.art;
+    if (!art || this.w <= 0 || this.h <= 0) return;
+    const [x, y] = this.skin.origin(this);
+    for (const other of this.skin.view.all()) {
+      if (other.kind !== "effects" || !other.shownInView()) continue;
+      const [ox, oy] = this.skin.origin(other);
+      if (ox < x + this.w && x < ox + other.w && oy < y + this.h && y < oy + other.h) return;
+    }
+    const background = this.color("backgroundcolor");
+    if (background !== null) {
+      g.fillStyle = css(background);
+      g.fillRect(this.x, this.y, this.w, this.h);
+    }
+    const s = Math.min(this.w / art.width, this.h / art.height);
+    g.drawImage(art, this.x + (this.w - art.width * s) / 2, this.y + (this.h - art.height * s) / 2, art.width * s, art.height * s);
+  }
+
+  /** A la vista de verdad: ella y todo lo que la contiene. */
+  shownInView(): boolean {
+    for (let e: El | null = this; e; e = e.parent) if (!e.visible) return false;
+    return this.w > 0 && this.h > 0;
+  }
+
   /** A solid box where the visualisation goes: Skin.paint works out from
    * it what covers the visualisation, and drawFx draws it on top. */
   private paintEffects(g: CanvasRenderingContext2D) {
     const skin = this.skin;
     if (skin.finding) skin.fxFound.push(this);
     // Album Art is static: it wants no analyser frames (ATA-200).
-    if (skin.effect(this) !== ALBUM_ART) skin.effectsShown = true;
+    const index = skin.effect(this);
+    if (index !== ALBUM_ART) skin.effectsShown = true;
+    // Sonora: un visualizador de la app necesita que le digan cuál y a qué tamaño.
+    if (EFFECTS[index]!.type === "Sonora" && this.w > 0 && this.h > 0) skin.sonora = { preset: EFFECTS[index]!.preset, width: this.w, height: this.h };
     g.fillStyle = skin.fxSolid;
     g.fillRect(this.x, this.y, this.w, this.h);
   }
@@ -750,7 +800,7 @@ class El {
   // Hit testing, in the parent's coordinates. Returns the topmost interactive
   // element under the point, `this` for a drawn but inert part, or null.
   hit(px: number, py: number): El | null {
-    if (!this.visible || this.kind === "none") return null;
+    if (!this.visible || this.kind === "none" || this.kind === "video") return null;
     const lx = px - this.x;
     const ly = py - this.y;
     if (this.kind === "container") {
@@ -901,13 +951,14 @@ const KNOWN = new Set(
 `.split(/\s+/),
 );
 // An effects element's own members.
-const EFFECT_MEMBERS = ["next", "previous", "currenteffecttype", "currentpreset", "currenteffecttitle"];
+const EFFECT_MEMBERS = ["next", "previous", "prev", "nextpreset", "previouspreset", "nexteffect", "previouseffect", "currenteffecttype", "currentpreset", "currenteffecttitle", "currentpresettitle"];
 // Methods by tag, for what the engine does not draw yet.
 const IDLE_METHODS: Record<string, string[]> = {
   // TwinBlade sets column widths before it opens its playlist drawer.
   playlist: ["setcolumnresizemode", "getcolumnresizemode", "setcolumnwidth"],
   itemsplaylist: ["setcolumnresizemode", "getcolumnresizemode", "setcolumnwidth"],
-  popup: ["appenditem", "deleteitem", "show"],
+  popup: ["appenditem", "deleteitem", "deleteall", "show", "dismiss", "getitem", "itemcount"],
+  listbox: ["appenditem", "deleteitem", "deleteall", "show", "dismiss", "getitem", "itemcount", "replaceitem", "sort", "finditem"],
 };
 
 export class Skin {
@@ -918,6 +969,9 @@ export class Skin {
    * was on screen at the last paint (the host sends frames only then). */
   frame: Frame | null = null;
   effectsShown = false;
+  /** Sonora: el visualizador de la app a la vista, si hay alguno. */
+  sonora: { preset: number; width: number; height: number } | null = null;
+  private sonoraSent = "null";
   // Null until the first paint, so each skin tells the host whether it
   // wants frames: a skin chosen in the picker replaces one that did.
   private effectsOn: boolean | null = null;
@@ -988,6 +1042,7 @@ export class Skin {
   private lastShape = "";
 
   private images: Map<string, Img>;
+  private theme: Node;
   private send: Send;
   /** Seeks the skin's scripts have sent, so a drag's end seeks only once. */
   private seeks = 0;
@@ -997,9 +1052,13 @@ export class Skin {
   /** Textos por defecto de los botones predefinidos, en el idioma de la app. */
   labels: Record<string, string> = {};
 
+  /** Sonora: los ajustes del ecualizador de la app, por los que la skin puede pasar. */
+  presets: { title: string; gains: number[] }[] = [];
+
   /** `prefix` is where the skin's preferences live in localStorage. */
   constructor(theme: Node, images: Map<string, Img>, send: Send, scripts: Map<string, string> = new Map(), prefix = "", viewId = "") {
     this.images = images;
+    this.theme = theme;
     this.send = send;
     this.scripts = scripts;
     const viewNode = theme.children.find((n) => n.tag === "view" && (!viewId || n.attrs.id?.toLowerCase() === viewId.toLowerCase()));
@@ -1017,10 +1076,13 @@ export class Skin {
       },
       userAction: () => this.userAction,
       set: (patch) => {
+        const before = this.state;
         this.state = { ...this.state, ...patch };
         this.changed();
+        if (this.started) this.modeEvents(before);
       },
       log: (msg) => this.log(msg),
+      presets: () => this.presets,
       viewId: () => this.view.attr("id") ?? "",
       prefix,
     };
@@ -1077,7 +1139,9 @@ export class Skin {
 
   /** Runs the view's scripts and its onLoad, starts its timer, and paints. */
   start() {
-    const files = (this.view.attr("scriptfile") ?? "").split(";").map((f) => f.trim()).filter(Boolean);
+    // Sonora: una ventana sin `scriptFile` usa los guiones que declaran las demás (vídeo y ajustes de muchas skins).
+    const own = this.view.attr("scriptfile") ?? this.theme.children.filter((n) => n.tag === "view").map((n) => n.attrs.scriptfile ?? "").join(";");
+    const files = [...new Set(own.split(";").map((f) => f.trim()).filter(Boolean))];
     // What skin code sees; also what DevTools can read (AGENTS.md).
     (globalThis as Record<string, unknown>).__wmpScope = this.scope;
     for (const file of files) {
@@ -1194,15 +1258,40 @@ export class Skin {
     if (e.kind === "effects") {
       const i = this.effect(e);
       switch (name) {
-        case "next": return () => this.stepEffect(e, 1);
-        case "previous": return () => this.stepEffect(e, -1);
+        case "next": case "nextpreset": case "nexteffect": return () => this.stepEffect(e, 1);
+        case "previous": case "prev": case "previouspreset": case "previouseffect": return () => this.stepEffect(e, -1);
         case "currenteffecttype": return EFFECTS[i].type;
         case "currentpreset": return EFFECTS[i].preset;
         case "currenteffecttitle": return EFFECTS[i].title;
+        case "currentpresettitle": return EFFECTS[i].title;
       }
+    }
+    // Sonora: `<popup>` abre un menú del sistema.
+    if (e.node.tag === "popup" || e.node.tag === "listbox") {
+      if (name === "appenditem") return (text: unknown) => void (e.items ??= []).push(String(text));
+      if (name === "deleteitem" || name === "deleteall") return () => void (e.items = []);
+      if (name === "getitem") return (i: unknown) => e.items?.[Number(i)] ?? "";
+      if (name === "itemcount") return e.items?.length ?? 0;
+      if (name === "show") return () => this.showPopup(e);
     }
     if (methods.includes(name)) return () => this.log(`${e.node.tag}.${name} does nothing yet`);
     return this.typed(this.value(e, name).v);
+  }
+
+  /** El `<popup>` que se abrió y espera respuesta. */
+  private popupFor: El | null = null;
+
+  private showPopup(e: El) {
+    if (!this.userAction || !e.items?.length) return;
+    this.popupFor = e;
+    const [x, y] = this.origin(e);
+    this.send({ type: "popup", items: e.items.slice(0, 60), selected: Number(this.str(e, "selecteditem") || -1), x, y });
+  }
+
+  /** La opción elegida en ese menú; el guion de la skin se entera por `selectedItem_onchange`. */
+  popupPick(index: unknown) {
+    const e = this.popupFor;
+    if (e && Number.isInteger(index)) this.byUser(() => this.setProp(e, "selecteditem", index));
   }
 
   /** Numbers in the markup read as numbers, as WMP's typed properties do. */
@@ -1423,7 +1512,8 @@ export class Skin {
       let f = this.compiled.get(expr);
       if (!f) this.compiled.set(expr, (f = new Function("scope", "self", `with (scope) with (self) { return (${comCalls(expr)}); }`) as (...a: unknown[]) => unknown));
       return { ok: true, v: f(this.scope, this.api(e)) };
-    } catch {
+    } catch (error) {
+      if (error instanceof SyntaxError && /^\s*if\s*\(/.test(expr)) this.run(e, expr);
       return this.fail(name, raw);
     }
   }
@@ -1527,6 +1617,7 @@ export class Skin {
       }
     }
     this.effectsShown = false;
+    this.sonora = null;
     this.clock = performance.now();
     if (!refind && this.fx.length) {
       // Only a scrolling text moved, clear of the visualisations: what
@@ -1578,9 +1669,11 @@ export class Skin {
 
   /** Frames only while a visualisation is on screen: none while it is hidden. */
   private effectsChanged() {
-    if (this.started && this.effectsShown !== this.effectsOn) {
+    const sonora = JSON.stringify(this.sonora);
+    if (this.started && (this.effectsShown !== this.effectsOn || sonora !== this.sonoraSent)) {
       this.effectsOn = this.effectsShown;
-      this.send({ type: "effects", on: this.effectsOn });
+      this.sonoraSent = sonora;
+      this.send({ type: "effects", on: this.effectsOn, sonora: this.sonora });
     }
   }
 
@@ -1598,7 +1691,8 @@ export class Skin {
     const show = (img: HTMLImageElement | null) => {
       if (gen !== this.artGen) return;
       this.art = img;
-      this.animate("fx");
+      // La portada puede ir también en el hueco del vídeo, que se pinta con la skin entera.
+      this.animate("all");
     };
     if (typeof image !== "string") return show(null);
     const img = new Image();
@@ -1644,7 +1738,7 @@ export class Skin {
   }
 
   /** Where an element's top-left is on the canvas. */
-  private origin(el: El): [number, number] {
+  origin(el: El): [number, number] {
     let [x, y] = [0, 0];
     for (let e: El | null = el; e && e !== this.view; e = e.parent) [x, y] = [x + e.x, y + e.y];
     return [x, y];
@@ -1722,10 +1816,21 @@ export class Skin {
     const before = { ps: playState(old.playState), status: this.status(), title: old.title, channel: old.channel };
     this.state = s;
     // Repaint for what skins show, not for the level or a sub-second clock.
-    const shown = (t: State) => JSON.stringify([t.playState, t.channel, t.title, t.author, t.location, t.items, t.volume, t.mute, t.balance, t.eq, t.covered]);
+    const shown = (t: State) => JSON.stringify([t.playState, t.channel, t.title, t.author, t.location, t.items, t.volume, t.mute, t.balance, t.eq, t.covered, t.shuffle, t.loop, t.preset, t.rating]);
     if (shown(old) !== shown(s)) this.changed();
     else if (Math.floor(old.time) !== Math.floor(s.time)) this.changed(false);
-    if (this.started) this.events(before);
+    if (this.started) {
+      this.events(before);
+      this.modeEvents(old);
+    }
+  }
+
+  /** `modeChange` de `<player>`: cambió aleatorio o repetir, desde la skin o desde la app. */
+  private modeEvents(before: State) {
+    for (const mode of ["shuffle", "loop"] as const) {
+      if (!!this.state[mode] === !!before[mode]) continue;
+      for (const p of this.players) this.fire(p, "modechange", { ModeName: mode, NewValue: !!this.state[mode] });
+    }
   }
 
   /** The `<player>` events that follow from a new state, in WMP's order:
@@ -1824,6 +1929,8 @@ export class Skin {
       }
       const found = this.at(ev);
       this.hover(found?.interactive() && found.enabled ? found : null);
+      // Sonora: un botón desactivado (Stop o Pausa sin nada sonando) también dice qué es.
+      this.canvas.title = found?.interactive() ? found.tooltip() : "";
     });
     c.addEventListener("mouseleave", () => this.hover(null));
     c.addEventListener("mousedown", (ev) => {
@@ -1883,7 +1990,7 @@ export class Skin {
         // button whose `jscript:` down reads getMode, unlike WMP: a radio
         // has neither (ATA-219).
         const down = e.attr("down") ?? "";
-        const bound = FOLLOWS.test(down) || /^\s*jscript:.*getmode\s*\(/i.test(down) || (e.role === "mute" && !e.has("down"));
+        const bound = FOLLOWS.test(down) || e.mode() !== null || /^\s*jscript:.*getmode\s*\(/i.test(down) || (e.role === "mute" && !e.has("down"));
         if (inside && this.bool(e, "sticky", false)) this.setProp(e, "down", !this.wasDown);
         if (inside) this.click(e);
         if (bound) e.props.delete("down");
@@ -1985,6 +2092,10 @@ export class Skin {
     else if (role === "close") this.close();
     else if (role === "minimize") this.send({ type: "minimize" });
     else if (role === "return" && !e.has("onclick")) this.send({ type: "return" });
+    else if ((role === "shuffle" || role === "repeat") && !e.has("onclick")) {
+      const mode = e.mode()!;
+      this.extras.player.settings.setmode(mode, !this.state[mode]);
+    }
     // A mute button with an onClick mutes through it (`player.settings.mute=down`).
     else if (role === "mute" && !e.has("onclick")) this.send({ type: "mute", value: !this.state.mute });
     this.fire(e, "onclick");

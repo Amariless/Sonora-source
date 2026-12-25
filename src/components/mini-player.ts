@@ -1,7 +1,9 @@
 // El mini reproductor: una pantalla propia dentro de la ventana principal, achicada. Usa los colores y letras del
 // tema elegido; el diseño, los botones y lo que muestra salen de lib/mini-player-config.ts. (Las skins de Winamp
 // dibujan el suyo: webamp-player.ts y wal-player.ts.)
-import { cycleMiniSkin } from "../lib/mini-skin";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { openMiniMenu } from "../lib/mini-menu";
+import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom } from "../lib/mini-zoom";
 import { api, type TrackRow } from "../lib/invoke";
 import { store, getInterpolatedPositionSecs, setKnownPosition, setShuffleEnabled } from "../lib/store";
 import { getMiniPlayerConfig, type MiniButtonId, type MiniPlayerConfig } from "../lib/mini-player-config";
@@ -15,6 +17,9 @@ import { screenFit } from "../lib/screen-room";
 
 const WIDTHS = { card: 300, cover: 300, strip: 440 } as const;
 const SCALES = { s: 0.82, m: 1, l: 1.3 } as const;
+
+/** Cómo acomodar la ventana tras un cambio de tamaño: a su sitio, creciendo desde su esquina o desde su centro. */
+export type MiniFit = "place" | "grow" | "zoom";
 
 export interface MiniPlayer {
   /** Tamaño que necesita la ventana, en píxeles de la interfaz. */
@@ -36,8 +41,48 @@ const BUTTON_META: Record<MiniButtonId, { icon: Parameters<typeof icon>[0]; labe
   volume: { icon: "volume2", label: "Volumen", size: 16 },
 };
 
-/** `onResize`: la configuración cambió y la ventana necesita otro tamaño o esquina. */
-export function mountMiniPlayer(onResize: () => void): MiniPlayer {
+/** Lo que se ve, según los ajustes. Lo usan el mini y su muestra en Configuración. */
+export function miniMarkup(cfg: MiniPlayerConfig, forcedRepeat = false): string {
+  const hidden = new Set(cfg.hiddenButtons);
+  const buttons = cfg.buttonOrder.filter((id) => !hidden.has(id) || (id === "repeat" && forcedRepeat));
+  const art = cfg.showCover || cfg.layout === "cover";
+  const info = [
+    cfg.showTitle ? `<div class="mini__title" data-no-i18n></div>` : "",
+    cfg.showArtist ? `<div class="mini__artist" data-no-i18n></div>` : "",
+    cfg.showAlbum ? `<div class="mini__album" data-no-i18n></div>` : "",
+    cfg.showRating && cfg.layout !== "strip"
+      ? `<div class="mini__rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" aria-label="${n}/5">${icon("star", 14)}</button>`).join("")}</div>`
+      : "",
+    cfg.showLyric ? `<div class="mini__lyric" data-no-i18n></div>` : "",
+  ].join("");
+  const buttonHtml = (id: MiniButtonId) => {
+    const meta = BUTTON_META[id];
+    return `<button type="button" class="mini__btn mini__btn--${id}" data-mini="${id}" title="${meta.label}" aria-label="${meta.label}">${icon(meta.icon, meta.size)}</button>`;
+  };
+  return `
+      <div class="mini__body">
+        ${art ? `<div class="mini__art"><img alt="" draggable="false" /><span class="mini__art-empty">${icon("music", 48)}</span></div>` : ""}
+        <div class="mini__panel">
+          <div class="mini__info">${info}</div>
+          ${
+            cfg.showProgress
+              ? `<div class="mini__progress">
+                  ${cfg.showTimes ? `<span class="mini__time mini__time--now">0:00</span>` : ""}
+                  <div class="mini__seek" role="slider" aria-label="Posición"><div class="mini__seek-track"><div class="mini__seek-fill"></div></div></div>
+                  ${cfg.showTimes ? `<span class="mini__time mini__time--total">0:00</span>` : ""}
+                </div>`
+              : ""
+          }
+          <div class="mini__buttons">${buttons.map(buttonHtml).join("")}</div>
+          <input type="range" class="mini__volume" min="0" max="1" step="0.01" aria-label="Volumen" hidden />
+        </div>
+      </div>`;
+}
+
+export const miniWidth = (cfg: MiniPlayerConfig) => WIDTHS[cfg.layout];
+
+/** `onResize`: cambió lo que se ve, los ajustes o el aumento y la ventana necesita otro tamaño o sitio. */
+export function mountMiniPlayer(onResize: (fit: MiniFit) => void): MiniPlayer {
   const root = document.createElement("div");
   document.body.appendChild(root);
   let cfg: MiniPlayerConfig = getMiniPlayerConfig();
@@ -48,11 +93,6 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
 
   const q = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T & HTMLElement>(sel);
 
-  function buttonHtml(id: MiniButtonId): string {
-    const meta = BUTTON_META[id];
-    return `<button type="button" class="mini__btn mini__btn--${id}" data-mini="${id}" title="${meta.label}" aria-label="${meta.label}">${icon(meta.icon, meta.size)}</button>`;
-  }
-
   function applyScale(k: number) {
     root.style.setProperty("--mini-k", String(k));
     root.style.width = `${WIDTHS[cfg.layout] * k}px`;
@@ -61,7 +101,7 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
   /** El tamaño elegido, encogido si en esta pantalla no cabe. */
   function fittedSize(): { width: number; height: number } {
     const height = () => root.querySelector<HTMLElement>(".mini__body")!.offsetHeight;
-    let k: number = SCALES[cfg.size];
+    let k: number = SCALES[cfg.size] * getMiniZoom();
     applyScale(k);
     // Márgenes y bordes no encogen en la misma proporción: se acerca en varias pasadas.
     for (let pass = 0; pass < 6; pass++) {
@@ -74,41 +114,11 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
 
   function render() {
     cfg = getMiniPlayerConfig();
-    const hidden = new Set(cfg.hiddenButtons);
     // «Repetir canción» puesto se ve siempre, aunque el botón esté quitado: si no, no se sabe por qué no avanza.
-    forcedRepeat = hidden.has("repeat") && store.get().repeatMode === "one";
-    const buttons = cfg.buttonOrder.filter((id) => !hidden.has(id) || (id === "repeat" && forcedRepeat));
-    const art = cfg.showCover || cfg.layout === "cover";
+    forcedRepeat = cfg.hiddenButtons.includes("repeat") && store.get().repeatMode === "one";
     root.className = `mini mini--${cfg.layout} mini--${cfg.align}`;
-    applyScale(SCALES[cfg.size]);
-    root.setAttribute("data-tauri-drag-region", "");
-    const info = [
-      cfg.showTitle ? `<div class="mini__title" data-tauri-drag-region data-no-i18n></div>` : "",
-      cfg.showArtist ? `<div class="mini__artist" data-tauri-drag-region data-no-i18n></div>` : "",
-      cfg.showAlbum ? `<div class="mini__album" data-tauri-drag-region data-no-i18n></div>` : "",
-      cfg.showRating && cfg.layout !== "strip"
-        ? `<div class="mini__rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" aria-label="${n}/5">${icon("star", 14)}</button>`).join("")}</div>`
-        : "",
-      cfg.showLyric ? `<div class="mini__lyric" data-tauri-drag-region data-no-i18n></div>` : "",
-    ].join("");
-    root.innerHTML = `
-      <div class="mini__body" data-tauri-drag-region>
-        ${art ? `<div class="mini__art" data-tauri-drag-region><img alt="" draggable="false" /><span class="mini__art-empty">${icon("music", 48)}</span></div>` : ""}
-        <div class="mini__panel" data-tauri-drag-region>
-          <div class="mini__info" data-tauri-drag-region>${info}</div>
-          ${
-            cfg.showProgress
-              ? `<div class="mini__progress">
-                  ${cfg.showTimes ? `<span class="mini__time mini__time--now">0:00</span>` : ""}
-                  <div class="mini__seek" role="slider" aria-label="Posición"><div class="mini__seek-track"><div class="mini__seek-fill"></div></div></div>
-                  ${cfg.showTimes ? `<span class="mini__time mini__time--total">0:00</span>` : ""}
-                </div>`
-              : ""
-          }
-          <div class="mini__buttons" data-tauri-drag-region>${buttons.map(buttonHtml).join("")}</div>
-          <input type="range" class="mini__volume" min="0" max="1" step="0.01" aria-label="Volumen" hidden />
-        </div>
-      </div>
+    applyScale(SCALES[cfg.size] * getMiniZoom());
+    root.innerHTML = `${miniMarkup(cfg, forcedRepeat)}
       <div class="mini__corner">
         <button type="button" data-mini="settings" title="Ajustar el mini reproductor" aria-label="Ajustar el mini reproductor">${icon("settings", 14)}</button>
         <button type="button" data-mini="expand" title="Volver a la ventana grande (Esc)" aria-label="Volver a la ventana grande (Esc)">${icon("maximize", 14)}</button>
@@ -166,7 +176,7 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
     const s = store.get();
     if (forcedRepeat !== (s.repeatMode === "one" && cfg.hiddenButtons.includes("repeat"))) {
       render();
-      onResize();
+      onResize("place");
       return;
     }
     const play = q('[data-mini="play"]');
@@ -240,7 +250,7 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
         const slider = q<HTMLInputElement>(".mini__volume")!;
         slider.hidden = !slider.hidden;
         btn.classList.toggle("is-active", !slider.hidden);
-        onResize();
+        onResize("place");
         break;
       }
       case "settings":
@@ -252,10 +262,15 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
     }
   });
 
-  // Clic derecho: pasa a la siguiente skin instalada (sin skins no hace nada).
   root.addEventListener("contextmenu", (e) => {
     e.preventDefault();
-    cycleMiniSkin();
+    openMiniMenu(e);
+  });
+  // Se arrastra desde cualquier parte que no sea un control (la portada también).
+  root.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button, input, .mini__seek")) return;
+    e.preventDefault();
+    void getCurrentWindow().startDragging();
   });
 
   const setVolume = (volume: number) => {
@@ -270,6 +285,7 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
     "wheel",
     (e) => {
       e.preventDefault();
+      if (e.ctrlKey) return wheelMiniZoom(e.deltaY);
       setVolume(Math.min(1, Math.max(0, store.get().volume + (e.deltaY < 0 ? 0.05 : -0.05))));
     },
     { passive: false }
@@ -284,13 +300,18 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
   }, 200);
   const onConfig = () => {
     render();
-    onResize();
+    onResize("place");
+  };
+  const onZoom = () => {
+    render();
+    onResize("zoom");
   };
   const onMetadata = () => {
     trackKey = "";
     paintTrack();
   };
   window.addEventListener("sonora:mini-player-config-changed", onConfig);
+  window.addEventListener(MINI_ZOOM_CHANGED, onZoom);
   window.addEventListener("sonora:track-metadata-updated", onMetadata);
   window.addEventListener("sonora:rating-changed", paintRating);
   render();
@@ -301,6 +322,7 @@ export function mountMiniPlayer(onResize: () => void): MiniPlayer {
       unsubscribe();
       window.clearInterval(tick);
       window.removeEventListener("sonora:mini-player-config-changed", onConfig);
+      window.removeEventListener(MINI_ZOOM_CHANGED, onZoom);
       window.removeEventListener("sonora:track-metadata-updated", onMetadata);
       window.removeEventListener("sonora:rating-changed", paintRating);
       root.remove();

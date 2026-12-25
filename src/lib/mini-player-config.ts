@@ -3,13 +3,15 @@
 
 export type MiniLayout = "card" | "cover" | "strip";
 export type MiniSize = "s" | "m" | "l";
-export type MiniCorner = "free" | "tl" | "tr" | "bl" | "br";
+export type MiniCorner = "here" | "free" | "tl" | "tr" | "bl" | "br";
 export type MiniButtonId = "shuffle" | "prev" | "play" | "next" | "repeat" | "volume";
 
 export interface MiniPlayerConfig {
   layout: MiniLayout;
   size: MiniSize;
   corner: MiniCorner;
+  /** Dónde aparecen las skins: por defecto, centradas donde estaba la ventana grande. */
+  skinCorner: MiniCorner;
   onTop: boolean;
   /** Todos los botones en el orden elegido; los de `hiddenButtons` no se muestran. */
   buttonOrder: MiniButtonId[];
@@ -34,6 +36,7 @@ export const DEFAULT_MINI_PLAYER_CONFIG: MiniPlayerConfig = {
   layout: "card",
   size: "m",
   corner: "br",
+  skinCorner: "here",
   onTop: true,
   buttonOrder: [...MINI_BUTTONS],
   hiddenButtons: ["volume"],

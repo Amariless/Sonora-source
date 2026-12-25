@@ -233,6 +233,8 @@ export const api = {
   cutTrack: (path: string, startSecs: number, endSecs: number, overwrite: boolean, removed: [number, number][] = []) =>
     invoke<string>("cut_track", { path, startSecs, endSecs, overwrite, removed }),
   /** `above`: que quede encima de la ventana principal (modo cine, pantalla completa). */
+  setMiniOpen: (open: boolean) => invoke<void>("set_mini_open", { open }),
+  openConsole: (tune: boolean) => invoke<void>("open_console", { tune }),
   openSettingsWindow: (section?: string) => invoke<void>("open_settings_window", { section: section ?? null }),
   settingsWindowShown: (pinned: boolean) => invoke<boolean>("settings_window_shown", { pinned }),
   setSettingsPinned: (pinned: boolean) => invoke<boolean>("set_settings_pinned", { pinned }),
@@ -240,7 +242,7 @@ export const api = {
   arrangeWindow: (corner: "tl" | "tr" | "bl" | "br" | "center" | "keep", keepAbove: boolean, width: number, height: number) =>
     invoke<boolean>("arrange_window", { corner, keepAbove, width, height }),
   /** Que la ventana crezca desde su esquina de arriba a la izquierda (skins que abren paneles). */
-  anchorWindow: (on: boolean) => invoke<void>("anchor_window", { on }),
+  anchorWindow: (mode: "off" | "corner" | "center") => invoke<void>("anchor_window", { mode }),
   /** Crea Configuración (oculta) por adelantado, para que abrirla después sea instantáneo. */
   prepareSettingsWindow: () => invoke<void>("prepare_settings_window"),
   /** Pone la ventana principal a ese tamaño (recortado a la pantalla) con su mínimo; devuelve el usado. */

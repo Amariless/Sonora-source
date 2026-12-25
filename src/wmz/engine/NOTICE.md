@@ -16,3 +16,12 @@ Cambios de Sonora:
 - Los GIF animados se descomponen en `../gif.ts` y `../page.ts` va cambiando sus cuadros.
 - `engine.ts`, `effects.ts`, `runtime.ts`: los relojes salen de `../natives.ts`; una skin que define su propio
   `setTimeout` los dejaba sin efecto.
+- `engine.ts`, `runtime.ts`: aleatorio y repetir (`getMode`/`setMode`, `modeChange`, botones predefinidos), los
+  ajustes del ecualizador de Sonora (`eq.nextPreset` y compañía), la portada en `<video>`, los textos
+  `res://-/RT_STRING/…` y textos de ayuda en los deslizadores.
+- `engine.ts`: el menú emergente (`popup`), y el texto de ayuda también en los botones desactivados.
+- `engine.ts`, `effects.ts`: los visualizadores de Sonora como efectos de la skin (tipo `Sonora`; la imagen llega de fuera).
+- `engine.ts`: una ventana sin `scriptFile` usa los guiones de las demás; `<listbox>` y `<editbox>` existen (sin
+  dibujarse) y los `jscript:if (…)` de un atributo se ejecutan.
+- `runtime.ts`, `engine.ts`: calificar (`setItemInfo("UserRating")`), unidad de discos vacía, `nextPreset`/`previousPreset`
+  de los visualizadores y otros miembros que pedían las skins.

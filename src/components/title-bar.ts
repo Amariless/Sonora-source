@@ -3,11 +3,11 @@ import { appliedZoom } from "../lib/ui-scale-apply";
 import { refreshScreenRoom } from "../lib/screen-room";
 import { playCloseAnimation } from "../lib/close-animation";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { LogicalSize } from "@tauri-apps/api/dpi";
+import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
 import { icon } from "../lib/icons";
 import { getMiniPlayerConfig } from "../lib/mini-player-config";
 import { getMiniSkin, MINI_SKIN_CHANGED, MINI_SKIN_KEY } from "../lib/mini-skin";
-import { mountMiniPlayer, type MiniPlayer } from "./mini-player";
+import { mountMiniPlayer, type MiniFit, type MiniPlayer } from "./mini-player";
 import { api } from "../lib/invoke";
 import { getTitlebarConfig, type TitlebarExtraId } from "../lib/titlebar-config";
 import { scaledNormalSize } from "../lib/ui-scale-config";
@@ -107,52 +107,78 @@ export function createTitleBar(): HTMLElement {
       const [{ mountWmzPlayer }, bytes] = await Promise.all([import("./wmz-player"), api.wmzSkinBytes(picture)]);
       // Como archivo, las ventanas de la skin comparten una sola copia en vez de llevarse cada una la suya.
       const file = new Blob([bytes]);
-      return { id: theme.id, mount: () => mountWmzPlayer(theme.id, picture, file, (keep) => void fitCompactWindow(keep)) };
+      return { id: theme.id, mount: () => mountWmzPlayer(theme.id, picture, file, (fit) => void fitCompactWindow(fit)) };
     }
     if (theme.source === "WinampWal") {
       const [{ mountWalPlayer }, bytes] = await Promise.all([import("./wal-player"), api.walSkinBytes(picture)]);
-      return { id: theme.id, mount: () => mountWalPlayer(new Uint8Array(bytes), () => void fitCompactWindow()) };
+      return { id: theme.id, mount: () => mountWalPlayer(new Uint8Array(bytes), (fit) => void fitCompactWindow(fit)) };
     }
     const [{ mountWebampPlayer }, zip] = await Promise.all([import("./webamp-player"), api.winampSkinZip(picture)]);
     const skin = new Uint8Array(zip);
-    return { id: theme.id, mount: () => mountWebampPlayer(skin, () => void fitCompactWindow()) };
+    return { id: theme.id, mount: () => mountWebampPlayer(skin, (fit) => void fitCompactWindow(fit)) };
   }
 
   function mountMini(skin: Awaited<ReturnType<typeof loadSkin>>) {
     mountedSkin = skin?.id ?? null;
     try {
-      mini = skin ? skin.mount() : mountMiniPlayer(() => void fitCompactWindow());
+      mini = skin ? skin.mount() : mountMiniPlayer((fit) => void fitCompactWindow(fit));
     } catch (err) {
       // Una skin que no se puede abrir no deja la ventana vacía: queda el mini reproductor propio.
       console.error("No se pudo abrir la skin:", err);
       mountedSkin = null;
-      mini = mountMiniPlayer(() => void fitCompactWindow());
+      mini = mountMiniPlayer((fit) => void fitCompactWindow(fit));
     }
   }
 
-  /** De una en una: dos cambios de tamaño seguidos (una skin que abre varias ventanas) se pisaban. */
+  /** De una en una: dos cambios de tamaño seguidos (una skin que abre varias ventanas, la rueda) se pisaban. */
   let fitting = Promise.resolve();
-  /** `keep`: el tamaño cambió desde dentro de una skin; la ventana crece donde está, sin volver a su esquina. */
-  function fitCompactWindow(keep = false): Promise<void> {
-    fitting = fitting.then(() => resizeCompactWindow(keep)).catch((err) => console.error(err));
+  let queued: MiniFit | null = null;
+  function fitCompactWindow(fit: MiniFit = "place"): Promise<void> {
+    // Con uno ya esperando su turno, basta con ese: medirá lo último. Manda el que recoloca.
+    if (queued) {
+      if (fit === "place") queued = fit;
+      return fitting;
+    }
+    queued = fit;
+    fitting = fitting
+      .then(() => {
+        const next = queued!;
+        queued = null;
+        return resizeCompactWindow(next);
+      })
+      .catch((err) => console.error(err));
     return fitting;
   }
 
-  async function resizeCompactWindow(keep: boolean) {
+  /** `place`: va a su sitio (esquina elegida, o centrada donde estaba). `grow`: cambió desde dentro de una skin y
+   * crece sin moverse. `zoom`: Ctrl + rueda, crece alrededor de su centro. */
+  async function resizeCompactWindow(fit: MiniFit) {
     if (!inCompactMode || !mini) return;
     const { width, height } = miniSize();
-    const { corner, onTop } = getMiniPlayerConfig();
+    const cfg = getMiniPlayerConfig();
+    const corner = mountedSkin ? cfg.skinCorner : cfg.corner;
+    const keepCenter = fit === "zoom" || (fit === "place" && corner === "here");
     // Se fija el tamaño con mínimo = máximo en vez de "no redimensionable": en Linux, una ventana no
     // redimensionable no baja de 200 px de alto y el diseño "Tira" quedaba con una franja vacía debajo.
     const size = new LogicalSize(width, height);
     await appWindow.setMinSize(null);
     await appWindow.setMaxSize(null);
-    // Si crece desde dentro de una skin, se queda donde está; si no, va a su esquina.
-    await api.anchorWindow(keep).catch((err) => console.error(err));
+    // En Wayland quien sujeta la ventana mientras cambia de tamaño es KWin; en el resto se recoloca aquí.
+    await api.anchorWindow(keepCenter ? "center" : fit === "grow" ? "corner" : "off").catch((err) => console.error(err));
+    const before = keepCenter ? await windowCenter() : null;
     await appWindow.setSize(size);
     await appWindow.setMinSize(size);
     await appWindow.setMaxSize(size);
-    if (!keep) await api.arrangeWindow(corner === "free" ? "keep" : corner, onTop, width, height).catch((err) => console.error(err));
+    if (before) {
+      const after = await appWindow.outerSize();
+      await appWindow.setPosition(new PhysicalPosition(Math.round(before.x - after.width / 2), Math.round(before.y - after.height / 2)));
+    }
+    if (fit === "place") await api.arrangeWindow(corner === "free" || corner === "here" ? "keep" : corner, cfg.onTop, width, height).catch((err) => console.error(err));
+  }
+
+  async function windowCenter() {
+    const [at, size] = [await appWindow.outerPosition(), await appWindow.outerSize()];
+    return { x: at.x + size.width / 2, y: at.y + size.height / 2 };
   }
 
   async function enterCompactMode() {
@@ -175,6 +201,7 @@ export function createTitleBar(): HTMLElement {
       }
       await appWindow.setMinSize(null);
       document.body.classList.add("compact-mode", "mini-on");
+      void api.setMiniOpen(true).catch(() => {});
       mountMini(skin);
       window.dispatchEvent(new CustomEvent("sonora:compact-mode-changed"));
       await fitCompactWindow();
@@ -185,7 +212,8 @@ export function createTitleBar(): HTMLElement {
 
   async function exitCompactMode() {
     inCompactMode = false;
-    await api.anchorWindow(false).catch((err) => console.error(err));
+    void api.setMiniOpen(false).catch(() => {});
+    await api.anchorWindow("off").catch((err) => console.error(err));
     mini?.destroy();
     mini = null;
     document.body.classList.remove("compact-mode", "mini-on");
@@ -224,8 +252,10 @@ export function createTitleBar(): HTMLElement {
     if (e.key === MINI_SKIN_KEY || e.key === "sonora:importedThemes") swapSkin();
   });
   // "Probarlo ahora" (Configuración → Mini reproductor).
-  window.addEventListener("sonora:request-compact-mode", () => {
-    if (!inCompactMode) void enterCompactMode();
+  // Quien abre la app en el mini pasa `done` para destapar la interfaz cuando ya está puesto.
+  window.addEventListener("sonora:request-compact-mode", (e) => {
+    const done = (e as CustomEvent<(() => void) | undefined>).detail;
+    void (inCompactMode ? Promise.resolve() : enterCompactMode()).finally(() => done?.());
   });
 
   // Botón "cerrar" del reproductor de skin y "volver a la ventana grande" del mini propio.
@@ -237,6 +267,12 @@ export function createTitleBar(): HTMLElement {
   });
   window.addEventListener("sonora:request-exit-compact-mode", () => {
     if (inCompactMode) void exitCompactMode();
+  });
+
+  // Cerrar el mini desde la barra de tareas o con Alt+F4 no cierra la app: Rust lo frena y avisa.
+  void listen("mini-close-requested", () => {
+    if (inCompactMode) void exitCompactMode();
+    else void api.setMiniOpen(false);
   });
 
   // Atajo de teclado (o gesto): abre o cierra el mini reproductor.

@@ -50,6 +50,18 @@ impl TrayState {
     }
 }
 
+/// Con el mini reproductor puesto, cerrar la ventana (barra de tareas, Alt+F4) vuelve a la ventana grande.
+static MINI_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[tauri::command]
+pub fn set_mini_open(open: bool) {
+    MINI_OPEN.store(open, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn mini_open() -> bool {
+    MINI_OPEN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let hidden = !window.is_visible().unwrap_or(true);

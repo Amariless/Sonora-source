@@ -6,7 +6,7 @@ import { decodeGif, type Gif } from "./gif";
 import { named, SkinImages } from "./frames";
 import { unzip } from "./engine/wmz";
 import { decode, parse } from "./engine/wms";
-import { EFFECTS } from "./engine/effects";
+import { EFFECTS, external } from "./engine/effects";
 import { Skin, type Img } from "./engine/engine";
 
 const host = (msg: Record<string, unknown>) => window.parent.postMessage(msg, "*");
@@ -74,17 +74,25 @@ function resize() {
   const { width, height } = skin.size;
   skin.canvas.style.width = `${width * zoom}px`;
   skin.canvas.style.height = `${height * zoom}px`;
+  // Con un aumento que no da píxeles enteros, suavizada se ve mejor que con escalones.
+  skin.canvas.style.imageRendering = Number.isInteger(Math.round(zoom * devicePixelRatio * 100) / 100) ? "" : "auto";
   if (`${width}x${height}` === lastSize) return;
   lastSize = `${width}x${height}`;
   host({ type: "size", width, height });
 }
 
+let menuAt = { x: 0, y: 0 };
+
 function send(msg: { type: string; [k: string]: unknown }) {
   if (msg.type === "shape") return queueMicrotask(resize);
-  // Menú de visualizaciones: aquí cada clic derecho pasa a la siguiente.
-  if (msg.type === "effectsMenu") return skin?.pickEffect((Number(msg.effect) + 1) % EFFECTS.length);
+  // Menú de visualizaciones: lo muestra Sonora, donde fue el clic.
+  if (msg.type === "effectsMenu") {
+    const builtin = EFFECTS.filter((e) => e.type !== "Sonora").map((e) => e.title);
+    return void host({ type: "effectsMenu", effect: msg.effect, builtin, x: menuAt.x, y: menuAt.y });
+  }
   // Una skin no abre enlaces ni elige qué se abre.
   if (msg.type === "launchUrl" || msg.type === "picker") return;
+  if (msg.type === "popup") return void host({ ...msg, x: Number(msg.x) * zoom, y: Number(msg.y) * zoom });
   // La vista previa no abre más ventanas.
   if (snapshot && /View$/.test(msg.type)) return;
   host(msg);
@@ -93,8 +101,10 @@ function send(msg: { type: string; [k: string]: unknown }) {
 // Fuera de `load` a propósito: una función que sobrevive a la carga y nace dentro de ella retendría el archivo entero.
 const repaint = () => skin?.animate("all");
 
-async function load(file: Blob, view: string, labels: Record<string, string>) {
+async function load(file: Blob, view: string, labels: Record<string, string>, presets: { title: string; gains: number[] }[], visualizers: string[]) {
   // Se lee entero para abrir el zip y se suelta al terminar; lo que espera queda como trozos del mismo archivo.
+  // Los visualizadores de Sonora van detrás de los de la skin, como si fueran otros efectos.
+  EFFECTS.push(...visualizers.map((title, preset) => ({ type: "Sonora", preset, title })));
   const whole = new Uint8Array(await file.arrayBuffer());
   const files = await unzip(whole);
   const wms = [...files.keys()].find((name) => name.endsWith(".wms"));
@@ -130,6 +140,7 @@ async function load(file: Blob, view: string, labels: Record<string, string>) {
   );
   skin = new Skin(theme, images, send, scripts, `${wms}:`, view);
   skin.labels = labels;
+  skin.presets = presets;
   still = images.get(views[0]?.attrs.backgroundimage?.toLowerCase() ?? "");
   document.body.append(skin.canvas);
   skin.start();
@@ -157,7 +168,7 @@ window.addEventListener("message", (e) => {
     loading = true;
     prefs = new Map(Object.entries(msg.prefs ?? {}));
     snapshot = !!msg.snapshot;
-    load(msg.bytes, String(msg.view ?? ""), msg.labels ?? {}).catch((err) => host({ type: "error", message: String(err) }));
+    load(msg.bytes, String(msg.view ?? ""), msg.labels ?? {}, msg.presets ?? [], msg.visualizers ?? []).catch((err) => host({ type: "error", message: String(err) }));
     return;
   }
   if (msg?.type === "prefs") {
@@ -171,14 +182,32 @@ window.addEventListener("message", (e) => {
   else if (msg?.type === "vis") skin.setFrame(msg.frame);
   else if (msg?.type === "art") skin.setArt(msg.image);
   else if (msg?.type === "closing") skin.closing();
+  else if (msg?.type === "popupPick") skin.popupPick(msg.index);
+  else if (msg?.type === "pickEffect") skin.pickEffect(msg.index);
+  else if (msg?.type === "vframe") {
+    external.image?.close();
+    external.image = msg.bitmap;
+    skin.animate("fx");
+  }
   else if (msg?.type === "snapshot") host({ type: "snapshot", url: picture() });
 });
 
 // El teclado y el clic derecho no salen solos del iframe.
 window.addEventListener("contextmenu", (e) => {
   e.preventDefault();
-  if (!skin?.menu(e)) host({ type: "cycle" });
+  menuAt = { x: e.clientX, y: e.clientY };
+  if (!skin?.menu(e)) host({ type: "menu", x: e.clientX, y: e.clientY });
 });
+window.addEventListener(
+  "wheel",
+  (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    host({ type: "zoomWheel", delta: e.deltaY });
+  },
+  { capture: true, passive: false },
+);
 window.addEventListener("keydown", (e) => {
   e.preventDefault();
   host({ type: "key", code: e.code, key: e.key, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat });

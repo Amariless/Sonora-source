@@ -1,6 +1,7 @@
 // El mini reproductor con una skin moderna de Winamp (.wal) elegida, experimental. La skin se dibuja con
 // webamp-modern dentro de un iframe (`wal.html`); el sonido, la cola y el ecualizador siguen siendo los de Sonora.
-import { cycleMiniSkin } from "../lib/mini-skin";
+import { openMiniMenu } from "../lib/mini-menu";
+import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom } from "../lib/mini-zoom";
 import "../styles/winamp.css";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -25,7 +26,7 @@ import {
 import { coverThumbSrc } from "../lib/cover-src";
 import { getMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
 import { tr } from "../lib/i18n";
-import type { MiniPlayer } from "./mini-player";
+import type { MiniFit, MiniPlayer } from "./mini-player";
 import { screenFit } from "../lib/screen-room";
 
 /** Las skins modernas ya son grandes: se amplían menos que las clásicas, y por números enteros para no deformarlas. */
@@ -37,7 +38,7 @@ const LIST_BEFORE = 50;
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export function mountWalPlayer(skin: Uint8Array, onResize: () => void): MiniPlayer {
+export function mountWalPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => void): MiniPlayer {
   const appWindow = getCurrentWindow();
   const root = document.createElement("div");
   root.className = "winamp";
@@ -150,15 +151,17 @@ export function mountWalPlayer(skin: Uint8Array, onResize: () => void): MiniPlay
     }
   }
 
-  function fit() {
+  let placed = false;
+  function fit(kind?: MiniFit) {
     const dpr = window.devicePixelRatio || 1;
-    zoom = Math.max(1, Math.round(SCALE[getMiniPlayerConfig().size] * dpr)) / dpr;
+    zoom = (Math.max(1, Math.round(SCALE[getMiniPlayerConfig().size] * dpr)) / dpr) * getMiniZoom();
     zoom *= screenFit(natural.width * zoom, natural.height * zoom);
     frame.style.width = `${natural.width * zoom}px`;
     frame.style.height = `${natural.height * zoom}px`;
     const stage = frame.contentDocument?.getElementById("web-amp");
     if (stage) stage.style.transform = `scale(${zoom})`;
-    onResize();
+    onResize(kind ?? (placed ? "grow" : "place"));
+    placed = ready;
   }
 
   // Lo que ve la skin (ver `vendor/webamp-modern/skin/AudioPlayer.ts`).
@@ -169,7 +172,11 @@ export function mountWalPlayer(skin: Uint8Array, onResize: () => void): MiniPlay
       URL.revokeObjectURL(skinUrl);
       sync();
     },
-    cycle: cycleMiniSkin,
+    menu(x: number, y: number) {
+      const r = frame.getBoundingClientRect();
+      openMiniMenu({ clientX: r.left + x, clientY: r.top + y });
+    },
+    zoomWheel: wheelMiniZoom,
     failed(reason: string) {
       console.error("No se pudo abrir la skin:", reason);
       if (!destroyed) exit();
@@ -271,7 +278,10 @@ export function mountWalPlayer(skin: Uint8Array, onResize: () => void): MiniPlay
 
   syncList();
   const unsubscribe = store.subscribe(sync);
-  window.addEventListener("sonora:mini-player-config-changed", fit);
+  const onConfig = () => fit("place");
+  const onZoom = () => fit("zoom");
+  window.addEventListener("sonora:mini-player-config-changed", onConfig);
+  window.addEventListener(MINI_ZOOM_CHANGED, onZoom);
   frame.src = "wal.html";
 
   return {
@@ -280,7 +290,8 @@ export function mountWalPlayer(skin: Uint8Array, onResize: () => void): MiniPlay
       destroyed = true;
       unsubscribe();
       runClocks();
-      window.removeEventListener("sonora:mini-player-config-changed", fit);
+      window.removeEventListener("sonora:mini-player-config-changed", onConfig);
+      window.removeEventListener(MINI_ZOOM_CHANGED, onZoom);
       delete (window as unknown as { __sonoraWal?: typeof bridge }).__sonoraWal;
       URL.revokeObjectURL(skinUrl);
       void api.setBalance(0).catch(() => {});

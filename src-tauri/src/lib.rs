@@ -424,7 +424,10 @@ pub fn run() {
                 main_window.on_window_event(move |event| {
                     match event {
                         tauri::WindowEvent::CloseRequested { api, .. } => {
-                            if tray::should_close_to_tray() {
+                            if tray::mini_open() {
+                                api.prevent_close();
+                                let _ = app_handle_for_close.emit_to("main", "mini-close-requested", ());
+                            } else if tray::should_close_to_tray() {
                                 // Cerrar la ventana la esconde nomás: Sonora sigue
                                 // sonando desde la bandeja del sistema ("Salir de
                                 // Sonora" en su menú la cierra de verdad).
@@ -476,6 +479,7 @@ pub fn run() {
             commands::get_forgotten_favorites,
             commands::get_unwrapped_report,
             commands::open_unwrapped,
+            commands::open_console,
             commands::get_unwrapped_years,
             commands::scrobble_status,
             commands::listenbrainz_connect,
@@ -560,6 +564,7 @@ pub fn run() {
             open_files::classify_dropped,
             tray::tray_update,
             tray::set_close_to_tray,
+            tray::set_mini_open,
             tray::set_native_labels,
             commands::quit_app,
             updater::update_check,

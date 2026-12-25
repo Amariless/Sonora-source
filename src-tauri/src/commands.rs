@@ -964,6 +964,17 @@ pub fn open_unwrapped(app: tauri::AppHandle, year: Option<i32>) -> Result<(), St
     Ok(())
 }
 
+/// Desde Configuración: el modo consola también vive en la ventana principal.
+#[tauri::command]
+pub fn open_console(app: tauri::AppHandle, tune: bool) -> Result<(), String> {
+    crate::tray::show_main_window(&app);
+    app.emit_to("main", "open-console", tune).map_err(|e| e.to_string())?;
+    if let Some(settings) = app.get_webview_window("settings") {
+        let _ = settings.hide();
+    }
+    Ok(())
+}
+
 /// Para quien no puede esperar (el menú de la bandeja corre en el hilo principal).
 pub fn open_settings_window_detached(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {

@@ -7,6 +7,8 @@ What follows keeps its own license.
 CRT screen (console mode)
 · cool-retro-term, Copyright (c) 2013-2021 Filippo Scognamiglio. GPL-3.0-or-later. Modified: ported
   to WebGL2 and TypeScript in December 2026. https://github.com/Swordfish90/cool-retro-term
+· RetroArch, Copyright (c) The RetroArch team. GPL-3.0. The ribbon of its XMB menu, ported to
+  a 2D canvas in December 2026. https://github.com/libretro/RetroArch
 
 Data and resources
 · Headphone equalizer profiles: AutoEq, by Jaakko Pasanen (MIT).

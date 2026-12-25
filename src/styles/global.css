@@ -8621,6 +8621,38 @@ body:not(.anim-live) .mini--cover .mini__panel {
   height: 2.7em;
 }
 
+/* Configuración → Barra de título: cómo queda arriba. */
+.titlebar-preview {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+#titlebar-extras-list .cine-opt__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.titlebar-preview b {
+  font-family: var(--font-display);
+}
+.titlebar-preview b span {
+  color: var(--color-accent);
+}
+.titlebar-preview i {
+  flex: 1;
+}
+.titlebar-preview em {
+  display: inline-flex;
+  padding: 0 6px;
+  color: var(--color-text-secondary);
+}
+
 .licenses-dialog {
   width: min(720px, 92vw);
   max-width: 92vw;
@@ -8719,10 +8751,11 @@ body:not(.anim-live) .mini--cover .mini__panel {
 .mini-thumb--tr i { top: 3px; right: 3px; }
 .mini-thumb--bl i { bottom: 3px; left: 3px; }
 .mini-thumb--br i { bottom: 3px; right: 3px; }
-.mini-thumb--free i { top: 11px; left: 20px; opacity: 0.55; }
+.mini-thumb--here i { top: 11px; left: 20px; }
+.mini-thumb--free i { top: 7px; left: 27px; background: transparent; border: 2px dashed var(--color-accent); }
 .cine-opts--settings .cine-opt__choices:has(.mini-thumb--screen) {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  max-width: 560px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 420px;
 }
 
 /* ---------- Info extra configurable en el mini now-playing (punto 45) ---------- */
@@ -11456,7 +11489,8 @@ body.is-light *:not([class*="spinner"]):not([class*="skeleton"])::after {
   margin-top: 14px;
 }
 .skin-card__preview {
-  aspect-ratio: 275 / 116;
+  position: relative;
+  aspect-ratio: 4 / 3;
   display: grid;
   /* Sin esto una imagen más alta que la caja la desborda y se ve recortada. */
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -11484,8 +11518,18 @@ body.is-light *:not([class*="spinner"]):not([class*="skeleton"])::after {
   cursor: pointer;
 }
 
-.skin-card__preview .mini-thumb {
-  transform: scale(1.6);
+.mini.mini--preview {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: auto;
+  transform: translate(-50%, -50%) scale(0.35);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+.mini--preview.mini--cover .mini__panel {
+  opacity: 1;
 }
 
 /* Los avisos flotantes no caben en el mini reproductor y se asomaban por las zonas transparentes de las skins;

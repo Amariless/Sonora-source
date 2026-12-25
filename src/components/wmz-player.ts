@@ -5,19 +5,21 @@ import page, { hash } from "virtual:wmz-page";
 import "../styles/winamp.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, type EqProfile, type TrackRow } from "../lib/invoke";
-import { store, getFullQueueView, getInterpolatedPositionSecs, jumpToQueueIndex, setKnownPosition } from "../lib/store";
+import { store, getFullQueueView, getInterpolatedPositionSecs, jumpToQueueIndex, setKnownPosition, setShuffleEnabled } from "../lib/store";
 import { playTrackNow } from "../lib/playback";
 import { gainAt, getPersistedEqActive, getPersistedEqProfile, savePersistedEqProfile } from "../lib/eq-store";
 import { coverThumbSrc } from "../lib/cover-src";
-import { cycleMiniSkin } from "../lib/mini-skin";
+import { getRating, setRating } from "../lib/ratings";
+import { openChoiceMenu, openEffectsMenu, openMiniMenu } from "../lib/mini-menu";
+import { createSkinVizRenderer, listSkinVisualizers, type SkinVisualizer } from "../lib/skin-visualizers";
+import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom } from "../lib/mini-zoom";
 import { getMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
 import { getShortcutMap } from "../lib/shortcuts-config";
 import { createLightAnalyzer } from "../lib/light-viz";
 import { screenFit, screenRoomWidth } from "../lib/screen-room";
 import { tr } from "../lib/i18n";
 import { playSoundFile } from "../lib/theme-sounds";
-import { icon } from "../lib/icons";
-import type { MiniPlayer } from "./mini-player";
+import type { MiniFit, MiniPlayer } from "./mini-player";
 
 const SCALE: Record<MiniSize, number> = { s: 1, m: 1, l: 2 };
 /** Las diez bandas del ecualizador de Windows Media Player. */
@@ -56,7 +58,7 @@ const clamp = (v: unknown, min: number, max: number) => Math.min(max, Math.max(m
 
 /** Lo que decían al pasar por encima los botones que Windows Media Player traía hechos. */
 function labels(): Record<string, string> {
-  const names = { play: "Reproducir", pause: "Pausa", stop: "Detener", next: "Siguiente", prev: "Anterior", previous: "Anterior", mute: "Silenciar", minimize: "Minimizar", close: "Cerrar", return: "Volver a la ventana grande" };
+  const names = { play: "Reproducir", pause: "Pausa", stop: "Detener", next: "Siguiente", prev: "Anterior", previous: "Anterior", mute: "Silenciar", minimize: "Minimizar", close: "Cerrar", return: "Volver a la ventana grande", shuffle: "Aleatorio", repeat: "Repetir", volume: "Volumen", seek: "Posición", currentposition: "Posición", balance: "Balance" };
   return Object.fromEntries(Object.entries(names).map(([role, text]) => [role, tr(text)]));
 }
 
@@ -121,26 +123,19 @@ function takeSnapshot(id: string, skin: Blob): Promise<string> {
   });
 }
 
-export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (keep: boolean) => void): MiniPlayer {
+export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (fit: MiniFit) => void): MiniPlayer {
   if (loading().includes(id)) throw new Error("esta skin no respondió la última vez y no se vuelve a abrir");
   const appWindow = getCurrentWindow();
   const root = document.createElement("div");
   root.className = "winamp wmz";
-  const corner = document.createElement("button");
-  corner.type = "button";
-  corner.className = "wmz__expand";
-  corner.title = "Volver a la ventana grande (Esc)";
-  corner.setAttribute("aria-label", corner.title);
-  corner.innerHTML = icon("maximize", 12);
-  root.append(corner);
   document.body.classList.add("winamp-on");
   document.documentElement.classList.add("winamp-on");
 
   const exit = () => window.dispatchEvent(new CustomEvent("sonora:request-exit-compact-mode"));
-  corner.addEventListener("click", exit);
   /** Las ventanas de la skin: cada una es una página aislada, como en Windows Media Player, donde cada vista
    * corre su propio código. La primera es la que abre la skin. */
-  type View = { id: string; frame: HTMLIFrameElement; width: number; height: number; ready: boolean; effects: boolean };
+  type Shown = { preset: number; width: number; height: number };
+  type View = { id: string; frame: HTMLIFrameElement; width: number; height: number; ready: boolean; effects: boolean; sonora?: Shown | null; renderer?: ReturnType<typeof createSkinVizRenderer>; drawing?: boolean };
   const views: View[] = [];
   let opened = 0;
   /** Las que están abriéndose: el guardián de Rust no se suelta hasta que respondan todas. */
@@ -153,7 +148,7 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
     const view: View = { id: viewId, frame: sandbox(), width: 0, height: 0, ready: false, effects: false };
     view.frame.style.cssText = "position:absolute; left:0; top:0; width:0; height:0;";
     views.push(view);
-    root.insertBefore(view.frame, corner);
+    root.appendChild(view.frame);
   }
   function removeView(view: View) {
     const at = views.indexOf(view);
@@ -187,6 +182,10 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
   /** El volumen que había antes de silenciar desde la skin. */
   let mutedFrom: number | null = null;
   const analyze = createLightAnalyzer();
+  /** Los visualizadores de Sonora que entran en la skin (ninguno de fábrica). */
+  const visualizers = listSkinVisualizers().catch(() => [] as SkinVisualizer[]);
+  let skinViz: SkinVisualizer[] = [];
+  void visualizers.then((list) => (skinViz = list));
   /** Los sonidos de la skin quedaron junto a ella al importarla. */
   const sounds = path.replace(/[^\\/]+$/, "sounds/");
   let lastSound = 0;
@@ -211,6 +210,20 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
         .catch((err) => console.error(err));
     }, 40);
   }
+
+  // Los ajustes del ecualizador de la app: la skin pasa por ellos con sus botones.
+  const presets = api.getEqGenrePresets().then(
+    (list) => list.map((p) => ({ title: tr(p.name), gains: EQ_FREQS.map((hz) => clamp(gainAt(p, hz), -12, 12)) })),
+    () => [],
+  );
+  let presetList: Awaited<typeof presets> = [];
+  /** El ajuste que coincide con lo que hay puesto, o -1. */
+  let preset = -1;
+  void presets.then((list) => {
+    presetList = list;
+    preset = list.findIndex((p) => p.gains.every((g, i) => Math.abs(g - gains[i]!) < 0.05));
+    sendState();
+  });
 
   // La lista: un tramo de la cola alrededor de la canción que suena.
   let entries: { track: TrackRow; rawIndex: number }[] = [];
@@ -258,6 +271,10 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
         mute: mutedFrom !== null,
         balance,
         eq: gains,
+        preset,
+        rating: track ? getRating(track) : 0,
+        shuffle: s.shuffleEnabled,
+        loop: s.repeatMode !== "off",
         level: 0,
         covered: document.hidden,
       },
@@ -301,16 +318,34 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
         asking = true;
         void api
           .getVisualizerSamples()
-          .then((pcm) => {
+          .then(async (pcm) => {
             const { bands } = analyze(pcm, "", "");
             const wave = Array.from({ length: 128 }, (_, i) => 128 + Math.round(clamp(pcm[Math.floor((i * pcm.length) / 128)], -1, 1) * 127));
             post({ type: "vis", frame: { bars: Array.from(bands, (v) => Math.round(v * 255)), wave } });
+            await Promise.all(views.map((view) => drawSonora(view, pcm)));
           })
           .finally(() => (asking = false));
-      }, 50);
+      }, 40);
     } else if (!vis && visTimer) {
       window.clearInterval(visTimer);
       visTimer = 0;
+    }
+  }
+
+  /** El cuadro del visualizador de Sonora que la vista tiene puesto. */
+  async function drawSonora(view: View, pcm: Float32Array) {
+    const shown = view.sonora;
+    const viz = shown && skinViz[shown.preset];
+    if (!shown || !viz || view.drawing) return;
+    view.drawing = true;
+    try {
+      // Al tamaño con que se ve en pantalla, sin pasarse: es un recuadro dentro de la skin.
+      const k = Math.min(zoom * (window.devicePixelRatio || 1), 720 / shown.width);
+      const bitmap = await (view.renderer ??= createSkinVizRenderer()).frame(viz, pcm, Math.max(16, Math.round(shown.width * k)), Math.max(16, Math.round(shown.height * k)));
+      if (bitmap && !destroyed && views.includes(view)) view.frame.contentWindow?.postMessage({ type: "vframe", bitmap }, "*", [bitmap]);
+      else bitmap?.close();
+    } finally {
+      view.drawing = false;
     }
   }
 
@@ -318,9 +353,9 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
   const visibleViews = () => views.filter((v) => v.width && v.height).sort((a, b) => Number(b.id.includes("main")) - Number(a.id.includes("main")));
 
   /** La primera ventana en su sitio y las demás al lado, pasando abajo si no caben en la pantalla. */
-  function fit() {
+  function fit(kind?: MiniFit) {
     const dpr = window.devicePixelRatio || 1;
-    zoom = Math.max(1, Math.round(SCALE[getMiniPlayerConfig().size] * dpr)) / dpr;
+    zoom = (Math.max(1, Math.round(SCALE[getMiniPlayerConfig().size] * dpr)) / dpr) * getMiniZoom();
     const shown = visibleViews();
     if (!shown.length) return;
     const limit = Math.max(screenRoomWidth() / zoom, ...shown.map((v) => v.width));
@@ -344,7 +379,7 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
     root.style.width = `${natural.width * zoom}px`;
     root.style.height = `${natural.height * zoom}px`;
     post({ type: "zoom", zoom });
-    onResize(settled);
+    onResize(kind ?? (settled ? "grow" : "place"));
     if (!settled && !settle) settle = window.setTimeout(() => (settled = true), 1500);
   }
 
@@ -392,8 +427,27 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
         const band = Number(msg.band);
         if (!Number.isInteger(band) || band < 0 || band >= EQ_FREQS.length) return;
         gains[band] = Math.round(clamp(msg.gain, -12, 12) * 10) / 10;
+        preset = -1;
         return applyEq();
       }
+      case "preset": {
+        const chosen = presetList[Number(msg.index)];
+        if (!chosen) return;
+        preset = Number(msg.index);
+        chosen.gains.forEach((g, i) => (gains[i] = g));
+        applyEq();
+        return sendState();
+      }
+      case "rate": {
+        const track = store.get().currentTrack;
+        if (track) setRating(track, Math.round(clamp(msg.stars, 0, 5)));
+        return;
+      }
+      case "mode":
+        if (msg.mode === "shuffle") setShuffleEnabled(!!msg.value);
+        // «Repetir canción» ya cuenta como repetir: encenderlo desde la skin no lo cambia.
+        else if (msg.mode === "loop" && !!msg.value !== (store.get().repeatMode !== "off")) store.set({ repeatMode: msg.value ? "all" : "off" });
+        return sendState();
       case "select": {
         const entry = entries[Number(msg.index)];
         if (!entry || Number(msg.index) === currentIndex) return;
@@ -419,7 +473,9 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
     switch (msg?.type) {
       case "boot":
         opening.add(view);
-        return void guard(id, true).then(() => !destroyed && views.includes(view) && send(view, { type: "load", bytes: skin, prefs: readPrefs(id), view: view.id, labels: labels() }));
+        return void Promise.all([presets, visualizers, guard(id, true)]).then(([list, viz]) => {
+          if (!destroyed && views.includes(view)) send(view, { type: "load", bytes: skin, prefs: readPrefs(id), view: view.id, labels: labels(), presets: list, visualizers: viz.map((v) => v.name) });
+        });
       case "ready":
         view.ready = true;
         view.id = String(msg.view);
@@ -459,10 +515,35 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
         touched = true;
         return;
       case "drag": return void appWindow.startDragging();
-      case "cycle": return cycleMiniSkin();
+      case "menu": {
+        const r = view.frame.getBoundingClientRect();
+        return openMiniMenu({ clientX: r.left + (Number(msg.x) || 0), clientY: r.top + (Number(msg.y) || 0) });
+      }
+      case "popup": {
+        if (!touched || !Array.isArray(msg.items)) return;
+        const r = view.frame.getBoundingClientRect();
+        const items = msg.items.slice(0, 60).map((text: unknown) => String(text).slice(0, 80));
+        const at = { clientX: r.left + (Number(msg.x) || 0), clientY: r.top + (Number(msg.y) || 0) };
+        return void openChoiceMenu(items, Number(msg.selected), at, (index) => send(view, { type: "popupPick", index })).catch((err) => console.error(err));
+      }
+      case "effectsMenu": {
+        if (!touched || !Array.isArray(msg.builtin)) return;
+        const r = view.frame.getBoundingClientRect();
+        const groups: { group: string; names: string[] }[] = [];
+        for (const v of skinViz) {
+          if (groups[groups.length - 1]?.group !== v.group) groups.push({ group: v.group, names: [] });
+          groups[groups.length - 1]!.names.push(v.name);
+        }
+        const at = { clientX: r.left + (Number(msg.x) || 0), clientY: r.top + (Number(msg.y) || 0) };
+        return void openEffectsMenu(msg.builtin.slice(0, 8).map(String), groups, Number(msg.effect), at, (index) => send(view, { type: "pickEffect", index })).catch((err) => console.error(err));
+      }
+      case "zoomWheel": return wheelMiniZoom(Number(msg.delta) || 0);
       case "sound": return void playSound(msg.name);
       case "effects":
         view.effects = !!msg.on;
+        view.sonora = msg.sonora && typeof msg.sonora === "object" ? { preset: Number(msg.sonora.preset), width: clamp(msg.sonora.width, 0, 2048), height: clamp(msg.sonora.height, 0, 2048) } : null;
+        // Parada o en pausa no hay reloj: se dibuja un cuadro para que no quede en negro.
+        if (view.sonora && !store.get().isPlaying) void api.getVisualizerSamples().then((pcm) => drawSonora(view, pcm));
         effectsOn = views.some((v) => v.effects);
         return runTimers();
       case "prefs": {
@@ -492,6 +573,7 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
 
   window.addEventListener("message", listen);
   const unsubscribe = store.subscribe(sendState);
+  window.addEventListener("sonora:rating-changed", sendState);
   // Cambiar tamaño o esquina en Configuración sí recoloca la ventana.
   const reconfigure = () => {
     settled = false;
@@ -500,11 +582,13 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
     fit();
   };
   window.addEventListener("sonora:mini-player-config-changed", reconfigure);
+  const onZoom = () => fit("zoom");
+  window.addEventListener(MINI_ZOOM_CHANGED, onZoom);
   const limit = window.setTimeout(() => fail("la skin tardó demasiado"), 10000);
   document.body.appendChild(root);
   addView("");
   // El tamaño de partida, hasta que la skin diga el suyo.
-  onResize(false);
+  onResize("place");
 
   return {
     size: () => ({ width: natural.width * zoom, height: natural.height * zoom }),
@@ -519,7 +603,9 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
       window.clearInterval(stateTimer);
       window.clearInterval(visTimer);
       window.removeEventListener("message", listen);
+      window.removeEventListener("sonora:rating-changed", sendState);
       window.removeEventListener("sonora:mini-player-config-changed", reconfigure);
+      window.removeEventListener(MINI_ZOOM_CHANGED, onZoom);
       if (balance) void api.setBalance(0).catch(() => {});
       document.body.classList.remove("winamp-on");
       document.documentElement.classList.remove("winamp-on");

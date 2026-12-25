@@ -41,6 +41,8 @@ export type Host = {
   set(patch: Partial<State>): void;
   log(msg: string): void;
   viewId(): string;
+  /** Sonora: ajustes del ecualizador. */
+  presets(): { title: string; gains: number[] }[];
   /** Whether a click is being handled now. */
   userAction(): boolean;
   /** Where this skin's preferences live in localStorage. */
@@ -118,6 +120,13 @@ export function objects(host: Host) {
   const media: Record<string, any> = wmpObject("player.currentMedia", {
     get name() { return s().title; },
     getiteminfo: (attr: unknown) => itemInfo(s(), String(attr)),
+    setiteminfo: (attr: unknown, v: unknown) => {
+      if (String(attr).toLowerCase() !== "userrating") return log(`player.currentMedia.setItemInfo(${attr}) is not supported`);
+      const n = clamp(v, 0, 99);
+      const stars = n <= 0 ? 0 : n < 13 ? 1 : n < 38 ? 2 : n < 63 ? 3 : n < 87 ? 4 : 5;
+      host.set({ rating: stars });
+      host.send({ type: "rate", stars });
+    },
     get duration() { return s().duration; },
     get durationstring() { return s().duration > 0 ? clock(s().duration) : ""; },
     imagesourcewidth: 0,
@@ -179,9 +188,22 @@ export function objects(host: Host) {
       host.send({ type: "mute", value: mute });
     },
     autostart: true,
+    invokeurls: false,
+    rate: 1,
+    bass: 0,
+    treble: 0,
     enableerrordialogs: false,
-    getmode: () => false,
-    setmode: () => log("player.settings.setMode: no shuffle or loop on a radio"),
+    getmode: (mode: unknown) => {
+      const m = String(mode).toLowerCase();
+      return m === "shuffle" ? !!s().shuffle : m === "loop" ? !!s().loop : false;
+    },
+    setmode: (mode: unknown, v: unknown) => {
+      const m = String(mode).toLowerCase();
+      if (m !== "shuffle" && m !== "loop") return log(`player.settings.setMode(${m}) is not supported`);
+      const value = v === true || String(v).toLowerCase() === "true";
+      host.send({ type: "mode", mode: m, value });
+      host.set({ [m]: value });
+    },
   }, log);
   const network = {
     bufferingprogress: 100,
@@ -191,13 +213,19 @@ export function objects(host: Host) {
     maxbitrate: 256000,
     receptionquality: 100,
     sourceprotocol: "http",
+    bandwidth: 256000,
   };
+  const drive = wmpObject("player.cdrom", { drivespecifier: "", playlist, eject: () => {} }, log);
   const player = {
     controls,
     settings,
     currentmedia: media,
     currentplaylist: playlist,
     network: wmpObject("player.network", network, log),
+    versioninfo: "9.0.0.2980",
+    fullscreen: false,
+    // Sin unidad de discos: hay cero, y pedir una no rompe el guion.
+    cdromcollection: wmpObject("player.cdromCollection", { count: 0, item: () => drive, getbydrivespecifier: () => drive }, log),
     dvd: wmpObject("player.dvd", { isavailable: () => (log("player.dvd: no DVD on a radio"), false) }, log),
     mediacollection: wmpObject("player.mediaCollection", { getall: () => (log("player.mediaCollection: no library on a radio"), wmpObject("playlist", { count: 0, item: () => undefined }, log)) }, log),
     get playstate() { return playState(s().playState); },
@@ -251,17 +279,34 @@ export function objects(host: Host) {
     videozoom: 100,
     contrastmode: "",
   };
+  // Sonora: los ajustes son los del ecualizador de la app.
+  const usePreset = (to: number) => {
+    const list = host.presets();
+    if (!list.length || !Number.isInteger(to)) return;
+    const index = ((to % list.length) + list.length) % list.length;
+    host.send({ type: "preset", index });
+    host.set({ preset: index, eq: [...list[index]!.gains] });
+  };
+  const chosen = () => s().preset ?? -1;
   const eq: Record<string, any> = {
     bypass: false,
     enabled: true,
-    // ponytail: no presets; the host's EQ has none. Add them if a skin's
-    // preset list matters.
-    presetcount: 0,
-    presettitle: () => "",
-    currentpreset: 0,
-    currentpresettitle: "",
-    nextpreset: () => {},
-    previouspreset: () => {},
+    currentspeakername: "Normal Speakers",
+    // Efectos de Windows Media Player que Sonora no tiene: apagados y con un valor que las skins sepan leer.
+    speakersize: 1,
+    enhancedaudio: false,
+    crossfade: false,
+    crossfadewindow: 3000,
+    trubasslevel: 0,
+    wowlevel: 0,
+    normalization: false,
+    get presetcount() { return host.presets().length; },
+    presettitle: (i: unknown) => host.presets()[Number(i)]?.title ?? "",
+    get currentpreset() { return chosen(); },
+    set currentpreset(v: unknown) { if (Number(v) >= 0) usePreset(Number(v)); },
+    get currentpresettitle() { return host.presets()[chosen()]?.title ?? ""; },
+    nextpreset: () => usePreset(chosen() + 1),
+    previouspreset: () => usePreset(chosen() < 0 ? -1 : chosen() - 1),
     reset: () => {
       for (let band = 0; band < 10; band++) eq[`gainlevel${band + 1}`] = 0;
     },
@@ -287,6 +332,7 @@ export function itemInfo(state: State, attr: string): string {
   if (a === "title" || a === "#title") return state.title;
   if (a === "author" || a === "artist" || a === "wm/albumartist") return state.author;
   if (a === "location") return state.location;
+  if (a === "userrating") return String([0, 1, 25, 50, 75, 99][state.rating ?? 0] ?? 0);
   return a === "type" ? "broadcast" : "";
 }
 
@@ -298,7 +344,7 @@ const STRINGS: Record<number, string> = { 2063: "Disconnected" };
 /** A `res://wmploc.dll/RT_STRING/#n` (or `res://wmploc/…`) string, `""` for
  * an id we have no stand-in for, or null if `ref` is not one. */
 export function resString(ref: string, log: (msg: string) => void): string | null {
-  const m = /^res:\/\/wmploc(?:\.dll)?\/RT_STRING\/#(\d+)$/i.exec(ref.trim());
+  const m = /^res:\/\/(?:wmploc(?:\.dll)?|-)\/RT_STRING\/#(\d+)$/i.exec(ref.trim());
   if (!m) return null;
   if (!(+m[1] in STRINGS)) log(`no stand-in for ${ref}`);
   return STRINGS[+m[1]] ?? "";

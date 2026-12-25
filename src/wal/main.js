@@ -56,11 +56,21 @@ async function start() {
   host.ready();
 }
 
-// Clic derecho: pasa a la siguiente skin, salvo donde la propia skin ya lo use.
+// Clic derecho: el menú del mini, salvo donde la propia skin ya lo use y sobre sus visualizadores (lienzos).
 document.addEventListener("contextmenu", (e) => {
-  if (!e.defaultPrevented) host.cycle();
+  if (!e.defaultPrevented && !(e.target instanceof HTMLCanvasElement)) host.menu(e.clientX, e.clientY);
   e.preventDefault();
 });
+document.addEventListener(
+  "wheel",
+  (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    host.zoomWheel(e.deltaY);
+  },
+  { capture: true, passive: false },
+);
 
 start().catch((err) => {
   console.error(err);

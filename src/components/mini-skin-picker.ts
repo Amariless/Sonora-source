@@ -2,11 +2,13 @@
 // los gráficos de cada skin (las arma Rust). Elegir una no cambia el tema de la app.
 import { open } from "@tauri-apps/plugin-dialog";
 import { open as openExternal } from "@tauri-apps/plugin-shell";
-import { api, type Theme } from "../lib/invoke";
+import { api, type Theme, type TrackRow } from "../lib/invoke";
 import { icon } from "../lib/icons";
 import { escapeHtml } from "../lib/escape-html";
 import { tr } from "../lib/i18n";
 import { getMiniPlayerConfig } from "../lib/mini-player-config";
+import { miniMarkup, miniWidth } from "./mini-player";
+import { coverThumbSrc } from "../lib/cover-src";
 import { getMiniSkin, importedThemes, installedSkins, MINI_SKIN_CHANGED, MINI_SKIN_KEY, setMiniSkin } from "../lib/mini-skin";
 import { importSkin, THEMES_IMPORTED } from "../lib/skin-import";
 import { confirmDestructiveAction } from "./confirm-dialog";
@@ -14,6 +16,7 @@ import { confirmDestructiveAction } from "./confirm-dialog";
 /** Las .wmz, solo en Linux por ahora (ver themes/mod.rs). */
 const WMZ = /linux/i.test(navigator.userAgent);
 const SKIN_MUSEUM_URL = "https://skins.webamp.org/";
+const WMP_ARCHIVE_URL = "https://wmpskinsarchive.neocities.org/";
 
 const previews = new Map<string, Promise<string | null>>();
 
@@ -60,6 +63,49 @@ const SKIN_KIND = {
   WmpWmz: "Skin de Windows Media Player (experimental)",
 } as const;
 
+/** La muestra del mini de Sonora: el de verdad, encogido hasta caber, con una canción de la biblioteca. */
+function drawSonoraPreview(box: HTMLElement, track: TrackRow | null) {
+  const cfg = getMiniPlayerConfig();
+  const mini = document.createElement("div");
+  mini.className = `mini mini--preview mini--${cfg.layout} mini--${cfg.align}`;
+  mini.inert = true;
+  mini.style.width = `${miniWidth(cfg)}px`;
+  mini.innerHTML = miniMarkup(cfg);
+  const set = (sel: string, text: string) => {
+    const node = mini.querySelector(sel);
+    if (node) node.textContent = text;
+  };
+  set(".mini__title", track?.title ?? tr("Nada sonando"));
+  set(".mini__artist", track?.artist ?? "");
+  set(".mini__album", track?.album ?? "");
+  set(".mini__lyric", "♪");
+  set(".mini__time--now", "1:12");
+  const total = Math.round(track?.duration_secs ?? 180);
+  set(".mini__time--total", `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`);
+  mini.querySelector<HTMLElement>(".mini__seek-fill")?.style.setProperty("width", "40%");
+  const img = mini.querySelector<HTMLImageElement>(".mini__art img");
+  if (img && track?.cover_cache_path) {
+    img.src = coverThumbSrc(track, 320);
+    img.parentElement!.classList.add("has-cover");
+  }
+  box.replaceChildren(mini);
+  // La pestaña puede estar escondida: se ajusta cuando la caja tiene tamaño.
+  const fit = new ResizeObserver(() => {
+    if (!mini.isConnected) return fit.disconnect();
+    if (!box.clientWidth || !mini.offsetHeight) return;
+    const k = Math.min(1, (box.clientWidth - 12) / mini.offsetWidth, (box.clientHeight - 12) / mini.offsetHeight);
+    mini.style.transform = `translate(-50%, -50%) scale(${k})`;
+  });
+  fit.observe(box);
+  fit.observe(mini);
+}
+
+/** Una canción de la biblioteca con portada, para la muestra. */
+async function sampleTrack(): Promise<TrackRow | null> {
+  const tracks = await api.listTracks("", 300).catch(() => [] as TrackRow[]);
+  return tracks.find((t) => t.cover_cache_path && t.title && t.artist) ?? tracks[0] ?? null;
+}
+
 function card(id: string | null, name: string, kind: string, note: string | null, preview: string): string {
   const chosen = (getMiniSkin()?.id ?? null) === id;
   return `
@@ -86,29 +132,39 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
     <div class="panel" style="margin-bottom:16px;">
       <h2 style="margin-bottom:4px;">Skin del mini reproductor</h2>
       <div class="settings-desc">
-        Elegir una skin no cambia el tema de la app. Con skins instaladas, el clic derecho sobre el mini reproductor pasa a la siguiente.
+        Elegir una skin no cambia el tema de la app. El clic derecho sobre el mini reproductor abre un menú, donde también puedes cambiar de skin.
       </div>
       <div class="grid-cards skin-grid"></div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
         <button type="button" class="btn-secondary" data-act="import">${icon("upload", 15)} ${WMZ ? "Importar skin (.wsz, .wal o .wmz)" : "Importar skin (.wsz o .wal)"}</button>
         <button type="button" class="btn-secondary" data-act="museum">Buscar skins en Winamp Skin Museum</button>
+        ${WMZ ? `<button type="button" class="btn-secondary" data-act="wmp">Buscar skins de Windows Media Player</button>` : ""}
       </div>
       <div class="settings-desc" style="margin-top:14px;">
-        Las skins de Windows Media Player (.wmz) son experimentales: muchas funcionan solo a medias. Todavía no tienen vídeo, vistas secundarias (ventanas de ecualizador o de lista aparte), listas desplegables, preajustes del ecualizador, Milkdrop, aleatorio ni repetir, y sus zonas transparentes no dejan pasar los clics.
+        Las skins de Windows Media Player (.wmz) son experimentales: algunas funcionan solo a medias. No reproducen vídeo (en su lugar va la portada), no eligen listas desde dentro y sus zonas transparentes no dejan pasar los clics.
       </div>
     </div>`;
   const grid = host.querySelector<HTMLDivElement>(".skin-grid")!;
 
+  let sample: TrackRow | null = null;
+  const paintSonora = () => {
+    const box = grid.querySelector<HTMLElement>('[data-skin=""] .skin-card__preview');
+    if (box) drawSonoraPreview(box, sample);
+  };
+  void sampleTrack().then((track) => {
+    sample = track;
+    paintSonora();
+  });
+
   function paint() {
     const skins = installedSkins();
-    const layout = getMiniPlayerConfig().layout;
     grid.innerHTML = [
       card(
         null,
         "Sonora",
         "Usa el tema de la app",
         null,
-        `<div class="skin-card__preview"><span class="mini-thumb mini-thumb--${layout}"><i></i><b></b></span></div>`
+        `<div class="skin-card__preview"></div>`
       ),
       ...skins.map((skin) =>
         card(
@@ -124,6 +180,7 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
         )
       ),
     ].join("");
+    paintSonora();
     grid.querySelectorAll<HTMLElement>(".skin-card").forEach((el) => {
       const skin = skins.find((s) => s.id === el.dataset.skin);
       if (!skin) return;
@@ -187,6 +244,14 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
     }
   });
   host.querySelector('[data-act="museum"]')!.addEventListener("click", () => void openExternal(SKIN_MUSEUM_URL));
+  host.querySelector('[data-act="wmp"]')?.addEventListener("click", () => void openExternal(WMP_ARCHIVE_URL));
+
+  // Cambiar el diseño o lo que se ve solo toca su muestra: repintar los ajustes perdería el foco.
+  const onMiniConfig = () => {
+    if (!host.isConnected) return window.removeEventListener("sonora:mini-player-config-changed", onMiniConfig);
+    paintSonora();
+  };
+  window.addEventListener("sonora:mini-player-config-changed", onMiniConfig);
 
   function repaint() {
     paint();

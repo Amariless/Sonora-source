@@ -190,6 +190,12 @@ const ACID_ORB: Partial<CrtProfile> = {
 const inColor = (name: string, profile: CrtProfile): CrtProfile =>
   Object.prototype.hasOwnProperty.call(PALETTES, name) ? { ...profile, fontColor: "#ffffff", chromaColor: 1 } : profile;
 
+const FLAT: Partial<CrtProfile> = {
+  backgroundColor: "#000000", ambientLight: 0, bloom: 0.18, brightness: 0.5, burnIn: 0, contrast: 1, flickering: 0, glowingLine: 0,
+  horizontalSync: 0, jitter: 0, rgbShift: 0, saturationColor: 0, screenCurvature: 0, screenRadius: 0, staticNoise: 0, margin: 0.55,
+  frameSize: 0, frameShininess: 0, rasterization: 0, lineSpacing: 0.25,
+};
+
 export const BUILTIN_PROFILES: { name: string; profile: CrtProfile }[] = [
   ...THEMES.map(({ name, parameters }) => {
     const parsed = parseCrtProfile(JSON.stringify({ format: "crt-profile", formatVersion: MAX_VERSION, name, parameters }));
@@ -197,6 +203,8 @@ export const BUILTIN_PROFILES: { name: string; profile: CrtProfile }[] = [
     return { name, profile: inColor(name, profile) };
   }),
   { name: "Acid Orb", profile: inColor("Acid Orb", { ...DEFAULT_PROFILE, ...ACID_ORB }) },
+  // Temas de Sonora sin tubo: pantalla plana y limpia, como la de una consola en un televisor moderno.
+  ...["Blue Ribbon", "Green Core"].map((name) => ({ name, profile: inColor(name, { ...DEFAULT_PROFILE, ...FLAT }) })),
 ];
 
 /** El perfil como archivo `crt-profile` versión 2, el que leen cool-retro-term y Sonora. */

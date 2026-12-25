@@ -25,6 +25,7 @@ import eyeDashed from "lucide-static/icons/eye-dashed.svg?raw";
 import eyeClosed from "lucide-static/icons/eye-closed.svg?raw";
 import panelRight from "lucide-static/icons/panel-right.svg?raw";
 import panelBottom from "lucide-static/icons/panel-bottom.svg?raw";
+import panelTop from "lucide-static/icons/panel-top.svg?raw";
 import panelLeft from "lucide-static/icons/panel-left.svg?raw";
 import music from "lucide-static/icons/music.svg?raw";
 import captions from "lucide-static/icons/captions.svg?raw";
@@ -144,6 +145,7 @@ export const ICONS = {
   eyeClosed,
   panelRight,
   panelBottom,
+  panelTop,
   panelLeft,
   music,
   star,

@@ -132,11 +132,14 @@ export async function maybeShowWhatsNew(): Promise<void> {
   }
   const seen = read();
   if (seen === version) return;
+  // Espera a la ventana grande y libre: sobre el mini o la consola taparía todo.
+  if (seen !== null && (document.body.classList.contains("compact-mode") || document.querySelector(".welcome, .cinema, .uw, .console"))) {
+    window.setTimeout(() => void maybeShowWhatsNew(), 3000);
+    return;
+  }
   write(version);
   if (seen === null) return; // primera vez: solo se anota
   const keys = NOTES[version];
   if (!keys?.length) return;
-  // No pisar la bienvenida ni el modo cine / Unwrapped.
-  if (document.querySelector(".welcome, .cinema, .uw")) return;
   await show(version, keys);
 }

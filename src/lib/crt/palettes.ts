@@ -14,7 +14,10 @@ export interface ConsolePalette {
   mark: string;
   progress: string;
   /** Algo propio de ese tema: franjas, cabecera o el orbe. */
-  decor?: "bars" | "c64" | "dos" | "stripes" | "orb";
+  decor?: "bars" | "c64" | "dos" | "stripes" | "orb" | "ribbon" | "core";
+  /** Letra lisa en vez de las de ordenador, y sonidos propios. */
+  face?: string;
+  sounds?: "soft" | "deep";
 }
 
 export const MONOCHROME: ConsolePalette = {
@@ -52,6 +55,16 @@ export const PALETTES: Record<string, ConsolePalette> = {
   "Neon Cyan": palette("#d7fdff", "#ff4fd8", "#f8ff6a", ["#52f7ff", "#ff4fd8", "#f8ff6a"], "#06324a", "#ff4fd8", "#f8ff6a", "#52f7ff"),
   "Plasma": palette("#ffd6ef", "#ff5fd2", "#5ff2ff", ["#ff4fa3", "#ff5fd2", "#d36bff", "#9d7bff", "#6c9bff", "#4fd0ff", "#5ff2c8", "#ffe36b"], "#3a0b52", "#ff5fd2", "#5ff2ff", "#ff9bd6"),
   "Acid Orb": palette("#dcffc4", "#c6ff2e", "#f4ffd8", ["#b6ff1a", "#e4ff7a", "#6fe05a", "#d4ff3f"], "#2c6600", "#e4ff7a", "#9be34a", "#b6ff1a", "orb"),
+  "Blue Ribbon": {
+    ...palette("#eef4ff", "#ffffff", "#ffffff", ["#ffffff"], "rgba(255,255,255,0.13)", "#ffffff", "#c4d6ff", "#ffffff", "ribbon"),
+    face: 'Inter, "Noto Sans", "Segoe UI", system-ui, sans-serif',
+    sounds: "soft",
+  },
+  "Green Core": {
+    ...palette("#e6ffd8", "#a6ff4d", "#d8ffc0", ["#a6ff4d", "#d4ff8a", "#6fe05a"], "rgba(120,255,60,0.17)", "#a6ff4d", "#9be34a", "#a6ff4d", "core"),
+    face: '"Exo 2", "Noto Sans", "Segoe UI", system-ui, sans-serif',
+    sounds: "deep",
+  },
 };
 
 export const paletteFor = (profile: string): ConsolePalette =>

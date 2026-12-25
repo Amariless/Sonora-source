@@ -6,6 +6,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { BUILTIN_PROFILES, formatCrtProfile, parseCrtProfile, type CrtProfile } from "../../lib/crt/profiles";
 import { MONOCHROME, paletteFor, type ConsolePalette } from "../../lib/crt/palettes";
+import { drawCore, drawRibbon } from "./console-backdrops";
 import { createCrtRenderer, type CrtRenderer } from "../../lib/crt/renderer";
 import { CRT_FONTS, DEFAULT_CRT_FONT, loadCrtFont } from "../../lib/crt/fonts";
 import { coverThumbSrc } from "../../lib/cover-src";
@@ -19,28 +20,13 @@ import { getVisiblePlaylists } from "../../lib/playlists-store";
 import { getAllTracksCached } from "../../lib/track-cache";
 import { getFullQueueView, getInterpolatedPositionSecs, jumpToQueueIndex, playFromQueue, setKnownPosition, setShuffleEnabled, store } from "../../lib/store";
 import { createConsoleSounds } from "./console-sounds";
+import { allProfiles, baseProfile, CONSOLE_CUSTOM_KEY, CONSOLE_PROFILE_KEY, CONSOLE_SOUNDS_KEY, customProfiles, themeLabel, type CustomProfile } from "./console-profiles";
 import { createTuningPanel } from "./console-tuning";
 import "../../styles/console.css";
 
-const PROFILE_KEY = "sonora:consoleProfile";
-const CUSTOM_KEY = "sonora:consoleCustomProfiles";
-const SOUNDS_KEY = "sonora:consoleSounds";
 const LAST_KEY = "sonora:consoleCategory";
 /** Retoques hechos en «Ajustar la pantalla», por nombre de perfil. */
 const TWEAKS_KEY = "sonora:consoleTweaks";
-/** Los temas que no llevan nombre de marca se muestran traducidos; el nombre guardado no cambia. */
-const THEME_LABELS: Record<string, string> = {
-  "Default Amber": "Ámbar de fábrica",
-  "Amber Monitor": "Monitor ámbar",
-  "Green Phosphor Monitor": "Monitor de fósforo verde",
-  "Colour Television": "Televisor en color",
-  "Worn Television": "Televisor gastado",
-  "Long Persistence": "Persistencia larga",
-  "Clean LCD": "LCD limpio",
-  "Acid Orb": "Orbe ácido",
-};
-const themeLabel = (name: string) => (Object.prototype.hasOwnProperty.call(THEME_LABELS, name) ? tr(THEME_LABELS[name]) : name);
-
 interface Item {
   id: string;
   label: string;
@@ -65,11 +51,6 @@ interface Category {
   items: () => Item[] | Promise<Item[]>;
 }
 
-interface CustomProfile {
-  name: string;
-  profile: CrtProfile;
-}
-
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 function clock(secs: number): string {
@@ -78,24 +59,6 @@ function clock(secs: number): string {
 }
 
 const titleOf = (track: TrackRow) => track.title ?? track.path.split(/[\\/]/).pop() ?? "";
-
-function customProfiles(): CustomProfile[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(CUSTOM_KEY) ?? "[]");
-    if (!Array.isArray(list)) return [];
-    return list.map((p: CustomProfile) => ({ name: String(p.name), profile: { ...BUILTIN_PROFILES[0].profile, ...p.profile } }));
-  } catch {
-    return [];
-  }
-}
-
-const allProfiles = () => [...BUILTIN_PROFILES, ...customProfiles()];
-
-/** El perfil elegido, sin retoques. */
-function baseProfile(): CustomProfile {
-  const name = localStorage.getItem(PROFILE_KEY);
-  return allProfiles().find((p) => p.name === name) ?? BUILTIN_PROFILES[0];
-}
 
 function allTweaks(): Record<string, Partial<CrtProfile>> {
   try {
@@ -119,18 +82,16 @@ function currentProfile(): CustomProfile {
   return { name, profile: { ...profile, ...allTweaks()[name] } };
 }
 
-/** Las pantallas disponibles y la elegida, para escogerla desde fuera de la consola (bienvenida). */
-export const consoleProfileChoices = () => allProfiles().map((p) => ({ value: p.name, label: themeLabel(p.name) }));
-export const getConsoleProfileName = () => baseProfile().name;
-export const setConsoleProfileName = (name: string) => localStorage.setItem(PROFILE_KEY, name);
-
 export function createConsoleScreen() {
   let root: HTMLElement | null = null;
   let crtCanvas: HTMLCanvasElement;
   let renderer: CrtRenderer | null = null;
   const source = document.createElement("canvas");
   const ctx = source.getContext("2d")!;
-  const sounds = createConsoleSounds(() => localStorage.getItem(SOUNDS_KEY) !== "0");
+  const sounds = createConsoleSounds(
+    () => localStorage.getItem(CONSOLE_SOUNDS_KEY) !== "0",
+    () => paletteFor(baseProfile().name).sounds,
+  );
   let cleanup: (() => void)[] = [];
 
   let categories: Category[] = [];
@@ -267,7 +228,7 @@ export function createConsoleScreen() {
 
   function screenItems(): Item[] {
     const active = currentProfile().name;
-    const sound = localStorage.getItem(SOUNDS_KEY) !== "0";
+    const sound = localStorage.getItem(CONSOLE_SOUNDS_KEY) !== "0";
     return [
       {
         id: "screen/profiles",
@@ -283,7 +244,7 @@ export function createConsoleScreen() {
       },
       { id: "screen/tune", label: tr("Ajustar la pantalla…"), run: openTuning },
       { id: "screen/import", label: tr("Cargar un perfil CRT…"), run: () => void importProfile() },
-      { id: "screen/sounds", label: tr("Sonidos del menú"), detail: sound ? tr("Sí") : tr("No"), run: () => localStorage.setItem(SOUNDS_KEY, sound ? "0" : "1") },
+      { id: "screen/sounds", label: tr("Sonidos del menú"), detail: sound ? tr("Sí") : tr("No"), run: () => localStorage.setItem(CONSOLE_SOUNDS_KEY, sound ? "0" : "1") },
       {
         id: "screen/titlebar",
         label: tr("Botón en la barra de título"),
@@ -421,7 +382,14 @@ export function createConsoleScreen() {
   }
 
   async function applyFont() {
-    const profile = currentProfile().profile;
+    const { name, profile } = currentProfile();
+    const plain = paletteFor(name).face;
+    if (plain) {
+      ++fontTicket;
+      face = { family: plain, size: 16, sx: 1, row: Math.round(16 * (1.6 + profile.lineSpacing)) };
+      dirty = true;
+      return;
+    }
     const font = CRT_FONTS[profile.fontName] ?? CRT_FONTS[DEFAULT_CRT_FONT];
     const ticket = ++fontTicket;
     const family = await loadCrtFont(profile.fontName);
@@ -436,7 +404,7 @@ export function createConsoleScreen() {
   }
 
   function useProfile(p: CustomProfile) {
-    localStorage.setItem(PROFILE_KEY, p.name);
+    localStorage.setItem(CONSOLE_PROFILE_KEY, p.name);
     closeTuning();
     applyProfile();
     void reload();
@@ -517,7 +485,7 @@ export function createConsoleScreen() {
     if (BUILTIN_PROFILES.some((p) => p.name === name)) name = `${name} (${file})`;
     const saved = { name, profile: parsed.profile };
     const known = customProfiles().some((p) => p.name === name);
-    localStorage.setItem(CUSTOM_KEY, JSON.stringify([...customProfiles().filter((p) => p.name !== name), saved]));
+    localStorage.setItem(CONSOLE_CUSTOM_KEY, JSON.stringify([...customProfiles().filter((p) => p.name !== name), saved]));
     saveTweaks(name, null);
     openIds.add("screen/profiles");
     useProfile(saved);
@@ -635,7 +603,10 @@ export function createConsoleScreen() {
     const left = margin;
     const right = w - margin;
 
-    if (colors.decor === "orb") {
+    const moment = stillBackdrop() ? 40 : performance.now() / 1000;
+    if (colors.decor === "ribbon") drawRibbon(ctx, w, h, moment);
+    else if (colors.decor === "core") drawCore(ctx, w, h, moment);
+    else if (colors.decor === "orb") {
       // Abajo a la derecha y atenuado: que no le quite contraste a la lista.
       ctx.globalAlpha = 0.55;
       drawOrb(w * 0.78, h * 0.66, h * 0.22);
@@ -836,6 +807,14 @@ export function createConsoleScreen() {
   // En modo ligero o con «reducir movimiento», el efecto se refresca menos: es lo que más gasta de la consola.
   const effectStep = isLightMode() || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 / 12 : 1 / 31;
 
+  /** En equipos modestos, o sin animaciones, el fondo se queda quieto. */
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const stillBackdrop = () => isLightMode() || reducedMotion.matches;
+  const movingBackdrop = () => {
+    const decor = paletteFor(currentProfile().name).decor;
+    return (decor === "ribbon" || decor === "core") && !stillBackdrop();
+  };
+
   const blinkPhase = (now: number) => Math.floor(now / 500) % 2;
   let lastTick = "";
   /** Lo dice el perfil; se anota al dibujar para no leerlo de disco en cada cuadro. */
@@ -865,6 +844,7 @@ export function createConsoleScreen() {
       lastTick = tick;
       dirty = true;
     }
+    if (time - lastDraw >= effectStep && movingBackdrop()) dirty = true;
     // Como en cool-retro-term, el efecto se refresca a saltos (unos 30 por segundo).
     if (!dirty && time - lastDraw < effectStep) return;
     lastDraw = time;
@@ -1015,6 +995,13 @@ export function createConsoleScreen() {
       last = key;
       if (["now", "queue"].includes(categories[category].id)) void reload();
     });
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== CONSOLE_PROFILE_KEY) return;
+      closeTuning();
+      applyProfile();
+      void reload();
+    };
+    window.addEventListener("storage", onStorage);
     const onFavorites = () => void reload();
     window.addEventListener("sonora:favorite-changed", onFavorites);
     cleanup = [
@@ -1022,6 +1009,7 @@ export function createConsoleScreen() {
       () => window.removeEventListener("sonora:console-next-theme", nextTheme),
       () => window.removeEventListener("resize", resize),
       () => window.removeEventListener("sonora:favorite-changed", onFavorites),
+      () => window.removeEventListener("storage", onStorage),
       unsubscribe,
       () => {
         shell?.style.removeProperty("opacity");
@@ -1048,5 +1036,5 @@ export function createConsoleScreen() {
     root = null;
   }
 
-  return { open: openScreen, close, isOpen: () => root !== null };
+  return { open: openScreen, close, isOpen: () => root !== null, tune: openTuning };
 }

@@ -13,6 +13,9 @@ import { choiceRow, toggleRow } from "./cinema-modes";
 import { wireDragReorder } from "../lib/drag-reorder";
 import { icon } from "../lib/icons";
 import { getMiniSkin } from "../lib/mini-skin";
+import { reveal } from "../lib/reveal";
+import { getSkinVizConfig, saveSkinVizConfig, type SkinVizMode } from "../lib/skin-visualizers";
+import { ALL_VISUALIZER_PACKS, VISUALIZER_PACK_LABELS } from "../lib/visualizer-packs-config";
 
 const BUTTON_LABELS: Record<MiniButtonId, string> = {
   shuffle: "Aleatorio",
@@ -63,19 +66,32 @@ export function renderMiniPlayerSettings(host: HTMLElement) {
     ],
     (value) => save({ size: value })
   );
+  // Las skins recuerdan su sitio aparte del mini de Sonora (de fábrica, donde estaba la ventana grande).
+  const skin = getMiniSkin();
   const corner = choiceRow<MiniCorner>(
     "Dónde aparece",
-    cfg.corner,
+    skin ? cfg.skinCorner : cfg.corner,
     [
       { value: "tl", label: "Arriba izquierda", art: cornerArt("tl") },
+      { value: "here", label: "Donde estaba la ventana", art: cornerArt("here") },
       { value: "tr", label: "Arriba derecha", art: cornerArt("tr") },
-      { value: "free", label: "Donde lo dejes", art: cornerArt("free") },
       { value: "bl", label: "Abajo izquierda", art: cornerArt("bl") },
+      { value: "free", label: "Donde lo dejes", art: cornerArt("free") },
       { value: "br", label: "Abajo derecha", art: cornerArt("br") },
     ],
-    (value) => save({ corner: value })
+    (value) => save(skin ? { skinCorner: value } : { corner: value })
   );
   const onTop = toggleRow("Siempre por encima de las demás ventanas", cfg.onTop, (value) => save({ onTop: value }));
+
+  if (skin) {
+    const note = document.createElement("p");
+    note.className = "settings-desc";
+    note.style.margin = "0";
+    note.textContent = "El aspecto y los botones los trae la skin. Ctrl + rueda sobre ella también la agranda o la encoge.";
+    host.replaceChildren(panel("Ventana de la skin", note, size, corner, onTop));
+    if (skin.source === "WmpWmz") host.append(panel("Tus visualizadores en la skin", ...skinVisualizerOptions()));
+    return;
+  }
 
   const list = document.createElement("div");
   list.style.cssText = "display:flex; flex-direction:column; gap:6px; max-width:420px;";
@@ -128,24 +144,46 @@ export function renderMiniPlayerSettings(host: HTMLElement) {
       show("Tiempos", "showTimes")
     )
   );
+}
 
-  // Con una skin de Winamp el mini reproductor es otro: se quitan los ajustes que no le hacen nada.
-  if (getMiniSkin()) {
-    const note = document.createElement("p");
-    note.className = "settings-desc";
-    note.style.margin = "14px 2px 16px";
-    note.textContent =
-      "Con una skin de Winamp puesta, aquí solo cuentan el tamaño, la esquina y «siempre encima».";
-    host.querySelectorAll(":scope > .panel").forEach((box, i) => {
-      if (i > 1) box.remove();
-    });
-    layout.remove();
-    align.remove();
-    host.prepend(note);
-  }
+/** Cuáles de los visualizadores de Sonora se suman a los de las skins de Windows Media Player. */
+function skinVisualizerOptions(): HTMLElement[] {
+  const config = getSkinVizConfig();
+  const note = document.createElement("p");
+  note.className = "settings-desc";
+  note.style.margin = "0";
+  note.textContent =
+    "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Cambia al volver a abrir la skin. Los de MilkDrop gastan bastante más que los ligeros.";
+  const packs = document.createElement("div");
+  packs.className = "cine-opts cine-opts--settings";
+  packs.append(
+    ...ALL_VISUALIZER_PACKS.map((pack) =>
+      toggleRow(VISUALIZER_PACK_LABELS[pack], config.packs.includes(pack), (on) => {
+        const current = getSkinVizConfig();
+        saveSkinVizConfig({ ...current, packs: ALL_VISUALIZER_PACKS.filter((p) => (p === pack ? on : current.packs.includes(p))) });
+      })
+    )
+  );
+  packs.hidden = config.mode !== "packs";
+  const mode = choiceRow<SkinVizMode>(
+    "Cuáles se añaden",
+    config.mode,
+    [
+      { value: "off", label: "Ninguno", art: "" },
+      { value: "favorites", label: "Solo favoritos", art: "" },
+      { value: "packs", label: "Las colecciones que elijas", art: "" },
+      { value: "all", label: "Todos", art: "" },
+    ],
+    (value) => {
+      saveSkinVizConfig({ ...getSkinVizConfig(), mode: value });
+      reveal(packs, value === "packs");
+    }
+  );
+  return [note, mode, packs];
 }
 
 export function resetMiniPlayerSettings(host: HTMLElement) {
   saveMiniPlayerConfig({ ...DEFAULT_MINI_PLAYER_CONFIG });
+  saveSkinVizConfig({ mode: "off", packs: ["light"] });
   renderMiniPlayerSettings(host);
 }
