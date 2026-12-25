@@ -51,7 +51,7 @@ const BAR = 16;
 type Kind = "container" | "button" | "group" | "element" | "slider" | "custom" | "progress" | "text" | "effects" | "playlist" | "none";
 
 // Drawn later or never: video needs media, the other playlists and popups need menus.
-const NOT_YET = new Set(["video", "wmpvideo", "itemsplaylist", "dropdownplaylist", "popup"]);
+const NOT_YET = new Set(["video", "wmpvideo", "dropdownplaylist", "popup"]);
 // Elements with nothing to draw.
 const SILENT = new Set(["player", "network", "mediacenter", "equalizersettings", "videosettings", "theme"]);
 
@@ -61,7 +61,8 @@ function kindOf(tag: string): Kind {
   if (tag === "customslider") return "custom";
   if (tag === "progressbar") return "progress";
   if (tag === "effects" || tag === "wmpeffects") return "effects";
-  if (tag === "playlist") return "playlist";
+  // `itemsplaylist` es la lista de las skins más viejas.
+  if (tag === "playlist" || tag === "itemsplaylist") return "playlist";
   if (tag.endsWith("button")) return "button"; // button, imagebutton, playbutton, …
   if (tag.endsWith("element")) return "element"; // buttonelement, playelement, …
   if (tag.endsWith("slider")) return "slider"; // slider, seekslider, volumeslider, …
@@ -187,7 +188,11 @@ class El {
       const raw = this.attr(name);
       v = Math.round(this.skin.num(this, name) ?? this.natural(name));
       if (!this.design.has(name)) this.design.set(name, v);
-      else if (raw !== undefined && !FOLLOWS.test(raw)) v += this.shift(name);
+      else if (raw !== undefined ? !FOLLOWS.test(raw) : this.alignedBare(name)) v += this.shift(name);
+      // Un relleno repetido colgado de otra pieza (`top="wmpprop:…"`) y sin alto propio llega hasta abajo, donde lo
+      // tapa la esquina (los laterales de la lista de Alienware).
+      if (raw === undefined && name === "height" && this.parent && !this.alignment(name) && this.skin.bool(this, "backgroundtiled", false) && FOLLOWS.test(this.attr("top") ?? ""))
+        v = Math.max(v, this.parent.geo(name) - this.geo("top"));
       this.memo.set(name, v);
     }
     return v;
@@ -196,6 +201,13 @@ class El {
   get y() { return this.geo("top"); }
   get w() { return this.geo("width"); }
   get h() { return this.geo("height"); }
+
+  /** Sin el dato en el marcado también se estira (si el tamaño es el de su imagen) o sigue al borde derecho o de
+   * abajo: así están hechos los marcos que crecen (la lista de la skin de Alienware). Lo centrado ya sale solo. */
+  private alignedBare(name: "left" | "top" | "width" | "height"): boolean {
+    if (name === "width" || name === "height") return this.kind === "container" && this.img("backgroundimage") !== undefined;
+    return ["right", "bottom"].includes(this.alignment(name));
+  }
 
   private alignment(name: string): string {
     const horizontal = name === "left" || name === "width";
@@ -311,7 +323,8 @@ class El {
 
   tooltip(): string {
     const pick = (name: string) => this.skin.str(this, name);
-    return (this.shownDown() && pick("downtooltip")) || pick("uptooltip") || pick("tooltip");
+    // Los botones predefinidos (cerrar, siguiente…) traían su texto puesto por Windows Media Player.
+    return (this.shownDown() && pick("downtooltip")) || pick("uptooltip") || pick("tooltip") || ((this.kind === "button" || this.kind === "element") && this.skin.labels[this.role]) || "";
   }
 
   interactive(): boolean {
@@ -354,7 +367,12 @@ class El {
 
   /** Draws `img` with its transparencyColor (the element's, or `owner`'s) cut out. */
   drawImage(g: CanvasRenderingContext2D, img: Img | undefined, x: number, y: number, owner: El = this) {
-    if (img) g.drawImage(this.skin.keyedImage(img, owner.color("transparencycolor")), x, y);
+    if (img) g.drawImage(this.skin.keyedImage(img, owner.keyColor()), x, y);
+  }
+
+  /** En los grupos de botones, el magenta puro es hueco aunque la skin no lo diga (la de Alienware). */
+  private keyColor(): number | null {
+    return this.color("transparencycolor") ?? (this.kind === "group" ? 0xff00ff : null);
   }
 
   private paintContainer(g: CanvasRenderingContext2D) {
@@ -445,7 +463,7 @@ class El {
       const color = el.color("mappingcolor");
       if (color === null) continue;
       const part = el.canvas("part", map.width, map.height);
-      part.drawImage(this.skin.keyedImage(img, this.color("transparencycolor")), 0, 0);
+      part.drawImage(this.skin.keyedImage(img, this.keyColor()), 0, 0);
       part.globalCompositeOperation = "destination-in";
       part.drawImage(this.skin.maskImage(map, [color]), 0, 0);
       part.globalCompositeOperation = "source-over";
@@ -676,6 +694,9 @@ class El {
     g.beginPath();
     g.rect(x, y, w, h);
     g.clip();
+    // Con fondo propio manda la imagen (la de Alienware es clara, para letra negra).
+    const backdrop = this.img("backgroundimage");
+    if (backdrop) g.drawImage(backdrop.bitmap, x, y, w, h);
     g.font = this.font();
     g.textBaseline = "middle";
     const row = this.rowHeight();
@@ -973,12 +994,15 @@ export class Skin {
   /** The skin's .js files, by lower-cased name. */
   private scripts: Map<string, string>;
 
+  /** Textos por defecto de los botones predefinidos, en el idioma de la app. */
+  labels: Record<string, string> = {};
+
   /** `prefix` is where the skin's preferences live in localStorage. */
-  constructor(theme: Node, images: Map<string, Img>, send: Send, scripts: Map<string, string> = new Map(), prefix = "") {
+  constructor(theme: Node, images: Map<string, Img>, send: Send, scripts: Map<string, string> = new Map(), prefix = "", viewId = "") {
     this.images = images;
     this.send = send;
     this.scripts = scripts;
-    const viewNode = theme.children.find((n) => n.tag === "view");
+    const viewNode = theme.children.find((n) => n.tag === "view" && (!viewId || n.attrs.id?.toLowerCase() === viewId.toLowerCase()));
     if (!viewNode) throw new Error("the skin has no view");
     const skin = () => this;
     const host: Host = {
@@ -1034,6 +1058,21 @@ export class Skin {
     this.byId.set("view", this.view);
     this.canvas.style.imageRendering = "pixelated";
     this.listen();
+  }
+
+  /** El nombre de la ventana de la skin que se dibuja, y su tamaño (0 = no se ve). */
+  get viewId(): string {
+    return this.view.attr("id")?.toLowerCase() ?? "";
+  }
+
+  get size(): { width: number; height: number } {
+    const { w, h } = this.view;
+    return w > 0 && h > 0 ? { width: this.canvas.width, height: this.canvas.height } : { width: 0, height: 0 };
+  }
+
+  /** Antes de cerrar la ventana: su `onClose`. */
+  closing() {
+    this.fire(this.view, "onclose");
   }
 
   /** Runs the view's scripts and its onLoad, starts its timer, and paints. */
@@ -1145,7 +1184,8 @@ export class Skin {
       case "setfocus": return () => {};
       case "close": return () => this.close();
       case "minimize": return () => this.send({ type: "minimize" });
-      case "returntomediacenter": return () => this.log("view.returnToMediaCenter: there is no full mode");
+      // Sonora: la «ventana grande» es la de la app.
+      case "returntomediacenter": return () => this.send({ type: "return" });
       case "size": return () => this.log("view.size: resizing by hand is not supported");
       case "minwidth": case "minheight": return this.num(e, name) ?? 0;
       // With no resizable, a view with a title bar is resizable (ATA-218).
@@ -1292,7 +1332,8 @@ export class Skin {
   image(name: string | undefined): Img | undefined {
     if (!name) return undefined;
     if (/^res:/i.test(name)) return this.resImage(name);
-    const img = this.images.get(name.trim().toLowerCase());
+    // Los archivos van sueltos: «png24/cuadro1.png» es «cuadro1.png».
+    const img = this.images.get(name.trim().toLowerCase().replace(/^.*[\\/]/, ""));
     if (!img) this.log(`missing image ${name}`);
     return img;
   }
@@ -1941,6 +1982,7 @@ export class Skin {
     else if (role === "prev" || role === "previous") this.send({ type: "previous" });
     else if (role === "close") this.close();
     else if (role === "minimize") this.send({ type: "minimize" });
+    else if (role === "return" && !e.has("onclick")) this.send({ type: "return" });
     // A mute button with an onClick mutes through it (`player.settings.mute=down`).
     else if (role === "mute" && !e.has("onclick")) this.send({ type: "mute", value: !this.state.mute });
     this.fire(e, "onclick");

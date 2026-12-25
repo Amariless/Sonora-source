@@ -42,6 +42,51 @@ fn is_wayland() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some() && std::env::var("GDK_BACKEND").map_or(true, |v| !v.starts_with("x11"))
 }
 
+/// Con `on`, la ventana crece y encoge desde su esquina de arriba a la izquierda. Lo usan las skins que cambian
+/// de tamaño al abrir paneles: en Wayland, KWin repartiría el cambio a los dos lados. En X11 y Windows ya es así.
+#[tauri::command(async)]
+pub fn anchor_window(on: bool) {
+    #[cfg(target_os = "linux")]
+    if is_wayland() {
+        let name = format!("sonora-anchor-{}", std::process::id());
+        // Cargado una vez sigue escuchando: no se vuelve a cargar en cada cambio.
+        let loaded = std::process::Command::new("dbus-send")
+            .args(["--session", "--print-reply", "--dest=org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.isScriptLoaded", &format!("string:{name}")])
+            .output()
+            .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("boolean true"));
+        if on && !loaded {
+            load_kwin_script("anchor", &anchor_script(std::process::id()));
+        } else if !on {
+            kwin_call("org.kde.kwin.Scripting.unloadScript", &[format!("string:{name}")]);
+        }
+    }
+    let _ = on;
+}
+
+/// Sigue a la ventana: al moverla apunta dónde está; al cambiar de tamaño la devuelve ahí (sin salirse).
+#[cfg(target_os = "linux")]
+fn anchor_script(pid: u32) -> String {
+    format!(
+        r#"for (const w of workspace.windowList()) {{
+  if (w.pid !== {pid} || w.caption !== "Sonora" || !w.normalWindow) continue;
+  let last = {{ x: w.frameGeometry.x, y: w.frameGeometry.y, width: w.frameGeometry.width, height: w.frameGeometry.height }};
+  w.frameGeometryChanged.connect(function () {{
+    const g = w.frameGeometry;
+    let x = g.x, y = g.y;
+    if (g.width !== last.width || g.height !== last.height) {{
+      const area = workspace.clientArea(KWin.PlacementArea, w);
+      x = Math.max(area.x, Math.min(last.x, area.x + area.width - g.width));
+      y = Math.max(area.y, Math.min(last.y, area.y + area.height - g.height));
+    }}
+    const moved = x !== g.x || y !== g.y;
+    last = {{ x: x, y: y, width: g.width, height: g.height }};
+    if (moved) w.frameGeometry = last;
+  }});
+}}
+"#
+    )
+}
+
 /// Texto del guion de KWin. Los únicos datos que se insertan son números, un booleano y una esquina de la
 /// lista cerrada de arriba.
 #[cfg(target_os = "linux")]
@@ -117,25 +162,28 @@ fn kwin_arrange(corner: &str, keep_above: bool, width: f64, height: f64) -> bool
 
 #[cfg(target_os = "linux")]
 fn run_kwin_script(kind: &str, script: &str) -> bool {
+    let ran = load_kwin_script(kind, script);
+    kwin_call("org.kde.kwin.Scripting.unloadScript", &[format!("string:sonora-{kind}-{}", std::process::id())]);
+    ran
+}
+
+/// Carga y arranca un guion, que sigue en KWin hasta que se descarga (para los que escuchan cambios).
+#[cfg(target_os = "linux")]
+fn load_kwin_script(kind: &str, script: &str) -> bool {
     let pid = std::process::id();
     let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
     let path = dir.join(format!("sonora-kwin-{kind}-{pid}.js"));
-    let name = format!("sonora-{kind}-{pid}");
     if std::fs::write(&path, script).is_err() {
         return false;
     }
-    let unload = format!("string:{name}");
-    let _ = kwin_call("org.kde.kwin.Scripting.unloadScript", std::slice::from_ref(&unload));
-    let loaded = kwin_call(
-        "org.kde.kwin.Scripting.loadScript",
-        &[format!("string:{}", path.display()), unload.clone()],
-    );
+    let name = format!("string:sonora-{kind}-{pid}");
+    let _ = kwin_call("org.kde.kwin.Scripting.unloadScript", std::slice::from_ref(&name));
+    let loaded = kwin_call("org.kde.kwin.Scripting.loadScript", &[format!("string:{}", path.display()), name]);
     let ran = loaded && kwin_call("org.kde.kwin.Scripting.start", &[]);
     if ran {
-        // KWin ejecuta el guion en su propio ciclo: un momento antes de retirarlo.
+        // KWin ejecuta el guion en su propio ciclo: un momento antes de seguir.
         std::thread::sleep(std::time::Duration::from_millis(250));
     }
-    let _ = kwin_call("org.kde.kwin.Scripting.unloadScript", std::slice::from_ref(&unload));
     let _ = std::fs::remove_file(&path);
     ran
 }

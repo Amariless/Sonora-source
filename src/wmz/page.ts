@@ -3,6 +3,7 @@
 import "./lockdown";
 import { queueMicrotask, setTimeout } from "./natives";
 import { decodeGif, type Gif } from "./gif";
+import { SkinImages } from "./frames";
 import { unzip } from "./engine/wmz";
 import { decode, parse } from "./engine/wms";
 import { EFFECTS } from "./engine/effects";
@@ -63,11 +64,14 @@ function animate(images: Map<string, Img>, name: string, frames: Img[], gif: Gif
 let skin: Skin | null = null;
 let zoom = 1;
 let lastSize = "";
+/** Para la vista previa de Configuración: la imagen de la primera ventana, por si no llega a dibujarse sola. */
+let still: Img | undefined;
+let snapshot = false;
 
 /** La vista puede crecer o encogerse (cajones): se avisa para que la ventana la siga. */
 function resize() {
   if (!skin) return;
-  const { width, height } = skin.canvas;
+  const { width, height } = skin.size;
   skin.canvas.style.width = `${width * zoom}px`;
   skin.canvas.style.height = `${height * zoom}px`;
   if (`${width}x${height}` === lastSize) return;
@@ -81,19 +85,21 @@ function send(msg: { type: string; [k: string]: unknown }) {
   if (msg.type === "effectsMenu") return skin?.pickEffect((Number(msg.effect) + 1) % EFFECTS.length);
   // Una skin no abre enlaces ni elige qué se abre.
   if (msg.type === "launchUrl" || msg.type === "picker") return;
+  // La vista previa no abre más ventanas.
+  if (snapshot && /View$/.test(msg.type)) return;
   host(msg);
 }
 
-async function load(zip: ArrayBuffer) {
+async function load(zip: ArrayBuffer, view: string, labels: Record<string, string>) {
   const files = await unzip(new Uint8Array(zip));
   const wms = [...files.keys()].find((name) => name.endsWith(".wms"));
   if (!wms) throw new Error("la skin no trae un archivo .wms");
-  const images = new Map<string, Img>();
+  const images = new SkinImages(decodeImage, () => skin?.animate("all"));
   const moving: [string, Img[], Gif][] = [];
   let budget = ANIMATION_PIXELS;
   await Promise.all(
-    [...files]
-      .filter(([name]) => /\.(bmp|gif|png|jpe?g)$/.test(name))
+    images
+      .defer([...files].filter(([name]) => /\.(bmp|gif|png|jpe?g)$/.test(name)))
       .map(async ([name, bytes]) => {
         try {
           const gif = name.endsWith(".gif") ? decodeGif(bytes, budget) : null;
@@ -109,13 +115,27 @@ async function load(zip: ArrayBuffer) {
       }),
   );
   const scripts = new Map([...files].filter(([name]) => name.endsWith(".js")).map(([name, bytes]) => [name, decode(bytes)]));
-  skin = new Skin(parse(decode(files.get(wms)!)), images, send, scripts, `${wms}:`);
+  const theme = parse(decode(files.get(wms)!));
+  if (view && !theme.children.some((n) => n.tag === "view" && n.attrs.id?.toLowerCase() === view)) return host({ type: "noview" });
+  skin = new Skin(theme, images, send, scripts, `${wms}:`, view);
+  skin.labels = labels;
+  still = images.get(theme.children.find((n) => n.tag === "view")?.attrs.backgroundimage?.toLowerCase() ?? "");
   document.body.append(skin.canvas);
   skin.start();
   for (const [name, frames, gif] of moving) animate(images, name, frames, gif);
   resize();
-  if (!skin.canvas.width || !skin.canvas.height) throw new Error("la skin no dibuja nada");
-  host({ type: "ready" });
+  host({ type: "ready", view: skin.viewId });
+}
+
+function picture(): string {
+  const { width, height } = skin!.size;
+  if (width && height) return skin!.canvas.toDataURL("image/png");
+  if (!still) return "";
+  const c = document.createElement("canvas");
+  c.width = still.width;
+  c.height = still.height;
+  c.getContext("2d")!.drawImage(still.bitmap, 0, 0);
+  return c.toDataURL("image/png");
 }
 
 let loading = false;
@@ -125,17 +145,22 @@ window.addEventListener("message", (e) => {
   if (msg?.type === "load" && !loading) {
     loading = true;
     prefs = new Map(Object.entries(msg.prefs ?? {}));
-    load(msg.bytes).catch((err) => host({ type: "error", message: String(err) }));
+    snapshot = !!msg.snapshot;
+    load(msg.bytes, String(msg.view ?? ""), msg.labels ?? {}).catch((err) => host({ type: "error", message: String(err) }));
     return;
   }
-  if (msg?.type === "zoom") {
+  if (msg?.type === "prefs") {
+    // Otra ventana de la skin guardó algo: así se hablan entre ellas.
+    prefs = new Map(Object.entries(msg.prefs ?? {}));
+  } else if (msg?.type === "zoom") {
     zoom = msg.zoom;
     resize();
   } else if (!skin) return;
   else if (msg?.type === "state") skin.setState(msg.state);
   else if (msg?.type === "vis") skin.setFrame(msg.frame);
   else if (msg?.type === "art") skin.setArt(msg.image);
-  else if (msg?.type === "snapshot") host({ type: "snapshot", url: skin.canvas.toDataURL("image/png") });
+  else if (msg?.type === "closing") skin.closing();
+  else if (msg?.type === "snapshot") host({ type: "snapshot", url: picture() });
 });
 
 // El teclado y el clic derecho no salen solos del iframe.

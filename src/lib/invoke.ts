@@ -239,6 +239,8 @@ export const api = {
   /** Coloca la ventana principal (mini reproductor). `false` si el escritorio no deja. */
   arrangeWindow: (corner: "tl" | "tr" | "bl" | "br" | "center" | "keep", keepAbove: boolean, width: number, height: number) =>
     invoke<boolean>("arrange_window", { corner, keepAbove, width, height }),
+  /** Que la ventana crezca desde su esquina de arriba a la izquierda (skins que abren paneles). */
+  anchorWindow: (on: boolean) => invoke<void>("anchor_window", { on }),
   /** Crea Configuración (oculta) por adelantado, para que abrirla después sea instantáneo. */
   prepareSettingsWindow: () => invoke<void>("prepare_settings_window"),
   /** Pone la ventana principal a ese tamaño (recortado a la pantalla) con su mínimo; devuelve el usado. */

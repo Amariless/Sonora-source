@@ -105,7 +105,7 @@ export function createTitleBar(): HTMLElement {
     if (!picture) return null;
     if (theme.source === "WmpWmz") {
       const [{ mountWmzPlayer }, bytes] = await Promise.all([import("./wmz-player"), api.wmzSkinBytes(picture)]);
-      return { id: theme.id, mount: () => mountWmzPlayer(theme.id, picture, bytes, () => void fitCompactWindow()) };
+      return { id: theme.id, mount: () => mountWmzPlayer(theme.id, picture, bytes, (keep) => void fitCompactWindow(keep)) };
     }
     if (theme.source === "WinampWal") {
       const [{ mountWalPlayer }, bytes] = await Promise.all([import("./wal-player"), api.walSkinBytes(picture)]);
@@ -128,7 +128,15 @@ export function createTitleBar(): HTMLElement {
     }
   }
 
-  async function fitCompactWindow() {
+  /** De una en una: dos cambios de tamaño seguidos (una skin que abre varias ventanas) se pisaban. */
+  let fitting = Promise.resolve();
+  /** `keep`: el tamaño cambió desde dentro de una skin; la ventana crece donde está, sin volver a su esquina. */
+  function fitCompactWindow(keep = false): Promise<void> {
+    fitting = fitting.then(() => resizeCompactWindow(keep)).catch((err) => console.error(err));
+    return fitting;
+  }
+
+  async function resizeCompactWindow(keep: boolean) {
     if (!inCompactMode || !mini) return;
     const { width, height } = miniSize();
     const { corner, onTop } = getMiniPlayerConfig();
@@ -137,10 +145,12 @@ export function createTitleBar(): HTMLElement {
     const size = new LogicalSize(width, height);
     await appWindow.setMinSize(null);
     await appWindow.setMaxSize(null);
+    // Si crece desde dentro de una skin, se queda donde está; si no, va a su esquina.
+    await api.anchorWindow(keep).catch((err) => console.error(err));
     await appWindow.setSize(size);
     await appWindow.setMinSize(size);
     await appWindow.setMaxSize(size);
-    await api.arrangeWindow(corner === "free" ? "keep" : corner, onTop, width, height).catch((err) => console.error(err));
+    if (!keep) await api.arrangeWindow(corner === "free" ? "keep" : corner, onTop, width, height).catch((err) => console.error(err));
   }
 
   async function enterCompactMode() {
@@ -173,6 +183,7 @@ export function createTitleBar(): HTMLElement {
 
   async function exitCompactMode() {
     inCompactMode = false;
+    await api.anchorWindow(false).catch((err) => console.error(err));
     mini?.destroy();
     mini = null;
     document.body.classList.remove("compact-mode", "mini-on");

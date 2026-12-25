@@ -214,10 +214,12 @@ export function objects(host: Host) {
     },
   };
   const theme = {
-    openview: (id: unknown) => log(`theme.openView("${String(id)}"): only the first view is drawn`),
-    closeview: () => {},
+    // Sonora: cada ventana de la skin es una página aparte; la app las abre, las cierra y las coloca.
+    openview: (id: unknown) => host.send({ type: "openView", id: String(id) }),
+    openviewrelative: (id: unknown) => host.send({ type: "openView", id: String(id) }),
+    closeview: (id: unknown) => host.send({ type: "closeView", id: String(id) }),
     get currentviewid() { return host.viewId(); },
-    set currentviewid(id: unknown) { log(`theme.currentViewID = "${String(id)}": only the first view is drawn`); },
+    set currentviewid(id: unknown) { host.send({ type: "switchView", id: String(id) }); },
     // An unsaved preference reads "--", as in WMP; booleans are saved as
     // the strings JScript gave them, "True" and "False".
     loadpreference: (name: unknown) => localStorage.getItem(host.prefix + String(name)) ?? "--",

@@ -15,12 +15,14 @@ use zip::{ZipArchive, ZipWriter};
 
 use super::schema::{SkinAsset, Theme, ThemeSource};
 
-const MAX_FILE: u64 = 20 * 1024 * 1024;
+// Las skins comerciales traen animaciones enteras en cuadros sueltos (la de Alienware: 60 MB y 89 millones de
+// píxeles); la página solo decodifica esos cuadros cuando los usa.
+const MAX_FILE: u64 = 100 * 1024 * 1024;
 const MAX_ENTRY: u64 = 16 * 1024 * 1024;
-const MAX_UNPACKED: u64 = 60 * 1024 * 1024;
-const MAX_ENTRIES: usize = 1000;
+const MAX_UNPACKED: u64 = 150 * 1024 * 1024;
+const MAX_ENTRIES: usize = 2000;
 const MAX_SIDE: u32 = 4096;
-const MAX_PIXELS: u64 = 40_000_000;
+const MAX_PIXELS: u64 = 150_000_000;
 const FILE_NAME: &str = "skin.wmz";
 
 /// Ancho y alto que declara una imagen, leídos de su cabecera. `None` si no es un formato que use una skin.
@@ -78,7 +80,9 @@ fn repack(wmz: &Path, sounds: &Path) -> anyhow::Result<Vec<u8>> {
             }
         }
         has_wms |= extension == "wms";
-        out.start_file(name, SimpleFileOptions::default())?;
+        // Lo ya comprimido se guarda tal cual: volver a comprimir 60 MB de PNG tarda y no gana nada.
+        let method = if ["png", "gif", "jpg", "jpeg"].contains(&extension) { zip::CompressionMethod::Stored } else { zip::CompressionMethod::Deflated };
+        out.start_file(name, SimpleFileOptions::default().compression_method(method))?;
         out.write_all(&bytes)?;
     }
     if !has_wms {

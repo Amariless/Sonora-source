@@ -13,7 +13,8 @@ import { cycleMiniSkin } from "../lib/mini-skin";
 import { getMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
 import { getShortcutMap } from "../lib/shortcuts-config";
 import { createLightAnalyzer } from "../lib/light-viz";
-import { screenFit } from "../lib/screen-room";
+import { screenFit, screenRoomWidth } from "../lib/screen-room";
+import { tr } from "../lib/i18n";
 import { playSoundFile } from "../lib/theme-sounds";
 import { icon } from "../lib/icons";
 import type { MiniPlayer } from "./mini-player";
@@ -24,6 +25,9 @@ const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const
 const LIST_SIZE = 300;
 const LIST_BEFORE = 50;
 const MAX_PREFS = 32 * 1024;
+/** Ventanas de una skin abiertas a la vez, y en total antes de sospechar que se llaman en círculo. */
+const MAX_VIEWS = 8;
+const MAX_OPENED = 60;
 // Sin 'unsafe-inline' en los guiones: solo corre el nuestro (por su huella), también en los marcos que la skin cree.
 const CSP = `default-src 'none'; script-src '${hash}' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'`;
 /** Lo único que una skin puede hacer con el teclado: lo que ya hace con sus botones, y cerrar el mini. */
@@ -49,6 +53,12 @@ function guard(id: string, opening: boolean): Promise<void> {
 }
 
 const clamp = (v: unknown, min: number, max: number) => Math.min(max, Math.max(min, Number(v) || 0));
+
+/** Lo que decían al pasar por encima los botones que Windows Media Player traía hechos. */
+function labels(): Record<string, string> {
+  const names = { play: "Reproducir", pause: "Pausa", stop: "Detener", next: "Siguiente", prev: "Anterior", previous: "Anterior", mute: "Silenciar", minimize: "Minimizar", close: "Cerrar", return: "Volver a la ventana grande" };
+  return Object.fromEntries(Object.entries(names).map(([role, text]) => [role, tr(text)]));
+}
 
 function sandbox(): HTMLIFrameElement {
   const frame = document.createElement("iframe");
@@ -97,7 +107,7 @@ function takeSnapshot(id: string, skin: ArrayBuffer): Promise<string> {
     const listen = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow) return;
       const msg = e.data;
-      if (msg?.type === "boot") void guard(id, true).then(() => frame.contentWindow?.postMessage({ type: "load", bytes: skin, prefs: readPrefs(id) }, "*"));
+      if (msg?.type === "boot") void guard(id, true).then(() => frame.contentWindow?.postMessage({ type: "load", bytes: skin, prefs: readPrefs(id), snapshot: true }, "*"));
       else if (msg?.type === "ready") {
         void guard(id, false);
         window.setTimeout(() => frame.contentWindow?.postMessage({ type: "snapshot" }, "*"), 600);
@@ -111,7 +121,7 @@ function takeSnapshot(id: string, skin: ArrayBuffer): Promise<string> {
   });
 }
 
-export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onResize: () => void): MiniPlayer {
+export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onResize: (keep: boolean) => void): MiniPlayer {
   if (loading().includes(id)) throw new Error("esta skin no respondió la última vez y no se vuelve a abrir");
   const appWindow = getCurrentWindow();
   const root = document.createElement("div");
@@ -122,20 +132,51 @@ export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onRe
   corner.title = "Volver a la ventana grande (Esc)";
   corner.setAttribute("aria-label", corner.title);
   corner.innerHTML = icon("maximize", 12);
-  const frame = sandbox();
-  root.append(frame, corner);
+  root.append(corner);
   document.body.classList.add("winamp-on");
   document.documentElement.classList.add("winamp-on");
 
   const exit = () => window.dispatchEvent(new CustomEvent("sonora:request-exit-compact-mode"));
   corner.addEventListener("click", exit);
-  const post = (msg: Record<string, unknown>) => frame.contentWindow?.postMessage(msg, "*");
+  /** Las ventanas de la skin: cada una es una página aislada, como en Windows Media Player, donde cada vista
+   * corre su propio código. La primera es la que abre la skin. */
+  type View = { id: string; frame: HTMLIFrameElement; width: number; height: number; ready: boolean; effects: boolean };
+  const views: View[] = [];
+  let opened = 0;
+  /** Las que están abriéndose: el guardián de Rust no se suelta hasta que respondan todas. */
+  const opening = new Set<View>();
+  function answered(view: View) {
+    if (opening.delete(view) && !opening.size) void guard(id, false);
+  }
+  function addView(viewId: string) {
+    if (views.length >= MAX_VIEWS || ++opened > MAX_OPENED || (viewId && views.some((v) => v.id === viewId))) return;
+    const view: View = { id: viewId, frame: sandbox(), width: 0, height: 0, ready: false, effects: false };
+    view.frame.style.cssText = "position:absolute; left:0; top:0; width:0; height:0;";
+    views.push(view);
+    root.insertBefore(view.frame, corner);
+  }
+  function removeView(view: View) {
+    const at = views.indexOf(view);
+    if (at < 0) return;
+    views.splice(at, 1);
+    view.frame.remove();
+    answered(view);
+    effectsOn = views.some((v) => v.effects);
+    runTimers();
+    fit();
+  }
+  const send = (view: View, msg: Record<string, unknown>) => view.frame.contentWindow?.postMessage(msg, "*");
+  const post = (msg: Record<string, unknown>) => views.forEach((v) => v.ready && send(v, msg));
 
   let destroyed = false;
   let ready = false;
   /** Hasta que no se toca la skin, sus guiones no cambian la reproducción. */
   let touched = false;
   let natural = { width: 320, height: 240 };
+  /** Cuando la skin ya se abrió, sus cambios de tamaño no devuelven la ventana a la esquina. */
+  let settled = false;
+  let settle = 0;
+  let blank = 0;
   let zoom = 1;
   let effectsOn = false;
   let stateTimer = 0;
@@ -273,14 +314,38 @@ export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onRe
     }
   }
 
+  /** Las que se ven, con la principal de la skin por delante (la de Alienware la abre la última). */
+  const visibleViews = () => views.filter((v) => v.width && v.height).sort((a, b) => Number(b.id.includes("main")) - Number(a.id.includes("main")));
+
+  /** La primera ventana en su sitio y las demás al lado, pasando abajo si no caben en la pantalla. */
   function fit() {
     const dpr = window.devicePixelRatio || 1;
     zoom = Math.max(1, Math.round(SCALE[getMiniPlayerConfig().size] * dpr)) / dpr;
+    const shown = visibleViews();
+    if (!shown.length) return;
+    const limit = Math.max(screenRoomWidth() / zoom, ...shown.map((v) => v.width));
+    let x = 0;
+    let y = 0;
+    let row = 0;
+    let width = 0;
+    const places = shown.map((v) => {
+      if (x && x + v.width > limit) [x, y, row] = [0, y + row, 0];
+      const place = [x, y] as const;
+      x += v.width;
+      row = Math.max(row, v.height);
+      width = Math.max(width, x);
+      return place;
+    });
+    natural = { width, height: y + row };
     zoom *= screenFit(natural.width * zoom, natural.height * zoom);
-    frame.style.width = `${natural.width * zoom}px`;
-    frame.style.height = `${natural.height * zoom}px`;
+    shown.forEach((v, i) => {
+      v.frame.style.cssText = `position:absolute; left:${places[i]![0] * zoom}px; top:${places[i]![1] * zoom}px; width:${v.width * zoom}px; height:${v.height * zoom}px;`;
+    });
+    root.style.width = `${natural.width * zoom}px`;
+    root.style.height = `${natural.height * zoom}px`;
     post({ type: "zoom", zoom });
-    onResize();
+    onResize(settled);
+    if (!settled && !settle) settle = window.setTimeout(() => (settled = true), 1500);
   }
 
   const press = (selector: string) => document.querySelector<HTMLButtonElement>(selector)?.click();
@@ -337,7 +402,6 @@ export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onRe
         return;
       }
       case "minimize": return void appWindow.minimize();
-      case "close": return exit();
     }
   }
 
@@ -348,25 +412,49 @@ export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onRe
   }
 
   const listen = (e: MessageEvent) => {
-    if (e.source !== frame.contentWindow || destroyed) return;
+    const view = views.find((v) => v.frame.contentWindow === e.source);
+    if (!view || destroyed) return;
     const msg = e.data;
+    const named = () => views.find((v) => v.id === String(msg.id).toLowerCase());
     switch (msg?.type) {
       case "boot":
-        fit();
-        return void guard(id, true).then(() => !destroyed && post({ type: "load", bytes: skin, prefs: readPrefs(id) }));
+        opening.add(view);
+        return void guard(id, true).then(() => !destroyed && views.includes(view) && send(view, { type: "load", bytes: skin, prefs: readPrefs(id), view: view.id, labels: labels() }));
       case "ready":
-        ready = true;
-        void guard(id, false);
-        window.clearTimeout(limit);
+        view.ready = true;
+        view.id = String(msg.view);
+        answered(view);
+        if (!ready) {
+          ready = true;
+          window.clearTimeout(limit);
+          // Una skin que al cabo de un momento no enseña ninguna ventana no sirve.
+          blank = window.setTimeout(() => !views.some((v) => v.width && v.height) && fail("la skin no dibuja nada"), 10000);
+        }
         fit();
         artFor = "?";
         return sendState();
       case "error":
+        if (ready) return removeView(view);
         window.clearTimeout(limit);
         return fail(String(msg.message));
+      case "noview": return removeView(view);
       case "size":
-        natural = { width: Math.round(clamp(msg.width, 32, 2048)), height: Math.round(clamp(msg.height, 32, 2048)) };
+        view.width = Math.round(clamp(msg.width, 0, 2048));
+        view.height = Math.round(clamp(msg.height, 0, 2048));
         return fit();
+      case "openView":
+        return void addView(String(msg.id).toLowerCase());
+      case "closeView": {
+        const other = named();
+        if (!other) return;
+        send(other, { type: "closing" });
+        return void window.setTimeout(() => removeView(other), 100);
+      }
+      case "switchView": {
+        if (String(msg.id).toLowerCase() === view.id) return;
+        addView(String(msg.id).toLowerCase());
+        return void window.setTimeout(() => removeView(view), 100);
+      }
       case "touched":
         touched = true;
         return;
@@ -374,11 +462,14 @@ export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onRe
       case "cycle": return cycleMiniSkin();
       case "sound": return void playSound(msg.name);
       case "effects":
-        effectsOn = !!msg.on;
+        view.effects = !!msg.on;
+        effectsOn = views.some((v) => v.effects);
         return runTimers();
       case "prefs": {
         const json = JSON.stringify(msg.prefs ?? {});
-        if (json.length <= MAX_PREFS) localStorage.setItem(prefsKey(id), json);
+        if (json.length > MAX_PREFS) return;
+        localStorage.setItem(prefsKey(id), json);
+        for (const other of views) if (other !== view && other.ready) send(other, { type: "prefs", prefs: msg.prefs });
         return;
       }
       case "key": {
@@ -387,6 +478,13 @@ export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onRe
         window.dispatchEvent(new KeyboardEvent("keydown", { code: String(msg.code), key: String(msg.key), ctrlKey: !!msg.ctrlKey, shiftKey: !!msg.shiftKey, altKey: !!msg.altKey, repeat: !!msg.repeat, bubbles: true, cancelable: true }));
         return;
       }
+      case "return": return void (touched && exit());
+      case "close": {
+        if (!touched) return;
+        // Cerrar una ventana añadida cierra solo esa; cerrar la principal (o la oculta que manda) vuelve a la app.
+        const shown = visibleViews();
+        return shown.indexOf(view) > 0 ? removeView(view) : exit();
+      }
       default:
         if (touched) command(msg);
     }
@@ -394,9 +492,19 @@ export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onRe
 
   window.addEventListener("message", listen);
   const unsubscribe = store.subscribe(sendState);
-  window.addEventListener("sonora:mini-player-config-changed", fit);
+  // Cambiar tamaño o esquina en Configuración sí recoloca la ventana.
+  const reconfigure = () => {
+    settled = false;
+    window.clearTimeout(settle);
+    settle = 0;
+    fit();
+  };
+  window.addEventListener("sonora:mini-player-config-changed", reconfigure);
   const limit = window.setTimeout(() => fail("la skin tardó demasiado"), 10000);
   document.body.appendChild(root);
+  addView("");
+  // El tamaño de partida, hasta que la skin diga el suyo.
+  onResize(false);
 
   return {
     size: () => ({ width: natural.width * zoom, height: natural.height * zoom }),
@@ -404,12 +512,14 @@ export function mountWmzPlayer(id: string, path: string, skin: ArrayBuffer, onRe
       destroyed = true;
       unsubscribe();
       window.clearTimeout(limit);
+      window.clearTimeout(settle);
+      window.clearTimeout(blank);
       // Cerrar a mitad de la carga no es que la skin se haya colgado.
-      if (!ready) void guard(id, false);
+      if (opening.size) void guard(id, false);
       window.clearInterval(stateTimer);
       window.clearInterval(visTimer);
       window.removeEventListener("message", listen);
-      window.removeEventListener("sonora:mini-player-config-changed", fit);
+      window.removeEventListener("sonora:mini-player-config-changed", reconfigure);
       if (balance) void api.setBalance(0).catch(() => {});
       document.body.classList.remove("winamp-on");
       document.documentElement.classList.remove("winamp-on");
