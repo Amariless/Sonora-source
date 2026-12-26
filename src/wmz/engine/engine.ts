@@ -96,6 +96,8 @@ class El {
   down = false;
   /** A slider's value while the user drags it. */
   dragValue: number | null = null;
+  /** Lo que daba un enlace `wmpprop:` cuando un guion escribió encima (ver `value`). */
+  over = new Map<string, unknown>();
   /** Properties set by script, lower-case. They win over the markup. */
   readonly props = new Map<string, unknown>();
   /** Geometry as it was at load, before any script ran: alignment moves
@@ -489,14 +491,33 @@ class El {
     g.drawImage(layer.canvas, this.x, this.y);
   }
 
+  // Sonora: el grupo entero se recorta con su clippingColor, como un botón suelto. Sin esto las skins que lo
+  // usan con una máscara (Hard Boiled, y sus paneles) salían sobre un rectángulo de fondo.
+  private paintGroup(g: CanvasRenderingContext2D) {
+    const color = this.color("clippingcolor");
+    const clip = color === null ? undefined : (this.img("clippingimage") ?? this.img("image"));
+    if (!clip) return this.paintGroupArt(g);
+    const part = this.canvas("clipgroup", Math.max(clip.width, this.w), Math.max(clip.height, this.h));
+    part.save();
+    part.translate(-this.x, -this.y);
+    this.paintGroupArt(part);
+    part.restore();
+    part.globalCompositeOperation = "destination-out";
+    part.drawImage(this.skin.maskImage(clip, [color!]), 0, 0);
+    part.globalCompositeOperation = "source-over";
+    g.drawImage(part.canvas, this.x, this.y);
+  }
+
   /** A button group draws `image` whole, then each element in a state other
    * than up from that state's image, inside the element's mapped area. */
-  private paintGroup(g: CanvasRenderingContext2D) {
+  private paintGroupArt(g: CanvasRenderingContext2D) {
     const map = this.img("mappingimage");
     if (this.skin.bool(this, "showbackground", true)) {
       const base = this.img("image");
       const cut = base && map && this.keyColor() === 0xff00ff && this.color("clippingcolor") === null ? this.withoutBlank(base, map) : null;
-      if (cut) g.drawImage(cut, this.x, this.y);
+      const open = base && map ? this.clearOfSliders(cut ?? this.skin.keyedImage(base, this.keyColor()), map) : null;
+      if (open) g.drawImage(open, this.x, this.y);
+      else if (cut) g.drawImage(cut, this.x, this.y);
       else this.drawImage(g, base, this.x, this.y);
     }
     if (!map) return;
@@ -513,6 +534,46 @@ class El {
       part.globalCompositeOperation = "source-over";
       g.drawImage(part.canvas, this.x, this.y);
     }
+  }
+
+  private sliderCut: [string, CanvasImageSource, HTMLCanvasElement] | null = null;
+
+  /** Sonora: el dibujo de un grupo suele ser un recorte del fondo y, donde no tiene botón, tapaba el recorrido de
+   * un deslizador pintado antes (el arco del volumen de Alienware quedaba cortado abajo). Ahí no se pinta.
+   * `null` si ningún deslizador queda debajo. */
+  private clearOfSliders(art: CanvasImageSource, map: Img): HTMLCanvasElement | null {
+    const siblings = this.parent?.kids ?? [];
+    const under: [Img, number, number][] = [];
+    for (const kid of siblings.slice(0, Math.max(0, siblings.indexOf(this)))) {
+      if (kid.kind !== "custom" || !kid.visible) continue;
+      const pos = kid.img("positionimage");
+      if (!pos) continue;
+      const x = kid.x - this.x;
+      const y = kid.y - this.y;
+      if (x < map.width && y < map.height && x + pos.width > 0 && y + pos.height > 0) under.push([pos, x, y]);
+    }
+    if (!under.length) return null;
+    const key = under.map(([, x, y]) => `${x},${y}`).join(";");
+    if (this.sliderCut?.[0] === key && this.sliderCut[1] === art) return this.sliderCut[2];
+    const out = document.createElement("canvas");
+    out.width = map.width;
+    out.height = map.height;
+    const ctx = out.getContext("2d")!;
+    ctx.drawImage(art, 0, 0);
+    const pixels = ctx.getImageData(0, 0, out.width, out.height);
+    const used = new Set(this.kids.map((el) => el.color("mappingcolor")));
+    for (const [pos, x, y] of under)
+      for (let py = Math.max(0, y); py < Math.min(map.height, y + pos.height); py++)
+        for (let px = Math.max(0, x); px < Math.min(map.width, x + pos.width); px++) {
+          const i = (py * map.width + px) * 4;
+          if (used.has((map.data[i]! << 16) | (map.data[i + 1]! << 8) | map.data[i + 2]!)) continue;
+          // El recorrido del deslizador son los grises de su mapa de posiciones.
+          const at = ((py - y) * pos.width + px - x) * 4;
+          if (pos.data[at] === pos.data[at + 1] && pos.data[at] === pos.data[at + 2] && pos.data[at + 3]) pixels.data[i + 3] = 0;
+        }
+    ctx.putImageData(pixels, 0, 0);
+    this.sliderCut = [key, art, out];
+    return out;
   }
 
   private blankCut: [Img, HTMLCanvasElement | null] | null = null;
@@ -713,7 +774,19 @@ class El {
     // Sonora: un visualizador de la app necesita que le digan cuál y a qué tamaño.
     if (EFFECTS[index]!.type === "Sonora" && this.w > 0 && this.h > 0) skin.sonora = { preset: EFFECTS[index]!.preset, width: this.w, height: this.h };
     g.fillStyle = skin.fxSolid;
-    g.fillRect(this.x, this.y, this.w, this.h);
+    // Se recorta con su clippingImage y clippingColor, como en WMP: si no, el de deepbluesomething salía como un
+    // cuadro negro fuera de la skin.
+    const color = this.color("clippingcolor");
+    const clip = this.img("clippingimage");
+    if (color === null || !clip || this.w <= 0 || this.h <= 0) return void g.fillRect(this.x, this.y, this.w, this.h);
+    const part = this.canvas("fxclip", this.w, this.h);
+    part.fillStyle = skin.fxSolid;
+    // Fuera de la imagen de recorte tampoco se ve.
+    part.fillRect(0, 0, Math.min(this.w, clip.width), Math.min(this.h, clip.height));
+    part.globalCompositeOperation = "destination-out";
+    part.drawImage(skin.maskImage(clip, [color]), 0, 0);
+    part.globalCompositeOperation = "source-over";
+    g.drawImage(part.canvas, this.x, this.y);
   }
 
   /** The visualisation, from the latest frame while the player plays, at
@@ -853,14 +926,17 @@ class El {
     const ly = py - this.y;
     if (this.kind === "container") {
       if (lx < 0 || ly < 0 || lx >= this.w || ly >= this.h) return null;
+      // passThrough: su dibujo deja pasar el clic; sus hijos lo siguen recibiendo. La persiana de Mecha tapaba así los
+      // botones de cerrar y minimizar.
+      const body = () => !this.skin.bool(this, "passthrough", false) && this.drawnAt(lx, ly);
       for (let i = this.kids.length - 1; i >= 0; i--) {
         // The background's own pixels hide the children behind it: a click
         // there is on the body, not on anemone's visualisation underneath.
-        if (this.kids[i].z < 0 && this.drawnAt(lx, ly)) return this;
+        if (this.kids[i].z < 0 && body()) return this;
         const found = this.kids[i].hit(lx, ly);
         if (found) return found;
       }
-      return this.drawnAt(lx, ly) ? this : null;
+      return body() ? this : null;
     }
     if (this.skin.bool(this, "passthrough", false)) return null;
     if (lx < 0 || ly < 0 || lx >= this.w || ly >= this.h) return null;
@@ -872,7 +948,9 @@ class El {
       // A group with no image of its own draws nothing outside its elements:
       // Cablemusic's close buttons span the drawer tabs under them.
       const img = this.img("image");
-      return img && this.solid(img, lx, ly) ? this : null;
+      const clip = this.img("clippingimage") ?? img;
+      const cut = clip && rgbAt(clip, lx, ly) === this.color("clippingcolor");
+      return img && !cut && this.solid(img, lx, ly) ? this : null;
     }
     if (this.kind === "button") {
       // An image that is all transparencyColor makes the button an invisible
@@ -1079,6 +1157,8 @@ export class Skin {
   private hovered: El | null = null;
   private animating = false;
   private painting = false;
+  /** Las imágenes pedidas desde el último pintado entero: las que están a la vista. */
+  private used = new Set<string>();
   private timer: ReturnType<typeof setInterval> | null = null;
   /** True while painting the window shape. */
   shaping = false;
@@ -1173,6 +1253,11 @@ export class Skin {
   /** El nombre de la ventana de la skin que se dibuja, y su tamaño (0 = no se ve). */
   get viewId(): string {
     return this.view.attr("id")?.toLowerCase() ?? "";
+  }
+
+  /** Si la imagen se usó al dibujar lo que se ve. */
+  shows(file: string): boolean {
+    return this.used.has(file);
   }
 
   get size(): { width: number; height: number } {
@@ -1351,6 +1436,7 @@ export class Skin {
    * repaints, and the element's `<name>_onchange` runs. */
   private setProp(e: El, name: string, v: unknown) {
     const old = e.props.has(name) ? e.props.get(name) : undefined;
+    if (FOLLOWS.test(e.attr(name) ?? "")) e.over.set(name, this.binding(e, name).v);
     e.props.set(name, v);
     if (e === this.view && name === "timerinterval") this.restartTimer();
     this.changed();
@@ -1471,6 +1557,7 @@ export class Skin {
     if (/^res:/i.test(name)) return this.resImage(name);
     // Los archivos van sueltos: «png24/cuadro1.png» es «cuadro1.png».
     const file = name.trim().toLowerCase().replace(/^.*[\\/]/, "");
+    this.used.add(file);
     const img = this.images.get(file);
     // «has» es cierto también para las que aún se están decodificando.
     if (!img && !this.images.has(file)) this.log(`missing image ${name}`);
@@ -1528,9 +1615,21 @@ export class Skin {
   /** An attribute's value: set by script, plain, a binding, or an expression. */
   private value(e: El, name: string): { ok: boolean; v?: unknown } {
     if (e.props.has(name)) {
-      const v = e.props.get(name);
-      return { ok: true, v: typeof v === "string" ? (resString(v, (msg) => this.log(msg)) ?? v) : v };
+      // Como en WMP, lo escrito por un guion sobre un `wmpprop:` dura hasta que
+      // cambia lo enlazado: Alienware hace `volume.value = player.settings.volume`
+      // al cargar y el volumen se quedaba dibujado en ese valor para siempre.
+      if (!e.over.has(name) || Object.is(this.binding(e, name).v, e.over.get(name))) {
+        const v = e.props.get(name);
+        return { ok: true, v: typeof v === "string" ? (resString(v, (msg) => this.log(msg)) ?? v) : v };
+      }
+      e.props.delete(name);
+      e.over.delete(name);
     }
+    return this.binding(e, name);
+  }
+
+  /** Lo que dice el marcado, sin contar lo que haya escrito un guion. */
+  private binding(e: El, name: string): { ok: boolean; v?: unknown } {
     const raw = e.attr(name);
     if (raw === undefined) return { ok: false };
     const m = BINDING.exec(raw);
@@ -1666,6 +1765,7 @@ export class Skin {
     }
     this.effectsShown = false;
     this.sonora = null;
+    if (refind) this.used.clear();
     this.clock = performance.now();
     if (!refind && this.fx.length) {
       // Only a scrolling text moved, clear of the visualisations: what
@@ -1984,7 +2084,12 @@ export class Skin {
     c.addEventListener("mousedown", (ev) => {
       if (ev.button !== 0) return;
       const found = this.at(ev);
-      if (found?.interactive() && !found.enabled) return;
+      // Un botón desactivado no hace nada, pero tampoco impide mover la ventana: deepbluesomething tiene uno del
+      // tamaño de toda la skin.
+      if (found?.interactive() && !found.enabled) {
+        if (this.opaque(ev)) this.send({ type: "drag" });
+        return;
+      }
       if (found?.interactive()) {
         this.pressed = found;
         this.wasDown = found.shownDown();
@@ -2003,6 +2108,9 @@ export class Skin {
           this.linkRow = -1;
           this.paint();
         }
+      } else if (found?.kind === "effects") {
+        // Un clic en el visualizador pasa al siguiente, aunque la skin no lo diga (Headspace).
+        this.byUser(() => this.stepEffect(found, 1));
       } else if (found || this.opaque(ev)) {
         // The body of the skin: move the window.
         this.send({ type: "drag" });

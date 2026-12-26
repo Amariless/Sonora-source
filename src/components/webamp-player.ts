@@ -35,6 +35,7 @@ import { tr } from "../lib/i18n";
 import { byteSpectrum } from "../lib/spectrum";
 import type { MiniFit, MiniPlayer } from "./mini-player";
 import { screenFit } from "../lib/screen-room";
+import { frameHolder, whileDragging } from "../lib/drag-freeze";
 
 /** Medidas de Winamp, en píxeles de la skin. */
 const WIDTH = 275;
@@ -171,6 +172,7 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => 
   async function pickFiles(append: boolean) {
     const picked = await open({
       multiple: true,
+      defaultPath: store.get().currentTrack?.path,
       filters: [{ name: tr("Audio"), extensions: ["mp3", "flac", "ogg", "opus", "m4a", "aac", "wav", "aiff", "m3u", "m3u8", "pls"] }],
     });
     const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
@@ -522,8 +524,16 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => 
   let visTimer = 0;
   let timeTimer = 0;
   let asking = false;
+  let dragging = false;
+  const holdFrames = frameHolder(window);
+  /** Arrastrando la ventana: sin relojes ni cuadros (visualizador). */
+  function hold(on: boolean) {
+    dragging = on;
+    holdFrames(on);
+    runClocks();
+  }
   function runClocks() {
-    const run = store.get().isPlaying && !destroyed;
+    const run = store.get().isPlaying && !destroyed && !dragging;
     if (run && !visTimer) {
       visTimer = window.setInterval(() => {
         if (document.hidden || asking) return;
@@ -769,6 +779,7 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => 
       if (Math.hypot(ev.screenX - start.x, ev.screenY - start.y) < 4) return;
       done();
       window.dispatchEvent(new MouseEvent("mouseup"));
+      whileDragging(window, hold);
       void appWindow.startDragging();
     };
     const done = () => {

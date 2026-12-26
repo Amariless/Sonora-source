@@ -1,7 +1,8 @@
 // La página de una skin de Windows Media Player. Corre en un iframe aislado (sin acceso a la app, a Tauri ni a la
 // red): todo lo que sabe le llega por mensajes de `components/wmz-player.ts`, y desde aquí solo salen mensajes.
 import "./lockdown";
-import { queueMicrotask, setTimeout } from "./natives";
+import { holdFrames, queueMicrotask, setTimeout } from "./natives";
+import { whileDragging } from "../lib/drag-freeze";
 import { decodeGif, type Gif } from "./gif";
 import { named, SkinImages } from "./frames";
 import { unzip } from "./engine/wmz";
@@ -15,9 +16,12 @@ const host = (msg: Record<string, unknown>) => window.parent.postMessage(msg, "*
 let prefs = new Map<string, string>();
 (globalThis as Record<string, unknown>).__wmzStore = {
   getItem: (key: string) => prefs.get(String(key)) ?? null,
+  // Se avisa solo de lo que cambia: mandando todas, la copia atrasada de una ventana pisaba la orden de cerrar un panel
+  // que acababa de dar otra, y el panel se volvía a abrir.
   setItem(key: string, value: string) {
+    if (prefs.get(String(key)) === String(value)) return;
     prefs.set(String(key), String(value));
-    host({ type: "prefs", prefs: Object.fromEntries(prefs) });
+    host({ type: "prefs", key: String(key), value: String(value) });
   },
 };
 
@@ -53,7 +57,8 @@ function animate(images: Map<string, Img>, name: string, frames: Img[], gif: Gif
         }
         at = (at + 1) % frames.length;
         images.set(name, frames[at]!);
-        skin?.animate("all");
+        // Solo si está a la vista: muchas skins traen decenas de GIF en paneles cerrados o botones sin tocar.
+        if (skin?.shows(name)) skin.animate("all");
       }
       next();
     }, gif.frames[at]!.delay);
@@ -92,6 +97,13 @@ function send(msg: { type: string; [k: string]: unknown }) {
   }
   // Una skin no abre enlaces ni elige qué se abre.
   if (msg.type === "launchUrl" || msg.type === "picker") return;
+  // Mientras se arrastra la ventana no se dibuja nada, ni aquí ni en las demás ventanas de la skin.
+  if (msg.type === "drag") {
+    whileDragging(window, (on) => {
+      holdFrames(on);
+      if (!on) host({ type: "hold", on });
+    });
+  }
   if (msg.type === "popup") return void host({ ...msg, x: Number(msg.x) * zoom, y: Number(msg.y) * zoom });
   // La vista previa no abre más ventanas.
   if (snapshot && /View$/.test(msg.type)) return;
@@ -156,7 +168,8 @@ function picture(): string {
   const c = document.createElement("canvas");
   c.width = still.width;
   c.height = still.height;
-  c.getContext("2d")!.drawImage(still.bitmap, 0, 0);
+  // Con sus colores de recorte: sin esto la portada de algunas skins salía sobre un fondo magenta.
+  c.getContext("2d")!.drawImage(skin!.keyedImage(still, skin!.view.color("transparencycolor"), skin!.view.color("clippingcolor")), 0, 0);
   return c.toDataURL("image/png");
 }
 
@@ -173,7 +186,7 @@ window.addEventListener("message", (e) => {
   }
   if (msg?.type === "prefs") {
     // Otra ventana de la skin guardó algo: así se hablan entre ellas.
-    prefs = new Map(Object.entries(msg.prefs ?? {}));
+    prefs.set(String(msg.key), String(msg.value));
   } else if (msg?.type === "zoom") {
     zoom = msg.zoom;
     resize();
@@ -190,6 +203,7 @@ window.addEventListener("message", (e) => {
     skin.animate("fx");
   }
   else if (msg?.type === "snapshot") host({ type: "snapshot", url: picture() });
+  else if (msg?.type === "hold") holdFrames(!!msg.on);
 });
 
 // El teclado y el clic derecho no salen solos del iframe.

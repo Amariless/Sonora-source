@@ -28,7 +28,7 @@ const EXCLUDED_EXACT = new Set([
   "sonora:unwrappedSnoozeDay",
   "sonora:coverColorModeBeforeSong",
 ]);
-const EXCLUDED_PREFIX = ["sonora:debug", "sonora:pending", "sonora:skip", "sonora:rating:path:", "sonora:favorite", "sonora:lastGroup:"];
+const EXCLUDED_PREFIX = ["sonora:wmzPreview", "sonora:debug", "sonora:pending", "sonora:skip", "sonora:rating:path:", "sonora:favorite", "sonora:lastGroup:"];
 
 export function isBackupKey(key: string): boolean {
   if (!key.startsWith(PREFIX) || EXCLUDED_EXACT.has(key)) return false;

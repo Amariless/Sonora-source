@@ -28,6 +28,7 @@ import { getMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
 import { tr } from "../lib/i18n";
 import type { MiniFit, MiniPlayer } from "./mini-player";
 import { screenFit } from "../lib/screen-room";
+import { frameHolder, whileDragging } from "../lib/drag-freeze";
 
 /** Las skins modernas ya son grandes: se amplían menos que las clásicas, y por números enteros para no deformarlas. */
 const SCALE: Record<MiniSize, number> = { s: 1, m: 1, l: 2 };
@@ -107,6 +108,7 @@ export function mountWalPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => voi
   async function pickFiles() {
     const picked = await open({
       multiple: true,
+      defaultPath: store.get().currentTrack?.path,
       filters: [{ name: tr("Audio"), extensions: ["mp3", "flac", "ogg", "opus", "m4a", "aac", "wav", "aiff", "m3u", "m3u8", "pls"] }],
     });
     const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
@@ -132,8 +134,22 @@ export function mountWalPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => voi
     }
   }
   /** Los relojes solo corren mientras suena. */
+  let dragging = false;
+  /** Arrastrando la ventana: sin relojes y sin cuadros dentro de la skin. */
+  function drag() {
+    const skin = frame.contentWindow as (Window & typeof globalThis) | null;
+    if (skin) {
+      const holdFrames = frameHolder(skin);
+      whileDragging(skin, (on) => {
+        dragging = on;
+        holdFrames(on);
+        runClocks();
+      });
+    }
+    void appWindow.startDragging();
+  }
   function runClocks() {
-    const run = store.get().isPlaying && !destroyed;
+    const run = store.get().isPlaying && !destroyed && !dragging;
     if (run && !visTimer) {
       visTimer = window.setInterval(() => {
         if (document.hidden || asking) return;
@@ -270,7 +286,7 @@ export function mountWalPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => voi
       const next = mode > 0 ? "all" : mode < 0 ? "one" : "off";
       if (ready && next !== store.get().repeatMode) store.set({ repeatMode: next });
     },
-    drag: () => void appWindow.startDragging(),
+    drag,
     minimize: () => void appWindow.minimize(),
     close: exit,
   };

@@ -14,6 +14,7 @@ import { tr } from "../lib/i18n";
 import { nudgeSkip, setPlayPause, syncRepeat, syncShuffle } from "../lib/transport-motion";
 import { buildLyricsDisplayLines, findActiveLyricIndex, loadLyricsForTrack, type LyricsDisplayLine } from "../lib/lyrics-loader";
 import { screenFit } from "../lib/screen-room";
+import { frameHolder, whileDragging } from "../lib/drag-freeze";
 
 const WIDTHS = { card: 300, cover: 300, strip: 440 } as const;
 const SCALES = { s: 0.82, m: 1, l: 1.3 } as const;
@@ -266,10 +267,12 @@ export function mountMiniPlayer(onResize: (fit: MiniFit) => void): MiniPlayer {
     e.preventDefault();
     openMiniMenu(e);
   });
+  const holdFrames = frameHolder(window);
   // Se arrastra desde cualquier parte que no sea un control (la portada también).
   root.addEventListener("mousedown", (e) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest("button, input, .mini__seek")) return;
     e.preventDefault();
+    whileDragging(window, holdFrames);
     void getCurrentWindow().startDragging();
   });
 

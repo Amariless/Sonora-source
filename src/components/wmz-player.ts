@@ -303,9 +303,18 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
       .catch((err) => console.warn("No se pudo pasar la portada a la skin:", err));
   }
 
+  let dragging = false;
+  /** Arrastrando la ventana: sin relojes y con los cuadros retenidos en todas las ventanas de la skin. */
+  function hold(on: boolean) {
+    if (on === dragging) return;
+    dragging = on;
+    post({ type: "hold", on });
+    runTimers();
+  }
+
   /** Los relojes solo corren mientras suena; el del espectro, además, con un visualizador a la vista. */
   function runTimers() {
-    const playing = store.get().isPlaying && !destroyed;
+    const playing = store.get().isPlaying && !destroyed && !dragging;
     if (playing && !stateTimer) stateTimer = window.setInterval(() => !document.hidden && sendState(), 250);
     else if (!playing && stateTimer) {
       window.clearInterval(stateTimer);
@@ -514,7 +523,16 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
       case "touched":
         touched = true;
         return;
-      case "drag": return void appWindow.startDragging();
+      case "drag":
+        hold(true);
+        return void appWindow.startDragging();
+      case "hold":
+        return hold(!!msg.on);
+      case "openFile": {
+        const track = store.get().currentTrack;
+        if (touched && track) void api.revealInFolder(track.path).catch((err) => console.error("No se pudo mostrar el archivo:", err));
+        return;
+      }
       case "menu": {
         const r = view.frame.getBoundingClientRect();
         return openMiniMenu({ clientX: r.left + (Number(msg.x) || 0), clientY: r.top + (Number(msg.y) || 0) });
@@ -547,10 +565,12 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
         effectsOn = views.some((v) => v.effects);
         return runTimers();
       case "prefs": {
-        const json = JSON.stringify(msg.prefs ?? {});
+        const [key, value] = [String(msg.key), String(msg.value)];
+        const json = JSON.stringify({ ...readPrefs(id), [key]: value });
         if (json.length > MAX_PREFS) return;
         localStorage.setItem(prefsKey(id), json);
-        for (const other of views) if (other !== view && other.ready) send(other, { type: "prefs", prefs: msg.prefs });
+        // También a las que aún están cargando: el mensaje les llega después de sus preferencias de partida.
+        for (const other of views) if (other !== view) send(other, { type: "prefs", key, value });
         return;
       }
       case "key": {

@@ -254,7 +254,11 @@ export function objects(host: Host) {
     loadpreference: (name: unknown) => localStorage.getItem(host.prefix + String(name)) ?? "--",
     savepreference: (name: unknown, v: unknown) => localStorage.setItem(host.prefix + String(name), typeof v === "boolean" ? (v ? "True" : "False") : String(v)),
     loadstring: (ref: unknown) => resString(String(ref), log) ?? String(ref),
-    opendialog: () => (log("theme.openDialog: there is nothing to open"), ""),
+    // Sonora: la cola es de la app; el botón «Abrir archivo» enseña la canción que suena en el explorador.
+    opendialog: () => {
+      if (host.userAction()) host.send({ type: "openFile" });
+      return "";
+    },
     // Sonora: el sonido sale por la app (la página aislada no puede reproducir nada).
     playsound: (file: unknown) => host.send({ type: "sound", name: String(file) }),
     logstring: () => {},

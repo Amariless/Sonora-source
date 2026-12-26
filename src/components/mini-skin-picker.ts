@@ -43,7 +43,9 @@ function previewUrl(theme: Theme): Promise<string | null> {
 
 /** Las .wmz se ven como abren de verdad: las dibuja su motor una vez y la imagen se guarda. */
 async function wmzPreview(id: string, path: string): Promise<string | null> {
-  const key = `sonora:wmzPreview:${id}`;
+  // El 2 descarta las guardadas sin recortar el color de fondo.
+  const key = `sonora:wmzPreview2:${id}`;
+  localStorage.removeItem(`sonora:wmzPreview:${id}`);
   const stored = localStorage.getItem(key);
   if (stored) return stored;
   try {

@@ -11,6 +11,7 @@ pub mod cover_lookup;
 pub mod discord;
 pub mod scrobble;
 pub mod lyrics;
+mod mini_menu;
 // Equivalente Linux de smtc.rs (Windows) — ver el comentario grande al
 // principio de mpris.rs para el porqué.
 pub mod logging;
@@ -148,6 +149,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
+            mini_menu::listen(app.handle());
             let data_dir = app
                 .path()
                 .app_data_dir()
@@ -506,6 +508,7 @@ pub fn run() {
             commands::wal_skin_bytes,
             commands::wmz_skin_bytes,
             commands::skin_guard,
+            mini_menu::popup_mini_menu,
             commands::skin_preview,
             commands::set_paused,
             commands::stop_playback,
