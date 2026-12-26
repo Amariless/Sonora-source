@@ -1878,5 +1878,20 @@
  "Los resultados salen aquí.": "Hier erscheinen die Ergebnisse.",
  "Visualizadores de Sonora": "Sonora-Visualisierungen",
  "Ajustes de visualizadores…": "Visualisierungs-Einstellungen…",
- "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Los de MilkDrop gastan bastante más que los ligeros.": "Sie kommen zu denen der Skin dazu: Auswahl mit deren Weiter-Taste oder per Rechtsklick auf die Visualisierung. MilkDrop-Visualisierungen verbrauchen deutlich mehr als die leichten."
+ "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Los de MilkDrop gastan bastante más que los ligeros.": "Sie kommen zu denen der Skin dazu: Auswahl mit deren Weiter-Taste oder per Rechtsklick auf die Visualisierung. MilkDrop-Visualisierungen verbrauchen deutlich mehr als die leichten.",
+ "Solo en «Ahora suena»": "Nur unter „Läuft gerade“",
+ "En todas las pestañas": "In allen Reitern",
+ "Nunca": "Nie",
+ "De época (la más ligera)": "Wie damals (am sparsamsten)",
+ "Alta": "Hoch",
+ "La de tu pantalla": "Wie dein Bildschirm",
+ "Resolución": "Auflösung",
+ "Portada al lado (pantallas anchas)": "Cover an der Seite (breite Bildschirme)",
+ "Pestañas": "Reiter",
+ "Dar la vuelta al llegar al final": "Am Ende wieder von vorn",
+ "Las que quites no salen en el modo consola. «Pantalla» se queda siempre.": "Was du ausschaltest, erscheint nicht im Konsolenmodus. „Bildschirm“ bleibt immer.",
+ "Teletexto": "Videotext",
+ "Osciloscopio": "Oszilloskop",
+ "Videoclub VHS": "VHS-Videothek",
+ "Portátil LCD": "Taschen-LCD"
 }

@@ -1878,5 +1878,20 @@
  "Los resultados salen aquí.": "Les résultats s'affichent ici.",
  "Visualizadores de Sonora": "Visualiseurs de Sonora",
  "Ajustes de visualizadores…": "Réglages des visualiseurs…",
- "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Los de MilkDrop gastan bastante más que los ligeros.": "Ils s'ajoutent à ceux du skin : on les choisit avec son bouton suivant ou par un clic droit sur la visualisation. Ceux de MilkDrop consomment bien plus que les légers."
+ "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Los de MilkDrop gastan bastante más que los ligeros.": "Ils s'ajoutent à ceux du skin : on les choisit avec son bouton suivant ou par un clic droit sur la visualisation. Ceux de MilkDrop consomment bien plus que les légers.",
+ "Solo en «Ahora suena»": "Seulement dans « En cours »",
+ "En todas las pestañas": "Dans tous les onglets",
+ "Nunca": "Jamais",
+ "De época (la más ligera)": "D'époque (la plus légère)",
+ "Alta": "Haute",
+ "La de tu pantalla": "Celle de votre écran",
+ "Resolución": "Résolution",
+ "Portada al lado (pantallas anchas)": "Pochette sur le côté (écrans larges)",
+ "Pestañas": "Onglets",
+ "Dar la vuelta al llegar al final": "Revenir au début après la fin",
+ "Las que quites no salen en el modo consola. «Pantalla» se queda siempre.": "Ceux que vous désactivez n'apparaissent pas en mode console. « Écran » reste toujours.",
+ "Teletexto": "Télétexte",
+ "Osciloscopio": "Oscilloscope",
+ "Videoclub VHS": "Vidéoclub VHS",
+ "Portátil LCD": "LCD de poche"
 }

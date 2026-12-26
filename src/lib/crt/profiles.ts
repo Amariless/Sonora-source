@@ -196,11 +196,36 @@ const FLAT: Partial<CrtProfile> = {
   frameSize: 0, frameShininess: 0, rasterization: 0, lineSpacing: 0.25,
 };
 
+/** Los temas de Sonora con forma propia: un televisor con teletexto, un magnetoscopio, un instrumento de
+ *  laboratorio y una portátil. */
+const OWN: [string, Partial<CrtProfile>][] = [
+  ["Teletext", {
+    ...FLAT, screenCurvature: 0.14, screenRadius: 0.15, frameSize: 0.1, margin: 0.4, frameColor: "#1a1a1a", frameShininess: 0.25,
+    ambientLight: 0.12, bloom: 0.35, rasterization: 1, scanlineIntensity: 0.55, burnIn: 0.1, fadeDuration: 0.12, lineSpacing: 0.1,
+    fontName: "IBM_VGA_8x16",
+  }],
+  ["VHS Rental", {
+    ...FLAT, screenCurvature: 0.12, screenRadius: 0.2, frameSize: 0.1, margin: 0.45, frameColor: "#262626", ambientLight: 0.15,
+    frameShininess: 0.3, bloom: 0.1, brightness: 0.45, rasterization: 1, scanlineIntensity: 0.4, rgbShift: 0.14, staticNoise: 0.07, jitter: 0.07,
+    horizontalSync: 0.04, flickering: 0.03, burnIn: 0.12, lineSpacing: 0.15, fontName: "DEPARTURE_MONO_SCALED",
+  }],
+  ["Oscilloscope", {
+    ...FLAT, screenCurvature: 0.05, screenRadius: 0.35, frameSize: 0.22, margin: 0.4, frameColor: "#b9b4a2", frameShininess: 0.4,
+    ambientLight: 0.18, bloom: 0.7, burnIn: 0.4, fadeDuration: 0.3, fadeIntensity: 0.55, staticNoise: 0.02, glowingLine: 0.05,
+    lineSpacing: 0.15, fontName: "DEPARTURE_MONO_SCALED",
+  }],
+  ["Pocket LCD", {
+    ...FLAT, screenRadius: 0.1, frameSize: 0.16, margin: 0.35, frameColor: "#8b867a", frameShininess: 0.12, bloom: 0,
+    rasterization: 2, scanlineIntensity: 0.28, burnIn: 0.12, fadeDuration: 0.1, lineSpacing: 0.15, fontName: "DEPARTURE_MONO_SCALED",
+  }],
+];
+
 export const BUILTIN_PROFILES: { name: string; profile: CrtProfile }[] = [
   // Primero los temas de Sonora sin tubo (pantalla plana, como la de una consola en un televisor moderno): el primero
   // es el de fábrica. «Orbe ácido» va con ellos aunque conserve algo de cristal.
   ...["Green Core", "Blue Ribbon"].map((name) => ({ name, profile: inColor(name, { ...DEFAULT_PROFILE, ...FLAT }) })),
   { name: "Acid Orb", profile: inColor("Acid Orb", { ...DEFAULT_PROFILE, ...ACID_ORB }) },
+  ...OWN.map(([name, tweaks]) => ({ name, profile: inColor(name, { ...DEFAULT_PROFILE, ...tweaks }) })),
   ...THEMES.map(({ name, parameters }) => {
     const parsed = parseCrtProfile(JSON.stringify({ format: "crt-profile", formatVersion: MAX_VERSION, name, parameters }));
     const profile = { ...(parsed.ok ? parsed.profile : DEFAULT_PROFILE), ...SOFTER[name] };

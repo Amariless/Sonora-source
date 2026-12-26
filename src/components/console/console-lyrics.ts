@@ -126,7 +126,8 @@ export function createLyricsView(redraw: () => void): ConsoleView {
       ctx.globalAlpha = current ? 1 : i < active ? fade * 0.6 : fade * 0.85;
       if (lines[i].kind === "gap") {
         const levels = gaps.get(i)!;
-        ctx.fillStyle = current ? colors.barEdge : colors.text;
+        // Sobre una barra opaca los puntos van en el color que contrasta con ella.
+        ctx.fillStyle = current ? (colors.inverse && i === focus ? p.ink : colors.barEdge) : colors.text;
         levels.forEach((d, n) => {
           const level = current ? d.level : 0;
           const size = Math.round(5 + level * 8);
@@ -135,7 +136,8 @@ export function createLyricsView(redraw: () => void): ConsoleView {
         });
       } else {
         ctx.font = p.font(current ? 3 : 0, current);
-        ctx.fillStyle = current ? p.ink : colors.text;
+        // Al recorrer la letra, el renglón que suena puede no ser el de la barra: fuera de ella no usa su color de encima.
+        ctx.fillStyle = i === focus && (current || colors.inverse) ? p.ink : current ? colors.barEdge : colors.text;
         block.rows.forEach((row, n) => p.put(row, cx, y + 4 + n * p.row + p.row / 2));
       }
       ctx.globalAlpha = 1;

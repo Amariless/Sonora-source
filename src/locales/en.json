@@ -1878,5 +1878,20 @@
  "Los resultados salen aquí.": "Results show up here.",
  "Visualizadores de Sonora": "Sonora visualizers",
  "Ajustes de visualizadores…": "Visualizer settings…",
- "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Los de MilkDrop gastan bastante más que los ligeros.": "They're added to the skin's own: pick them with its next button or by right-clicking the visualization. MilkDrop ones use much more than the light ones."
+ "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Los de MilkDrop gastan bastante más que los ligeros.": "They're added to the skin's own: pick them with its next button or by right-clicking the visualization. MilkDrop ones use much more than the light ones.",
+ "Solo en «Ahora suena»": "Only in “Now playing”",
+ "En todas las pestañas": "On every tab",
+ "Nunca": "Never",
+ "De época (la más ligera)": "Period-style (lightest)",
+ "Alta": "High",
+ "La de tu pantalla": "Your screen's",
+ "Resolución": "Resolution",
+ "Portada al lado (pantallas anchas)": "Cover on the side (wide screens)",
+ "Pestañas": "Tabs",
+ "Dar la vuelta al llegar al final": "Wrap around at the end",
+ "Las que quites no salen en el modo consola. «Pantalla» se queda siempre.": "The ones you turn off don't show in console mode. “Screen” always stays.",
+ "Teletexto": "Teletext",
+ "Osciloscopio": "Oscilloscope",
+ "Videoclub VHS": "VHS rental",
+ "Portátil LCD": "Pocket LCD"
 }

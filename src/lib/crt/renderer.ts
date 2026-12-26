@@ -26,8 +26,9 @@ export interface CrtRenderer {
   setProfile(profile: CrtProfile): void;
   /** Tamaño en píxeles de interfaz; el lienzo se crea a la resolución real de la pantalla. */
   resize(width: number, height: number, dpr: number): void;
-  /** `source` cambió: se vuelve a subir y se actualizan resplandor y rastro. */
-  update(source: HTMLCanvasElement, time: number): void;
+  /** `source` cambió: se vuelve a subir y se actualizan resplandor y rastro. `density`: cuántos puntos tiene
+   *  por cada punto de la maqueta (el resplandor mide lo mismo sea cual sea la resolución). */
+  update(source: HTMLCanvasElement, time: number, density?: number): void;
   draw(time: number): void;
   /** De un punto de la ventana (0..1) al punto del contenido que se ve ahí, deshaciendo la curvatura. */
   toContent(u: number, v: number): [number, number];
@@ -248,14 +249,17 @@ export function createCrtRenderer(canvas: HTMLCanvasElement, onReady: () => void
       frame = target(canvas.width, canvas.height);
       frameDirty = screenDirty = true;
     },
-    update(content, time) {
+    update(content, time, density = 1) {
       if (!programs) return;
       const { width: w, height: h } = content;
-      if (!source || source.w !== w || source.h !== h) {
+      const bw = Math.max(1, Math.round(w / density / 4));
+      const bh = Math.max(1, Math.round(h / density / 4));
+      if (!source || source.w !== w || source.h !== h || bloom?.[0].w !== bw) {
         free(source, ...(bloom ?? []), ...(burn ?? []));
         source = target(w, h, gl.REPEAT);
-        const bw = Math.max(1, Math.round(w / 4));
-        const bh = Math.max(1, Math.round(h / 4));
+        // Con niveles reducidos, el resplandor promedia bien aunque la fuente tenga mucha más resolución que él.
+        gl.bindTexture(gl.TEXTURE_2D, source.tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         bloom = [target(bw, bh, gl.REPEAT), target(bw, bh, gl.REPEAT)];
         burn = [target(w, h), target(w, h)];
       }
@@ -265,6 +269,7 @@ export function createCrtRenderer(canvas: HTMLCanvasElement, onReady: () => void
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, content);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.generateMipmap(gl.TEXTURE_2D);
 
       if (profile.bloom > 0 || derived.frameShininess > 0) {
         const [a, b] = bloom!;

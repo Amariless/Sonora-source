@@ -42,7 +42,8 @@ export function createSidePanel(options: {
       .catch(() => {});
   }
 
-  function draw(p: Painter, box: Box) {
+  /** `themeArt`: el tema puede poner otra cosa donde va la portada. */
+  function draw(p: Painter, box: Box, themeArt?: (image: HTMLImageElement | null, x: number, y: number, side: number) => void) {
     const { ctx, colors } = p;
     const track = store.get().currentTrack;
     const width = box.right - box.left;
@@ -61,9 +62,12 @@ export function createSidePanel(options: {
     // Dos columnas: la portada a toda la altura y, al lado, qué es, el vúmetro y lo que viene.
     const side = Math.min(box.bottom - box.top, Math.floor(width * 0.54));
     const art = options.cover(track);
-    ctx.fillStyle = colors.bar;
-    ctx.fillRect(box.left, box.top, side, side);
-    if (art) ctx.drawImage(art, box.left, box.top, side, side);
+    if (themeArt) themeArt(art, box.left, box.top, side);
+    else {
+      ctx.fillStyle = colors.bar;
+      ctx.fillRect(box.left, box.top, side, side);
+      if (art) ctx.drawImage(art, box.left, box.top, side, side);
+    }
 
     const x = box.left + side + 16;
     const room = box.right - x;

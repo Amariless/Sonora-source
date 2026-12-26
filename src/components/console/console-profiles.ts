@@ -19,6 +19,10 @@ const THEME_LABELS: Record<string, string> = {
   "Acid Orb": "Orbe ácido",
   "Blue Ribbon": "Cinta azul",
   "Green Core": "Núcleo verde",
+  Teletext: "Teletexto",
+  "VHS Rental": "Videoclub VHS",
+  Oscilloscope: "Osciloscopio",
+  "Pocket LCD": "Portátil LCD",
 };
 export const themeLabel = (name: string) => (Object.prototype.hasOwnProperty.call(THEME_LABELS, name) ? tr(THEME_LABELS[name]) : name);
 

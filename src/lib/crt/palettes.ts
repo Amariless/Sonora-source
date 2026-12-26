@@ -14,7 +14,10 @@ export interface ConsolePalette {
   mark: string;
   progress: string;
   /** Algo propio de ese tema: franjas, cabecera o el orbe. */
-  decor?: "bars" | "c64" | "dos" | "stripes" | "acid" | "ribbon" | "core";
+  decor?: "bars" | "c64" | "dos" | "stripes" | "acid" | "ribbon" | "core" | "teletext" | "vhs" | "scope" | "lcd";
+  /** Texto sobre la fila elegida (si no, blanco) y, si la barra es opaca, que todo lo de la fila use ese. */
+  ink?: string;
+  inverse?: boolean;
   /** Letra lisa en vez de las de ordenador, y sonidos propios. */
   face?: string;
   sounds?: "soft" | "deep";
@@ -55,6 +58,18 @@ export const PALETTES: Record<string, ConsolePalette> = {
   "Neon Cyan": palette("#d7fdff", "#ff4fd8", "#f8ff6a", ["#52f7ff", "#ff4fd8", "#f8ff6a"], "#06324a", "#ff4fd8", "#f8ff6a", "#52f7ff"),
   "Plasma": palette("#ffd6ef", "#ff5fd2", "#5ff2ff", ["#ff4fa3", "#ff5fd2", "#d36bff", "#9d7bff", "#6c9bff", "#4fd0ff", "#5ff2c8", "#ffe36b"], "#3a0b52", "#ff5fd2", "#5ff2ff", "#ff9bd6"),
   "Acid Orb": palette("#dcffc4", "#c6ff2e", "#f4ffd8", ["#b6ff1a", "#e4ff7a", "#6fe05a", "#d4ff3f"], "#2c6600", "#e4ff7a", "#9be34a", "#b6ff1a", "acid"),
+  Teletext: {
+    ...palette("#ffffff", "#ffff00", "#ffff00", ["#00ffff"], "#00ffff", "#00ffff", "#00ff00", "#ffff00", "teletext"),
+    mark: "#ff0000",
+    ink: "#000000",
+    inverse: true,
+  },
+  "VHS Rental": { ...palette("#ffffff", "#ffffff", "#ffffff", ["#ffffff"], "#ffffff", "#ffffff", "#ffffff", "#ffffff", "vhs"), ink: "#04044a", inverse: true },
+  Oscilloscope: {
+    ...palette("#a8ffba", "#dfffe4", "#a8ffba", ["#a8ffba"], "rgba(80,255,120,0.17)", "#c8ffd2", "#69d97f", "#a8ffba", "scope"),
+    ink: "#effff1",
+  },
+  "Pocket LCD": { ...palette("#222c17", "#222c17", "#222c17", ["#222c17"], "#222c17", "#222c17", "#222c17", "#222c17", "lcd"), ink: "#c6d090", inverse: true },
   "Blue Ribbon": {
     ...palette("#eef4ff", "#ffffff", "#ffffff", ["#ffffff"], "rgba(255,255,255,0.13)", "#ffffff", "#c4d6ff", "#ffffff", "ribbon"),
     face: 'Inter, "Noto Sans", "Segoe UI", system-ui, sans-serif',

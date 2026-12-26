@@ -28,6 +28,13 @@ import { getFullQueueView, getInterpolatedPositionSecs, jumpToQueueIndex, playFr
 import { createConsoleSounds, soundFamily } from "./console-sounds";
 import { allProfiles, baseProfile, CONSOLE_CUSTOM_KEY, CONSOLE_PROFILE_KEY, CONSOLE_SOUNDS_KEY, customProfiles, themeLabel, type CustomProfile } from "./console-profiles";
 import { createTuningPanel } from "./console-tuning";
+import { createSampler } from "./console-samples";
+import {
+  CONSOLE_OPTION_KEYS, CONSOLE_TABS, FIXED_TAB, PANEL_MODES, RESOLUTIONS, density, hiddenTabs, panelMode, resolution, setPanelMode,
+  setResolution, setTabShown, setTabsLoop, tabsLoop,
+} from "./console-options";
+import { themeFor, type Scene } from "./themes";
+import { toggleAppFullscreen, exitAppFullscreen, isAppFullscreen } from "../../lib/fullscreen";
 import "../../styles/console.css";
 
 const LAST_KEY = "sonora:consoleCategory";
@@ -46,6 +53,8 @@ interface Item {
   info?: boolean;
   /** La fila del volumen, con su barra. */
   volume?: boolean;
+  /** Atenuada: lo que ya sonó, en la cola. */
+  dim?: boolean;
 }
 
 interface Row extends Item {
@@ -70,8 +79,13 @@ function clock(secs: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** Lugar de una pestaña respecto a la elegida: van en anillo, con dos a la izquierda y el resto a la derecha. */
-const wrapTab = (d: number, n: number) => ((((d + 2.5) % n) + n) % n) - 2.5;
+/** Cuántas pestañas quedan a la izquierda de la elegida cuando dan la vuelta. */
+const tabsBefore = (n: number) => Math.min(2, Math.floor((n - 1) / 2));
+/** Lugar de una pestaña respecto a la elegida cuando van en anillo. */
+const wrapTab = (d: number, n: number) => {
+  const half = tabsBefore(n) + 0.5;
+  return ((((d + half) % n) + n) % n) - half;
+};
 
 const VOLUME_STEP = 0.05;
 const VOLUME_CELLS = 14;
@@ -114,6 +128,12 @@ export function createConsoleScreen() {
 
   let categories: Category[] = [];
   let category = 0;
+  let tabsWrap = false;
+  /** El tamaño de la maqueta y cuántos puntos del lienzo se dibujan por cada uno de ella. */
+  let viewW = 704;
+  let viewH = 440;
+  let ratio = 1;
+  const sampler = createSampler();
   let rows: Row[] = [];
   let selected = 0;
   const openIds = new Set<string>();
@@ -139,6 +159,7 @@ export function createConsoleScreen() {
   let frame = 0;
   let started = 0;
   let lastDraw = -1;
+  let profileName = "";
   /** La letra del tema: familia CSS, alto, escala horizontal y alto de fila. */
   let face = { family: "monospace", size: 14, sx: 1, row: 21 };
   let fontTicket = 0;
@@ -278,6 +299,45 @@ export function createConsoleScreen() {
           })),
       },
       { id: "screen/tune", label: tr("Ajustar la pantalla…"), run: openTuning },
+      {
+        id: "screen/resolution",
+        label: tr("Resolución"),
+        detail: tr(RESOLUTIONS.find((r) => r.value === resolution())!.label),
+        run: () => {
+          setResolution(RESOLUTIONS[(RESOLUTIONS.findIndex((r) => r.value === resolution()) + 1) % RESOLUTIONS.length].value);
+          resize();
+        },
+      },
+      {
+        id: "screen/panel",
+        label: tr("Portada al lado (pantallas anchas)"),
+        detail: tr(PANEL_MODES.find((m) => m.value === panelMode())!.label),
+        run: () => setPanelMode(PANEL_MODES[(PANEL_MODES.findIndex((m) => m.value === panelMode()) + 1) % PANEL_MODES.length].value),
+      },
+      {
+        id: "screen/tabs",
+        label: tr("Pestañas"),
+        children: () => [
+          {
+            id: "screen/tabs/loop",
+            label: tr("Dar la vuelta al llegar al final"),
+            detail: tabsLoop() ? tr("Sí") : tr("No"),
+            run: () => {
+              setTabsLoop(!tabsLoop());
+              refreshTabs();
+            },
+          },
+          ...CONSOLE_TABS.filter((tab) => tab.id !== FIXED_TAB).map((tab) => ({
+            id: `screen/tabs/${tab.id}`,
+            label: tr(tab.label),
+            detail: hiddenTabs().has(tab.id) ? tr("No") : tr("Sí"),
+            run: () => {
+              setTabShown(tab.id, hiddenTabs().has(tab.id));
+              refreshTabs();
+            },
+          })),
+        ],
+      },
       { id: "screen/import", label: tr("Cargar un perfil CRT…"), run: () => void importProfile() },
       { id: "screen/sounds", label: tr("Sonidos del menú"), detail: sound ? tr("Sí") : tr("No"), run: () => localStorage.setItem(CONSOLE_SOUNDS_KEY, sound ? "0" : "1") },
       {
@@ -335,6 +395,12 @@ export function createConsoleScreen() {
     ];
   }
 
+  /** Las pestañas elegidas, en su orden. */
+  function visibleCategories(): Category[] {
+    const hidden = hiddenTabs();
+    return buildCategories().filter((c) => !hidden.has(c.id));
+  }
+
   function buildCategories(): Category[] {
     return [
       { id: "now", label: tr("Ahora suena"), icon: "headphones", items: nowItems },
@@ -360,15 +426,16 @@ export function createConsoleScreen() {
         id: "queue",
         label: tr("Cola"),
         icon: "listVideo",
+        // La cola entera, con lo ya sonado atenuado: elegir otra canción solo mueve la marca, no rehace la lista.
         items: () =>
           getFullQueueView()
-            .filter((e) => !e.isPast)
-            .map((e, i) => ({
-              id: `queue/${i}`,
+            .map((e) => ({
+              id: `queue/${e.rawIndex}`,
               label: titleOf(e.track),
               detail: clock(e.track.duration_secs),
               track: e.track,
               marked: e.isCurrent,
+              dim: e.isPast,
               run: () => {
                 const track = jumpToQueueIndex(e.rawIndex);
                 if (track) playTrackNow(track);
@@ -395,7 +462,9 @@ export function createConsoleScreen() {
     await flatten(await categories[category].items(), 0, null, next);
     if (ticket !== loading) return;
     rows = next;
-    const at = rows.findIndex((r) => r.id === keep);
+    let at = rows.findIndex((r) => r.id === keep);
+    // Al entrar en la cola, donde va la música.
+    if (at < 0 && categories[category].id === "queue") at = rows.findIndex((r) => r.marked);
     selected = clamp(at >= 0 ? at : selected, 0, Math.max(0, rows.length - 1));
     if (enteredAt < 0) enteredAt = performance.now();
     dirty = true;
@@ -405,7 +474,7 @@ export function createConsoleScreen() {
   function goTo(index: number, delta: number) {
     if (index === category) return;
     const current = rows[selected];
-    if (current) remembered.set(categories[category].id, current.id);
+    if (current && categories[category].id !== "queue") remembered.set(categories[category].id, current.id);
     categories[category].view?.leave();
     slide += delta;
     category = index;
@@ -423,7 +492,23 @@ export function createConsoleScreen() {
     sounds.play("category");
   }
 
-  const stepTab = (by: number) => goTo((category + by + categories.length) % categories.length, by);
+  const stepTab = (by: number) => {
+    const at = category + by;
+    if (tabsWrap) goTo((at + categories.length) % categories.length, by);
+    else if (at >= 0 && at < categories.length) goTo(at, by);
+  };
+
+  /** Vuelve a leer qué pestañas hay, sin moverse de la que se está viendo. */
+  function refreshTabs() {
+    const here = categories[category]?.id;
+    categories = visibleCategories();
+    tabsWrap = tabsLoop();
+    const at = categories.findIndex((c) => c.id === here);
+    category = at >= 0 ? at : categories.findIndex((c) => c.id === FIXED_TAB);
+    slide = 0;
+    if (at < 0) void reload();
+    dirty = true;
+  }
 
   function move(to: number) {
     const next = clamp(to, 0, Math.max(0, rows.length - 1));
@@ -483,8 +568,30 @@ export function createConsoleScreen() {
     resize();
   }
 
+  /** Las cifras de la página de teletexto que se está tecleando. */
+  let pageEntry = "";
+  let pageTimer = 0;
+  function typePage(digit: string) {
+    window.clearTimeout(pageTimer);
+    pageEntry = pageEntry.length >= 3 ? digit : pageEntry + digit;
+    sounds.play("move");
+    dirty = true;
+    const complete = pageEntry.length === 3;
+    // Completa, el contador corre un momento y salta; a medias o sin página, se olvida.
+    pageTimer = window.setTimeout(
+      () => {
+        const at = categories.findIndex((c) => CONSOLE_TABS.find((tab) => tab.id === c.id)!.page === Number(pageEntry));
+        pageEntry = "";
+        dirty = true;
+        if (at >= 0) goTo(at, Math.sign(at - category));
+      },
+      complete ? 550 : 2500,
+    );
+  }
+
   async function applyFont() {
     const { name, profile } = currentProfile();
+    profileName = name;
     const plain = paletteFor(name).face;
     if (plain) {
       ++fontTicket;
@@ -668,21 +775,100 @@ export function createConsoleScreen() {
     hits.push({ x: cx - 10, y: cy - 10, w: 20, h: 20, run: close, exit: true });
   }
 
+  /** Lo que un tema con forma propia necesita para dibujarse. */
+  function scene(colors: ConsolePalette): Scene {
+    const track = store.get().currentTrack;
+    const page = (id: string) => CONSOLE_TABS.find((tab) => tab.id === id)!.page;
+    return {
+      p: painter(colors),
+      width: viewW,
+      height: viewH,
+      margin,
+      tabs: categories.map((c) => ({ id: c.id, label: CONSOLE_TABS.find((tab) => tab.id === c.id)!.label, page: page(c.id) })),
+      current: category,
+      loop: tabsWrap,
+      go: (i) => goTo(i, tabsWrap ? wrapTab(i - category, categories.length) : i - category),
+      track,
+      title: track ? titleOf(track) : "",
+      playing: !!track && store.get().isPlaying,
+      position: track ? getInterpolatedPositionSecs() : 0,
+      volume: store.get().volume,
+      samples: sampler.read,
+      still: stillBackdrop(),
+      pageEntry,
+      playPause: () => press("#btn-play"),
+      seek: seekTo,
+      exit: (x, y, color) => drawExit(x, y, color),
+    };
+  }
+
+  function seekTo(secs: number) {
+    const track = store.get().currentTrack;
+    if (!track) return;
+    const position = clamp(secs, 0, track.duration_secs);
+    setKnownPosition(position);
+    void api.seekTo(position);
+    dirty = true;
+  }
+
   function draw() {
-    const { width: w, height: h } = source;
+    const w = viewW;
+    const h = viewH;
     blinking = currentProfile().profile.blinkingCursor;
     const colors = paletteFor(currentProfile().name);
+    const theme = themeFor(colors);
     hits = [];
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.textBaseline = "middle";
     const left = margin;
     const right = w - margin;
 
     const moment = stillBackdrop() ? 40 : performance.now() / 1000;
+    const look = scene(colors);
+    theme.background?.(look, moment);
     if (colors.decor === "ribbon") drawRibbon(ctx, w, h, moment);
     else if (colors.decor === "core") drawCore(ctx, w, h, moment);
     else if (colors.decor === "acid") drawAcid(ctx, w, h, moment);
 
+    const footerH = theme.footer?.height ?? 50;
+    const top = theme.header ? theme.header(look) : drawHeader(colors, left, right);
+    const bottomLimit = h - margin - footerH;
+    const anchor = Math.round(Math.max(left + 40, w * 0.2));
+    const listX = theme.header ? left + 34 : anchor - 24;
+    // En pantallas muy anchas puede ir a la derecha el panel de lo que suena.
+    const mode = panelMode();
+    const shown = w / h >= 1.9 && (mode === "all" || (mode === "now" && categories[category].id === "now"));
+    const panelWidth = shown ? Math.min(Math.round(w * 0.42), 440) : 0;
+    const contentRight = panelWidth ? right - panelWidth - 28 : right;
+    if (panelWidth) panel.draw(painter(colors), { left: right - panelWidth, top, right, bottom: bottomLimit }, theme.art && ((image, x, y, side) => theme.art!(look, image, x, y, side)));
+
+    const view = categories[category].view;
+    if (view) {
+      const box: Box = { left, top, right: contentRight, bottom: bottomLimit };
+      const ease = entrance(0);
+      ctx.save();
+      ctx.globalAlpha = ease;
+      ctx.translate((1 - ease) * 24 * enterFrom, 0);
+      view.draw(painter(colors), box);
+      ctx.restore();
+    } else {
+      const art = theme.art && ((image: HTMLImageElement | null, x: number, y: number, side: number) => theme.art!(look, image, x, y, side));
+      drawList(colors, { left, top, right: contentRight, bottom: bottomLimit }, listX, !panelWidth, art);
+    }
+
+    if (!theme.footer) drawFooter(colors, left, right);
+    else if (message) {
+      ctx.textAlign = "left";
+      ctx.font = font();
+      ctx.fillStyle = colors.text;
+      put(fit(message, right - left), left, h - margin - 24);
+    } else theme.footer.draw(look);
+    theme.overlay?.(look);
+  }
+
+  /** La cabecera de siempre (nombre, hora, X y las pestañas en iconos). Devuelve dónde empieza el contenido. */
+  function drawHeader(colors: ConsolePalette, left: number, right: number): number {
     // Cabecera.
     ctx.font = font(-1);
     if (colors.decor === "dos") {
@@ -700,17 +886,20 @@ export function createConsoleScreen() {
 
     // Categorías en anillo: la elegida siempre en el mismo sitio; dos quedan a la izquierda (una asoma bajo
     // el nombre, que además luce en el cristal) y el resto a la derecha.
-    const anchor = Math.round(Math.max(left + 40, w * 0.2));
+    const anchor = Math.round(Math.max(left + 40, viewW * 0.2));
     const count = categories.length;
+    const before = tabsBefore(count);
     const gap = clamp(Math.floor((right - anchor - 17) / Math.max(1, count - 3)), 56, 92);
     const barY = margin + 44;
     categories.forEach((c, i) => {
-      const d = wrapTab(i - category + slide, count);
+      const d = tabsWrap ? wrapTab(i - category + slide, count) : i - category + slide;
       const x = Math.round(anchor + d * gap);
       const near = clamp(1 - Math.abs(d), 0, 1);
       const size = Math.round(24 + 10 * near);
-      // En los extremos del anillo se desvanece, para que el salto de un lado al otro no se vea.
-      const edge = clamp(d + 2.5, 0, 1) * clamp(count - 2.5 - d, 0, 1);
+      // En anillo, se desvanece en los extremos para que el salto de un lado al otro no se vea; en fila, al salirse.
+      const edge = tabsWrap
+        ? clamp(d + before + 0.5, 0, 1) * clamp(count - before - 0.5 - d, 0, 1)
+        : clamp((x - size / 2 - left + 22) / 22, 0, 1);
       if (!edge || x - size / 2 > right) return;
       const color = colors.categories[i % colors.categories.length];
       ctx.globalAlpha = (0.45 + 0.55 * near) * edge;
@@ -725,30 +914,9 @@ export function createConsoleScreen() {
       }
       ctx.globalAlpha = 1;
       // Solo se pulsa lo que se ve entero.
-      if (x + size / 2 <= right) hits.push({ x: x - gap / 2, y: barY - 22, w: gap, h: 60, run: () => goTo(i, wrapTab(i - category, count)) });
+      if (x + size / 2 <= right && x - size / 2 >= left - 10) hits.push({ x: x - gap / 2, y: barY - 22, w: gap, h: 60, run: () => goTo(i, tabsWrap ? wrapTab(i - category, count) : i - category) });
     });
-
-    const footer = 50;
-    const top = barY + 48;
-    const bottomLimit = h - margin - footer;
-    const listX = anchor - 24;
-    // En pantallas muy anchas, a la derecha va el panel de lo que suena.
-    const panelWidth = w / h >= 1.9 ? Math.min(Math.round(w * 0.42), 440) : 0;
-    const contentRight = panelWidth ? right - panelWidth - 28 : right;
-    if (panelWidth) panel.draw(painter(colors), { left: right - panelWidth, top, right, bottom: bottomLimit });
-
-    const view = categories[category].view;
-    if (view) {
-      const box: Box = { left, top, right: contentRight, bottom: bottomLimit };
-      const ease = entrance(0);
-      ctx.save();
-      ctx.globalAlpha = ease;
-      ctx.translate((1 - ease) * 24 * enterFrom, 0);
-      view.draw(painter(colors), box);
-      ctx.restore();
-    } else drawList(colors, { left, top, right: contentRight, bottom: bottomLimit }, listX, !panelWidth);
-
-    drawFooter(colors, left, right);
+    return barY + 48;
   }
 
   /** Lo que las pantallas propias usan para pintar. */
@@ -761,8 +929,11 @@ export function createConsoleScreen() {
     fit,
     put,
     hit: (x, y, w, h, run) => hits.push({ x, y, w, h, run }),
-    ink: colors !== MONOCHROME ? "#ffffff" : colors.text,
+    ink: inkOf(colors),
   });
+
+  /** El color del texto sobre la barra de lo elegido. */
+  const inkOf = (colors: ConsolePalette) => colors.ink ?? (colors !== MONOCHROME ? "#ffffff" : colors.text);
 
   /** De 0 a 1: cuánto ha entrado la fila `k` desde que se cambió de pestaña o se abrió un apartado. */
   function entrance(k: number, since = enteredAt): number {
@@ -771,7 +942,13 @@ export function createConsoleScreen() {
     return 1 - (1 - t) ** 3;
   }
 
-  function drawList(colors: ConsolePalette, box: Box, listX: number, withArt: boolean) {
+  function drawList(
+    colors: ConsolePalette,
+    box: Box,
+    listX: number,
+    withArt: boolean,
+    themeArt?: (image: HTMLImageElement | null, x: number, y: number, side: number) => void,
+  ) {
     const { left, top } = box;
     const rowH = face.row;
     const visible = Math.max(1, Math.floor((box.bottom - top) / rowH));
@@ -782,12 +959,14 @@ export function createConsoleScreen() {
     scrollTarget = clamp((selected - Math.floor(visible / 3)) * rowH, 0, maxScroll);
 
     const track = store.get().currentTrack;
-    const art = withArt && categories[category].id === "now" && track ? coverFor(track) : null;
-    const artSide = art ? Math.min(bottom - top, Math.floor(source.width * 0.32)) : 0;
-    const listRight = art ? box.right - artSide - 20 : box.right;
-    if (art) {
+    const hasArt = withArt && categories[category].id === "now" && !!track;
+    const art = hasArt ? coverFor(track!) : null;
+    const artSide = hasArt && (art || themeArt) ? Math.min(bottom - top, Math.floor(viewW * 0.32)) : 0;
+    const listRight = artSide ? box.right - artSide - 20 : box.right;
+    if (artSide) {
       ctx.globalAlpha = entrance(0);
-      ctx.drawImage(art, box.right - artSide, top, artSide, artSide);
+      if (themeArt) themeArt(art, box.right - artSide, top, artSide);
+      else ctx.drawImage(art!, box.right - artSide, top, artSide, artSide);
       ctx.globalAlpha = 1;
     }
 
@@ -832,14 +1011,16 @@ export function createConsoleScreen() {
       const ease = fromOpen ? entrance(child++, opened.at) : entrance(i - first);
       const x = listX + row.depth * 18 + Math.round((1 - ease) * 22 * (fromOpen ? -1 : enterFrom));
       const chosen = i === selected;
-      const alpha = (chosen ? 1 : row.run || row.children || row.info ? 0.85 : 0.5) * ease;
+      const alpha = (chosen ? 1 : row.dim ? 0.45 : row.run || row.children || row.info ? 0.85 : 0.5) * ease;
       ctx.font = font(0, chosen);
       ctx.textAlign = "left";
       ctx.globalAlpha = alpha;
       const mark = row.children ? (row.open ? "▾" : "▸") : row.marked ? "●" : "";
-      ctx.fillStyle = colors.mark;
+      // Sobre una barra opaca, todo lo de la fila va con el color que contrasta con ella.
+      const flipped = chosen && colors.inverse;
+      ctx.fillStyle = flipped ? inkOf(colors) : colors.mark;
       if (mark) put(mark, x - 14, y + rowH / 2);
-      ctx.fillStyle = chosen && colors !== MONOCHROME ? "#ffffff" : colors.text;
+      ctx.fillStyle = chosen ? inkOf(colors) : colors.text;
       const detail = row.detail ?? "";
       const detailWidth = detail ? measure(detail) + 16 : 0;
       const label = fit(row.label, listRight - x - detailWidth - 8);
@@ -852,7 +1033,7 @@ export function createConsoleScreen() {
       }
       if (detail) {
         ctx.textAlign = "right";
-        ctx.fillStyle = colors.detail;
+        ctx.fillStyle = flipped ? inkOf(colors) : colors.detail;
         put(detail, listRight - 6, y + rowH / 2);
       }
       ctx.globalAlpha = 1;
@@ -901,13 +1082,13 @@ export function createConsoleScreen() {
     const height = face.row - 10;
     const step = width / VOLUME_CELLS;
     const from = x + (editing ? 14 : 0);
-    ctx.fillStyle = colors.progress;
+    ctx.fillStyle = chosen && colors.inverse ? inkOf(colors) : colors.progress;
     for (let i = 0; i < VOLUME_CELLS; i++) {
       ctx.globalAlpha = i < Math.round(volume * VOLUME_CELLS) ? alpha : alpha * 0.22;
       ctx.fillRect(Math.round(from + i * step), y + 5, Math.max(1, Math.round(step) - 2), height);
     }
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = chosen && colors !== MONOCHROME ? "#ffffff" : colors.text;
+    ctx.fillStyle = chosen ? inkOf(colors) : colors.text;
     const middle = y + face.row / 2;
     ctx.textAlign = "left";
     if (editing) {
@@ -921,7 +1102,7 @@ export function createConsoleScreen() {
 
   /** Lo que suena: el botón de pausa, el título, el artista y la barra de avance. */
   function drawFooter(colors: ConsolePalette, left: number, right: number) {
-    const h = source.height;
+    const h = viewH;
     const track = store.get().currentTrack;
     const footY = h - margin - 30;
     ctx.textAlign = "left";
@@ -976,12 +1157,7 @@ export function createConsoleScreen() {
       y: footY + 14,
       w: barW,
       h: 18,
-      run: (at) => {
-        const position = clamp((at - left) / barW, 0, 1) * track.duration_secs;
-        setKnownPosition(position);
-        void api.seekTo(position);
-        dirty = true;
-      },
+      run: (at) => seekTo(((at - left) / barW) * track.duration_secs),
     });
   }
 
@@ -992,10 +1168,13 @@ export function createConsoleScreen() {
     const height = root.clientHeight;
     const dpr = window.devicePixelRatio || 1;
     const profile = currentProfile().profile;
-    // El contenido se dibuja a unos 440 puntos de alto, como una pantalla de la época.
+    // La maqueta mide unos 440 puntos de alto, como una pantalla de la época; el lienzo puede dibujarla con más.
     scale = Math.max(1.5, height / 440);
-    source.width = Math.round(width / scale);
-    source.height = Math.round(height / scale);
+    viewW = Math.round(width / scale);
+    viewH = Math.round(height / scale);
+    ratio = density(scale * dpr);
+    source.width = Math.round(viewW * ratio);
+    source.height = Math.round(viewH * ratio);
     if (renderer) {
       renderer.resize(width, height, dpr);
       // El marco y la curvatura se comen los bordes: el contenido se mete hacia dentro.
@@ -1023,7 +1202,9 @@ export function createConsoleScreen() {
   function contentTick(now: number): string {
     const blink = blinking ? blinkPhase(now) : 0;
     const position = store.get().currentTrack ? Math.floor(getInterpolatedPositionSecs() * 2) : 0;
-    return `${blink}|${position}|${new Date().getMinutes()}`;
+    const now_ = new Date();
+    // El reloj de teletexto lleva segundos.
+    return `${blink}|${position}|${now_.getMinutes()}|${profileName === "Teletext" ? now_.getSeconds() : 0}`;
   }
 
   function loop(now: number) {
@@ -1043,7 +1224,9 @@ export function createConsoleScreen() {
     if (clockNow - Math.max(enteredAt, opened.at) < 900 || clockNow - pressedAt < 260 || (barAt !== null && Math.abs(barTo - barAt) > 0.5)) dirty = true;
     if (time - lastDraw >= effectStep) {
       if (categories[category]?.view?.busy()) dirty = true;
-      if (source.width / source.height >= 1.9 && panel.busy()) dirty = true;
+      if (viewW / viewH >= 1.9 && panelMode() !== "never" && panel.busy()) dirty = true;
+      const colors = paletteFor(profileName);
+      if (themeFor(colors).busy?.(scene(colors))) dirty = true;
     }
     // El contenido se vuelve a dibujar solo cuando cambia algo que se ve: el cursor al parpadear y, mientras
     // suena, el segundero y la barra.
@@ -1059,7 +1242,7 @@ export function createConsoleScreen() {
     if (dirty) {
       dirty = false;
       draw();
-      if (renderer) renderer.update(source, time);
+      if (renderer) renderer.update(source, time, ratio);
       else crtCanvas.getContext("2d")?.drawImage(source, 0, 0);
     }
     renderer?.draw(time);
@@ -1099,6 +1282,11 @@ export function createConsoleScreen() {
       }
     }
     const page = 8;
+    if (/^[0-9]$/.test(e.key) && paletteFor(profileName).decor === "teletext") {
+      eat();
+      if (!e.repeat) typePage(e.key);
+      return;
+    }
     const actions: Record<string, () => void> = {
       ArrowUp: () => move(selected - 1),
       ArrowDown: () => move(selected + 1),
@@ -1147,8 +1335,8 @@ export function createConsoleScreen() {
     let u = (e.clientX - rect.left) / rect.width;
     let v = (e.clientY - rect.top) / rect.height;
     if (renderer) [u, v] = renderer.toContent(u, v);
-    const x = u * source.width;
-    const y = v * source.height;
+    const x = u * viewW;
+    const y = v * viewH;
     return { x, hit: hits.find((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) };
   }
 
@@ -1162,9 +1350,32 @@ export function createConsoleScreen() {
     dirty = true;
   }
 
+  /** Si los dos últimos clics cayeron en el vacío (un doble clic ahí pone o quita la pantalla completa). */
+  let emptyClicks = [false, false];
+  /** La pantalla completa la puso el modo consola: al salir, se quita. */
+  let ownFullscreen = false;
+
   function onClick(e: MouseEvent) {
     const { x, hit } = hitAt(e);
+    emptyClicks = [emptyClicks[1], !hit];
     hit?.run(x);
+  }
+
+  async function syncDragRegion() {
+    const screen = root;
+    if (!screen) return;
+    const full = await isAppFullscreen().catch(() => false);
+    // En pantalla completa no hay ventana que arrastrar ni maximizar.
+    screen.querySelector(".console__drag")?.toggleAttribute("data-tauri-drag-region", !full);
+    return full;
+  }
+
+  function onDoubleClick() {
+    if (!emptyClicks[0] || !emptyClicks[1]) return;
+    void toggleAppFullscreen()
+      .then(syncDragRegion)
+      .then((full) => (ownFullscreen = !!full))
+      .catch((err) => console.error(err));
   }
 
   /** Encender y apagar como un televisor de tubo: un punto, una raya y la imagen (y al revés). */
@@ -1211,7 +1422,9 @@ export function createConsoleScreen() {
       crtCanvas = plain;
     }
 
-    categories = buildCategories();
+    categories = visibleCategories();
+    tabsWrap = tabsLoop();
+    profileName = baseProfile().name;
     category = Math.max(0, categories.findIndex((c) => c.id === localStorage.getItem(LAST_KEY)));
     categories[category].view?.enter();
     rows = [];
@@ -1246,6 +1459,10 @@ export function createConsoleScreen() {
     window.addEventListener("resize", resize);
     root.addEventListener("wheel", onWheel, { passive: false });
     crtCanvas.addEventListener("click", onClick);
+    crtCanvas.addEventListener("dblclick", onDoubleClick);
+    ownFullscreen = false;
+    emptyClicks = [false, false];
+    void syncDragRegion();
     crtCanvas.addEventListener("mousemove", onMove);
     overExit = overPlay = false;
     let last = "";
@@ -1257,6 +1474,11 @@ export function createConsoleScreen() {
       if (["now", "queue"].includes(categories[category].id)) void reload();
     });
     const onStorage = (e: StorageEvent) => {
+      if (e.key && CONSOLE_OPTION_KEYS.includes(e.key)) {
+        refreshTabs();
+        resize();
+        return void reload();
+      }
       if (e.key !== CONSOLE_PROFILE_KEY) return;
       closeTuning();
       applyProfile();
@@ -1298,6 +1520,10 @@ export function createConsoleScreen() {
     tuning = null;
     // Desde ya cuenta como cerrada: el teclado y el ratón vuelven a la app.
     root = null;
+    window.clearTimeout(pageTimer);
+    pageEntry = "";
+    if (ownFullscreen) void exitAppFullscreen();
+    ownFullscreen = false;
     for (const undo of shown) undo();
     let done = false;
     const remove = () => {

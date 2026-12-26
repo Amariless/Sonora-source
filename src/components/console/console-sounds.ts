@@ -8,8 +8,8 @@ import { getOutputDevice } from "../../lib/output-device-config";
 export type ConsoleSound = "move" | "category" | "select" | "open" | "back" | "on" | "off";
 const NAMES: ConsoleSound[] = ["move", "category", "select", "open", "back", "on", "off"];
 
-export type SoundFamily = "monitor" | "terminal" | "pc" | "c64" | "pet" | "apple" | "atari" | "tv" | "soft" | "deep" | "acid";
-const FAMILIES: SoundFamily[] = ["monitor", "terminal", "pc", "c64", "pet", "apple", "atari", "tv", "soft", "deep", "acid"];
+export type SoundFamily = "monitor" | "terminal" | "pc" | "c64" | "pet" | "apple" | "atari" | "tv" | "soft" | "deep" | "acid" | "remote" | "knob" | "tape" | "chip";
+const FAMILIES: SoundFamily[] = ["monitor", "terminal", "pc", "c64", "pet", "apple", "atari", "tv", "soft", "deep", "acid", "remote", "knob", "tape", "chip"];
 
 /** La familia de cada pantalla de fábrica; las propias suenan como un monitor. */
 const BY_PROFILE: Record<string, SoundFamily> = {
@@ -26,6 +26,10 @@ const BY_PROFILE: Record<string, SoundFamily> = {
   "Blue Ribbon": "soft",
   "Green Core": "deep",
   "Acid Orb": "acid",
+  Teletext: "remote",
+  Oscilloscope: "knob",
+  "VHS Rental": "tape",
+  "Pocket LCD": "chip",
   Plasma: "acid",
   "Neon Cyan": "acid",
 };
@@ -69,6 +73,15 @@ function tones(family: SoundFamily, name: ConsoleSound): Tone[] {
     if (family === "soft") return [{ at: 0, len: 0.5, hz: 523, to: 1047, gain: 0.1, fade: 1 }, { at: 0.08, len: 0.5, hz: 784, gain: 0.07, fade: 1 }];
     if (family === "deep") return [{ at: 0, len: 0.55, hz: 55, to: 220, gain: 0.3, fade: 1 }, { at: 0.1, len: 0.4, hz: 330, gain: 0.08, fade: 1 }];
     if (family === "acid") return [{ at: 0, len: 0.5, hz: 55, to: 110, gain: 0.3, wave: "saw", squelch: true, fade: 0.6 }];
+    if (family === "chip")
+      return [0, 12, 19, 24].map((st, i) => ({ at: i * 0.055, len: i === 3 ? 0.2 : 0.05, hz: note(523, st), gain: 0.1, wave: "square" as const, fade: i === 3 ? 1 : 0 }));
+    if (family === "tape")
+      return [
+        { at: 0, len: 0.02, hz: 0, gain: 0.3, wave: "noise", fade: 1 },
+        { at: 0, len: 0.09, hz: 140, to: 50, gain: 0.4, fade: 1 },
+        { at: 0.09, len: 0.45, hz: 90, to: 320, gain: 0.08, wave: "saw", fade: 0.5 },
+        { at: 0.12, len: 0.4, hz: 0, gain: 0.04, wave: "noise", fade: 0.6 },
+      ];
     // El chasquido del interruptor, el golpe del transformador y el silbido del tubo al calentarse.
     return [
       { at: 0, len: 0.02, hz: 0, gain: 0.3, wave: "noise", fade: 1 },
@@ -80,6 +93,14 @@ function tones(family: SoundFamily, name: ConsoleSound): Tone[] {
     if (family === "soft") return [{ at: 0, len: 0.32, hz: 784, to: 392, gain: 0.1, fade: 1 }];
     if (family === "deep") return [{ at: 0, len: 0.4, hz: 220, to: 44, gain: 0.3, fade: 1 }];
     if (family === "acid") return [{ at: 0, len: 0.35, hz: 220, to: 40, gain: 0.3, wave: "saw", squelch: true, fade: 0.8 }];
+    if (family === "chip")
+      return [12, 0, -12].map((st, i) => ({ at: i * 0.06, len: 0.07, hz: note(523, st), gain: 0.1, wave: "square" as const, fade: 0.5 }));
+    if (family === "tape")
+      return [
+        { at: 0, len: 0.25, hz: 300, to: 60, gain: 0.09, wave: "saw", fade: 0.7 },
+        { at: 0.22, len: 0.02, hz: 0, gain: 0.3, wave: "noise", fade: 1 },
+        { at: 0.22, len: 0.08, hz: 130, to: 45, gain: 0.4, fade: 1 },
+      ];
     return [
       { at: 0, len: 0.28, hz: 8800, to: 500, gain: 0.05, fade: 1 },
       { at: 0.02, len: 0.18, hz: 90, to: 30, gain: 0.35, fade: 1 },
@@ -112,6 +133,25 @@ function tones(family: SoundFamily, name: ConsoleSound): Tone[] {
       const hiss: Tone = { at: 0, len: name === "move" ? 0.02 : 0.07, hz: 0, gain: name === "move" ? 0.1 : 0.14, wave: "noise", fade: 1 };
       return name === "move" ? [hiss, { at: 0, len: 0.03, hz: 190, gain: 0.2, fade: 1 }] : [hiss, ...shaped(name, 440, 1.2, { gain: 0.12, fade: 0.8 })];
     }
+    // El pitido corto de un mando a distancia.
+    case "remote":
+      return name === "move" ? [{ at: 0, len: 0.025, hz: 1244, gain: 0.09 }] : shaped(name, 932, 1.1, { gain: 0.1 });
+    // El tope de un conmutador giratorio de laboratorio: un golpe seco y, al elegir, un tono limpio.
+    case "knob": {
+      const detent: Tone[] = [{ at: 0, len: 0.006, hz: 0, gain: 0.3, wave: "noise", fade: 1 }, { at: 0, len: 0.022, hz: 2400, to: 900, gain: 0.14, fade: 1 }];
+      return name === "select" || name === "open" ? [...detent, { at: 0.02, len: 0.14, hz: 1000, gain: 0.08, fade: 0.8 }] : detent;
+    }
+    // Los mecanismos de un magnetoscopio: teclas que encajan y el motor que arranca.
+    case "tape": {
+      const clunk: Tone[] = [{ at: 0, len: 0.018, hz: 0, gain: 0.28, wave: "noise", fade: 1 }, { at: 0, len: 0.06, hz: 150, to: 60, gain: 0.34, fade: 1 }];
+      if (name === "move") return [{ at: 0, len: 0.01, hz: 0, gain: 0.18, wave: "noise", fade: 1 }, { at: 0, len: 0.02, hz: 320, gain: 0.1, fade: 1 }];
+      return name === "select" || name === "open" ? [...clunk, { at: 0.04, len: 0.18, hz: 180, to: 420, gain: 0.07, wave: "saw", fade: 0.6 }] : clunk;
+    }
+    // Dos voces cuadradas de una portátil: notas cortas y saltos de octava.
+    case "chip":
+      return name === "move"
+        ? [{ at: 0, len: 0.03, hz: 988, gain: 0.11, wave: "square", fade: 0.3 }]
+        : SHAPES[name].flatMap(([st, at, len]) => [0, 12].map((up, i) => ({ at: at + (i * len) / 2, len: len / 2 + 0.006, hz: note(660, st + up), gain: 0.1, wave: "square" as const })));
     case "soft":
       return name === "move" ? [{ at: 0, len: 0.05, hz: 1568, gain: 0.07, fade: 1 }] : shaped(name, 1319, 2, { gain: 0.08, fade: 1 });
     case "deep":

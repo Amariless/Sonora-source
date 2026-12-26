@@ -24,6 +24,8 @@ export function createSearchView(options: {
   // Lo escrito y dónde se estaba se conservan al cambiar de pestaña.
   let query = "";
   let inResults = false;
+  /** Si las flechas mueven el teclado en pantalla. Al entrar no: se baja a él, y arriba del todo se sale. */
+  let inside = false;
   let kx = 0;
   let ky = 1;
   let selected = 0;
@@ -70,15 +72,23 @@ export function createSearchView(options: {
   const wide = (column: number) => (column < 5 ? 0 : column < 8 ? 1 : 2);
   const narrow = [2, 6, 8];
 
-  function vertical(by: number) {
-    if (inResults) {
-      if (by < 0 && selected === 0) inResults = false;
+  /** `false` si no es suya (arriba sin estar dentro). */
+  function vertical(by: number): boolean {
+    if (!inside) {
+      if (by < 0) return true;
+      inside = true;
+      inResults = false;
+      // Se llega desde arriba: a la primera fila.
+      if (ky === LETTERS.length) kx = narrow[kx];
+      ky = 0;
+    } else if (inResults) {
+      if (by < 0 && selected === 0) inside = inResults = false;
       else selected = Math.min(results.length - 1, Math.max(0, selected + by));
     } else {
       const next = ky + by;
-      if (next < 0) return;
-      if (next >= ROWS) {
-        if (!results.length) return;
+      if (next < 0) inside = false;
+      else if (next >= ROWS) {
+        if (!results.length) return true;
         inResults = true;
       } else {
         if (ky < LETTERS.length && next === LETTERS.length) kx = wide(kx);
@@ -88,10 +98,12 @@ export function createSearchView(options: {
     }
     options.sound("move");
     options.redraw();
+    return true;
   }
 
   /** `false` si se sale por el borde: entonces las flechas cambian de pestaña. */
   function horizontal(by: number): boolean {
+    if (!inside) return false;
     if (inResults) {
       if (by > 0) return false;
       inResults = false;
@@ -117,14 +129,18 @@ export function createSearchView(options: {
     const keyHeight = Math.min(p.row + 6, Math.floor((box.bottom - box.top - fieldHeight - 10) / ROWS));
 
     // Lo que se lleva escrito.
+    // Más apagada que la barra de lo elegido: lo que se escribe va encima y tiene que leerse.
+    ctx.save();
+    ctx.globalAlpha *= colors.inverse ? 1 : 0.55;
     ctx.fillStyle = colors.bar;
     ctx.fillRect(box.left, box.top, cell * COLUMNS, fieldHeight);
+    ctx.restore();
     ctx.fillStyle = colors.barEdge;
     ctx.fillRect(box.left, box.top + fieldHeight - 2, cell * COLUMNS, 2);
     ctx.textAlign = "left";
     ctx.font = p.font(2);
-    ctx.fillStyle = query ? p.ink : colors.text;
-    ctx.globalAlpha = query ? 1 : 0.5;
+    ctx.fillStyle = query || colors.inverse ? p.ink : colors.text;
+    ctx.globalAlpha = query ? 1 : colors.inverse ? 0.75 : 0.5;
     // Si no cabe, se ve el final, que es lo que se está escribiendo.
     let shown = query;
     while (shown && p.measure(shown) > cell * COLUMNS - 22) shown = shown.slice(1);
@@ -133,7 +149,9 @@ export function createSearchView(options: {
     ctx.globalAlpha = 1;
     if (query) ctx.fillRect(box.left + 10 + p.measure(shown), box.top + 6, 2, fieldHeight - 12);
 
-    // Teclado.
+    // Teclado. Atenuado mientras las flechas siguen arriba, en las pestañas.
+    ctx.save();
+    if (!inside) ctx.globalAlpha *= colors.inverse || colors.decor === "lcd" ? 0.9 : 0.7;
     const keysTop = box.top + fieldHeight + 10;
     ctx.textAlign = "center";
     ctx.font = p.font();
@@ -145,14 +163,16 @@ export function createSearchView(options: {
         ctx.strokeRect(x + 2, yy + 2, w - 4, keyHeight - 4);
       }
       ctx.fillStyle = chosen ? p.ink : colors.text;
-      ctx.globalAlpha = chosen ? 1 : 0.8;
+      const base = ctx.globalAlpha;
+      ctx.globalAlpha = base * (chosen ? 1 : 0.8);
       p.put(p.fit(label, w - 4), x + w / 2, yy + keyHeight / 2);
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = base;
       p.hit(x, yy, w, keyHeight, run);
     };
     LETTERS.forEach((row, r) =>
       row.forEach((letter, c) =>
-        key(box.left + c * cell, keysTop + r * keyHeight, cell, letter, !inResults && ky === r && kx === c, () => {
+        key(box.left + c * cell, keysTop + r * keyHeight, cell, letter, inside && !inResults && ky === r && kx === c, () => {
+          inside = true;
           inResults = false;
           ky = r;
           kx = c;
@@ -164,7 +184,8 @@ export function createSearchView(options: {
     const spans = [5, 3, 2];
     let column = 0;
     ACTIONS.forEach((_, i) => {
-      key(box.left + column * cell, keysTop + LETTERS.length * keyHeight, spans[i] * cell, labels[i], !inResults && ky === LETTERS.length && kx === i, () => {
+      key(box.left + column * cell, keysTop + LETTERS.length * keyHeight, spans[i] * cell, labels[i], inside && !inResults && ky === LETTERS.length && kx === i, () => {
+        inside = true;
         inResults = false;
         ky = LETTERS.length;
         kx = i;
@@ -172,6 +193,8 @@ export function createSearchView(options: {
       });
       column += spans[i];
     });
+
+    ctx.restore();
 
     // Resultados.
     const listLeft = box.left + cell * COLUMNS + 18;
@@ -190,7 +213,7 @@ export function createSearchView(options: {
     for (let i = first; i < results.length && i < first + visible; i++) {
       const track = results[i];
       const rowY = box.top + (i - first) * p.row;
-      const chosen = inResults && i === selected;
+      const chosen = inside && inResults && i === selected;
       if (chosen) chosenBar(p, listLeft, rowY + 1, listWidth, p.row - 2);
       ctx.font = p.font(0, chosen);
       const title = p.fit(options.titleOf(track), listWidth * 0.64);
@@ -199,11 +222,12 @@ export function createSearchView(options: {
       p.put(title, listLeft + 10, rowY + p.row / 2);
       const titleWidth = p.measure(title);
       ctx.font = p.font(-2);
-      ctx.fillStyle = colors.detail;
+      ctx.fillStyle = chosen && colors.inverse ? p.ink : colors.detail;
       const rest = listWidth - titleWidth - 30;
       if (track.artist && rest > 40) p.put(p.fit(track.artist, rest), listLeft + 22 + titleWidth, rowY + p.row / 2);
       ctx.globalAlpha = 1;
       p.hit(listLeft, rowY, listWidth, p.row, () => {
+        inside = true;
         inResults = true;
         selected = i;
         play(i);
@@ -213,6 +237,7 @@ export function createSearchView(options: {
 
   return {
     enter() {
+      inside = inResults = false;
       // La biblioteca pudo cambiar desde la última vez.
       if (query) void search();
     },
@@ -222,18 +247,26 @@ export function createSearchView(options: {
       if (e.key.length === 1) type(query + e.key.toLowerCase());
       else if (e.key === "Backspace") type([...query].slice(0, -1).join(""));
       else if (e.key === "Escape") {
-        if (!query) return false;
-        type("");
+        if (query) type("");
+        else if (inside) {
+          inside = inResults = false;
+          options.redraw();
+        } else return false;
       } else if (e.key === "Enter") {
         if (e.repeat) return true;
-        if (inResults) play(selected);
+        if (!inside) {
+          // Escrito con el teclado del equipo: Intro lleva a lo encontrado; si no, al teclado en pantalla.
+          inside = true;
+          inResults = results.length > 0;
+          options.redraw();
+        } else if (inResults) play(selected);
         else press(ky, kx);
-      } else if (e.key === "ArrowUp") vertical(-1);
-      else if (e.key === "ArrowDown") vertical(1);
+      } else if (e.key === "ArrowUp") return vertical(-1);
+      else if (e.key === "ArrowDown") return vertical(1);
       else if (e.key === "ArrowLeft") return horizontal(-1);
       else if (e.key === "ArrowRight") return horizontal(1);
       else if ((e.key === "PageUp" || e.key === "PageDown") && results.length) {
-        inResults = true;
+        inside = inResults = true;
         selected = Math.min(results.length - 1, Math.max(0, selected + (e.key === "PageUp" ? -visible : visible)));
         options.redraw();
       } else return false;
@@ -241,7 +274,7 @@ export function createSearchView(options: {
     },
     wheel(step) {
       if (!results.length) return;
-      inResults = true;
+      inside = inResults = true;
       selected = Math.min(results.length - 1, Math.max(0, selected + step));
       options.sound("move");
       options.redraw();
