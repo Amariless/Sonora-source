@@ -1247,8 +1247,8 @@ const EFFECT_MEMBERS = ["next", "previous", "prev", "nextpreset", "previousprese
 // Methods by tag, for what the engine does not draw yet.
 const IDLE_METHODS: Record<string, string[]> = {
   // TwinBlade sets column widths before it opens its playlist drawer.
-  playlist: ["setcolumnresizemode", "getcolumnresizemode", "setcolumnwidth"],
-  itemsplaylist: ["setcolumnresizemode", "getcolumnresizemode", "setcolumnwidth"],
+  playlist: ["setcolumnresizemode", "getcolumnresizemode", "setcolumnwidth", "itemcount", "deleteselected"],
+  itemsplaylist: ["setcolumnresizemode", "getcolumnresizemode", "setcolumnwidth", "itemcount", "deleteselected"],
   popup: ["appenditem", "deleteitem", "deleteall", "show", "dismiss", "getitem", "itemcount"],
   listbox: ["appenditem", "deleteitem", "deleteall", "show", "dismiss", "getitem", "itemcount", "replaceitem", "sort", "finditem"],
 };
