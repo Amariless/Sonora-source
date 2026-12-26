@@ -48,8 +48,8 @@ function miniMockupHtml(theme: Theme): string {
   // usuario: previews más completas "para ver mejor el tema"): antes era
   // 2 franjas de color + 3 barras de texto genéricas — ahora reconstruye
   // riel + filas de canción + dock, con la seña de identidad real de cada
-  // tema (disco de vinilo en Surco, tick de escáner en Traza, resplandor
-  // en Neón, geometría afilada/redondeada según corresponda), toda con
+  // tema (tick de escáner en Traza, geometría afilada/redondeada según
+  // corresponda), toda con
   // color literal (nunca var(--color-...)) porque esta tarjeta vive
   // DENTRO de la ventana de Configuración, que tiene puesto el tema
   // ACTIVO de verdad en <html> — un var() acá mostraría el color del tema
@@ -58,21 +58,15 @@ function miniMockupHtml(theme: Theme): string {
   const sharp = theme.corner_radius_px === 0;
   const dotRadius = sharp ? "0" : "50%";
   const rowRadius = sharp ? "0" : "5px";
-  const isSurco = theme.id === "surco";
   const isTraza = theme.id === "traza";
-  const isNeon = theme.id === "neon";
-  const glow = isNeon ? `box-shadow:0 0 8px 2px ${c.accent}77, 0 0 14px 4px ${c.accent_secondary}44;` : "";
-  const vinylBg = `repeating-radial-gradient(circle at center, ${c.background} 0 1.5px, ${c.surface_elevated} 1.5px 3px), radial-gradient(circle at 35% 30%, ${c.accent}55, ${c.background} 75%)`;
 
   // El marcador de "sonando ahora" de la fila activa es donde más se nota
   // la identidad de cada tema — igual criterio que ya usa de verdad
   // .track-row__now-playing-dot por tema en global.css, pero con colores
   // literales acá.
-  const nowPlayingMarker = isSurco
-    ? `<span style="width:13px;height:13px;border-radius:50%;background:${vinylBg};flex-shrink:0;"></span>`
-    : isTraza
+  const nowPlayingMarker = isTraza
     ? `<span style="width:11px;height:11px;border:1px solid ${c.accent};flex-shrink:0;position:relative;display:block;"><span style="position:absolute;left:1px;right:1px;top:50%;height:1px;background:${c.accent};"></span></span>`
-    : `<span style="width:9px;height:9px;border-radius:${dotRadius};background:${c.accent};flex-shrink:0;${glow}"></span>`;
+    : `<span style="width:9px;height:9px;border-radius:${dotRadius};background:${c.accent};flex-shrink:0;"></span>`;
 
   function row(active: boolean, widthPct: number): string {
     return `
@@ -99,7 +93,7 @@ function miniMockupHtml(theme: Theme): string {
   return `
     <div class="theme-preview" style="background:${scenery}${c.background}; border-radius:${theme.corner_radius_px}px;">
       <div class="theme-preview__sidebar" style="background:${c.surface};">
-        <div style="width:14px; height:14px; border-radius:${dotRadius}; background:${c.accent}; margin-bottom:8px;${glow}"></div>
+        <div style="width:14px; height:14px; border-radius:${dotRadius}; background:${c.accent}; margin-bottom:8px;"></div>
         <div style="width:14px; height:14px; border-radius:${dotRadius}; background:${c.text_secondary}; opacity:0.35; margin-bottom:8px;"></div>
         <div style="width:14px; height:14px; border-radius:${dotRadius}; background:${c.text_secondary}; opacity:0.35;"></div>
       </div>
@@ -112,10 +106,10 @@ function miniMockupHtml(theme: Theme): string {
     isTraza ? `border-top:2px solid ${c.accent};` : `border-top:1px solid ${c.border};`
   }">
         <span style="width:16px; height:16px; border-radius:${
-          isSurco ? "50%" : dotRadius
-        }; background:${isSurco ? vinylBg : c.border}; flex-shrink:0;"></span>
+          dotRadius
+        }; background:${c.border}; flex-shrink:0;"></span>
         <span style="flex:1; height:3px; border-radius: var(--radius-hair); background:${c.accent_secondary}; margin:0 8px;"></span>
-        <span style="width:14px; height:14px; border-radius:${sharp ? "3px" : "50%"}; background:${c.accent}; flex-shrink:0;${glow}"></span>
+        <span style="width:14px; height:14px; border-radius:${sharp ? "3px" : "50%"}; background:${c.accent}; flex-shrink:0;"></span>
       </div>
     </div>
   `;
@@ -128,10 +122,7 @@ const SHOTS = import.meta.glob("../assets/theme-previews/*.webp", { eager: true,
 // traen ahí un recuadro neutro; encima van portadas de la biblioteca de quien las mira. Radio de las esquinas,
 // en píxeles de la captura: [grande, miniatura (solo su lado izquierdo)].
 const COVER_RADII: Record<string, [number, number]> = {
-  cristal: [6, 8],
   musgo: [12, 12],
-  neon: [10, 10],
-  surco: [9, 0],
   traza: [0, 0],
 };
 
@@ -147,10 +138,7 @@ function previewHtml(theme: Theme): string {
   if (!shot) return miniMockupHtml(theme);
   const [side, bar] = COVER_RADII[theme.id] ?? [8, 8];
   const pct = (r: number, size: number) => `${((r / size) * 100).toFixed(1)}%`;
-  const thumb =
-    theme.id === "surco" // en Surco la miniatura es un disco que gira
-      ? coverSlot(98, 301, 46, "50%")
-      : coverSlot(101, 307, 39, `${pct(bar, 39)} 0 0 ${pct(bar, 39)}`);
+  const thumb = coverSlot(101, 307, 39, `${pct(bar, 39)} 0 0 ${pct(bar, 39)}`);
   return `<div class="theme-preview theme-preview--shot" style="border-radius:${theme.corner_radius_px}px;"><img src="${shot}" alt="" draggable="false">${coverSlot(437, 23, 115, pct(side, 115))}${thumb}</div>`;
 }
 
@@ -165,9 +153,8 @@ async function libraryCovers(): Promise<string[]> {
 }
 
 // Temas con animaciones sin fin: cuántas veces más procesador que «Sonora Oscuro» con música sonando
-// (medido el 24-dic-2026: 6 % de un núcleo el normal; Surco 26 %, Traza y Musgo 21 %). Nativo y Neón quedan en
-// 9-10 %: no se avisa. En pausa o en modo ligero no corren.
-const ANIMATED_COST: Record<string, number> = { surco: 4, traza: 3, musgo: 3 };
+// (medido el 24-dic-2026: 6 % de un núcleo el normal; Traza y Musgo 21 %). Coral queda en 9-10 %: no se avisa. En pausa o en modo ligero no corren.
+const ANIMATED_COST: Record<string, number> = { traza: 3, musgo: 3 };
 
 /** Lo que pesa de más frente a un tema de fábrica, medido. `null` = consume igual: no se dice nada. */
 function costLabel(theme: Theme): string | null {

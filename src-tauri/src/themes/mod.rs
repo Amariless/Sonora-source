@@ -77,30 +77,8 @@ pub fn builtin_themes() -> Vec<Theme> {
             assets: vec![],
             extra: HashMap::new(),
         },
-        // Interfaz completa de vidrio (ver src/styles/cristal.css): no es solo un cambio de colores.
-        Theme {
-            id: "cristal".to_string(),
-            name: "Cristal".to_string(),
-            author: Some("Sonora · 7.css (MIT)".to_string()),
-            source: ThemeSource::Native,
-            colors: ColorTokens {
-                background: "#EAF3FB".to_string(),
-                surface: "#DCEBF7".to_string(),
-                surface_elevated: "#FFFFFF".to_string(),
-                text_primary: "#0F1F2E".to_string(),
-                text_secondary: "#45596C".to_string(),
-                accent: "#14639F".to_string(),
-                accent_secondary: "#12882A".to_string(),
-                border: "#A9C3DA".to_string(),
-            },
-            font_display: Some("Inter".to_string()),
-            font_body: Some("Inter".to_string()),
-            corner_radius_px: 5,
-            assets: vec![],
-            extra: HashMap::from([("scheme".to_string(), "light".to_string())]),
-        },
         // Punto (rediseño visual, propuesta "Blueprint Sonora"): seis temas
-        // nuevos (Surco, Traza, Nativo en sus dos variantes, Neón y Musgo)
+        // nuevos (Traza, Coral en sus dos variantes y Musgo)
         // que llevan la personalización más allá del simple recolor —
         // cada uno trae también su propio radio de esquina (ver
         // `--radius-sm`/`--radius-lg` en theme.css) y un bloque de CSS
@@ -108,43 +86,6 @@ pub fn builtin_themes() -> Vec<Theme> {
         // su propia física, carátula con animación propia). El tema activo
         // por defecto de la app sigue siendo `sonora-dark` — estos son
         // opciones nuevas, no un reemplazo.
-        Theme {
-            id: "surco".to_string(),
-            name: "Surco".to_string(),
-            author: Some("Sonora".to_string()),
-            source: ThemeSource::Native,
-            colors: ColorTokens {
-                // Nogal, fieltro y latón — la calidez de un tocadiscos.
-                background: "#241A12".to_string(),
-                surface: "#2F2318".to_string(),
-                surface_elevated: "#3A2C1E".to_string(),
-                text_primary: "#F0E4D4".to_string(),
-                text_secondary: "#B3A08A".to_string(),
-                accent: "#C98A3F".to_string(),
-                accent_secondary: "#8A5A3A".to_string(),
-                border: "#4A3826".to_string(),
-            },
-            font_display: Some("Bricolage Grotesque".to_string()),
-            font_body: Some("Inter".to_string()),
-            corner_radius_px: 22,
-            assets: vec![],
-            extra: {
-                let mut m = HashMap::new();
-                m.insert(
-                    "customizable_tokens".to_string(),
-                    "accent,accent_secondary,border".to_string(),
-                );
-                // Hallazgo (reporte del usuario: "la barra de reproducción
-                // está flojita"): con un tono casi igual al fondo, el dock
-                // flotante no se distinguía de la página — este es
-                // notablemente más claro (cerca de surface_elevated), casi
-                // opaco.
-                m.insert("playerbar_bg".to_string(), "rgba(58,44,29,0.94)".to_string());
-                m.insert("titlebar_bg".to_string(), "rgba(58,44,29,0.85)".to_string());
-                m.insert("sidebar_bg".to_string(), "rgba(47,35,24,0.7)".to_string());
-                m
-            },
-        },
         Theme {
             id: "traza".to_string(),
             name: "Traza".to_string(),
@@ -190,12 +131,12 @@ pub fn builtin_themes() -> Vec<Theme> {
         },
         Theme {
             id: "nativo-dark".to_string(),
-            name: "Nativo Oscuro".to_string(),
+            name: "Coral Oscuro".to_string(),
             author: Some("Sonora".to_string()),
             source: ThemeSource::Native,
             colors: ColorTokens {
                 // Grafito, carbón y un coral de acento — el punto de
-                // partida sin excusas: ni el calor de Surco ni el frío de
+                // partida sin excusas: sin el frío de
                 // Traza, geometría en el punto medio.
                 background: "#1E2023".to_string(),
                 surface: "#262930".to_string(),
@@ -224,7 +165,7 @@ pub fn builtin_themes() -> Vec<Theme> {
         },
         Theme {
             id: "nativo-light".to_string(),
-            name: "Nativo Claro".to_string(),
+            name: "Coral Claro".to_string(),
             author: Some("Sonora".to_string()),
             source: ThemeSource::Native,
             colors: ColorTokens {
@@ -250,40 +191,6 @@ pub fn builtin_themes() -> Vec<Theme> {
                 m.insert("playerbar_bg".to_string(), "rgba(255,255,255,0.86)".to_string());
                 m.insert("titlebar_bg".to_string(), "rgba(255,255,255,0.8)".to_string());
                 m.insert("sidebar_bg".to_string(), "rgba(255,255,255,0.55)".to_string());
-                m
-            },
-        },
-        Theme {
-            id: "neon".to_string(),
-            name: "Neón".to_string(),
-            author: Some("Sonora".to_string()),
-            source: ThemeSource::Native,
-            colors: ColorTokens {
-                // Cabina de arcade / cartel de neón — negro casi absoluto
-                // con DOS acentos vivos (no uno solo como Traza), a
-                // propósito: acá el contraste de color es el espectáculo.
-                background: "#0A0612".to_string(),
-                surface: "#150C24".to_string(),
-                surface_elevated: "#1E1230".to_string(),
-                text_primary: "#F5EFFF".to_string(),
-                text_secondary: "#9C8FC2".to_string(),
-                accent: "#FF3EC9".to_string(),
-                accent_secondary: "#3EE8FF".to_string(),
-                border: "#2E1C45".to_string(),
-            },
-            font_display: Some("Bricolage Grotesque".to_string()),
-            font_body: Some("Inter".to_string()),
-            corner_radius_px: 14,
-            assets: vec![],
-            extra: {
-                let mut m = HashMap::new();
-                m.insert(
-                    "customizable_tokens".to_string(),
-                    "accent,accent_secondary,border".to_string(),
-                );
-                m.insert("playerbar_bg".to_string(), "rgba(30,18,48,0.9)".to_string());
-                m.insert("titlebar_bg".to_string(), "rgba(30,18,48,0.85)".to_string());
-                m.insert("sidebar_bg".to_string(), "rgba(21,12,36,0.75)".to_string());
                 m
             },
         },

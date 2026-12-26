@@ -109,34 +109,6 @@
   --color-accent-glow: rgba(201, 122, 43, 0.25);
   --color-accent-secondary-glow: rgba(46, 139, 132, 0.25);
 }
-
-/* Surco / Traza / Nativo (rediseño "Blueprint Sonora"): --radius-sm/--radius-lg
-   son las dos variables que de verdad se usan en casi toda la UI (71+5 usos
-   en global.css, contra solo 11 de --radius) — sin redefinirlas acá, la
-   redondez/afilado de estos temas no se notaría en la mayoría de los
-   controles, solo en el puñado de lugares que leen --radius directo. */
-/* Bug real (reporte del usuario: "las cosas no están centradas
-   verticalmente, la foto se corta un poco, no hay barra de progreso"):
-   .player-bar vive en una fila de grid de alto FIJO (--player-bar-height,
-   ver .app-shell en global.css) — agregarle margin vertical (ver
-   [data-theme="surco|traza|nativo-*|neon|musgo"] .player-bar en
-   global.css) no agranda esa fila, solo le come espacio a la caja de
-   adentro. --player-bar-height compensa exactamente ese margin (88px de
-   siempre + el margin del dock flotante), y --cover-size crece un poco
-   para que la altura extra la ocupe contenido real, no aire. */
-:root[data-theme="surco"] {
-  --radius-sm: 18px;
-  --radius-lg: 30px;
-  --color-accent-glow: rgba(201, 138, 63, 0.35);
-  --color-accent-secondary-glow: rgba(138, 90, 58, 0.35);
-  /* Hallazgo (reporte del usuario): 122px (88 + el margin del dock
-     flotante) dejaba un colchón de espacio vacío entre la carátula/texto y
-     el borde del dock — acá compensa con MENOS margin (ver .player-bar en
-     global.css) y una carátula más grande (--cover-size), para que la
-     altura extra la ocupe contenido real, no aire. */
-  --player-bar-height: 112px;
-  --cover-size: 60px;
-}
 :root[data-theme="traza"] {
   --radius-sm: 0px;
   --radius-lg: 0px;
@@ -151,14 +123,6 @@
   --radius-lg: 20px;
   --color-accent-glow: rgba(239, 111, 91, 0.3);
   --color-accent-secondary-glow: rgba(138, 151, 168, 0.3);
-  --player-bar-height: 112px;
-  --cover-size: 60px;
-}
-:root[data-theme="neon"] {
-  --radius-sm: 14px;
-  --radius-lg: 24px;
-  --color-accent-glow: rgba(255, 62, 201, 0.4);
-  --color-accent-secondary-glow: rgba(62, 232, 255, 0.4);
   --player-bar-height: 112px;
   --cover-size: 60px;
 }

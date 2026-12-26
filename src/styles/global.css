@@ -1428,18 +1428,14 @@ body:not([data-bar-layout]):not(.compact-mode) .player-bar.is-tight .bar-volume 
   outline-offset: 3px;
   border-radius: 4px;
 }
-:root[data-theme="surco"],
 :root[data-theme="nativo-dark"],
 :root[data-theme="nativo-light"],
-:root[data-theme="neon"],
 :root[data-theme="musgo"],
 :root[data-theme="traza"] {
   --bar-dock: 24px;
 }
-:root[data-theme="surco"],
 :root[data-theme="nativo-dark"],
 :root[data-theme="nativo-light"],
-:root[data-theme="neon"],
 :root[data-theme="musgo"] {
   --bar-inset: 40px;
 }
@@ -2239,7 +2235,7 @@ body[data-bar-layout="wide"]:not(.compact-mode) .player-bar .volume-popover {
    dentro del mismo #track-table-container (ver createCoverGrid en
    cover-grid.ts) — 100% agnóstica de tema, usa los mismos tokens que ya
    sigue el resto de la UI (--radius-sm, --color-accent, --shadow-cover), así
-   que Surco/Traza/Nativo la heredan gratis sin necesitar CSS propio. */
+   que Traza/Coral/Musgo la heredan gratis sin necesitar CSS propio. */
 .cover-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -8953,139 +8949,10 @@ body:not(.anim-live) .mini--cover .mini__panel {
 }
 
 /* =====================================================================
-   Surco / Traza / Nativo / Neón / Musgo (rediseño visual "Blueprint
-   Sonora") — no son simples recolores: cada uno toca también la
-   geometría real de la UI (--radius-sm/--radius-lg redefinidos por tema
-   en theme.css), el material (vidrio/plano/mate), el movimiento (curvas y
-   duraciones propias) y trae al menos un elemento con identidad propia
-   (el disco que gira en Surco, el barrido láser en Traza, el pulso de neón,
-   la respiración orgánica de Musgo). */
-
-/* ---------- Surco: nogal y latón — el tocadiscos ----------
-   Redondeado en todos lados, dock flotante como una pastilla, botón de
-   play como perilla de potenciómetro (se hunde físicamente al click y
-   mantiene el golpe un instante), carátula redonda que gira a velocidad
-   real de LP (33⅓ rpm ≈ 1.8s por vuelta) con un halo que respira aparte,
-   deliberadamente sin sincronizarse con el giro. */
-[data-theme="surco"] body {
-  background: radial-gradient(ellipse 900px 600px at 50% -10%, rgba(201, 138, 63, 0.18), transparent 60%), var(--color-bg);
-  background-attachment: fixed;
-}
-[data-theme="surco"] .player-bar {
-  margin: 10px 20px 14px;
-  border-top: none;
-  border-radius: var(--radius-pill);
-  /* Punto (reporte del usuario: "la barra de reproducción está flojita"):
-     el primer intento dependía casi solo de la sombra para leerse como
-     "flotando" — con --color-playerbar-bg apenas un tono más claro que el
-     fondo, contra un fondo igual de oscuro, la sombra sola no alcanzaba.
-     Ahora suma un borde de luz cálida arriba (como el canto de una tapa de
-     madera) + una sombra bien marcada, y el color de fondo del dock (ver
-     playerbar_bg en themes/mod.rs) es notablemente más claro que el fondo
-     de la página, no un tono casi igual. */
-  box-shadow: 0 22px 40px -12px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-}
-[data-theme="surco"] .transport__play {
-  /* Hallazgo (reporte del usuario: "los botones... deberían estar más
-     centrados"): 40px al lado de los botones secundarios (prev/siguiente/
-     etc., ~18px sin caja propia) rompía el ritmo ya afinado de la fila —
-     un salto de tamaño así se lee como "mal alineado" aunque esté
-     matemáticamente centrado. 38px es un salto más chico y, sobre todo,
-     los secundarios ahora tienen su propia "cápsula" (ver más abajo) que
-     les da una caja real con la que compararse. */
-  width: 34px;
-  height: 34px;
-  color: #2b2016;
-  background: radial-gradient(circle at 34% 28%, #e6b968, var(--color-accent) 62%, var(--color-accent-secondary) 100%);
-  box-shadow: 0 8px 16px -6px rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(255, 255, 255, 0.18);
-  transition: transform 80ms ease-out, box-shadow var(--duration-fast) var(--ease-standard);
-}
-[data-theme="surco"] .transport__play:hover {
-  color: #2b2016;
-  transform: translateY(-2px);
-  box-shadow: 0 12px 20px -6px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(255, 255, 255, 0.28), 0 0 0 3px rgba(201, 138, 63, 0.18);
-}
-[data-theme="surco"] .transport__play:active {
-  transform: translateY(2px);
-  box-shadow: 0 2px 8px -3px var(--scrim), inset 0 0 0 2px rgba(255, 255, 255, 0.1);
-}
-/* Punto (pulido general): los botones secundarios (anterior/siguiente/
-   aleatorio/repetir/cine) eran puro ícono sin caja — al lado de un botón
-   de play circular con relieve, se sentían "sueltos". Una cápsula redonda
-   sutil (mismo lenguaje de forma que el resto del tema) que aparece recién
-   al pasar el mouse les da una microinteracción propia sin cambiar su
-   tamaño en reposo (no vuelve a romper el ritmo de la fila).*/
-[data-theme="surco"] .transport__secondary {
-  border-radius: 50%;
-  padding: 7px;
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
-}
-[data-theme="surco"] .transport__secondary:hover {
-  background: rgba(201, 138, 63, 0.16);
-}
-@keyframes surco-cover-breathe {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(201, 138, 63, 0); }
-  50% { box-shadow: 0 0 14px 4px rgba(201, 138, 63, 0.45); }
-}
-[data-theme="surco"] .now-playing-mini__cover {
-  border-radius: 50%;
-  /* Dos animaciones a la vez, cada una con su propio play-state — giro y
-     respiración arrancan/paran juntas (cuando se toca play/pausa) pero
-     nunca están sincronizadas ENTRE sí, a propósito. */
-  animation: cinema-vinyl-spin 1.8s linear infinite, surco-cover-breathe 3.6s steps(12) infinite;
-  animation-play-state: paused, paused;
-}
-[data-theme="surco"] .anim-live .now-playing-mini__cover.is-playing {
-  animation-play-state: running, running;
-}
-[data-theme="surco"] .titlebar,
-[data-theme="surco"] .sidebar {
-  backdrop-filter: blur(16px) saturate(1.15);
-  -webkit-backdrop-filter: blur(16px) saturate(1.15);
-}
-[data-theme="surco"] .track-row:hover {
-  background: rgba(201, 138, 63, 0.14);
-}
-[data-theme="surco"] .nav-item.is-active {
-  background: rgba(201, 138, 63, 0.22);
-}
-[data-theme="surco"] .nav-item {
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
-}
-[data-theme="surco"] .nav-item.is-hover:not(.is-active) {
-  background: rgba(201, 138, 63, 0.12);
-  transform: translateX(3px);
-}
-/* Punto (reporte del usuario: "que las canciones sean vinilos"): el
-   ícono de "sonando ahora" (.track-row__now-playing-dot) ya vive en cada
-   fila de la tabla, solo queda invisible (visibility, no display, para no
-   correr el ancho de columna) salvo en la fila actual — acá se fuerza
-   visible en TODAS las filas y se redibuja como un mini-vinilo (mismo
-   patrón que ya usa la carátula/la cuadrícula), en vez del ícono
-   genérico. Solo la fila que está sonando de verdad gira. */
-[data-theme="surco"] .track-row__now-playing-dot {
-  /* Sin la máscara del ícono normal: recortaba el vinilo dibujado aquí. */
-  -webkit-mask: none;
-  mask: none;
-  visibility: visible !important;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background:
-    repeating-radial-gradient(circle at center, #1c140d 0 2px, #2a1e13 2px 3px),
-    radial-gradient(circle at 34% 30%, #7a5530, #241a12 72%);
-  box-shadow: inset 0 0 0 3px #1c140d;
-}
-[data-theme="surco"] .track-row__now-playing-dot svg {
-  display: none;
-}
-[data-theme="surco"] .track-row.is-playing .track-row__now-playing-dot {
-  animation: spin-disc 2.6s linear infinite;
-  animation-play-state: paused;
-}
-
+   Traza, Coral (ids `nativo-*`) y Musgo no son simples recolores: cada uno
+   toca la geometría (--radius-sm/--radius-lg en theme.css), el material y el
+   movimiento, y trae algo propio (el barrido láser de Traza, la respiración
+   de Musgo). */
 /* ---------- Traza: negro casi absoluto + un solo cian — el instrumento de laboratorio ----------
    Cero radio (ver theme.css), cero sombra difusa — solo trazo de 1px. El
    dock queda plano (nada de vidrio: "es un instrumento, no una
@@ -9243,8 +9110,8 @@ body:not(.anim-live) .mini--cover .mini__panel {
   transition: height 50ms linear, opacity 50ms linear;
 }
 
-/* ---------- Nativo: papel/grafito y coral — el punto de partida ----------
-   Ni el calor de Surco ni el frío de Traza: geometría moderada, sombras
+/* ---------- Coral: papel/grafito y coral — el punto de partida ----------
+   Sin el frío de Traza: geometría moderada, sombras
    cortas y suaves, un único acento usado con criterio. El movimiento es
    deliberadamente contenido — nada gira, nada traza, solo una sombra que
    respira apenas. Aplica igual a las dos variantes (oscura y clara). */
@@ -9253,7 +9120,7 @@ body:not(.anim-live) .mini--cover .mini__panel {
   margin: 10px 20px 14px;
   border-top: none;
   border-radius: var(--radius-pill);
-  /* Punto (reporte del usuario: temas "flojos") — mismo ajuste que Surco/
+  /* Punto (reporte del usuario: temas "flojos") — mismo ajuste que en Traza/
      Traza: sombra bien marcada + un fondo de dock (playerbar_bg) con
      contraste real contra el fondo de la página, no un tono casi igual. */
   box-shadow: 0 18px 34px -14px rgba(20, 24, 20, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.5);
@@ -9329,85 +9196,10 @@ body:not(.anim-live) .mini--cover .mini__panel {
 [data-theme="traza"] .anim-live .now-playing-mini__cover-wrap::after,
 [data-theme="traza"] .anim-live .nav-indicator::after,
 [data-theme="traza"] .anim-live .track-row__now-playing-dot.is-visible::after,
-[data-theme="surco"] .anim-live .track-row.is-playing .track-row__now-playing-dot,
 [data-theme="nativo-dark"] .anim-live .now-playing-mini__cover,
 [data-theme="nativo-light"] .anim-live .now-playing-mini__cover,
-[data-theme="neon"] .anim-live .transport__play,
 [data-theme="musgo"] .anim-live .now-playing-mini__cover {
   animation-play-state: running;
-}
-
-/* ---------- Neón: cabina de arcade — negro + magenta y cian ----------
-   El único de los cinco con DOS acentos igual de protagonistas — el
-   contraste de color ES el tema, como un cartel de neón real. Todo lo que
-   "prende" (play, carátula, ítem activo) tiene resplandor de tubo de
-   neón; el resto de la interfaz queda opaca y quieta para que el brillo
-   se note, no se pierda en ruido. */
-[data-theme="neon"] body {
-  background:
-    radial-gradient(ellipse 700px 500px at 15% 0%, rgba(255, 62, 201, 0.08), transparent 60%),
-    radial-gradient(ellipse 700px 500px at 100% 100%, rgba(62, 232, 255, 0.08), transparent 60%),
-    var(--color-bg);
-  background-attachment: fixed;
-}
-[data-theme="neon"] .player-bar {
-  margin: 10px 20px 14px;
-  border-top: none;
-  border-radius: var(--radius-pill);
-  box-shadow: 0 0 0 1px rgba(255, 62, 201, 0.35), 0 0 24px 2px rgba(62, 232, 255, 0.18), 0 20px 40px -16px rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(16px) saturate(1.3);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3);
-}
-[data-theme="neon"] .titlebar,
-[data-theme="neon"] .sidebar {
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-}
-@keyframes neon-pulse {
-  0%, 100% { box-shadow: 0 0 12px 2px rgba(255, 62, 201, 0.45), 0 0 20px 6px rgba(62, 232, 255, 0.22); }
-  50% { box-shadow: 0 0 18px 4px rgba(255, 62, 201, 0.65), 0 0 28px 10px rgba(62, 232, 255, 0.38); }
-}
-[data-theme="neon"] .transport__play {
-  width: 34px;
-  height: 34px;
-  color: #0a0612;
-  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-secondary));
-  animation: neon-pulse 2.2s steps(10) infinite;
-  animation-play-state: paused;
-  transition: transform var(--duration-fast) var(--ease-standard);
-}
-[data-theme="neon"] .transport__play:hover {
-  color: #0a0612;
-  transform: scale(1.08);
-}
-[data-theme="neon"] .transport__play:active {
-  transform: scale(0.92);
-}
-[data-theme="neon"] .transport__secondary {
-  border-radius: 50%;
-  padding: 7px;
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast), transform var(--duration-fast) var(--ease-standard);
-}
-[data-theme="neon"] .transport__secondary:hover {
-  background: rgba(255, 62, 201, 0.14);
-  color: var(--color-accent-secondary);
-}
-[data-theme="neon"] .now-playing-mini__cover {
-  box-shadow: 0 0 0 2px var(--color-accent), 0 0 14px 2px rgba(255, 62, 201, 0.45), 0 0 22px 6px rgba(62, 232, 255, 0.22);
-}
-[data-theme="neon"] .nav-item {
-  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast), box-shadow var(--duration-fast) var(--ease-standard);
-}
-[data-theme="neon"] .nav-item.is-active {
-  background: rgba(255, 62, 201, 0.12);
-  box-shadow: 0 0 10px rgba(255, 62, 201, 0.3);
-}
-[data-theme="neon"] .nav-item.is-hover:not(.is-active) {
-  background: rgba(62, 232, 255, 0.1);
-  color: var(--color-accent-secondary);
-}
-[data-theme="neon"] .track-row.is-playing {
-  box-shadow: inset 2px 0 0 var(--color-accent), 0 0 14px -4px rgba(255, 62, 201, 0.4);
 }
 
 /* ---------- Musgo: verde bosque + terracota — lo orgánico ----------

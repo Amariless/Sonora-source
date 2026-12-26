@@ -920,11 +920,6 @@ export function createPlayerBar(): HTMLElement {
       npCover.src = coverThumbSrc(track, 200);
       npCover.style.visibility = track.cover_cache_path ? "visible" : "hidden";
       npTitle.closest(".now-playing-mini")?.classList.remove("is-empty");
-      // Punto (temas Surco/Traza, rediseño visual): esta clase no hace nada
-      // en la mayoría de los temas — Surco la usa para arrancar/pausar el
-      // giro de la carátula (ver global.css), igual que ya hace el modo
-      // cine con su propia carátula de vinilo.
-      npCover.classList.toggle("is-playing", state.isPlaying);
       if (track.path !== lastRenderedTrackPath) {
         lastRenderedTrackPath = track.path;
         renderExtraInfo(track);
