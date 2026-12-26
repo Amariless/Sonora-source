@@ -58,7 +58,8 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
     mut on_progress: F,
 ) -> anyhow::Result<()> {
     // 1) Recolectar candidatos de todas las carpetas raíz configuradas.
-    let mut candidates: Vec<PathBuf> = Vec::new();
+    // Con los datos que ya trae el recorrido: en Windows volver a pedirlos abre cada archivo.
+    let mut candidates: Vec<(PathBuf, Option<std::fs::Metadata>)> = Vec::new();
     // Si alguna carpeta no se pudo recorrer entera (disco externo/red sin
     // montar, permisos), lo que "no apareció" NO significa que se borró: en
     // ese caso no se limpia nada de la base (ver más abajo). Sin esto, abrir
@@ -109,11 +110,9 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
                 .map(|s| s.to_ascii_lowercase());
             if let Some(ext) = ext {
                 if AUDIO_EXTENSIONS.contains(&ext.as_str()) {
-                    if min_file_size_bytes > 0 {
-                        let size_ok = entry.metadata().map(|m| m.len() >= min_file_size_bytes).unwrap_or(true);
-                        if !size_ok {
-                            continue;
-                        }
+                    let fs_meta = entry.metadata().ok();
+                    if fs_meta.as_ref().is_some_and(|m| m.len() < min_file_size_bytes) {
+                        continue;
                     }
                     // Un nombre que no es texto válido (discos viejos en latin1) no se puede guardar tal cual: la
                     // canción aparecería en la lista y no sonaría. Se anota para que se sepa por qué no está.
@@ -121,7 +120,7 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
                         log::warn!("No se agregó '{}': el nombre del archivo no es texto válido (renómbralo).", entry.path().display());
                         continue;
                     }
-                    candidates.push(entry.path().to_path_buf());
+                    candidates.push((entry.path().to_path_buf(), fs_meta));
                 }
             }
         }
@@ -149,6 +148,9 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
 
     // Carpetas ya miradas en busca de una imagen de portada suelta (una vez por carpeta y escaneo).
     let mut folder_images: std::collections::HashMap<PathBuf, bool> = Default::default();
+    // La portada de cada carpeta ya guardada en la caché. Sin esto, cada canción sin portada volvía a leer la carpeta
+    // entera (y la imagen): con miles en una sola, el escaneo crecía con el cuadrado.
+    let mut folder_covers: std::collections::HashMap<PathBuf, Option<String>> = Default::default();
 
     let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(1, 6);
 
@@ -158,15 +160,12 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
         {
             let conn = db.lock().unwrap_or_else(|e| e.into_inner());
             let mut check_stmt = conn.prepare("SELECT file_mtime, file_size, cover_cache_path FROM tracks WHERE path = ?1")?;
-            for path in batch {
+            for (path, fs_meta) in batch {
                 scanned += 1;
                 let path_str = path.to_string_lossy().to_string();
                 seen_paths.insert(path_str.clone());
 
-                let fs_meta = match std::fs::metadata(path) {
-                    Ok(m) => m,
-                    Err(_) => continue, // el archivo desapareció justo ahora, se limpiará en el paso 2
-                };
+                let Some(fs_meta) = fs_meta else { continue }; // desapareció justo ahora: se limpiará en el paso 2
                 let mtime = fs_meta
                     .modified()
                     .ok()
@@ -208,6 +207,24 @@ pub fn scan_library<F: FnMut(ScanProgress)>(
                 .flat_map(|(len, h)| h.join().unwrap_or_else(|_| (0..len).map(|_| None).collect()))
                 .collect()
         });
+
+        // Las que no traen portada toman la imagen de su carpeta.
+        let read: Vec<_> = changed
+            .iter()
+            .zip(read)
+            .map(|(c, result)| {
+                result.map(|(meta, cover_path)| {
+                    let cover_path = cover_path.or_else(|| {
+                        let dir = c.path.parent()?.to_path_buf();
+                        folder_covers
+                            .entry(dir)
+                            .or_insert_with(|| metadata::folder_cover(c.path).and_then(|cover| save(&cover, cover_cache_dir)))
+                            .clone()
+                    });
+                    (meta, cover_path)
+                })
+            })
+            .collect();
 
         // c) Guardar el lote en una transacción.
         if !changed.is_empty() {
@@ -281,14 +298,15 @@ struct Changed<'a> {
     old_cover: Option<String>,
 }
 
+fn save(cover: &metadata::Cover, cache_dir: &Path) -> Option<String> {
+    metadata::save_cover(cover, cache_dir).ok().map(|p| p.to_string_lossy().to_string())
+}
+
 /// Lee un archivo (etiquetas, portada a la caché y letra sincronizada embebida). `None` si no se pudo.
 fn read_one(path: &Path, cover_cache_dir: &Path) -> Option<(TrackMetadata, Option<String>)> {
     match metadata::read_for_scan(path) {
         Ok((meta, cover)) => {
-            let cover_path = cover
-                .or_else(|| metadata::folder_cover(path))
-                .and_then(|c| metadata::save_cover(&c, cover_cache_dir).ok())
-                .map(|p| p.to_string_lossy().to_string());
+            let cover_path = cover.and_then(|c| save(&c, cover_cache_dir));
             crate::lyrics::migrate_synced_on_scan(path);
             Some((meta, cover_path))
         }
@@ -462,7 +480,13 @@ mod casos_raros {
         scan(&db, &dir.join("covers"), &roots);
         let saved = cover(&db).expect("portada de la carpeta");
         assert!(saved.ends_with(".png"), "{saved}");
-        assert_eq!(std::fs::read(saved).unwrap(), b"imagen");
+        assert_eq!(std::fs::read(&saved).unwrap(), b"imagen");
+        // Dos canciones nuevas de la misma carpeta comparten la portada guardada.
+        wav(&disc.join("b.wav"));
+        wav(&disc.join("c.wav"));
+        scan(&db, &dir.join("covers"), &roots);
+        let same: i64 = db.lock().unwrap().query_row("SELECT count(*) FROM tracks WHERE cover_cache_path = ?1", [&saved], |r| r.get(0)).unwrap();
+        assert_eq!(same, 3);
         drop(db);
         std::fs::remove_dir_all(dir).unwrap();
     }
