@@ -1862,5 +1862,8 @@
  "Núcleo verde": "Grüner Kern",
  "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →": "Verschiebt ALLE Marken (oder die ausgewählten): Klick = 50 ms, Umschalt+Klick = 10 ms. Gedrückt halten, um weiterzuschieben, oder die Zahl eintippen. Auch Alt + ← / →",
  "Corrimiento de los marcadores en milisegundos": "Verschiebung der Marken in Millisekunden",
- "whatsnew.v141.shift": "Songtext synchronisieren: ◀ ▶ gedrückt halten, um die Marken weiterzuschieben, oder auf die Zahl klicken und den Wert eintippen."
+ "whatsnew.v141.shift": "Songtext synchronisieren: ◀ ▶ gedrückt halten, um die Marken weiterzuschieben, oder auf die Zahl klicken und den Wert eintippen.",
+ "Menú": "Menü",
+ "1-bit usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "1-bit nutzt eine Pixelschrift als Teil seiner Identität; sie zu ändern zerstört das Aussehen des Themes.",
+ "Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "Turbo nutzt eine Pixelschrift als Teil seiner Identität; sie zu ändern zerstört das Aussehen des Themes."
 }

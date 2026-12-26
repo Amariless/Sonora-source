@@ -229,5 +229,73 @@ pub fn builtin_themes() -> Vec<Theme> {
                 m
             },
         },
+        Theme {
+            id: "bit".to_string(),
+            name: "1-bit".to_string(),
+            author: Some("Sonora".to_string()),
+            source: ThemeSource::Native,
+            colors: ColorTokens {
+                background: "#FFFFFF".to_string(),
+                surface: "#FFFFFF".to_string(),
+                surface_elevated: "#FFFFFF".to_string(),
+                text_primary: "#000000".to_string(),
+                text_secondary: "#000000".to_string(),
+                accent: "#000000".to_string(),
+                accent_secondary: "#000000".to_string(),
+                border: "#000000".to_string(),
+            },
+            font_display: Some("ChicagoFLF".to_string()),
+            font_body: Some("ChicagoFLF".to_string()),
+            corner_radius_px: 0,
+            assets: vec![],
+            extra: {
+                let mut m = HashMap::new();
+                m.insert("lock_font".to_string(), "true".to_string());
+                m.insert(
+                    "lock_font_reason".to_string(),
+                    "1-bit usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.".to_string(),
+                );
+                m.insert("scheme".to_string(), "light".to_string());
+                m.insert("customizable_tokens".to_string(), "accent".to_string());
+                m.insert("titlebar_bg".to_string(), "#FFFFFF".to_string());
+                m.insert("playerbar_bg".to_string(), "#FFFFFF".to_string());
+                m.insert("sidebar_bg".to_string(), "#FFFFFF".to_string());
+                m
+            },
+        },
+        Theme {
+            id: "turbo".to_string(),
+            name: "Turbo".to_string(),
+            author: Some("Sonora".to_string()),
+            source: ThemeSource::Native,
+            colors: ColorTokens {
+                background: "#0000AA".to_string(),
+                surface: "#0000AA".to_string(),
+                surface_elevated: "#000084".to_string(),
+                text_primary: "#FFFFFF".to_string(),
+                text_secondary: "#C6C6D6".to_string(),
+                accent: "#FFFF55".to_string(),
+                accent_secondary: "#FFFF55".to_string(),
+                border: "#AAAAAA".to_string(),
+            },
+            font_display: Some("IBM VGA".to_string()),
+            font_body: Some("IBM VGA".to_string()),
+            corner_radius_px: 0,
+            assets: vec![],
+            extra: {
+                let mut m = HashMap::new();
+                m.insert("lock_font".to_string(), "true".to_string());
+                m.insert(
+                    "lock_font_reason".to_string(),
+                    "Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.".to_string(),
+                );
+                m.insert("scheme".to_string(), "dark".to_string());
+                m.insert("customizable_tokens".to_string(), "accent".to_string());
+                m.insert("titlebar_bg".to_string(), "#AAAAAA".to_string());
+                m.insert("playerbar_bg".to_string(), "#AAAAAA".to_string());
+                m.insert("sidebar_bg".to_string(), "#AAAAAA".to_string());
+                m
+            },
+        },
     ]
 }

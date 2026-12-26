@@ -1862,5 +1862,8 @@
  "Núcleo verde": "Green Core",
  "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →": "Move ALL markers (or the selected ones): click = 50 ms, Shift+click = 10 ms. Hold to keep moving, or type the number. Also Alt + ← / →",
  "Corrimiento de los marcadores en milisegundos": "Marker offset in milliseconds",
- "whatsnew.v141.shift": "Lyrics sync: hold ◀ ▶ to keep moving the markers, or click the number and type how much."
+ "whatsnew.v141.shift": "Lyrics sync: hold ◀ ▶ to keep moving the markers, or click the number and type how much.",
+ "Menú": "Menu",
+ "1-bit usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "1-bit uses a pixel font as part of its identity; changing it breaks the look of the theme.",
+ "Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "Turbo uses a pixel font as part of its identity; changing it breaks the look of the theme."
 }

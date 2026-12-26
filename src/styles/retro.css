@@ -1,0 +1,568 @@
+/*
+  Temas «1-bit» (ventanas en blanco y negro) y «Turbo» (modo texto en azul). Los colores base vienen de Rust
+  (themes/mod.rs); aquí va la forma: letra de píxeles, esquinas rectas, marcos y sombras duras. Turbo además cambia
+  las variables por zona (menús grises, «Ahora suena» cian), así los descendientes las heredan sin reglas propias.
+*/
+
+@font-face {
+  font-family: "ChicagoFLF";
+  src: url("../assets/theme-fonts/ChicagoFLF.woff2") format("woff2");
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM VGA";
+  src: url("../assets/crt/fonts/ibm-vga.ttf") format("truetype");
+  font-display: block;
+}
+
+/* ---------- Común a los dos ---------- */
+
+:root:is([data-theme="bit"], [data-theme="turbo"]) {
+  --radius: 0px;
+  --radius-sm: 0px;
+  --radius-lg: 0px;
+  --radius-pill: 0px;
+  --radius-xs: 0px;
+  --radius-hair: 0px;
+  --font-mono: var(--font-body);
+  --color-accent-glow: transparent !important;
+  --color-accent-secondary-glow: transparent !important;
+  --shadow-panel: none;
+  --shadow-cover: none;
+  --scrim: rgba(0, 0, 0, 0.45);
+}
+:is([data-theme="bit"], [data-theme="turbo"]) body :is(*, *::before, *::after) {
+  border-radius: 0 !important;
+  text-shadow: none !important;
+  backdrop-filter: none !important;
+}
+/* 1-bit va sin suavizado. Turbo no: su letra es de 8x16 y fuera de sus tamaños exactos perdía trazos («Somora»). */
+[data-theme="bit"] body {
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+
+/* El acento «según la canción» no entra aquí: estos temas son su paleta. */
+[data-theme="bit"] body.has-cover-color:is(.cover-color-app, .cover-color-on),
+[data-theme="bit"] body.cover-color-on.has-cover-color .side-panel {
+  --color-accent: #000;
+  --color-accent-secondary: #000;
+}
+[data-theme="turbo"] body.has-cover-color:is(.cover-color-app, .cover-color-on),
+[data-theme="turbo"] body.cover-color-on.has-cover-color .side-panel {
+  --color-accent: #ffff55;
+  --color-accent-secondary: #ffff55;
+}
+
+/* ---------- 1-bit ---------- */
+
+:root[data-theme="bit"] {
+  --color-danger: #000;
+  --color-star: #000;
+  --wave-pending: #b4b4b4;
+  --shadow-elevated: 3px 3px 0 #000;
+  --bit-desk: repeating-conic-gradient(#000 0 25%, #fff 0 50%) 0 0 / 4px 4px;
+  --bit-lines: repeating-linear-gradient(to bottom, #000 0 1px, #fff 1px 3px);
+}
+
+[data-theme="bit"] body:not(.compact-mode) .app-shell {
+  background: var(--bit-desk);
+  /* Los márgenes de la «ventana» de abajo se suman a su fila, para no apretar los controles. */
+  grid-template-rows: var(--titlebar-height) 1fr calc(var(--player-bar-height) + 16px);
+}
+[data-theme="bit"] body:not(.compact-mode) .titlebar {
+  border-bottom: 2px solid #000;
+}
+[data-theme="bit"] body:not(.compact-mode) :is(.sidebar, .main-view, .side-panel__clip, .player-bar) {
+  background: #fff;
+  border: 2px solid #000;
+  box-shadow: 2px 2px 0 #000;
+}
+[data-theme="bit"] body:not(.compact-mode) .sidebar {
+  margin: 8px 0 10px 8px;
+}
+[data-theme="bit"] body:not(.compact-mode) .main-view {
+  margin: 8px 10px 0 8px;
+}
+[data-theme="bit"] body:not(.compact-mode) .player-bar {
+  margin: 8px 10px 10px 8px;
+}
+[data-theme="bit"] body:not(.compact-mode) .side-panel {
+  background: transparent;
+  border: 0;
+}
+[data-theme="bit"] body:not(.compact-mode):not(.side-panel-hidden) .side-panel__clip {
+  margin: 8px 10px 10px 0;
+  height: calc(100% - 18px);
+}
+[data-theme="bit"] body.side-panel-hidden .side-panel__clip {
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* Barra de ventana a rayas, con su casilla de cerrar (decorativa) y el nombre. */
+[data-theme="bit"] body:not(.compact-mode) :is(.sidebar, .side-panel__clip)::before {
+  content: attr(data-window-title);
+  flex: none;
+  display: block;
+  margin: 3px 3px 0;
+  height: 17px;
+  line-height: 17px;
+  text-align: center;
+  font-size: 12px;
+  background:
+    linear-gradient(#fff, #fff) 6px 3px / 9px 9px no-repeat,
+    linear-gradient(#000, #000) 5px 2px / 11px 11px no-repeat,
+    linear-gradient(#fff, #fff) center / 58% 100% no-repeat,
+    var(--bit-lines);
+  border-bottom: 2px solid #000;
+  box-sizing: content-box;
+  padding-bottom: 2px;
+}
+
+/* Selección: se invierte (fondo negro, texto blanco). */
+[data-theme="bit"] body :is(
+    .track-row:hover,
+    .track-row.is-selected,
+    .track-row.is-playing,
+    .nav-item.is-active,
+    .side-panel__tab.is-active,
+    .side-panel__lyric-line.is-active,
+    .ctx-menu__item:hover,
+    .styled-select__option:hover,
+    .styled-select__option.is-selected,
+    .tab.is-active,
+    .side-panel__queue-item.is-current,
+    .group-list__item.is-active
+  ) {
+  --color-text-primary: #fff;
+  --color-text-secondary: #fff;
+  --color-accent: #fff;
+  --color-accent-secondary: #fff;
+  --color-star: #fff;
+  --color-border: #fff;
+  --track-row-border-color: #000;
+  background: #000 !important;
+  color: #fff !important;
+}
+[data-theme="bit"] body .track-row,
+[data-theme="bit"] body .track-row.is-even {
+  --track-row-fade: linear-gradient(transparent, transparent);
+  --track-row-border-color: transparent;
+  background: #fff;
+}
+[data-theme="bit"] body .track-row.is-playing {
+  box-shadow: none;
+}
+[data-theme="bit"] body .track-row.is-selected.is-playing td {
+  border-bottom-color: #fff;
+}
+[data-theme="bit"] body .nav-item:not(.is-active).is-hover {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px #000;
+}
+[data-theme="bit"] body .nav-indicator {
+  display: none;
+}
+[data-theme="bit"] body .track-table th {
+  border-bottom: 2px solid #000;
+  font-size: 12px;
+  color: #000;
+}
+[data-theme="bit"] body .sidebar__section-label {
+  border-bottom: 2px dotted #000;
+  color: #000;
+}
+[data-theme="bit"] body .side-panel__lyric-line:not(.is-active) {
+  color: #000;
+}
+
+/* Botones: recuadro negro; el principal, con doble anillo. */
+[data-theme="bit"] body :is(.btn-primary, .btn-secondary) {
+  background: #fff;
+  color: #000;
+  border: 2px solid #000;
+}
+[data-theme="bit"] body .btn-primary {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000;
+}
+[data-theme="bit"] body :is(.btn-primary, .btn-secondary):active {
+  background: #000;
+  color: #fff;
+}
+[data-theme="bit"] body .view-head__play--round {
+  background: #fff;
+  color: #000;
+  border: 2px solid #000;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000;
+}
+[data-theme="bit"] body:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000;
+  margin: 0 5px;
+}
+[data-theme="bit"] body:not([data-play-style]):not(.compact-mode) .transport__play {
+  border: 2px solid #000;
+  color: #000;
+  width: 38px;
+}
+[data-theme="bit"] body .transport__secondary.is-active {
+  background: #000;
+  color: #fff;
+}
+[data-theme="bit"] body .switch {
+  border: 2px solid #000;
+}
+[data-theme="bit"] body :is(input[type="text"], input[type="search"], textarea, .styled-select__button) {
+  background: #fff;
+  border: 2px solid #000;
+  color: #000;
+}
+
+/* Menús, diálogos y avisos: caja con sombra dura. */
+[data-theme="bit"] body :is(.ctx-menu, .ctx-menu__submenu, .styled-select__menu, .confirm-dialog, .edit-track-dialog, .drop-toast, .tooltip-bubble) {
+  background: #fff;
+  color: #000;
+  border: 2px solid #000;
+  box-shadow: 3px 3px 0 #000;
+}
+
+/* Barras de desplazamiento clásicas. */
+[data-theme="bit"] body.thin-scrollbars ::-webkit-scrollbar,
+[data-theme="bit"] body ::-webkit-scrollbar {
+  width: 16px;
+}
+[data-theme="bit"] body.thin-scrollbars ::-webkit-scrollbar-track,
+[data-theme="bit"] body ::-webkit-scrollbar-track {
+  background: var(--bit-desk);
+  border-left: 2px solid #000;
+}
+[data-theme="bit"] body.thin-scrollbars ::-webkit-scrollbar-thumb,
+[data-theme="bit"] body ::-webkit-scrollbar-thumb {
+  background: #fff;
+  border: 2px solid #000;
+}
+
+/* Miniaturas en blanco y negro de alto contraste (las grandes se tramán: lib/retro-themes.ts). */
+[data-theme="bit"] body :is(.track-row__cover img, .now-playing-mini__cover, .side-panel__queue-item img, .group-list__cover, .cover-grid img) {
+  filter: grayscale(1) contrast(1.7) brightness(1.1);
+}
+[data-theme="bit"] body .side-panel__cover {
+  border: 2px solid #000;
+}
+/* La vista previa de 1-bit en «Temas» enseña sus portadas en blanco y negro, se esté usando el tema que sea. */
+.theme-preview:has(img[src*="/bit"]) .theme-preview__cover {
+  filter: grayscale(1) contrast(1.7) brightness(1.1);
+}
+[data-theme="bit"] body img.is-dithered {
+  image-rendering: pixelated;
+  filter: none;
+}
+
+/* ---------- Turbo ---------- */
+
+:root[data-theme="turbo"] {
+  --color-danger: #ff5555;
+  --color-star: #ffff55;
+  --wave-pending: #00aaaa;
+  --shadow-elevated: 8px 8px 0 rgba(0, 0, 0, 0.6);
+  --turbo-gray: #aaaaaa;
+  --turbo-cyan: #00aaaa;
+  --turbo-green: #00aa00;
+  --turbo-blue: #0000aa;
+}
+
+/* Zonas grises (menús) y cian («Ahora suena»): cambian las variables y todo lo de dentro las sigue. */
+[data-theme="turbo"] body:not(.compact-mode) :is(.titlebar, .sidebar, .player-bar),
+[data-theme="turbo"] body :is(.settings-window__titlebar, .ctx-menu, .ctx-menu__submenu, .styled-select__menu, .confirm-dialog, .edit-track-dialog, .drop-toast, .tooltip-bubble, .turbo-status) {
+  --color-text-primary: #000000;
+  --color-text-secondary: #222222;
+  --color-accent: #0000aa;
+  --color-accent-secondary: #0000aa;
+  --color-border: #000000;
+  --color-surface: #aaaaaa;
+  --color-surface-elevated: #c6c6c6;
+  --color-bg: #aaaaaa;
+  --color-star: #0000aa;
+  --wave-pending: #555555;
+  --color-danger: #aa0000;
+  color: #000;
+}
+[data-theme="turbo"] body:not(.compact-mode) .side-panel__clip {
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #000000;
+  --color-accent: #ffff55;
+  --color-accent-secondary: #ffff55;
+  --color-border: #000000;
+  --color-surface: #00aaaa;
+  --color-surface-elevated: #00c6c6;
+  --color-bg: #00aaaa;
+}
+
+[data-theme="turbo"] body:not(.compact-mode) .app-shell {
+  background: repeating-conic-gradient(#0000aa 0 25%, #000084 0 50%) 0 0 / 4px 4px;
+}
+[data-theme="turbo"] body:not(.compact-mode) .titlebar,
+[data-theme="turbo"] body .settings-window__titlebar {
+  background: var(--turbo-gray);
+}
+[data-theme="bit"] body .settings-window__titlebar {
+  border-bottom: 2px solid #000;
+}
+/* Ventanas: marco de doble línea (borde + contorno por dentro; `border: double` salía macizo) y sombra negra. */
+[data-theme="turbo"] body:not(.compact-mode) :is(.sidebar, .main-view, .side-panel__clip, .player-bar) {
+  border: 2px solid #fff;
+  outline: 2px solid #fff;
+  outline-offset: -6px;
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.55);
+}
+[data-theme="turbo"] body:not(.compact-mode) .sidebar {
+  background: var(--turbo-gray);
+  border-color: #000;
+  outline-color: #000;
+  margin: 8px 4px 10px 8px;
+  padding-inline: 5px;
+}
+[data-theme="turbo"] body:not(.compact-mode) .main-view {
+  background: var(--turbo-blue);
+  margin: 8px 14px 0 10px;
+}
+[data-theme="turbo"] body:not(.compact-mode) .player-bar {
+  background: var(--turbo-gray);
+  border-color: #000;
+  outline-color: #000;
+  margin: 12px 14px 10px 10px;
+}
+[data-theme="turbo"] body:not(.compact-mode) .side-panel {
+  background: transparent;
+  border: 0;
+}
+[data-theme="turbo"] body:not(.compact-mode):not(.side-panel-hidden) .side-panel__clip {
+  background: var(--turbo-cyan);
+  margin: 8px 12px 10px 0;
+  padding: 0 6px 6px;
+  height: calc(100% - 18px);
+}
+[data-theme="turbo"] body.side-panel-hidden .side-panel__clip {
+  outline: 0;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+[data-theme="turbo"] body:not(.compact-mode) :is(.sidebar, .side-panel__clip)::before {
+  content: "═ " attr(data-window-title) " ═";
+  flex: none;
+  display: block;
+  padding: 7px 0 3px;
+  text-align: center;
+  font-size: 16px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+[data-theme="turbo"] body .view-head h1 {
+  color: #ffff55;
+}
+[data-theme="turbo"] body .view-head h1::before {
+  content: "══ ";
+  color: #fff;
+}
+[data-theme="turbo"] body .view-head h1::after {
+  content: " ══";
+  color: #fff;
+}
+[data-theme="turbo"] body .view-head__stats {
+  color: #55ffff;
+}
+
+/* Tabla: encabezado amarillo, columnas separadas y fila elegida en cian. */
+[data-theme="turbo"] body .track-table th {
+  color: #ffff55;
+  border-bottom: 1px solid #aaa;
+  font-size: 14px;
+}
+[data-theme="turbo"] body .track-table :is(th, td) + :is(th, td) {
+  border-left: 1px solid color-mix(in srgb, #aaaaaa 45%, transparent);
+}
+[data-theme="turbo"] body .track-row,
+[data-theme="turbo"] body .track-row.is-even {
+  --track-row-fade: linear-gradient(transparent, transparent);
+  --track-row-border-color: transparent;
+  --color-text-secondary: #ffffff;
+  background: var(--turbo-blue);
+}
+[data-theme="turbo"] body .track-row td {
+  font-size: 15px;
+}
+[data-theme="turbo"] body :is(.track-row:hover, .track-row.is-selected, .side-panel__queue-item.is-current, .group-list__item.is-active, .group-list__item:hover) {
+  --color-text-primary: #000;
+  --color-text-secondary: #000;
+  --color-accent: #000;
+  --color-star: #000;
+  background: var(--turbo-cyan) !important;
+  color: #000;
+}
+[data-theme="turbo"] body .track-row.is-playing {
+  --color-text-primary: #ffff55;
+  --color-text-secondary: #ffff55;
+  box-shadow: none;
+}
+[data-theme="turbo"] body .track-row.is-playing:is(:hover, .is-selected) {
+  --color-text-primary: #000;
+  --color-text-secondary: #000;
+}
+
+/* Menú: el elegido va en verde. */
+[data-theme="turbo"] body .nav-indicator {
+  display: none;
+}
+[data-theme="turbo"] body :is(.nav-item.is-active, .nav-item.is-hover, .tab.is-active, .ctx-menu__item:hover, .styled-select__option:hover, .styled-select__option.is-selected) {
+  --color-text-primary: #fff;
+  --color-text-secondary: #fff;
+  --color-accent: #fff;
+  background: var(--turbo-green) !important;
+  color: #fff !important;
+}
+[data-theme="turbo"] body .sidebar__section-label {
+  color: #0000aa;
+}
+
+/* «Ahora suena»: pestañas y caja azul de la letra. */
+[data-theme="turbo"] body .side-panel__tab {
+  color: #000;
+}
+[data-theme="turbo"] body .side-panel__tab.is-active {
+  background: #000;
+  color: #ffff55;
+  border-bottom-color: #000;
+}
+[data-theme="turbo"] body .side-panel__body {
+  --color-text-primary: #ffff55;
+  --color-text-secondary: #aaaaaa;
+  --color-surface-elevated: #000084;
+  background: var(--turbo-blue);
+  border-top: 2px solid #000;
+}
+[data-theme="turbo"] body .side-panel__cover {
+  border: 2px solid #000;
+}
+
+/* Botones verdes con sombra negra. */
+[data-theme="turbo"] body :is(.btn-primary, .btn-secondary, .view-head__play--round) {
+  background: var(--turbo-green);
+  color: #fff;
+  border: 0;
+  box-shadow: 5px 5px 0 #000;
+}
+[data-theme="turbo"] body :is(.btn-primary, .btn-secondary, .view-head__play--round):hover {
+  color: #ffff55;
+}
+[data-theme="turbo"] body :is(.btn-primary, .btn-secondary, .view-head__play--round):active {
+  translate: 3px 3px;
+  box-shadow: 2px 2px 0 #000;
+}
+[data-theme="turbo"] body:not([data-play-style]):not(.compact-mode) .transport__play {
+  background: var(--turbo-green);
+  color: #fff;
+  box-shadow: 4px 4px 0 #000;
+  width: 40px;
+  height: 28px;
+}
+[data-theme="turbo"] body .transport__secondary.is-active {
+  background: #0000aa;
+  color: #ffff55;
+}
+[data-theme="turbo"] body :is(input[type="text"], input[type="search"], textarea) {
+  background: var(--turbo-cyan);
+  border: 0;
+  color: #000;
+}
+[data-theme="turbo"] body :is(input[type="text"], input[type="search"], textarea)::placeholder {
+  color: #000;
+}
+[data-theme="turbo"] body .search-bar {
+  --color-text-primary: #000;
+  --color-text-secondary: #000;
+  background: var(--turbo-cyan);
+  border-color: transparent;
+}
+[data-theme="turbo"] body .search-bar input {
+  background: transparent;
+}
+[data-theme="turbo"] body :is(.ctx-menu, .ctx-menu__submenu, .styled-select__menu, .confirm-dialog, .edit-track-dialog, .drop-toast) {
+  background: var(--turbo-gray);
+  border: 2px solid #000;
+  outline: 1px solid #000;
+  outline-offset: -5px;
+  box-shadow: var(--shadow-elevated);
+}
+[data-theme="turbo"] body :is(.nav-item, .side-panel__tab, .side-panel__lyric-line, .side-panel__artist, .side-panel__extra, .view-head__stats, .now-playing-mini__title) {
+  font-size: 15px;
+}
+
+[data-theme="turbo"] body.thin-scrollbars ::-webkit-scrollbar,
+[data-theme="turbo"] body ::-webkit-scrollbar {
+  width: 14px;
+}
+[data-theme="turbo"] body.thin-scrollbars ::-webkit-scrollbar-track,
+[data-theme="turbo"] body ::-webkit-scrollbar-track {
+  background: repeating-conic-gradient(#00aaaa 0 25%, #0000aa 0 50%) 0 0 / 4px 4px;
+}
+[data-theme="turbo"] body.thin-scrollbars ::-webkit-scrollbar-thumb,
+[data-theme="turbo"] body ::-webkit-scrollbar-thumb {
+  background: var(--turbo-cyan);
+  border: 0;
+}
+
+/* Barra de estado con los atajos reales (lib/retro-themes.ts). */
+.turbo-status {
+  display: none;
+}
+[data-theme="turbo"] body:not(.compact-mode) .app-shell {
+  grid-template-rows: var(--titlebar-height) 1fr calc(var(--player-bar-height) + 20px) 24px;
+}
+[data-theme="turbo"] body:not(.compact-mode) :is(.sidebar, .side-panel) {
+  grid-row: 2 / 4;
+}
+[data-theme="turbo"] body:not(.compact-mode) .turbo-status {
+  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 4;
+  align-items: center;
+  gap: 22px;
+  padding: 0 8px;
+  background: var(--turbo-gray);
+  color: #000;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  z-index: 30;
+}
+.turbo-status b {
+  color: #aa0000;
+  font-weight: inherit;
+  margin-right: 8px;
+}
+
+[data-theme="turbo"] body .search-bar input::placeholder {
+  color: #000;
+}
+
+/* El buscador recogido de las cabeceras se recorta redondo: aquí, recto. */
+:is([data-theme="bit"], [data-theme="turbo"]) body .view-head--detail .search-bar {
+  clip-path: inset(0);
+}
+:is([data-theme="bit"], [data-theme="turbo"]) body .view-head--detail:not(.is-unselected) .search-bar:not(:focus-within):not(.has-value) {
+  clip-path: inset(0 0 0 calc(var(--search-w) - 36px));
+}
+[data-theme="turbo"] body .settings-window__titlebar-label {
+  color: #000;
+}
+
+/* Los marcos le quitan ancho al panel: su contenido (de ancho fijo para animar el cierre) se ajusta a lo que queda. */
+[data-theme="bit"] body:not(.compact-mode) :is(.side-panel__info, .side-panel__tabs, .side-panel__body) {
+  min-width: calc(var(--side-panel-inner, 340px) - 16px);
+}
+[data-theme="turbo"] body:not(.compact-mode) :is(.side-panel__info, .side-panel__tabs, .side-panel__body) {
+  min-width: calc(var(--side-panel-inner, 340px) - 32px);
+}

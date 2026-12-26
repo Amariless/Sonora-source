@@ -1862,5 +1862,8 @@
  "Núcleo verde": "Nucleo verde",
  "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →": "Sposta TUTTI i marcatori (o quelli selezionati): clic = 50 ms, Maiusc+clic = 10 ms. Tieni premuto per continuare, oppure scrivi il numero. Anche Alt + ← / →",
  "Corrimiento de los marcadores en milisegundos": "Spostamento dei marcatori in millisecondi",
- "whatsnew.v141.shift": "Sincronizza testo: tieni premuto ◀ ▶ per continuare a spostare i marcatori, oppure clicca sul numero e scrivi di quanto."
+ "whatsnew.v141.shift": "Sincronizza testo: tieni premuto ◀ ▶ per continuare a spostare i marcatori, oppure clicca sul numero e scrivi di quanto.",
+ "Menú": "Menu",
+ "1-bit usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "1-bit usa un carattere a pixel come parte della sua identità; cambiarlo rovina l’aspetto del tema.",
+ "Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "Turbo usa un carattere a pixel come parte della sua identità; cambiarlo rovina l’aspetto del tema."
 }

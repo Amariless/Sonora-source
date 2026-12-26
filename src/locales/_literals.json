@@ -1410,5 +1410,8 @@
   "Cinta azul",
   "Núcleo verde",
   "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →",
-  "Corrimiento de los marcadores en milisegundos"
+  "Corrimiento de los marcadores en milisegundos",
+"Menú",
+"1-bit usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.",
+"Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema."
 ]

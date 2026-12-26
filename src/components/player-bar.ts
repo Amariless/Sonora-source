@@ -199,12 +199,13 @@ export function createPlayerBar(): HTMLElement {
   const waveformSettingsMemo = memo(getWaveformVizSettings);
   const vizColorsMemo = memo(() => {
     // Desde <body>: el acento "según la canción" se pone ahí, más abajo que la raíz.
-    const styles = getComputedStyle(document.body);
+    const styles = getComputedStyle(document.querySelector(".player-bar") ?? document.body);
     return {
       accent: styles.getPropertyValue("--color-accent-secondary").trim() || "#5ec8e0",
       track: styles.getPropertyValue("--color-border").trim() || "#33343a",
       // Lo que falta por sonar en la onda: el color de borde casi no se distinguía del fondo.
-      wavePending: styles.getPropertyValue("--color-text-secondary").trim() || "#9a9a9f",
+      wavePending:
+        styles.getPropertyValue("--wave-pending").trim() || styles.getPropertyValue("--color-text-secondary").trim() || "#9a9a9f",
     };
   }, 1000);
   const waveformSizeMemo = memo(() => ({ w: seekWaveform.clientWidth, h: seekWaveform.clientHeight || 24 }));

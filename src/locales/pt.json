@@ -1862,5 +1862,8 @@
  "Núcleo verde": "Núcleo verde",
  "Mueve TODOS los marcadores (o los seleccionados): clic = 50 ms, Mayús+clic = 10 ms. Mantén pulsado para seguir moviendo, o escribe el número. También Alt + ← / →": "Move TODOS os marcadores (ou os selecionados): clique = 50 ms, Shift+clique = 10 ms. Mantenha pressionado para continuar a mover, ou escreva o número. Também Alt + ← / →",
  "Corrimiento de los marcadores en milisegundos": "Deslocamento dos marcadores em milissegundos",
- "whatsnew.v141.shift": "Sincronizar letra: mantenha ◀ ▶ pressionado para continuar a mover os marcadores, ou clique no número e escreva quanto."
+ "whatsnew.v141.shift": "Sincronizar letra: mantenha ◀ ▶ pressionado para continuar a mover os marcadores, ou clique no número e escreva quanto.",
+ "Menú": "Menu",
+ "1-bit usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "1-bit usa uma fonte de píxeis como parte da sua identidade; mudá-la estraga o aspeto do tema.",
+ "Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "Turbo usa uma fonte de píxeis como parte da sua identidade; mudá-la estraga o aspeto do tema."
 }

@@ -55,6 +55,7 @@ import { markAppShown, firstContentReady, appShown } from "./lib/boot";
 import { getStartMode } from "./lib/start-mode";
 import { readLibraryRoots } from "./lib/library-folders";
 import { installSearchBarBehavior } from "./lib/search-bar";
+import { installRetroThemes } from "./lib/retro-themes";
 import { installIconAnimations } from "./lib/icon-anim";
 import { installPerformanceMode } from "./lib/perf-mode";
 import { installShortcutsSheet } from "./components/shortcuts-sheet";
@@ -288,6 +289,7 @@ async function bootstrap() {
   installShortcutsSheet();
   installThemeAnimationGate();
   await initI18n();
+  installRetroThemes();
   setupMouseNavTracker();
   migrateLegacySettings();
   if (new URLSearchParams(window.location.search).get("view") === "settings") {

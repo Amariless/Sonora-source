@@ -111,6 +111,8 @@ def main():
     for name, font, licence in CRT_FONTS:
         text = (ROOT / "src" / "assets" / "crt" / "fonts" / f"{font}.LICENSE.txt").read_text(encoding="utf-8", errors="replace").replace("\r", "").strip()
         groups.setdefault(key_of(text), (text, []))[1].append(f"{name} (console mode font) — {licence}")
+    text = (ROOT / "src" / "assets" / "theme-fonts" / "ChicagoFLF.LICENSE.txt").read_text(encoding="utf-8").strip()
+    groups.setdefault(key_of(text), (text, []))[1].append("ChicagoFLF, by Robin Casady (\"1-bit\" theme font) — public domain")
     vendored = ROOT / "src" / "vendor" / "webamp-modern" / "LICENSE.txt"
     if vendored.exists():
         text = vendored.read_text(encoding="utf-8").strip()

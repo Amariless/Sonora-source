@@ -2911,6 +2911,16 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
+ChicagoFLF, by Robin Casady ("1-bit" theme font) — public domain
+
+ChicagoFLF, by Robin Casady.
+
+The author released it into the public domain: "I created ChicagoFLF and CheckboxFLF. You are free to
+use them as you wish. I consider those two in the public domain."
+
+Used by the "1-bit" theme. File taken from the @sakun/system.css package, version 0.1.11.
+
+------------------------------------------------------------------------------
 chrono 0.4.46 — MIT OR Apache-2.0 — https://github.com/chronotope/chrono
 
 Rust-chrono is dual-licensed under The MIT License [1] and

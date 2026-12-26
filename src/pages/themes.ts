@@ -124,6 +124,13 @@ const SHOTS = import.meta.glob("../assets/theme-previews/*.webp", { eager: true,
 const COVER_RADII: Record<string, [number, number]> = {
   musgo: [12, 12],
   traza: [0, 0],
+  bit: [0, 0],
+  turbo: [0, 0],
+};
+// Temas cuyos marcos mueven las portadas: [x, y, lado] de la grande y de la miniatura.
+const COVER_BOXES: Record<string, [[number, number, number], [number, number, number]]> = {
+  bit: [[437.5, 37.6, 109.4], [109.4, 315.4, 22.75]],
+  turbo: [[440.1, 38.5, 103.25], [110.25, 304.9, 22.75]],
 };
 
 function coverSlot(x: number, y: number, size: number, radius: string): string {
@@ -138,8 +145,9 @@ function previewHtml(theme: Theme): string {
   if (!shot) return miniMockupHtml(theme);
   const [side, bar] = COVER_RADII[theme.id] ?? [8, 8];
   const pct = (r: number, size: number) => `${((r / size) * 100).toFixed(1)}%`;
-  const thumb = coverSlot(101, 307, 39, `${pct(bar, 39)} 0 0 ${pct(bar, 39)}`);
-  return `<div class="theme-preview theme-preview--shot" style="border-radius:${theme.corner_radius_px}px;"><img src="${shot}" alt="" draggable="false">${coverSlot(437, 23, 115, pct(side, 115))}${thumb}</div>`;
+  const [big, small] = COVER_BOXES[theme.id] ?? [[437, 23, 115], [101, 307, 39]];
+  const thumb = coverSlot(...small, `${pct(bar, small[2])} 0 0 ${pct(bar, small[2])}`);
+  return `<div class="theme-preview theme-preview--shot" style="border-radius:${theme.corner_radius_px}px;"><img src="${shot}" alt="" draggable="false">${coverSlot(...big, pct(side, big[2]))}${thumb}</div>`;
 }
 
 /** Hasta unas pocas portadas distintas de la biblioteca (las más recientes). Sin música, ninguna. */
