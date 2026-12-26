@@ -235,7 +235,7 @@ export function objects(host: Host) {
     newplaylist: (name: unknown) => library.newplaylist(name),
     playlistcollection: library.playlistcollection,
     network: wmpObject("player.network", network, log),
-    versioninfo: "9.0.0.2980",
+    versioninfo: "12.0.7601.17514", // Sonora: con la 9, varias skins pedían «actualiza tu reproductor».
     fullscreen: false,
     // Sin unidad de discos: hay cero, y pedir una no rompe el guion.
     cdromcollection: wmpObject("player.cdromCollection", { count: 0, item: () => drive, getbydrivespecifier: () => drive }, log),

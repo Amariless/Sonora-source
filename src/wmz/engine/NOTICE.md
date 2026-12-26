@@ -34,3 +34,4 @@ Cambios de Sonora:
   `currentMedia_onChange`, `WMPImage_AlbumArt…` y `resizeBackgroundImage` (la portada).
 - `engine.ts`: `<visualization>` es un área de efectos, como `<effects>`; `<playlist dropDownVisible>` lleva arriba un
   renglón para cambiar de lista.
+- `runtime.ts`: `player.versionInfo` es la 12 (con la 9, Halo 2 o WALL·E solo mostraban «actualiza tu reproductor»).
