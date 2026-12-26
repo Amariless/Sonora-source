@@ -11,6 +11,7 @@ import { getActiveRecolor, clearActiveRecolor, withActiveRecolor } from "../lib/
 import { manifestOf, setThemeOption, themeOptions } from "../lib/living-themes";
 import { coverThumbSrc } from "../lib/cover-src";
 import { manifestTheme, parseManifest } from "../lib/theme-manifest";
+import { treatedCover } from "../lib/retro-themes";
 
 interface ThemeGroup {
   groupId: string;
@@ -125,11 +126,13 @@ const COVER_RADII: Record<string, [number, number]> = {
   musgo: [12, 12],
   traza: [0, 0],
   bit: [0, 0],
+  "bit-dark": [0, 0],
   turbo: [0, 0],
 };
 // Temas cuyos marcos mueven las portadas: [x, y, lado] de la grande y de la miniatura.
 const COVER_BOXES: Record<string, [[number, number, number], [number, number, number]]> = {
   bit: [[437.5, 37.6, 109.4], [109.4, 315.4, 22.75]],
+  "bit-dark": [[437.5, 37.6, 109.4], [109.4, 315.4, 22.75]],
   turbo: [[440.1, 38.5, 103.25], [110.25, 304.9, 22.75]],
 };
 
@@ -138,16 +141,82 @@ function coverSlot(x: number, y: number, size: number, radius: string): string {
   return `<img class="theme-preview__cover" alt="" draggable="false" hidden style="left:${pct(x, 560)};top:${pct(y, 350)};width:${pct(size, 560)};height:${pct(size, 350)};border-radius:${radius};">`;
 }
 
-/** La captura, o el dibujo en bloques cuando no la hay o no sería fiel (tema importado, «Sistema» o colores cambiados). */
+const shotFor = (id: string) => SHOTS[`../assets/theme-previews/${id}.webp`];
+
+/** La captura del tema de la que sale su vista previa: la suya, o la de Sonora claro u oscuro para «Sistema». */
+function shotId(theme: Theme): string | undefined {
+  if (theme.source !== "Native" || theme.extra.dir) return undefined;
+  const id = theme.id === "system" ? `sonora-${theme.extra["scheme"] === "light" ? "light" : "dark"}` : theme.id;
+  return shotFor(id) ? id : undefined;
+}
+
+/** La captura, o el dibujo en bloques cuando no la hay (temas importados). */
 function previewHtml(theme: Theme): string {
-  const recolored = Object.keys(getActiveRecolor(theme.id)).length > 0;
-  const shot = !recolored && theme.source === "Native" && !theme.extra.dir ? SHOTS[`../assets/theme-previews/${theme.id}.webp`] : undefined;
-  if (!shot) return miniMockupHtml(theme);
-  const [side, bar] = COVER_RADII[theme.id] ?? [8, 8];
+  const id = shotId(theme);
+  if (!id) return miniMockupHtml(theme);
+  const [side, bar] = COVER_RADII[id] ?? [8, 8];
   const pct = (r: number, size: number) => `${((r / size) * 100).toFixed(1)}%`;
-  const [big, small] = COVER_BOXES[theme.id] ?? [[437, 23, 115], [101, 307, 39]];
+  const [big, small] = COVER_BOXES[id] ?? [[437, 23, 115], [101, 307, 39]];
   const thumb = coverSlot(...small, `${pct(bar, small[2])} 0 0 ${pct(bar, small[2])}`);
-  return `<div class="theme-preview theme-preview--shot" style="border-radius:${theme.corner_radius_px}px;"><img src="${shot}" alt="" draggable="false">${coverSlot(...big, pct(side, big[2]))}${thumb}</div>`;
+  return `<div class="theme-preview theme-preview--shot" style="border-radius:${theme.corner_radius_px}px;"><img src="${shotFor(id)}" alt="" draggable="false">${coverSlot(...big, pct(side, big[2]))}${thumb}</div>`;
+}
+
+const repainted = new Map<string, Promise<string>>();
+
+const rgb = (hex: string): number[] | null => {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
+  return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null;
+};
+
+/**
+ * La captura con otros colores: cada punto se mueve lo que se movieron los colores del tema a los que más se parece.
+ * Así «Sistema» y los temas con colores cambiados tienen una captura de verdad y no un dibujo en bloques.
+ */
+function repaintShot(url: string, from: Theme["colors"], to: Theme["colors"]): Promise<string> {
+  const anchors = (Object.keys(from) as (keyof Theme["colors"])[]).flatMap((key) => {
+    const a = rgb(from[key]);
+    const b = rgb(to[key]);
+    return a && b ? [[...a, b[0] - a[0], b[1] - a[1], b[2] - a[2]]] : [];
+  });
+  if (anchors.every((c) => !c[3] && !c[4] && !c[5])) return Promise.resolve(url);
+  const key = url + JSON.stringify(anchors);
+  let done = repainted.get(key);
+  if (done) return done;
+  done = new Promise<string>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = pixels.data;
+      for (let p = 0; p < d.length; p += 4) {
+        let total = 0;
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        for (const c of anchors) {
+          const far = (d[p] - c[0]) ** 2 + (d[p + 1] - c[1]) ** 2 + (d[p + 2] - c[2]) ** 2 + 1;
+          const weight = 1 / (far * far);
+          total += weight;
+          r += weight * c[3];
+          g += weight * c[4];
+          b += weight * c[5];
+        }
+        d[p] += r / total;
+        d[p + 1] += g / total;
+        d[p + 2] += b / total;
+      }
+      ctx.putImageData(pixels, 0, 0);
+      resolve(canvas.toDataURL());
+    };
+    img.onerror = () => resolve(url);
+    img.src = url;
+  });
+  repainted.set(key, done);
+  return done;
 }
 
 /** Hasta unas pocas portadas distintas de la biblioteca (las más recientes). Sin música, ninguna. */
@@ -256,12 +325,21 @@ function renderThemeGrid(
           }
         </div>
       `;
+      const base = shotId(activeVariant);
+      const original = base ? pristineById.get(base) : undefined;
+      const shot = card.querySelector<HTMLImageElement>(".theme-preview--shot > img:first-child");
+      if (base && original && shot) void repaintShot(shotFor(base), original.colors, activeVariant.colors).then((url) => (shot.src = url));
       // Cada tema con una portada distinta; sus variantes comparten la misma.
       void covers.then((list) => {
         if (!list.length) return;
         card.querySelectorAll<HTMLImageElement>(".theme-preview__cover").forEach((img) => {
           img.onload = () => (img.hidden = false);
-          img.src = list[index % list.length];
+          const url = list[index % list.length];
+          if (activeVariant.id !== "turbo") return void (img.src = url);
+          const source = new Image();
+          source.crossOrigin = "anonymous";
+          source.onload = () => (img.src = treatedCover(source, "turbo", 120));
+          source.src = url;
         });
       });
       const customizeBtn = card.querySelector<HTMLButtonElement>("#btn-customize");

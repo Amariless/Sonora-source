@@ -1,4 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import { FAVORITES_STARS_KEY, favoritesIncludeStars } from "../lib/favorites";
 import { getIconAnimationsEnabled, setIconAnimationsEnabled } from "../lib/motion";
 import { escapeHtml } from "../lib/escape-html";
 import { open as openExternal } from "@tauri-apps/plugin-shell";
@@ -306,6 +307,16 @@ export function renderSettingsPage(container: HTMLElement) {
         <div style="display:flex; align-items:center; gap:10px;">
           <div id="browse-categories-add-slot" style="flex:1;"></div>
           <button id="browse-categories-add-btn" class="btn-secondary" title="Agregar">${icon("plus", 15)} Agregar</button>
+        </div>
+      </div>
+      <div class="panel" style="margin-bottom:16px;">
+        <h2>Favoritas</h2>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0;">
+          <div>
+            <span style="font-size:12.5px;">Incluir también las canciones con estrellas</span>
+            <div class="settings-desc" style="margin-top:2px;">Apagado, Favoritas muestra solo las que tienen corazón.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="favorites-stars-toggle" /><span></span></label>
         </div>
       </div>
       <div class="panel" style="margin-bottom:16px;">
@@ -1420,6 +1431,14 @@ export function renderSettingsPage(container: HTMLElement) {
   registerReset("library", () => {
     startupView.setValue("library");
     localStorage.setItem("sonora:startupView", "library");
+  });
+
+  const favoritesStars = container.querySelector<HTMLInputElement>("#favorites-stars-toggle")!;
+  favoritesStars.checked = favoritesIncludeStars();
+  favoritesStars.addEventListener("change", () => localStorage.setItem(FAVORITES_STARS_KEY, favoritesStars.checked ? "1" : "0"));
+  registerReset("library", () => {
+    favoritesStars.checked = false;
+    localStorage.removeItem(FAVORITES_STARS_KEY);
   });
 
   const rememberSessionToggle = container.querySelector<HTMLInputElement>("#remember-session-toggle")!;

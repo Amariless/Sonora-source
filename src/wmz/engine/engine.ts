@@ -460,7 +460,9 @@ class El {
         c.fillRect(0, 0, w, h);
       } else {
         c.drawImage(clip, 0, 0);
-        if (!this.parent && !tiled && !resized && clipImg === bg) {
+        // Lo mismo en un panel sin color propio: el negro es para sus huecos, no para lo que la imagen no llega a
+        // cubrir (el cajón de «compact» asomaba como una franja negra).
+        if ((!this.parent || !this.has("backgroundcolor")) && !tiled && !resized && clipImg === bg) {
           c.clearRect(clipImg.width, 0, w, h);
           c.clearRect(0, clipImg.height, w, h);
         }
@@ -1196,6 +1198,17 @@ for (const side of ["screenWidth", "screenHeight"] as const)
   if (typeof Event !== "undefined" && !(side in Event.prototype))
     Object.defineProperty(Event.prototype, side, { configurable: true, get: () => screen[side === "screenWidth" ? "width" : "height"] });
 
+// Sonora: Windows Media Player daba formato a sus textos con `"".sprintf(plantilla, valores…)`.
+if (!("sprintf" in String.prototype))
+  Object.defineProperty(String.prototype, "sprintf", {
+    configurable: true,
+    writable: true,
+    value: (format: unknown, ...values: unknown[]) => {
+      let next = 0;
+      return String(format).replace(/%(\d+)(?:![^!]*!)?|%[sdiu]|%%/g, (m, n) => (m === "%%" ? "%" : String(values[n ? n - 1 : next++] ?? "")));
+    },
+  });
+
 export class Skin {
   readonly canvas = document.createElement("canvas");
   readonly measure = document.createElement("canvas").getContext("2d")!;
@@ -1442,6 +1455,7 @@ export class Skin {
         for (const [name, v] of constants([code])) (globalThis as Record<string, unknown>)[name] ??= v;
       }
     }
+    this.aliasCalls(files);
     // Geometry as it is at load, for alignment, and every `jscript:` value,
     // worked out once here, in document order, as WMP does (ATA-219).
     this.loaded = true;
@@ -1694,6 +1708,21 @@ export class Skin {
   fire(e: El, attr: string, args: Record<string, unknown> = {}) {
     const code = e.attr(attr);
     if (code) this.run(e, code, args);
+  }
+
+  /** Sonora: varias skins llaman a sus propias funciones con otra capitalización (`UpdateMetaData` por
+   * `UpdateMetadata`); en vez de fallar, se les da ese nombre también. */
+  private aliasCalls(files: string[]) {
+    const code = files.map((f) => this.scripts.get(f.replace(/^.*[\\/]/, "").toLowerCase()) ?? "");
+    const own = new Map<string, string>();
+    for (const [, name] of code.join("\n").matchAll(/^[ \t]*function\s+([A-Za-z_$][\w$]*)/gm)) own.set(name!.toLowerCase(), name!);
+    const global = globalThis as Record<string, unknown>;
+    const attrs = [...this.view.all()].flatMap((e) => Object.values(e.node.attrs));
+    for (const text of [...code, ...attrs])
+      for (const [, name] of text.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)\s*\(/g)) {
+        const real = own.get(name!.toLowerCase());
+        if (real && real !== name && !(name! in global) && typeof global[real] === "function") global[name!] = global[real];
+      }
   }
 
   /** Runs skin code with the element's own members in scope (`value`,

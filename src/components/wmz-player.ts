@@ -21,7 +21,8 @@ import { getSkinSmoothing, SKIN_SMOOTHING_CHANGED, SKIN_SMOOTHING_KEY } from "..
 import { getMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
 import { getShortcutMap } from "../lib/shortcuts-config";
 import { createLightAnalyzer } from "../lib/light-viz";
-import { screenFit, screenRoomWidth } from "../lib/screen-room";
+import { screenFit, screenRoomHeight, screenRoomWidth } from "../lib/screen-room";
+import { layoutViews } from "../lib/view-layout";
 import { tr } from "../lib/i18n";
 import { playSoundFile } from "../lib/theme-sounds";
 import type { MiniFit, MiniPlayer } from "./mini-player";
@@ -140,7 +141,7 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
   /** Las ventanas de la skin: cada una es una página aislada, como en Windows Media Player, donde cada vista
    * corre su propio código. La primera es la que abre la skin. */
   type Shown = { preset: number; width: number; height: number };
-  type View = { id: string; frame: HTMLIFrameElement; width: number; height: number; ready: boolean; effects: boolean; sonora?: Shown | null; renderer?: ReturnType<typeof createSkinVizRenderer>; drawing?: boolean };
+  type View = { id: string; wanted?: { from: View; left: number; top: number }; frame: HTMLIFrameElement; width: number; height: number; ready: boolean; effects: boolean; sonora?: Shown | null; renderer?: ReturnType<typeof createSkinVizRenderer>; drawing?: boolean };
   const views: View[] = [];
   let opened = 0;
   /** Las que están abriéndose: el guardián de Rust no se suelta hasta que respondan todas. */
@@ -148,9 +149,9 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
   function answered(view: View) {
     if (opening.delete(view) && !opening.size) void guard(id, false);
   }
-  function addView(viewId: string) {
+  function addView(viewId: string, wanted?: View["wanted"]) {
     if (views.length >= MAX_VIEWS || ++opened > MAX_OPENED || (viewId && views.some((v) => v.id === viewId))) return;
-    const view: View = { id: viewId, frame: sandbox(), width: 0, height: 0, ready: false, effects: false };
+    const view: View = { id: viewId, wanted, frame: sandbox(), width: 0, height: 0, ready: false, effects: false };
     view.frame.style.cssText = "position:absolute; left:0; top:0; width:0; height:0;";
     views.push(view);
     root.appendChild(view.frame);
@@ -381,26 +382,19 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
   /** Las que se ven, con la principal de la skin por delante (la de Alienware la abre la última). */
   const visibleViews = () => views.filter((v) => v.width && v.height).sort((a, b) => Number(b.id.includes("main")) - Number(a.id.includes("main")));
 
-  /** La primera ventana en su sitio y las demás al lado, pasando abajo si no caben en la pantalla. */
+  /** La principal arriba a la izquierda y las demás pegadas a ella, lo más juntas posible (`view-layout.ts`). */
   function fit(kind?: MiniFit) {
     const dpr = window.devicePixelRatio || 1;
     zoom = (Math.max(1, Math.round(SCALE[getMiniPlayerConfig().size] * dpr)) / dpr) * getMiniZoom();
     const shown = visibleViews();
     if (!shown.length) return;
-    const limit = Math.max(screenRoomWidth() / zoom, ...shown.map((v) => v.width));
-    let x = 0;
-    let y = 0;
-    let row = 0;
-    let width = 0;
-    const places = shown.map((v) => {
-      if (x && x + v.width > limit) [x, y, row] = [0, y + row, 0];
-      const place = [x, y] as const;
-      x += v.width;
-      row = Math.max(row, v.height);
-      width = Math.max(width, x);
-      return place;
-    });
-    natural = { width, height: y + row };
+    const boxes = shown.map((v) => ({
+      width: v.width,
+      height: v.height,
+      wanted: v.wanted && shown.includes(v.wanted.from) ? { from: shown.indexOf(v.wanted.from), left: v.wanted.left, top: v.wanted.top } : undefined,
+    }));
+    const places = layoutViews(boxes, screenRoomWidth() / zoom, screenRoomHeight() / zoom);
+    natural = { width: Math.max(...shown.map((v, i) => places[i]![0] + v.width)), height: Math.max(...shown.map((v, i) => places[i]![1] + v.height)) };
     zoom *= screenFit(natural.width * zoom, natural.height * zoom);
     shown.forEach((v, i) => {
       v.frame.style.cssText = `position:absolute; left:${places[i]![0] * zoom}px; top:${places[i]![1] * zoom}px; width:${v.width * zoom}px; height:${v.height * zoom}px;`;
@@ -546,8 +540,11 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
         view.width = Math.round(clamp(msg.width, 0, 2048));
         view.height = Math.round(clamp(msg.height, 0, 2048));
         return fit();
-      case "openView":
-        return void addView(String(msg.id).toLowerCase());
+      case "openView": {
+        const [left, top] = [Number(msg.left), Number(msg.top)];
+        const wanted = Number.isFinite(left) && Number.isFinite(top) ? { from: view, left: clamp(left, -2048, 2048), top: clamp(top, -2048, 2048) } : undefined;
+        return void addView(String(msg.id).toLowerCase(), wanted);
+      }
       case "closeView": {
         const other = named();
         if (!other) return;

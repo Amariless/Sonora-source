@@ -163,10 +163,43 @@ export function createTitleBar(): HTMLElement {
     }
   }
 
+  /** El tamaño que tiene ahora la ventana del mini. */
+  let shown: { width: number; height: number } | null = null;
+
+  /** El aumento cambia el dibujo al momento, pero la ventana tarda un poco más: hasta que llega, se sigue viendo al
+   * tamaño de ella. Si no, al agrandar salía cortado un instante y al encoger saltaba dos veces. */
+  function holdScale() {
+    const size = mini && shown && miniSize();
+    const k = size ? shown!.width / size.width : 1;
+    // Solo un aumento parejo: abrir un panel cambia la forma y ahí no hay nada que sostener.
+    const hold = size && Math.abs(k - 1) > 0.001 && Math.abs(k - shown!.height / size.height) < 0.02;
+    document.body.style.transformOrigin = hold ? "0 0" : "";
+    document.body.style.transform = hold ? `scale(${k})` : "";
+  }
+
+  /** Avisa cuando la página ya tiene ese ancho (px lógicos), en el mismo cuadro en que lo recibe. */
+  function whenWindowIs(width: number, then: () => void): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => {
+        window.removeEventListener("resize", check);
+        window.clearTimeout(limit);
+        then();
+        resolve();
+      };
+      const check = () => Math.abs(window.innerWidth * appliedZoom() - width) < 2 && done();
+      // Si el sistema la recorta o no la cambia, no llega: se sigue igual.
+      const limit = window.setTimeout(done, 250);
+      window.addEventListener("resize", check);
+      check();
+    });
+  }
+
   /** De una en una: dos cambios de tamaño seguidos (una skin que abre varias ventanas, la rueda) se pisaban. */
   let fitting = Promise.resolve();
   let queued: MiniFit | null = null;
   function fitCompactWindow(fit: MiniFit = "place"): Promise<void> {
+    // Antes de que se pinte el aumento nuevo.
+    if (fit === "zoom") holdScale();
     // Con uno ya esperando su turno, basta con ese: medirá lo último. Manda el que recoloca.
     if (queued) {
       if (fit === "place") queued = fit;
@@ -199,9 +232,14 @@ export function createTitleBar(): HTMLElement {
     // En Wayland quien sujeta la ventana mientras cambia de tamaño es KWin; en el resto se recoloca aquí.
     await api.anchorWindow(fit === "zoom" ? "pointer" : keepCenter ? "center" : fit === "grow" ? "corner" : "off").catch((err) => console.error(err));
     const before = keepCenter ? await windowCenter() : null;
+    const arrived = whenWindowIs(width, () => {
+      shown = { width, height };
+      holdScale();
+    });
     await appWindow.setSize(size);
     await appWindow.setMinSize(size);
     await appWindow.setMaxSize(size);
+    await arrived;
     if (before) {
       const after = await appWindow.outerSize();
       await appWindow.setPosition(new PhysicalPosition(Math.round(before.x - after.width / 2), Math.round(before.y - after.height / 2)));
@@ -249,6 +287,8 @@ export function createTitleBar(): HTMLElement {
     await api.anchorWindow("off").catch((err) => console.error(err));
     mini?.destroy();
     mini = null;
+    shown = null;
+    holdScale();
     document.body.classList.remove("compact-mode", "mini-on");
     window.dispatchEvent(new CustomEvent("sonora:compact-mode-changed"));
     await appWindow.setResizable(true);

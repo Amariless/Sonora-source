@@ -189,9 +189,30 @@ async function load(file: Blob, view: string, labels: Record<string, string>, pr
   host({ type: "ready", view: skin.viewId });
 }
 
+/** El dibujo sin los márgenes transparentes: hay vistas mucho mayores que la skin (Hard Boiled) y salía arrinconada. */
+function trimmed(c: HTMLCanvasElement): HTMLCanvasElement {
+  const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+  let left = c.width, top = c.height, right = 0, bottom = 0;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 8) continue;
+    const x = (i >> 2) % c.width;
+    const y = ((i >> 2) / c.width) | 0;
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x + 1);
+    bottom = Math.max(bottom, y + 1);
+  }
+  if (right <= left || (right - left === c.width && bottom - top === c.height)) return c;
+  const out = document.createElement("canvas");
+  out.width = right - left;
+  out.height = bottom - top;
+  out.getContext("2d")!.drawImage(c, -left, -top);
+  return out;
+}
+
 function picture(): string {
   const { width, height } = skin!.size;
-  if (width && height) return skin!.canvas.toDataURL("image/png");
+  if (width && height) return trimmed(skin!.canvas).toDataURL("image/png");
   if (!still) return "";
   const c = document.createElement("canvas");
   c.width = still.width;

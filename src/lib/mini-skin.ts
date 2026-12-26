@@ -4,6 +4,9 @@ import type { Theme } from "./invoke";
 
 export const MINI_SKIN_KEY = "sonora:miniSkin";
 export const MINI_SKIN_CHANGED = "sonora:mini-skin-changed";
+/** Dónde buscar más. */
+export const SKIN_MUSEUM_URL = "https://skins.webamp.org/";
+export const WMP_ARCHIVE_URL = "https://wmpskinsarchive.neocities.org/";
 const IMPORTED_KEY = "sonora:importedThemes";
 const THEME_KEY = "sonora:lastThemeId";
 

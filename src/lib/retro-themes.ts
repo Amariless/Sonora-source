@@ -1,5 +1,6 @@
 // Lo que los temas «1-bit» y «Turbo» no pueden hacer solo con CSS (styles/retro.css): nombres de las ventanas, la barra
-// de atajos de Turbo y las portadas grandes de 1-bit tramadas a blanco y negro. Con cualquier otro tema no corre nada.
+// de atajos de Turbo y las portadas grandes (tramadas a blanco y negro en 1-bit, con menos colores en Turbo). Con
+// cualquier otro tema no corre nada.
 import { onLanguageChange, tr } from "./i18n";
 import { comboToDisplay, getShortcutKeys, type ShortcutActionId } from "./shortcuts-config";
 
@@ -66,30 +67,51 @@ export function atkinson(data: Uint8ClampedArray, w: number, h: number) {
   }
 }
 
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/** Cuatro niveles por canal (64 colores) con una trama suave: aire de tarjeta gráfica vieja sin perder la portada. */
+export function posterize(data: Uint8ClampedArray, w: number) {
+  for (let p = 0; p < data.length; p += 4) {
+    const i = p / 4;
+    const bias = (BAYER[((i / w) & 3) * 4 + (i % w & 3)] / 16 - 0.47) * 48;
+    for (let c = 0; c < 3; c++) data[p + c] = Math.round((data[p + c] + bias) / 85) * 85;
+  }
+}
+
+/** El tratamiento de las portadas grandes de cada tema. `size` es el lado mayor del lienzo, en puntos. */
+export function treatedCover(source: HTMLImageElement, kind: "bit" | "turbo", size: number): string {
+  const k = size / Math.max(source.naturalWidth, source.naturalHeight);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(source.naturalWidth * k));
+  canvas.height = Math.max(1, Math.round(source.naturalHeight * k));
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  if (kind === "bit") atkinson(pixels.data, canvas.width, canvas.height);
+  else posterize(pixels.data, canvas.width);
+  ctx.putImageData(pixels, 0, 0);
+  return canvas.toDataURL();
+}
+
+const treatment = () => (theme() === "bit" || theme() === "turbo" ? (theme() as "bit" | "turbo") : null);
+
 function dither(img: HTMLImageElement) {
   const src = img.getAttribute("src") ?? "";
   if (!src || src.startsWith("data:")) return undo(img);
   // Un punto de la trama cada 1,5 px de pantalla: se ve el grano sin perder la portada.
   const size = Math.round((Math.max(img.clientWidth, img.clientHeight) * devicePixelRatio) / 1.5);
   if (size < 16) return;
-  const key = `${size} ${src}`;
+  const kind = treatment();
+  if (!kind) return;
+  const key = `${kind} ${size} ${src}`;
   if (img.dataset.dithered === key) return;
   img.dataset.dithered = key;
   const source = new Image();
   source.crossOrigin = "anonymous";
   source.onload = () => {
-    if (img.dataset.dithered !== key || theme() !== "bit") return;
-    const k = size / Math.max(source.naturalWidth, source.naturalHeight);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(source.naturalWidth * k));
-    canvas.height = Math.max(1, Math.round(source.naturalHeight * k));
-    const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    atkinson(pixels.data, canvas.width, canvas.height);
-    ctx.putImageData(pixels, 0, 0);
+    if (img.dataset.dithered !== key || treatment() !== kind) return;
     // `content` cambia lo que se ve sin tocar `src`: la app sigue comparando y ampliando la portada de verdad.
-    img.style.content = `url(${canvas.toDataURL()})`;
+    img.style.content = `url(${treatedCover(source, kind, size)})`;
     img.classList.add("is-dithered");
   };
   source.src = src;
@@ -114,7 +136,7 @@ function apply() {
   const id = theme();
   if (id === "bit" || id === "turbo") setTitles();
   renderStatus();
-  if (id !== "bit") {
+  if (!treatment()) {
     document.querySelectorAll<HTMLImageElement>("img.is-dithered").forEach(undo);
     return;
   }
@@ -128,7 +150,7 @@ function apply() {
 export function installRetroThemes() {
   window.addEventListener("sonora:theme-applied", apply);
   window.addEventListener("storage", (e) => e.key?.startsWith("sonora:shortcut") && renderStatus());
-  window.addEventListener("resize", () => theme() === "bit" && ditherAll());
+  window.addEventListener("resize", () => treatment() && ditherAll());
   onLanguageChange(() => theme() && (theme() === "bit" || theme() === "turbo") && (setTitles(), renderStatus()));
   apply();
 }

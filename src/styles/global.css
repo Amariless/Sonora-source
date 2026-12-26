@@ -2678,8 +2678,10 @@ body.is-col-resizing * {
   max-height: 300px;
 }
 /* Las capturas de tema necesitan más ancho que el dibujo en bloques para leerse. */
+/* 200 y no más: con la escala al 110 % y los marcos de Turbo o 1-bit ya no cabían dos de 240 y salía una sola
+   columna de tarjetas enormes. */
 #theme-grid-main {
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
 }
 .theme-grid-section.is-collapsed .theme-grid-section__fade {
   opacity: 1;
@@ -11408,4 +11410,15 @@ body.compact-mode > .drop-toast {
   .welcome__more {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Bienvenida, paso 7: skins del mini reproductor. */
+.welcome__skins {
+  display: grid;
+  gap: 10px;
+}
+.welcome__skins .welcome__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

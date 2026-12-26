@@ -52,7 +52,7 @@ export async function importSkin(path: string): Promise<Theme | null> {
   } else all.push(theme);
   // Volver a importar una .wmz cambia sus dibujos y sus preferencias dejan de valer.
   if (theme.source === "WmpWmz") {
-    localStorage.removeItem(`sonora:wmzPreview2:${theme.id}`);
+    localStorage.removeItem(`sonora:wmzPreview3:${theme.id}`);
     localStorage.removeItem(`sonora:wmzPrefs:${theme.id}`);
   }
   localStorage.setItem(KEY, JSON.stringify(all));

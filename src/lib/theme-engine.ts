@@ -67,7 +67,8 @@ export function applyTheme(theme: Theme, persist: boolean = true) {
   if (theme.font_display) root.setProperty("--font-display", `"${theme.font_display}", sans-serif`);
   if (theme.font_body) root.setProperty("--font-body", `"${theme.font_body}", sans-serif`);
 
-  document.documentElement.dataset.theme = theme.id;
+  // Las dos variantes de 1-bit comparten hoja de estilos; las distingue `data-scheme`.
+  document.documentElement.dataset.theme = theme.id === "bit-dark" ? "bit" : theme.id;
   document.documentElement.dataset.themeSource = theme.source;
   document.documentElement.dataset.scheme = theme.extra["scheme"] ?? (theme.id === "sonora-light" ? "light" : "dark");
 

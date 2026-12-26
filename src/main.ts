@@ -1,4 +1,5 @@
 import { appliedZoom, syncBootZoom, transitionUiScale } from "./lib/ui-scale-apply";
+import { FAVORITES_STARS_KEY } from "./lib/favorites";
 import { openUnwrapped } from "./components/unwrapped";
 import { initI18n, onLanguageChange, tr } from "./lib/i18n";
 import { maybeShowUnwrappedInvite } from "./lib/unwrapped-invite";
@@ -1080,6 +1081,8 @@ async function bootstrap() {
       renderMetadataNav();
     } else if (e.key === "sonora:smartNavItems") {
       renderSmartNav();
+    } else if (e.key === FAVORITES_STARS_KEY) {
+      if (currentView === "smart:favorites") renderView(currentView);
     } else if (e.key === "sonora:libraryViewMode") {
       // Cambiar Lista/Cuadrícula desde Configuración se refleja al toque acá,
       // volviendo a renderizar lo que se esté viendo ahora mismo.

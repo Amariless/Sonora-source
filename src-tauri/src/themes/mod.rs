@@ -231,7 +231,7 @@ pub fn builtin_themes() -> Vec<Theme> {
         },
         Theme {
             id: "bit".to_string(),
-            name: "1-bit".to_string(),
+            name: "1-bit Claro".to_string(),
             author: Some("Sonora".to_string()),
             source: ThemeSource::Native,
             colors: ColorTokens {
@@ -260,6 +260,40 @@ pub fn builtin_themes() -> Vec<Theme> {
                 m.insert("titlebar_bg".to_string(), "#FFFFFF".to_string());
                 m.insert("playerbar_bg".to_string(), "#FFFFFF".to_string());
                 m.insert("sidebar_bg".to_string(), "#FFFFFF".to_string());
+                m
+            },
+        },
+        Theme {
+            id: "bit-dark".to_string(),
+            name: "1-bit Oscuro".to_string(),
+            author: Some("Sonora".to_string()),
+            source: ThemeSource::Native,
+            colors: ColorTokens {
+                background: "#000000".to_string(),
+                surface: "#000000".to_string(),
+                surface_elevated: "#000000".to_string(),
+                text_primary: "#FFFFFF".to_string(),
+                text_secondary: "#FFFFFF".to_string(),
+                accent: "#FFFFFF".to_string(),
+                accent_secondary: "#FFFFFF".to_string(),
+                border: "#FFFFFF".to_string(),
+            },
+            font_display: Some("ChicagoFLF".to_string()),
+            font_body: Some("ChicagoFLF".to_string()),
+            corner_radius_px: 0,
+            assets: vec![],
+            extra: {
+                let mut m = HashMap::new();
+                m.insert("lock_font".to_string(), "true".to_string());
+                m.insert(
+                    "lock_font_reason".to_string(),
+                    "1-bit usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.".to_string(),
+                );
+                m.insert("scheme".to_string(), "dark".to_string());
+                m.insert("customizable_tokens".to_string(), "accent".to_string());
+                m.insert("titlebar_bg".to_string(), "#000000".to_string());
+                m.insert("playerbar_bg".to_string(), "#000000".to_string());
+                m.insert("sidebar_bg".to_string(), "#000000".to_string());
                 m
             },
         },

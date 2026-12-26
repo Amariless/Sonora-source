@@ -538,7 +538,7 @@ export async function openWelcome() {
         <li>${icon("type", 17)} <span>${lyricsOnline ? "Letras sincronizadas automáticamente" : "Letras con sincronización manual"}</span></li>
       </ul>
       <button type="button" role="switch" aria-checked="${more}" class="welcome__opt welcome__more-toggle${more ? " is-on" : ""}" data-more>
-        <span class="welcome__opt-ic">${icon("slidersHorizontal", 20)}</span><span><b>Personalizar un poco más</b><small>La barra de reproducción, el botón de reproducir, el mini reproductor y el modo consola.</small></span><i class="welcome__opt-dot"></i></button>`;
+        <span class="welcome__opt-ic">${icon("slidersHorizontal", 20)}</span><span><b>Personalizar un poco más</b><small>La barra, el mini reproductor y sus skins, el modo consola, cómo suena y cómo se abre.</small></span><i class="welcome__opt-dot"></i></button>`;
     const toggle = page.querySelector<HTMLButtonElement>("[data-more]")!;
     toggle.addEventListener("click", () => {
       more = !more;

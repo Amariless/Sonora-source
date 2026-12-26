@@ -10,6 +10,11 @@ function revealFavoritesView() {
   window.dispatchEvent(new Event("sonora:smart-nav-changed"));
 }
 
+/** Si la vista Favoritas enseña también las canciones con estrellas (apagado: solo las del corazón). */
+// El nombre no empieza por `sonora:favorite`: la copia de seguridad se salta las claves que empiezan así.
+export const FAVORITES_STARS_KEY = "sonora:ratedInFavorites";
+export const favoritesIncludeStars = () => localStorage.getItem(FAVORITES_STARS_KEY) === "1";
+
 export function isFavorite(t: { path: string }): boolean {
   return localStorage.getItem(PREFIX + t.path) === "1";
 }

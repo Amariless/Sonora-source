@@ -1,82 +1,82 @@
 // Los fondos en movimiento de los temas de consola que no imitan un ordenador.
-//
-// La cinta adapta a lienzo 2D la del menú XMB de RetroArch (`gfx/drivers/menu_ribbon_shader.h`, las mismas fórmulas):
-// RetroArch - Copyright (c) The RetroArch team, https://github.com/libretro/RetroArch. GPL-3.0; sin ninguna garantía.
-
-/** La cinta se calcula a media resolución: es luz difusa y así cuesta la cuarta parte. */
-let layer: HTMLCanvasElement | null = null;
-
-const COLUMNS = 72;
-const ROWS = 22;
 
 const smooth = (from: number, to: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
 
-/** Posición en pantalla (de -1 a 1) y luz de un punto de la malla. */
-function ribbonPoint(x: number, z: number, time: number): [number, number, number] {
-  const a = x * 1.45 + time * 0.08;
-  const b = z * 1.75 + x * (1.2 + 0.45 * z) - time * 0.06;
-  const c = z * (5.8 + 1.2 * z) + x * 0.75 - time * 0.09;
-  const d = z * 10 + x * (2.2 - 0.6 * z) + time * 0.075;
-  const width = 0.13 + 0.05 * Math.cos(a);
-  const y = -0.28 + 0.12 * Math.sin(a) + width * Math.cos(b) * Math.cos(c) + 0.04 * Math.sin(d) + 0.06 * z;
-  const dx = 0.174 * Math.cos(a) - 0.0725 * Math.sin(a) * Math.cos(b) * Math.cos(c) - width * ((1.2 + 0.45 * z) * Math.sin(b) * Math.cos(c) + 0.75 * Math.cos(b) * Math.sin(c)) + 0.04 * (2.2 - 0.6 * z) * Math.cos(d);
-  const dz = -width * ((1.75 + 0.45 * x) * Math.sin(b) * Math.cos(c) + (5.8 + 2.4 * z) * Math.cos(b) * Math.sin(c)) + 0.04 * (10 - 0.6 * x) * Math.cos(d) + 0.06;
-  const w = 1 + 0.1 * z;
-  const normal = [dx, -1.12, 1.12 * dz];
-  const eye = [-0.112 * x, -0.1 * y, -w];
-  const facing = (normal[0] * eye[0] + normal[1] * eye[1] + normal[2] * eye[2]) / Math.hypot(...normal) / Math.hypot(...eye);
-  const rim = Math.max(0, 1 - Math.abs(facing));
-  const fade = 1 - smooth(0.65, 1, Math.abs(z));
-  const light = (0.018 + 1.8 * rim ** 6) * fade * smooth(0.14, 0.34, Math.abs((dz * w - 0.1 * y) / (w * w))) * (0.65 + 0.35 * Math.cos(z * 28));
-  return [(1.12 * x) / w, y / w, light];
+/** Altura (0 a 1 de la pantalla) de un hilo de la cinta: `strand` va de 0 (arriba) a 1 (abajo). */
+function silkY(x: number, strand: number, time: number): number {
+  const twist = Math.sin(x * 3.1 - time * 0.21 + 1.3);
+  const spread = 0.01 + 0.042 * twist * twist;
+  return 0.8 + 0.036 * Math.sin(x * 4.2 + time * 0.33) + 0.018 * Math.sin(x * 9.1 - time * 0.19) + (strand - 0.5) * 2 * spread + 0.012 * Math.sin(x * 7 + strand * 2.6 + time * 0.4);
 }
 
+const STRANDS = 17;
+const STEPS = 80;
+
 export function drawRibbon(ctx: CanvasRenderingContext2D, w: number, h: number, time: number) {
-  const sky = ctx.createLinearGradient(0, 0, w, h);
-  sky.addColorStop(0, "#04102e");
-  sky.addColorStop(0.55, "#0b2a6b");
-  sky.addColorStop(1, "#1a52a8");
+  const sky = ctx.createLinearGradient(0, 0, w * 0.35, h);
+  sky.addColorStop(0, "#020716");
+  sky.addColorStop(0.6, "#071a44");
+  sky.addColorStop(1, "#0d3274");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  layer ??= document.createElement("canvas");
-  const lw = Math.max(1, Math.round(w / 2));
-  const lh = Math.max(1, Math.round(h / 2));
-  if (layer.width !== lw || layer.height !== lh) [layer.width, layer.height] = [lw, lh];
-  const g = layer.getContext("2d")!;
-  g.clearRect(0, 0, lw, lh);
-  g.globalCompositeOperation = "lighter";
-  g.fillStyle = "#ffffff";
-  // 1,2 de fase por segundo, la velocidad de RetroArch.
-  const points = Array.from({ length: ROWS + 1 }, (_, r) => Array.from({ length: COLUMNS + 1 }, (_, c) => ribbonPoint((c / COLUMNS) * 2 - 1, (r / ROWS) * 2 - 1, time * 1.2)));
-  // La cinta queda en la mitad de abajo, detrás de la lista.
-  const px = (p: number[]) => ((p[0] + 1) / 2) * lw;
-  const py = (p: number[]) => (0.42 - p[1] * 0.75) * lh;
-  for (let r = 0; r < ROWS; r++)
-    for (let c = 0; c < COLUMNS; c++) {
-      const quad = [points[r][c], points[r][c + 1], points[r + 1][c + 1], points[r + 1][c]];
-      const light = (quad[0][2] + quad[1][2] + quad[2][2] + quad[3][2]) / 4;
-      if (light < 0.006) continue;
-      g.globalAlpha = Math.min(0.7, light * 0.9);
-      g.beginPath();
-      g.moveTo(px(quad[0]), py(quad[0]));
-      for (let i = 1; i < 4; i++) g.lineTo(px(quad[i]), py(quad[i]));
-      g.fill();
+  // Un resplandor tenue bajo la cinta: la asienta sin aclarar la lista.
+  const glow = ctx.createLinearGradient(0, h * 0.62, 0, h * 0.98);
+  glow.addColorStop(0, "rgba(70,140,255,0)");
+  glow.addColorStop(0.5, "rgba(70,140,255,0.13)");
+  glow.addColorStop(1, "rgba(70,140,255,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, h * 0.62, w, h * 0.36);
+
+  // Los hilos se apagan en los dos bordes.
+  const ink = ctx.createLinearGradient(0, 0, w, 0);
+  ink.addColorStop(0, "rgba(150,200,255,0)");
+  ink.addColorStop(0.18, "rgba(150,200,255,1)");
+  ink.addColorStop(0.55, "rgba(230,244,255,1)");
+  ink.addColorStop(0.85, "rgba(150,200,255,1)");
+  ink.addColorStop(1, "rgba(150,200,255,0)");
+
+  const line = (strand: number, from = 0) => {
+    for (let i = 0; i <= STEPS; i++) {
+      const x = (from ? STEPS - i : i) / STEPS;
+      if (i || from) ctx.lineTo(x * w, silkY(x, strand, time) * h);
+      else ctx.moveTo(x * w, silkY(x, strand, time) * h);
     }
-  // Motas de luz que derivan junto a la cinta.
-  for (let i = 0; i < 36; i++) {
-    const x = ((i * 0.6180339 + time * (0.006 + (i % 5) * 0.0015)) % 1) * lw;
-    const y = (0.56 + 0.2 * Math.sin(i * 2.4 + time * 0.21) + 0.1 * Math.sin(i * 5.1)) * lh;
-    g.globalAlpha = 0.18 + 0.3 * Math.max(0, Math.sin(time * 1.3 + i * 1.9));
-    g.beginPath();
-    g.arc(x, y, 0.7 + (i % 3) * 0.35, 0, Math.PI * 2);
-    g.fill();
+  };
+
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
+  // El velo entre los dos hilos de fuera.
+  ctx.globalAlpha = 0.07;
+  ctx.beginPath();
+  line(0);
+  line(1, 1);
+  ctx.fill();
+  for (let i = 0; i < STRANDS; i++) {
+    const strand = i / (STRANDS - 1);
+    const edge = i === 0 || i === STRANDS - 1;
+    ctx.globalAlpha = edge ? 0.55 : 0.1 + 0.12 * Math.abs(strand - 0.5);
+    ctx.lineWidth = edge ? 1.1 : 0.7;
+    ctx.beginPath();
+    line(strand);
+    ctx.stroke();
   }
-  g.globalAlpha = 1;
-  ctx.drawImage(layer, 0, 0, w, h);
+  // Unos pocos destellos que viajan por la cinta.
+  ctx.fillStyle = "#ffffff";
+  for (let i = 0; i < 7; i++) {
+    const x = (i * 0.6180339 + time * (0.012 + (i % 3) * 0.004)) % 1;
+    const pulse = Math.max(0, Math.sin(time * 0.9 + i * 2.2));
+    ctx.globalAlpha = 0.85 * pulse * Math.sin(Math.PI * x);
+    ctx.beginPath();
+    ctx.arc(x * w, silkY(x, i % 2, time) * h, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** Una esfera de energía verde con anillos girando: dibujo propio. */

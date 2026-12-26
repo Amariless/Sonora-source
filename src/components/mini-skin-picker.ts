@@ -9,14 +9,12 @@ import { tr } from "../lib/i18n";
 import { getMiniPlayerConfig } from "../lib/mini-player-config";
 import { miniMarkup, miniWidth } from "./mini-player";
 import { coverThumbSrc } from "../lib/cover-src";
-import { getMiniSkin, importedThemes, installedSkins, MINI_SKIN_CHANGED, MINI_SKIN_KEY, setMiniSkin } from "../lib/mini-skin";
+import { getMiniSkin, importedThemes, installedSkins, MINI_SKIN_CHANGED, MINI_SKIN_KEY, setMiniSkin, SKIN_MUSEUM_URL, WMP_ARCHIVE_URL } from "../lib/mini-skin";
 import { importSkin, THEMES_IMPORTED } from "../lib/skin-import";
 import { confirmDestructiveAction } from "./confirm-dialog";
 
 /** Las .wmz, solo en Linux por ahora (ver themes/mod.rs). */
 const WMZ = /linux/i.test(navigator.userAgent);
-const SKIN_MUSEUM_URL = "https://skins.webamp.org/";
-const WMP_ARCHIVE_URL = "https://wmpskinsarchive.neocities.org/";
 
 const previews = new Map<string, Promise<string | null>>();
 
@@ -43,9 +41,10 @@ function previewUrl(theme: Theme): Promise<string | null> {
 
 /** Las .wmz se ven como abren de verdad: las dibuja su motor una vez y la imagen se guarda. */
 async function wmzPreview(id: string, path: string): Promise<string | null> {
-  // El 2 descarta las guardadas sin recortar el color de fondo.
-  const key = `sonora:wmzPreview2:${id}`;
+  // El 3 descarta las anteriores, que guardaban los márgenes vacíos y salían descentradas.
+  const key = `sonora:wmzPreview3:${id}`;
   localStorage.removeItem(`sonora:wmzPreview:${id}`);
+  localStorage.removeItem(`sonora:wmzPreview2:${id}`);
   const stored = localStorage.getItem(key);
   if (stored) return stored;
   try {

@@ -15,6 +15,11 @@ export function screenRoomWidth(): number {
   return room ? room[0] / appliedZoom() : Infinity;
 }
 
+/** El alto que hay para una ventana, en px de la interfaz. */
+export function screenRoomHeight(): number {
+  return room ? room[1] / appliedZoom() : Infinity;
+}
+
 /** 1, o lo que haya que encoger algo de `width`x`height` (px de la interfaz) para que su ventana quepa. */
 export function screenFit(width: number, height: number): number {
   if (!room) return 1;

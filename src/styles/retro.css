@@ -45,8 +45,8 @@
 /* El acento «según la canción» no entra aquí: estos temas son su paleta. */
 [data-theme="bit"] body.has-cover-color:is(.cover-color-app, .cover-color-on),
 [data-theme="bit"] body.cover-color-on.has-cover-color .side-panel {
-  --color-accent: #000;
-  --color-accent-secondary: #000;
+  --color-accent: var(--bit-ink);
+  --color-accent-secondary: var(--bit-ink);
 }
 [data-theme="turbo"] body.has-cover-color:is(.cover-color-app, .cover-color-on),
 [data-theme="turbo"] body.cover-color-on.has-cover-color .side-panel {
@@ -57,12 +57,23 @@
 /* ---------- 1-bit ---------- */
 
 :root[data-theme="bit"] {
-  --color-danger: #000;
-  --color-star: #000;
+  --color-danger: var(--bit-ink);
+  --color-star: var(--bit-ink);
+  --bit-ink: #000;
+  --bit-paper: #fff;
+  /* Los botones de reproducir con fondo de color: encima va el papel (en oscuro salía blanco sobre blanco). */
+  --color-on-accent: var(--bit-paper);
   --wave-pending: #b4b4b4;
-  --shadow-elevated: 3px 3px 0 #000;
-  --bit-desk: repeating-conic-gradient(#000 0 25%, #fff 0 50%) 0 0 / 4px 4px;
-  --bit-lines: repeating-linear-gradient(to bottom, #000 0 1px, #fff 1px 3px);
+  --shadow-elevated: 3px 3px 0 var(--bit-ink);
+  --bit-desk: repeating-conic-gradient(var(--bit-ink) 0 25%, var(--bit-paper) 0 50%) 0 0 / 4px 4px;
+  --bit-lines: repeating-linear-gradient(to bottom, var(--bit-ink) 0 1px, var(--bit-paper) 1px 3px);
+}
+/* Oscuro: tinta y papel cambiados. El escritorio lleva menos puntos blancos, para que no quede gris. */
+:root[data-theme="bit"][data-scheme="dark"] {
+  --bit-ink: #fff;
+  --bit-paper: #000;
+  --wave-pending: #555;
+  --bit-desk: conic-gradient(#888 0 25%, #000 0) 0 0 / 4px 4px;
 }
 
 [data-theme="bit"] body:not(.compact-mode) .app-shell {
@@ -71,12 +82,12 @@
   grid-template-rows: var(--titlebar-height) 1fr calc(var(--player-bar-height) + 16px);
 }
 [data-theme="bit"] body:not(.compact-mode) .titlebar {
-  border-bottom: 2px solid #000;
+  border-bottom: 2px solid var(--bit-ink);
 }
 [data-theme="bit"] body:not(.compact-mode) :is(.sidebar, .main-view, .side-panel__clip, .player-bar) {
-  background: #fff;
-  border: 2px solid #000;
-  box-shadow: 2px 2px 0 #000;
+  background: var(--bit-paper);
+  border: 2px solid var(--bit-ink);
+  box-shadow: 2px 2px 0 var(--bit-ink);
 }
 [data-theme="bit"] body:not(.compact-mode) .sidebar {
   margin: 8px 0 10px 8px;
@@ -112,11 +123,11 @@
   text-align: center;
   font-size: 12px;
   background:
-    linear-gradient(#fff, #fff) 6px 3px / 9px 9px no-repeat,
-    linear-gradient(#000, #000) 5px 2px / 11px 11px no-repeat,
-    linear-gradient(#fff, #fff) center / 58% 100% no-repeat,
+    linear-gradient(var(--bit-paper), var(--bit-paper)) 6px 3px / 9px 9px no-repeat,
+    linear-gradient(var(--bit-ink), var(--bit-ink)) 5px 2px / 11px 11px no-repeat,
+    linear-gradient(var(--bit-paper), var(--bit-paper)) center / 58% 100% no-repeat,
     var(--bit-lines);
-  border-bottom: 2px solid #000;
+  border-bottom: 2px solid var(--bit-ink);
   box-sizing: content-box;
   padding-bottom: 2px;
 }
@@ -136,95 +147,95 @@
     .side-panel__queue-item.is-current,
     .group-list__item.is-active
   ) {
-  --color-text-primary: #fff;
-  --color-text-secondary: #fff;
-  --color-accent: #fff;
-  --color-accent-secondary: #fff;
-  --color-star: #fff;
-  --color-border: #fff;
-  --track-row-border-color: #000;
-  background: #000 !important;
-  color: #fff !important;
+  --color-text-primary: var(--bit-paper);
+  --color-text-secondary: var(--bit-paper);
+  --color-accent: var(--bit-paper);
+  --color-accent-secondary: var(--bit-paper);
+  --color-star: var(--bit-paper);
+  --color-border: var(--bit-paper);
+  --track-row-border-color: var(--bit-ink);
+  background: var(--bit-ink) !important;
+  color: var(--bit-paper) !important;
 }
 [data-theme="bit"] body .track-row,
 [data-theme="bit"] body .track-row.is-even {
   --track-row-fade: linear-gradient(transparent, transparent);
   --track-row-border-color: transparent;
-  background: #fff;
+  background: var(--bit-paper);
 }
 [data-theme="bit"] body .track-row.is-playing {
   box-shadow: none;
 }
 [data-theme="bit"] body .track-row.is-selected.is-playing td {
-  border-bottom-color: #fff;
+  border-bottom-color: var(--bit-paper);
 }
 [data-theme="bit"] body .nav-item:not(.is-active).is-hover {
-  background: #fff;
-  box-shadow: inset 0 0 0 2px #000;
+  background: var(--bit-paper);
+  box-shadow: inset 0 0 0 2px var(--bit-ink);
 }
 [data-theme="bit"] body .nav-indicator {
   display: none;
 }
 [data-theme="bit"] body .track-table th {
-  border-bottom: 2px solid #000;
+  border-bottom: 2px solid var(--bit-ink);
   font-size: 12px;
-  color: #000;
+  color: var(--bit-ink);
 }
 [data-theme="bit"] body .sidebar__section-label {
-  border-bottom: 2px dotted #000;
-  color: #000;
+  border-bottom: 2px dotted var(--bit-ink);
+  color: var(--bit-ink);
 }
 [data-theme="bit"] body .side-panel__lyric-line:not(.is-active) {
-  color: #000;
+  color: var(--bit-ink);
 }
 
 /* Botones: recuadro negro; el principal, con doble anillo. */
 [data-theme="bit"] body :is(.btn-primary, .btn-secondary) {
-  background: #fff;
-  color: #000;
-  border: 2px solid #000;
+  background: var(--bit-paper);
+  color: var(--bit-ink);
+  border: 2px solid var(--bit-ink);
 }
 [data-theme="bit"] body .btn-primary {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000;
+  box-shadow: 0 0 0 2px var(--bit-paper), 0 0 0 4px var(--bit-ink);
 }
 [data-theme="bit"] body :is(.btn-primary, .btn-secondary):active {
-  background: #000;
-  color: #fff;
+  background: var(--bit-ink);
+  color: var(--bit-paper);
 }
 [data-theme="bit"] body .view-head__play--round {
-  background: #fff;
-  color: #000;
-  border: 2px solid #000;
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000;
+  background: var(--bit-paper);
+  color: var(--bit-ink);
+  border: 2px solid var(--bit-ink);
+  box-shadow: 0 0 0 2px var(--bit-paper), 0 0 0 4px var(--bit-ink);
 }
 [data-theme="bit"] body:not(.compact-mode) .transport__play:not(.has-skin-sprite) {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000;
+  box-shadow: 0 0 0 2px var(--bit-paper), 0 0 0 4px var(--bit-ink);
   margin: 0 5px;
 }
 [data-theme="bit"] body:not([data-play-style]):not(.compact-mode) .transport__play {
-  border: 2px solid #000;
-  color: #000;
+  border: 2px solid var(--bit-ink);
+  color: var(--bit-ink);
   width: 38px;
 }
 [data-theme="bit"] body .transport__secondary.is-active {
-  background: #000;
-  color: #fff;
+  background: var(--bit-ink);
+  color: var(--bit-paper);
 }
 [data-theme="bit"] body .switch {
-  border: 2px solid #000;
+  border: 2px solid var(--bit-ink);
 }
 [data-theme="bit"] body :is(input[type="text"], input[type="search"], textarea, .styled-select__button) {
-  background: #fff;
-  border: 2px solid #000;
-  color: #000;
+  background: var(--bit-paper);
+  border: 2px solid var(--bit-ink);
+  color: var(--bit-ink);
 }
 
 /* Menús, diálogos y avisos: caja con sombra dura. */
 [data-theme="bit"] body :is(.ctx-menu, .ctx-menu__submenu, .styled-select__menu, .confirm-dialog, .edit-track-dialog, .drop-toast, .tooltip-bubble) {
-  background: #fff;
-  color: #000;
-  border: 2px solid #000;
-  box-shadow: 3px 3px 0 #000;
+  background: var(--bit-paper);
+  color: var(--bit-ink);
+  border: 2px solid var(--bit-ink);
+  box-shadow: 3px 3px 0 var(--bit-ink);
 }
 
 /* Barras de desplazamiento clásicas. */
@@ -235,12 +246,12 @@
 [data-theme="bit"] body.thin-scrollbars ::-webkit-scrollbar-track,
 [data-theme="bit"] body ::-webkit-scrollbar-track {
   background: var(--bit-desk);
-  border-left: 2px solid #000;
+  border-left: 2px solid var(--bit-ink);
 }
 [data-theme="bit"] body.thin-scrollbars ::-webkit-scrollbar-thumb,
 [data-theme="bit"] body ::-webkit-scrollbar-thumb {
-  background: #fff;
-  border: 2px solid #000;
+  background: var(--bit-paper);
+  border: 2px solid var(--bit-ink);
 }
 
 /* Miniaturas en blanco y negro de alto contraste (las grandes se tramán: lib/retro-themes.ts). */
@@ -248,7 +259,7 @@
   filter: grayscale(1) contrast(1.7) brightness(1.1);
 }
 [data-theme="bit"] body .side-panel__cover {
-  border: 2px solid #000;
+  border: 2px solid var(--bit-ink);
 }
 /* La vista previa de 1-bit en «Temas» enseña sus portadas en blanco y negro, se esté usando el tema que sea. */
 .theme-preview:has(img[src*="/bit"]) .theme-preview__cover {
@@ -260,6 +271,10 @@
 }
 
 /* ---------- Turbo ---------- */
+
+[data-theme="turbo"] body img.is-dithered {
+  image-rendering: pixelated;
+}
 
 :root[data-theme="turbo"] {
   --color-danger: #ff5555;
@@ -307,7 +322,7 @@
   background: var(--turbo-gray);
 }
 [data-theme="bit"] body .settings-window__titlebar {
-  border-bottom: 2px solid #000;
+  border-bottom: 2px solid var(--bit-ink);
 }
 /* Ventanas: marco de doble línea (borde + contorno por dentro; `border: double` salía macizo) y sombra negra. */
 [data-theme="turbo"] body:not(.compact-mode) :is(.sidebar, .main-view, .side-panel__clip, .player-bar) {

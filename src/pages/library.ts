@@ -30,7 +30,7 @@ import logoGray from "../assets/logo-gray.png";
 import { createViewHeader, mosaicCovers, type HeadArt, type ViewHeaderOptions } from "../components/view-summary";
 import { tableSkeletonHtml } from "../lib/table-skeleton";
 import { libraryEmptyState, filteredOutState, type EmptyStateConfig } from "../components/empty-state";
-import { isFavorite } from "../lib/favorites";
+import { favoritesIncludeStars, isFavorite } from "../lib/favorites";
 
 // Cabecera de cada vista: nombre, cantidad, Reproducir / Aleatorio y buscador (components/view-summary.ts).
 function mountHeader(container: HTMLElement, opts: ViewHeaderOptions) {
@@ -178,14 +178,17 @@ const SMART_PLAYLIST_META: Record<
   // lógica en el backend.
   favorites: {
     title: "Favoritas",
-    hint: "Tus canciones con corazón o con estrellas.",
+    get hint() {
+      return favoritesIncludeStars() ? "Tus canciones con corazón o con estrellas." : "Tus canciones con corazón.";
+    },
     fetch: async () => {
       const all = await getAllTracksCached();
+      const stars = favoritesIncludeStars();
       return all
-        .filter((t) => isFavorite(t) || getRating(t) > 0)
+        .filter((t) => isFavorite(t) || (stars && getRating(t) > 0))
         .sort((a, b) => Number(isFavorite(b)) - Number(isFavorite(a)) || getRating(b) - getRating(a) || b.play_count - a.play_count);
     },
-    empty: { icon: "heart", title: "Aún no tienes favoritas", text: "Marca canciones con el corazón o dales estrellas y aparecerán aquí." },
+    empty: { icon: "heart", title: "Aún no tienes favoritas", text: "Marca canciones con el corazón y aparecerán aquí." },
   },
   // Hallazgo 6 (auditoría): esto pedía TODAS las canciones directo al
   // backend con su propio `api.listTracks(...)` en vez de reusar la caché

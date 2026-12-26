@@ -147,6 +147,7 @@ export function objects(host: Host) {
         ? media
         : wmpObject("player.currentPlaylist.item", {
             name: s().items[i] ?? "",
+            sourceurl: "",
             getiteminfo: (attr: unknown) => (/^#?title$/i.test(String(attr)) ? (s().items[i] ?? "") : ""),
             isidentical: () => false,
           }, log),
@@ -256,7 +257,7 @@ export function objects(host: Host) {
   const theme = {
     // Sonora: cada ventana de la skin es una página aparte; la app las abre, las cierra y las coloca.
     openview: (id: unknown) => host.send({ type: "openView", id: String(id) }),
-    openviewrelative: (id: unknown) => host.send({ type: "openView", id: String(id) }),
+    openviewrelative: (id: unknown, left: unknown, top: unknown) => host.send({ type: "openView", id: String(id), left: Number(left), top: Number(top) }),
     closeview: (id: unknown) => host.send({ type: "closeView", id: String(id) }),
     get currentviewid() { return host.viewId(); },
     set currentviewid(id: unknown) { host.send({ type: "switchView", id: String(id) }); },

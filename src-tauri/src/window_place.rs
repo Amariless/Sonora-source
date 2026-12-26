@@ -199,7 +199,8 @@ fn kwin_script(pid: u32, corner: &str, keep_above: bool, width: f64, height: f64
   if (w.pid !== {pid} || w.caption !== "Sonora" || !w.normalWindow) continue;
   w.keepAbove = {keep_above};
   const corner = "{corner}";
-  if (corner === "keep") continue;
+  // Con la ventana en la mano no se recoloca: se la quitaría al puntero.
+  if (corner === "keep" || w.move) continue;
   const area = workspace.clientArea(KWin.PlacementArea, w);
   const width = Math.min(area.width, Math.round({width})), height = Math.min(area.height, Math.round({height})), margin = {MARGIN};
   let x = area.x + (area.width - width) / 2, y = area.y + (area.height - height) / 2;
@@ -289,7 +290,16 @@ fn load_kwin_script(kind: &str, script: &str) -> bool {
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
-    use super::kwin_script;
+    use super::{anchor_script, kwin_script};
+
+    /// Arrastrando un mini que cambiaba de tamaño, el guion lo devolvía hacia atrás y se sentía a saltos.
+    #[test]
+    fn ningun_guion_recoloca_la_ventana_que_se_esta_arrastrando() {
+        for kind in ["corner", "center", "pointer"] {
+            assert!(anchor_script(1, kind).contains("if (!w.move &&"));
+        }
+        assert!(kwin_script(1, "br", true, 300.0, 420.0).contains("|| w.move) continue;"));
+    }
 
     #[test]
     fn el_guion_solo_toca_la_ventana_propia_y_rechaza_esquinas_raras() {
