@@ -485,11 +485,18 @@ class El {
       fill.fillStyle = css(color);
       fill.fillRect(0, 0, w, h);
       cut(fill);
+      // Sonora: el negro que nadie declaró va por debajo de lo ya pintado; encima tapaba los ojos de Melvin.
+      if (!this.has("backgroundcolor")) g.globalCompositeOperation = "destination-over";
       g.drawImage(fill.canvas, this.x, this.y);
+      g.globalCompositeOperation = "source-over";
     }
     g.save();
     g.translate(this.x, this.y);
-    for (const kid of this.kids) if (kid.z < 0) kid.paint(g);
+    for (const kid of this.kids) {
+      if (kid.z >= 0) continue;
+      if (kid.kind === "effects" && bg) this.paintBehind(g, kid, bg);
+      else kid.paint(g);
+    }
     g.restore();
     // clippingColor cuts the background and the plain children (circle's
     // arrow buttons carry the colour), but not a child subview, which has a
@@ -498,8 +505,20 @@ class El {
     // next subview goes on.
     const layer = this.canvas("layer", w, h);
     const run = this.canvas("run", w, h);
+    // Sonora: un fondo que es solo silueta (negro sobre blanco transparente) es la plantilla del panel: lo que
+    // cae en el blanco no es skin (HueShifter salía sobre un rectángulo lila). Plus! SlimLine, TDK y Elvis igual.
+    const stencil = bg && this.color("transparencycolor") === 0xffffff && this.skin.isSilhouette(bg) ? this.skin.maskImage(bg, [0xffffff]) : null;
     const flush = () => {
       cut(run);
+      if (stencil) {
+        run.globalCompositeOperation = "destination-out";
+        if (tiled) {
+          run.fillStyle = run.createPattern(stencil, "repeat")!;
+          run.fillRect(0, 0, w, h);
+        } else if (resized) run.drawImage(stencil, 0, 0, w, h);
+        else run.drawImage(stencil, 0, 0);
+        run.globalCompositeOperation = "source-over";
+      }
       layer.drawImage(run.canvas, 0, 0);
       run.clearRect(0, 0, w, h);
     };
@@ -530,6 +549,26 @@ class El {
     }
     flush();
     g.drawImage(layer.canvas, this.x, this.y);
+  }
+
+  /** Sonora: la visualización que va detrás del fondo asoma por sus huecos (transparencyColor). Al calcular la
+   * silueta, esos huecos son ventana: WMP los pintaba de negro y aquí quedaban agujeros (rad, Goo). Y si el fondo
+   * además trae transparencia propia (PNG), el color transparente es «fuera»: no asoma nada (Bionic Dot). */
+  private paintBehind(g: CanvasRenderingContext2D, kid: El, bg: Img) {
+    const clear = this.color("transparencycolor");
+    const shaping = this.skin.shaping;
+    if (clear === null || !kid.visible || (shaping ? this.skin.hasAlpha(bg) : !this.skin.hasAlpha(bg))) return kid.paint(g);
+    const part = this.canvas("behind", this.w, this.h);
+    if (shaping) {
+      part.fillRect(kid.x, kid.y, kid.w, kid.h);
+      part.globalCompositeOperation = "destination-in";
+    } else {
+      kid.paint(part);
+      part.globalCompositeOperation = "destination-out";
+    }
+    part.drawImage(this.skin.maskImage(bg, [clear]), 0, 0);
+    part.globalCompositeOperation = "source-over";
+    g.drawImage(part.canvas, 0, 0);
   }
 
   // Sonora: el grupo entero se recorta con su clippingColor, como un botón suelto. Sin esto las skins que lo
@@ -1438,7 +1477,22 @@ export class Skin {
 
   /** Antes de cerrar la ventana: su `onClose`. */
   closing() {
-    this.fire(this.view, "onclose");
+    this.runOnClose();
+  }
+
+  // Sonora: PDA, Resizable y Tutorial llaman view.close() desde su propio onClose; sin esta guarda no terminaban
+  // nunca (pila desbordada).
+  private inClose = false;
+
+  private runOnClose(): boolean {
+    if (this.inClose) return false;
+    this.inClose = true;
+    try {
+      this.fire(this.view, "onclose");
+    } finally {
+      this.inClose = false;
+    }
+    return true;
   }
 
   /** Runs the view's scripts and its onLoad, starts its timer, and paints. */
@@ -1575,6 +1629,7 @@ export class Skin {
     }
     // Sonora: la lista de una `<playlist>` es la cola de la app mientras el guion no le ponga otra.
     if (e.kind === "playlist" && name === "playlist") return e.props.get("playlist") ?? this.extras.player.currentplaylist;
+    if (e.kind === "playlist" && name === "itemcount") return e.listRows().count;
     if (e.kind === "listbox" && name === "selecteditem") return this.num(e, "selecteditem") ?? -1;
     // El texto escrito, tal cual: «1999» es un texto, no un número.
     if (e.kind === "editbox" && name === "value") return this.str(e, "value");
@@ -1725,8 +1780,7 @@ export class Skin {
   }
 
   private close() {
-    this.fire(this.view, "onclose");
-    this.send({ type: "close" });
+    if (this.runOnClose()) this.send({ type: "close" });
   }
 
   /** Runs an element's handler attribute, if it has one. */
@@ -1946,12 +2000,57 @@ export class Skin {
   /** `img` with the given colour made transparent, cached. */
   keyedImage(img: Img, ...rgbs: (number | null)[]): CanvasImageSource {
     const colors = rgbs.filter((c) => c !== null);
-    return colors.length ? this.cached(img, `key${colors.join(",")}`, () => keyed(img, colors)) : img.bitmap;
+    return colors.length ? this.cached(img, `key${colors.join(",")}`, () => keyed(img, colors.flatMap((c) => [c, ...this.nearKey(img, c)]))) : img.bitmap;
+  }
+
+  /** Sonora: una imagen de paleta guardada en color de 16 bits trae el hueco corrido un par de tonos (los altavoces
+   * de YIL: #639cff en vez de #6699ff, y salían en azul). Solo si el color declarado no está en ninguna parte. */
+  private nearKey(img: Img, key: number): number[] {
+    const count = new Map<number, number>();
+    for (let i = 0; i < img.data.length; i += 4) {
+      const rgb = (img.data[i] << 16) | (img.data[i + 1] << 8) | img.data[i + 2];
+      if (rgb === key) return [];
+      if ([16, 8, 0].every((shift) => Math.abs(((rgb >> shift) & 255) - ((key >> shift) & 255)) <= 4)) count.set(rgb, (count.get(rgb) ?? 0) + 1);
+    }
+    return [...count].filter(([, n]) => n > (img.width * img.height) / 20).map(([rgb]) => rgb);
   }
 
   /** A mask for compositing: the pixels of `img` in `colors`, opaque. */
   maskImage(img: Img, colors: number[]): CanvasImageSource {
     return this.cached(img, `mask${colors.join(",")}`, () => keyed(img, colors, true));
+  }
+
+  private silhouettes = new WeakMap<Img, boolean>();
+
+  /** Sonora: imagen de dos colores, negro y blanco puros. */
+  isSilhouette(img: Img): boolean {
+    let found = this.silhouettes.get(img);
+    if (found === undefined) {
+      let black = 0;
+      let white = 0;
+      found = true;
+      for (let i = 0; i < img.data.length && found; i += 4) {
+        const rgb = (img.data[i] << 16) | (img.data[i + 1] << 8) | img.data[i + 2];
+        if (rgb === 0 && img.data[i + 3] === 255) black++;
+        else if (rgb === 0xffffff) white++;
+        else found = false;
+      }
+      this.silhouettes.set(img, (found = found && black > 0 && white > 0));
+    }
+    return found;
+  }
+
+  private alphaCache = new WeakMap<Img, boolean>();
+
+  /** Sonora: si la imagen ya trae zonas transparentes propias (PNG, GIF), no solo un color que hace de hueco. */
+  hasAlpha(img: Img): boolean {
+    let found = this.alphaCache.get(img);
+    if (found === undefined) {
+      let clear = 0;
+      for (let i = 3; i < img.data.length; i += 4) if (img.data[i] < 8) clear++;
+      this.alphaCache.set(img, (found = clear > (img.width * img.height) / 200));
+    }
+    return found;
   }
 
   private cached(img: Img, tag: string, make: () => Uint8ClampedArray<ArrayBuffer>): HTMLCanvasElement {

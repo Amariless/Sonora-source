@@ -35,3 +35,6 @@ Cambios de Sonora:
 - `engine.ts`: `<visualization>` es un área de efectos, como `<effects>`; `<playlist dropDownVisible>` lleva arriba un
   renglón para cambiar de lista.
 - `runtime.ts`: `player.versionInfo` es la 12 (con la 9, Halo 2 o WALL·E solo mostraban «actualiza tu reproductor»).
+- `engine.ts`: huecos como en Windows Media Player: la visualización de detrás rellena los del fondo, el negro que nadie
+  declara va por debajo, un fondo en blanco y negro recorta su panel, y se tolera el color de hueco guardado en 16 bits.
+- `engine.ts`: `view.close()` dentro de `onClose` ya no se repite sin fin, y `<playlist>.itemCount` existe.
