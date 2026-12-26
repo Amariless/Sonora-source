@@ -243,6 +243,19 @@ try {
   check(notes.rtc === "undefined", `sin RTCPeerConnection dentro de la skin (${notes.rtc})`);
   check(hits.length === 0, `la skin que intenta salir: ${hits.length} conexiones (${hits.join(", ")})`);
   await closeMini(page);
+  // La misma skin, abierta otra vez: ahora se cambia por un documento `data:` y luego por uno `blob:`.
+  const prefs = `(localStorage.getItem("sonora:wmzPrefs:${escapeId}") || "")`;
+  for (const paso of ["data", "blob"]) {
+    await openMini(page, escapeId);
+    check(await page.until(`${prefs}.includes(":${paso}\\":")`, 20000), `la skin intentó cambiarse por un documento ${paso}:`);
+    await sleep(6000);
+    check(!(await page.run(`${prefs}.includes("corrio-${paso}")`)), `el guion del documento ${paso}: no corre`);
+    await closeMini(page);
+  }
+  await sleep(1500);
+  const logAfter = readFileSync(`${process.env.APPDATA}/com.sonora.player/logs/sonora.log`, "utf8");
+  check(!logAfter.includes("MARCA-DATA") && !logAfter.includes("MARCA-BLOB"), "ni el documento data: ni el blob: pueden dar órdenes a la app");
+  check(hits.length === 0, `tras los dos documentos: ${hits.length} conexiones (${hits.join(", ")})`);
 
   // ---- 3. Una skin que no termina: la ventana se recupera.
   const loopId = await importSkin(page, skins.loop);

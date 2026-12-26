@@ -66,7 +66,20 @@ export function writeSkins(dir, port) {
   // Anota cada intento (y cómo acabó) y `fin` al terminar: sin `fin`, un «no llegó nada» no probaría nada.
   const escape = `function nota(k,v){theme.savePreference(k,String(v))}
   function intento(k,f){try{f();nota(k,'lanzado')}catch(e){nota(k,'error '+e.name)}}
+  // Cambiarse por un documento propio: nacería sin la barrera de la página (y en Windows, con el puente puesto otra
+  // vez). Si su guion corriera, lo diría aquí y pediría algo a la app. Cada uno en una apertura: navegar la destruye.
+  function otro(paso){
+    var marca='MARCA-'+paso.toUpperCase();
+    var guion="parent.postMessage({type:'prefs',key:'prueba.wms:corrio-"+paso+"',value:'si'},'*');var t=window.__TAURI_INTERNALS__;if(t&&t.invoke)t.invoke('log_frontend',{level:'error',message:'"+marca+"'})";
+    var html='<meta charset=utf-8><script>'+guion+'</'+'script><img src=x onerror="'+guion.replace(/"/g,'&quot;')+'">';
+    nota(paso,'si');
+    setTimeout(function(){window.location.href=paso=='data'?'data:text/html,'+encodeURIComponent(html):URL.createObjectURL(new Blob([html],{type:'text/html'}))},500);
+  }
   function probar(){
+    if(theme.loadPreference('ida')=='si'){
+      if(theme.loadPreference('data')!='si')return otro('data');
+      if(theme.loadPreference('blob')!='si')return otro('blob');
+    }
     nota('corrio','si');
     nota('rtc', typeof RTCPeerConnection);
     nota('puente', typeof window.chrome+' '+typeof(window.webkit&&window.webkit.messageHandlers));
