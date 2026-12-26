@@ -9,6 +9,10 @@ import { getInterpolatedPositionSecs, setKnownPosition, store } from "../../lib/
 import { chosenBar, wrap, type Box, type ConsoleView, type Painter } from "./console-view";
 
 const DOTS = 3;
+/** Cuánto crece el renglón que suena. */
+const GROW = 0.2;
+/** Rigidez del resorte que desplaza la letra: con 12 tarda unos 0,4 s en llegar, arrancando y frenando suave. */
+const SPRING = 12;
 /** Sin tocar nada durante este tiempo, la letra vuelve a seguir a la canción. */
 const BROWSE_MS = 4000;
 
@@ -31,11 +35,16 @@ export function createLyricsView(redraw: () => void): ConsoleView {
   let browse: number | null = null;
   let browsedAt = 0;
   let scroll = 0;
+  let speed = 0;
   let target = 0;
   let snap = true;
   let lastDraw = 0;
+  /** De 0 a 1 por renglón: cuánto ha crecido por ser el que suena. */
+  let grown: number[] = [];
+  let barHeight = 0;
+  let growing = false;
   /** Los renglones ya repartidos: medir toda la letra en cada cuadro la hacía ir a tirones. */
-  let wrapped = new Map<string, string[]>();
+  let wrapped = new Map<number, string[]>();
   let wrapStamp = "";
   const still = () => isLightMode() || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -47,6 +56,7 @@ export function createLyricsView(redraw: () => void): ConsoleView {
     lines = [];
     gaps = new Map();
     wrapped = new Map();
+    grown = [];
     browse = null;
     snap = true;
     loading = !!track;
@@ -73,7 +83,10 @@ export function createLyricsView(redraw: () => void): ConsoleView {
 
   function step(by: number) {
     if (!lines.length) return;
-    browse = Math.min(lines.length - 1, Math.max(0, (browse ?? active) + by));
+    const from = browse ?? active;
+    const to = Math.min(lines.length - 1, Math.max(0, from + by));
+    // Volver al renglón que suena (o pasar por encima) es volver a seguir la canción.
+    browse = from !== active && (to - active) * (from - active) <= 0 ? null : to;
     browsedAt = performance.now();
     redraw();
   }
@@ -94,26 +107,42 @@ export function createLyricsView(redraw: () => void): ConsoleView {
       return;
     }
     active = findActiveLyricIndex(lines, getInterpolatedPositionSecs() * 1000);
-    if (browse !== null && performance.now() - browsedAt > BROWSE_MS) browse = null;
+    // La canción llegó al renglón que se estaba mirando: se sigue con ella.
+    if (browse !== null && (browse === active || performance.now() - browsedAt > BROWSE_MS)) browse = null;
     const focus = browse ?? active;
 
-    // Alturas: cada renglón se reparte en las líneas que necesite; el que suena va más grande.
-    ctx.font = p.font();
+    // Frenado por tiempo, no por cuadro: se mueve igual vaya a 30 o a 60.
+    const now = performance.now();
+    const dt = Math.min(0.034, (now - lastDraw) / 1000);
+    lastDraw = now;
+    const jump = snap || still();
+    growing = false;
+    const ease = 1 - Math.exp(-dt / 0.09);
+    lines.forEach((_, i) => {
+      const goal = i === active ? 1 : 0;
+      const at = jump ? goal : (grown[i] ?? 0) + (goal - (grown[i] ?? 0)) * ease;
+      grown[i] = Math.abs(goal - at) < 0.01 ? goal : at;
+      if (grown[i] !== goal) growing = true;
+    });
+
+    // Alturas: cada renglón se reparte en las líneas que necesite. Se reparte siempre como si fuera el grande,
+    // así al crecer no cambia de líneas y nada da saltos.
+    ctx.font = p.font(0, true);
     const stamp = `${width}|${ctx.font}|${p.measure("MMMM")}`;
     if (stamp !== wrapStamp) {
       wrapStamp = stamp;
       wrapped = new Map();
     }
     const blocks = lines.map((line, i) => {
-      if (line.kind === "gap") return { rows: [] as string[], height: p.row + 8 };
-      const key = `${i}|${i === active}`;
-      let rows = wrapped.get(key);
+      if (line.kind === "gap") return { rows: [] as string[], height: p.row + 8, step: p.row };
+      let rows = wrapped.get(i);
       if (!rows) {
-        ctx.font = p.font(i === active ? 3 : 0, i === active);
-        rows = wrap(p, line.line.text, width);
-        wrapped.set(key, rows);
+        ctx.font = p.font(0, true);
+        rows = wrap(p, line.line.text, width / (1 + GROW));
+        wrapped.set(i, rows);
       }
-      return { rows, height: rows.length * p.row + 8 };
+      const step = p.row * (1 + GROW * grown[i]);
+      return { rows, step, height: rows.length * step + 8 };
     });
     let offset = 0;
     const tops = blocks.map((b) => {
@@ -122,12 +151,21 @@ export function createLyricsView(redraw: () => void): ConsoleView {
       return top;
     });
     target = tops[focus] + blocks[focus].height / 2;
-    // Frenado por tiempo, no por cuadro: se asienta igual de rápido vaya a 30 o a 60.
-    const now = performance.now();
-    const dt = Math.min(34, now - lastDraw);
-    lastDraw = now;
-    if (snap || still() || Math.abs(target - scroll) <= 0.5) scroll = target;
-    else scroll += (target - scroll) * (1 - Math.exp(-dt / 60));
+    // Un resorte sin rebote: arranca despacio, acelera y frena. Con un frenado a secas el salto de un renglón
+    // se veía como un teletransporte.
+    if (jump) {
+      scroll = target;
+      speed = 0;
+      barHeight = blocks[focus].height;
+    } else {
+      speed += (SPRING * SPRING * (target - scroll) - 2 * SPRING * speed) * dt;
+      scroll += speed * dt;
+      if (Math.abs(target - scroll) < 0.4 && Math.abs(speed) < 4) {
+        scroll = target;
+        speed = 0;
+      }
+      barHeight += (blocks[focus].height - barHeight) * ease;
+    }
     snap = false;
 
     const middle = (box.top + box.bottom) / 2;
@@ -135,6 +173,8 @@ export function createLyricsView(redraw: () => void): ConsoleView {
     ctx.beginPath();
     ctx.rect(box.left, box.top, box.right - box.left, box.bottom - box.top);
     ctx.clip();
+    // La barra se queda quieta en el centro y la letra pasa por debajo: así se ve que se mueve.
+    chosenBar(p, box.left, Math.round(middle - barHeight / 2) + 2, box.right - box.left, Math.round(barHeight) - 4, focus !== active || browse !== null);
     blocks.forEach((block, i) => {
       const y = Math.round(middle + tops[i] - scroll);
       if (y > box.bottom || y + block.height < box.top) return;
@@ -142,7 +182,6 @@ export function createLyricsView(redraw: () => void): ConsoleView {
       // Lo que queda lejos del centro se apaga poco a poco.
       const distance = Math.abs(y + block.height / 2 - middle) / ((box.bottom - box.top) / 2);
       const fade = Math.max(0.35, 1 - distance * 0.6);
-      if (i === focus) chosenBar(p, box.left, y + 2, box.right - box.left, block.height - 4, !current || browse !== null);
       ctx.globalAlpha = current ? 1 : i < active ? fade * 0.6 : fade * 0.85;
       if (lines[i].kind === "gap") {
         const levels = gaps.get(i)!;
@@ -155,10 +194,17 @@ export function createLyricsView(redraw: () => void): ConsoleView {
           ctx.fillRect(x - size / 2, Math.round(y + block.height / 2 - size / 2 - level * 6), size, size);
         });
       } else {
-        ctx.font = p.font(current ? 3 : 0, current);
+        ctx.font = p.font(0, current);
         // Al recorrer la letra, el renglón que suena puede no ser el de la barra: fuera de ella no usa su color de encima.
         ctx.fillStyle = i === focus && (current || colors.inverse) ? p.ink : current ? colors.barEdge : colors.text;
-        block.rows.forEach((row, n) => p.put(row, cx, y + 4 + n * p.row + p.row / 2));
+        const scale = 1 + GROW * grown[i];
+        block.rows.forEach((row, n) => {
+          ctx.save();
+          ctx.translate(cx, y + 4 + n * block.step + block.step / 2);
+          ctx.scale(scale, scale);
+          p.put(row, 0, 0);
+          ctx.restore();
+        });
       }
       ctx.globalAlpha = 1;
       if (y >= box.top - 4 && y + block.height <= box.bottom + 4) p.hit(box.left, y, box.right - box.left, block.height, () => seek(i));
@@ -188,11 +234,11 @@ export function createLyricsView(redraw: () => void): ConsoleView {
       return true;
     },
     wheel: step,
-    moving: () => Math.abs(target - scroll) > 0.5,
+    moving: () => growing || speed !== 0 || Math.abs(target - scroll) > 0.5,
     busy() {
       // Al cambiar de canción, mientras se centra la letra, al soltar la que se recorría o con los puntos vivos.
       if ((store.get().currentTrack?.path ?? null) !== path) return true;
-      if (Math.abs(target - scroll) > 0.5) return true;
+      if (growing || speed !== 0 || Math.abs(target - scroll) > 0.5) return true;
       if (browse !== null && performance.now() - browsedAt > BROWSE_MS) return true;
       if (!lines.length) return false;
       if (findActiveLyricIndex(lines, getInterpolatedPositionSecs() * 1000) !== active) return true;

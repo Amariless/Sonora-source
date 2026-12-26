@@ -1,6 +1,7 @@
 // Modo consola: Sonora como un menú de consola (categorías en fila, lista en columna y apartados desplegables)
 // dibujado en un lienzo que se ve a través del CRT de cool-retro-term (lib/crt). Se maneja con las flechas,
 // Intro, Retroceso y Esc, o con el ratón.
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { playlistTracks } from "../../lib/playlist-tracks";
 import { isLightMode } from "../../lib/perf-mode";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -172,6 +173,11 @@ export function createConsoleScreen() {
   let scrub: number | null = null;
   /** El clic que sigue a soltar un arrastre no cuenta. */
   let swallowClick = false;
+  /** Hasta dónde llega la cabecera del tema (ahí se puede arrastrar la ventana) y dónde se pulsó en ella. */
+  let headerBottom = 0;
+  let grab: { x: number; y: number } | null = null;
+  /** En pantalla completa no hay ventana que arrastrar. */
+  let fullscreen = false;
   const shownPosition = () => scrub ?? getInterpolatedPositionSecs();
   /** El ratón está sobre la X de salir o sobre el botón de pausa. */
   let overExit = false;
@@ -841,6 +847,7 @@ export function createConsoleScreen() {
 
     const footerH = theme.footer?.height ?? 50;
     const top = theme.header ? theme.header(look) : drawHeader(colors, left, right);
+    headerBottom = top;
     const bottomLimit = h - margin - footerH;
     const anchor = Math.round(Math.max(left + 40, w * 0.2));
     const listX = theme.header ? left + 34 : anchor - 24;
@@ -1347,13 +1354,15 @@ export function createConsoleScreen() {
     if (renderer) [u, v] = renderer.toContent(u, v);
     const x = u * viewW;
     const y = v * viewH;
-    return { x, hit: hits.find((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) };
+    return { x, y, hit: hits.find((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) };
   }
 
   function onPointerDown(e: PointerEvent) {
     swallowClick = false;
+    grab = null;
     if (e.button !== 0) return;
-    const { x, hit } = hitAt(e);
+    const { x, y, hit } = hitAt(e);
+    if (!fullscreen && y < headerBottom && !hit?.exit && !hit?.drag) grab = { x: e.clientX, y: e.clientY };
     if (!hit?.drag) return;
     crtCanvas.setPointerCapture(e.pointerId);
     dragging = { ...hit, path: store.get().currentTrack?.path };
@@ -1361,6 +1370,7 @@ export function createConsoleScreen() {
   }
 
   function onPointerUp(e: PointerEvent) {
+    grab = null;
     if (!dragging) return;
     const { path } = dragging;
     dragging = null;
@@ -1374,6 +1384,15 @@ export function createConsoleScreen() {
 
   function onMove(e: MouseEvent) {
     if (dragging) return void dragging.run(hitAt(e).x);
+    // Se arrastra la ventana al moverse un poco: un clic o un doble clic en la cabecera siguen valiendo.
+    if (grab && e.buttons & 1 && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) > 5) {
+      grab = null;
+      swallowClick = true;
+      void getCurrentWindow()
+        .startDragging()
+        .catch((err) => console.error(err));
+      return;
+    }
     const { hit } = hitAt(e);
     crtCanvas.style.cursor = hit ? "pointer" : "";
     crtCanvas.title = hit?.exit ? tr("Salir del modo consola") : "";
@@ -1398,10 +1417,8 @@ export function createConsoleScreen() {
   async function syncDragRegion() {
     const screen = root;
     if (!screen) return;
-    const full = await isAppFullscreen().catch(() => false);
-    // En pantalla completa no hay ventana que arrastrar ni maximizar.
-    screen.querySelector(".console__drag")?.toggleAttribute("data-tauri-drag-region", !full);
-    return full;
+    fullscreen = await isAppFullscreen().catch(() => false);
+    return fullscreen;
   }
 
   function onDoubleClick() {
@@ -1437,10 +1454,7 @@ export function createConsoleScreen() {
     root.setAttribute("aria-label", t("console.title"));
     root.tabIndex = -1;
     crtCanvas = document.createElement("canvas");
-    const drag = document.createElement("div");
-    drag.className = "console__drag";
-    drag.setAttribute("data-tauri-drag-region", "");
-    root.append(crtCanvas, drag);
+    root.append(crtCanvas);
     document.body.appendChild(root);
     root.focus();
 
@@ -1491,6 +1505,7 @@ export function createConsoleScreen() {
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("sonora:console-next-theme", nextTheme);
     window.addEventListener("resize", resize);
+    window.addEventListener("resize", syncDragRegion);
     root.addEventListener("wheel", onWheel, { passive: false });
     crtCanvas.addEventListener("click", onClick);
     crtCanvas.addEventListener("dblclick", onDoubleClick);
@@ -1530,6 +1545,7 @@ export function createConsoleScreen() {
       () => window.removeEventListener("keydown", onKey, true),
       () => window.removeEventListener("sonora:console-next-theme", nextTheme),
       () => window.removeEventListener("resize", resize),
+      () => window.removeEventListener("resize", syncDragRegion),
       () => window.removeEventListener("sonora:favorite-changed", onFavorites),
       () => window.removeEventListener("storage", onStorage),
       unsubscribe,
