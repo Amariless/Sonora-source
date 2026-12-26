@@ -374,6 +374,9 @@ function translateTree(root: Node) {
   if (root.nodeType === Node.TEXT_NODE) return translateText(root as Text);
   if (root.nodeType !== Node.ELEMENT_NODE) return;
   const el = root as Element;
+  // Fuera de toda zona traducible (filas de canciones, listas del usuario): una sola comprobación y fuera, en vez
+  // de revisar cada texto y atributo. Al desplazarse por la biblioteca era el 14 % del trabajo.
+  if (!el.closest(SCOPES) && !el.closest(NOTICES) && !el.querySelector(SCOPES) && !el.querySelector(NOTICES)) return;
   if (el.matches(ATTR_SELECTOR)) translateAttrs(el);
   el.querySelectorAll(ATTR_SELECTOR).forEach(translateAttrs);
   walkTexts(el, translateText);
