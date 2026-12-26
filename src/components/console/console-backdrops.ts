@@ -160,3 +160,47 @@ export function drawCore(ctx: CanvasRenderingContext2D, w: number, h: number, ti
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, w, h);
 }
+
+/** El fondo de «Orbe ácido»: gotas de metal líquido que se juntan y se separan, con curvas de nivel como un
+ *  mapa. Dibujo propio; se calcula muy pequeño y se amplía. */
+let acid: HTMLCanvasElement | null = null;
+let pixels: ImageData | null = null;
+
+export function drawAcid(ctx: CanvasRenderingContext2D, w: number, h: number, time: number) {
+  const lw = Math.max(1, Math.round(w / 3));
+  const lh = Math.max(1, Math.round(h / 3));
+  acid ??= document.createElement("canvas");
+  if (acid.width !== lw || acid.height !== lh) [acid.width, acid.height] = [lw, lh];
+  const g = acid.getContext("2d")!;
+  if (!pixels || pixels.width !== lw || pixels.height !== lh) pixels = g.createImageData(lw, lh);
+  // Cada gota: dónde anda y cuánto pesa. La grande, abajo a la derecha; las otras la rodean y se desprenden.
+  const drops = [[0.77, 0.66, 0.15], ...Array.from({ length: 5 }, (_, i) => {
+    const a = time * (0.16 + i * 0.045) * (i % 2 ? -1 : 1) + i * 1.9;
+    const far = 0.2 + 0.11 * Math.sin(time * 0.23 + i * 2.1);
+    return [0.74 + Math.cos(a) * far * 0.9, 0.62 + Math.sin(a * 1.3) * far * 1.2, 0.045 + 0.011 * i];
+  })];
+  const aspect = lw / lh;
+  const data = pixels.data;
+  for (let y = 0, at = 0; y < lh; y++)
+    for (let x = 0; x < lw; x++, at += 4) {
+      let field = 0;
+      for (const [dx, dy, r] of drops) {
+        const px = (x / lw - dx) * aspect;
+        const py = y / lh - dy;
+        field += (r * r) / (px * px + py * py + 0.0004);
+      }
+      // Fuera: curvas de nivel tenues. Dentro (campo > 1): metal con bandas y un borde encendido.
+      let light: number;
+      // Se queda en tonos medios: la lista y sus duraciones pasan por encima.
+      if (field > 1) light = 0.14 + 0.09 * Math.sin(Math.min(field, 9) * 3.1 - time * 1.1) + (field < 1.18 ? 0.2 : 0);
+      else light = Math.abs((field * 6 - time * 0.35) % 1) < 0.13 ? 0.03 + field * 0.11 : field * 0.04;
+      // El lado izquierdo, donde va la lista, queda en penumbra.
+      light *= 0.3 + 0.7 * smooth(0.2, 0.75, x / lw);
+      data[at] = light * light * 300;
+      data[at + 1] = 6 + light * 270;
+      data[at + 2] = light * 36;
+      data[at + 3] = 255;
+    }
+  g.putImageData(pixels, 0, 0);
+  ctx.drawImage(acid, 0, 0, w, h);
+}

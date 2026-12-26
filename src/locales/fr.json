@@ -1865,5 +1865,16 @@
  "whatsnew.v141.shift": "Synchro des paroles : maintenez ◀ ▶ pour continuer à déplacer les repères, ou cliquez sur le nombre et saisissez la valeur.",
  "Menú": "Menu",
  "1-bit usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "1-bit utilise une police en pixels qui fait partie de son identité ; la changer casse l’aspect du thème.",
- "Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "Turbo utilise une police en pixels qui fait partie de son identité ; la changer casse l’aspect du thème."
+ "Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "Turbo utilise une police en pixels qui fait partie de son identité ; la changer casse l’aspect du thème.",
+ "Perfil": "Profil",
+ "Música en total": "Musique au total",
+ "Tiempo escuchado": "Temps d'écoute",
+ "Canciones más escuchadas": "Morceaux les plus écoutés",
+ "Artistas más escuchados": "Artistes les plus écoutés",
+ "Buscando la letra…": "Recherche des paroles…",
+ "No hay letra para esta canción.": "Il n'y a pas de paroles pour ce morceau.",
+ "No está sonando nada.": "Rien n'est en cours de lecture.",
+ "Escribe para buscar": "Écrivez pour chercher",
+ "Limpiar": "Effacer",
+ "Los resultados salen aquí.": "Les résultats s'affichent ici."
 }

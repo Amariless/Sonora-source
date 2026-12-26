@@ -31,7 +31,9 @@ export function customProfiles(): CustomProfile[] {
   try {
     const list = JSON.parse(localStorage.getItem(CONSOLE_CUSTOM_KEY) ?? "[]");
     if (!Array.isArray(list)) return [];
-    return list.map((p: CustomProfile) => ({ name: String(p.name), profile: { ...BUILTIN_PROFILES[0].profile, ...p.profile } }));
+    // Lo que le falte a un perfil propio se toma del ámbar clásico de tubo, no del tema de fábrica (que es plano).
+    const tube = (BUILTIN_PROFILES.find((p) => p.name === "Default Amber") ?? BUILTIN_PROFILES[0]).profile;
+    return list.map((p: CustomProfile) => ({ name: String(p.name), profile: { ...tube, ...p.profile } }));
   } catch {
     return [];
   }

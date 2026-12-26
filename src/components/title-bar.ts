@@ -10,6 +10,7 @@ import { getMiniSkin, MINI_SKIN_CHANGED, MINI_SKIN_KEY } from "../lib/mini-skin"
 import { mountMiniPlayer, type MiniFit, type MiniPlayer } from "./mini-player";
 import { api } from "../lib/invoke";
 import { getTitlebarConfig, type TitlebarExtraId } from "../lib/titlebar-config";
+import { exitAppFullscreen, isAppFullscreen } from "../lib/fullscreen";
 import { scaledNormalSize } from "../lib/ui-scale-config";
 
 // Punto 103: HTML de cada botón opcional de la barra de título — separado
@@ -50,6 +51,38 @@ export function createTitleBar(): HTMLElement {
   }
   updateMaximizeIcon();
   appWindow.onResized(() => updateMaximizeIcon());
+
+  // En pantalla completa la barra sigue a la vista: arrastrarla (o hacer doble clic) sale de la pantalla
+  // completa, como se espera de una barra de título.
+  let fullscreen = false;
+  const syncFullscreen = () =>
+    void Promise.all([appWindow.isFullscreen().catch(() => false), isAppFullscreen().catch(() => false)]).then(([a, b]) => (fullscreen = a || b));
+  syncFullscreen();
+  appWindow.onResized(syncFullscreen);
+  el.addEventListener("mousedown", (e) => {
+    if (!fullscreen || inCompactMode || e.button !== 0 || !(e.target as HTMLElement).hasAttribute("data-tauri-drag-region")) return;
+    // Que no llegue al arrastre de Tauri: en pantalla completa no hace nada.
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.detail === 2) return void exitAppFullscreen();
+    const { screenX, screenY } = e;
+    const stop = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", stop);
+    };
+    const move = (m: MouseEvent) => {
+      if (Math.hypot(m.screenX - screenX, m.screenY - screenY) < 4) return;
+      stop();
+      void (async () => {
+        await exitAppFullscreen();
+        // Maximizada, al arrastrarla el sistema la restaura justo bajo el puntero.
+        if (!(await appWindow.isMaximized())) await appWindow.toggleMaximize();
+        await appWindow.startDragging();
+      })().catch((err) => console.error(err));
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", stop);
+  });
 
   let pinned = false;
   let inCompactMode = false;

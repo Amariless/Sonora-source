@@ -1865,5 +1865,16 @@
  "whatsnew.v141.shift": "Songtext synchronisieren: ◀ ▶ gedrückt halten, um die Marken weiterzuschieben, oder auf die Zahl klicken und den Wert eintippen.",
  "Menú": "Menü",
  "1-bit usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "1-bit nutzt eine Pixelschrift als Teil seiner Identität; sie zu ändern zerstört das Aussehen des Themes.",
- "Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "Turbo nutzt eine Pixelschrift als Teil seiner Identität; sie zu ändern zerstört das Aussehen des Themes."
+ "Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "Turbo nutzt eine Pixelschrift als Teil seiner Identität; sie zu ändern zerstört das Aussehen des Themes.",
+ "Perfil": "Profil",
+ "Música en total": "Musik insgesamt",
+ "Tiempo escuchado": "Gehörte Zeit",
+ "Canciones más escuchadas": "Meistgehörte Titel",
+ "Artistas más escuchados": "Meistgehörte Interpreten",
+ "Buscando la letra…": "Songtext wird gesucht…",
+ "No hay letra para esta canción.": "Für diesen Titel gibt es keinen Songtext.",
+ "No está sonando nada.": "Es läuft nichts.",
+ "Escribe para buscar": "Zum Suchen tippen",
+ "Limpiar": "Leeren",
+ "Los resultados salen aquí.": "Hier erscheinen die Ergebnisse."
 }

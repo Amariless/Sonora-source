@@ -14,7 +14,7 @@ export interface ConsolePalette {
   mark: string;
   progress: string;
   /** Algo propio de ese tema: franjas, cabecera o el orbe. */
-  decor?: "bars" | "c64" | "dos" | "stripes" | "orb" | "ribbon" | "core";
+  decor?: "bars" | "c64" | "dos" | "stripes" | "acid" | "ribbon" | "core";
   /** Letra lisa en vez de las de ordenador, y sonidos propios. */
   face?: string;
   sounds?: "soft" | "deep";
@@ -54,7 +54,7 @@ export const PALETTES: Record<string, ConsolePalette> = {
   "Clean LCD": palette("#d8dee9", "#88c0d0", "#ebcb8b", ["#d0717a", "#d08770", "#ebcb8b", "#a3be8c", "#88c0d0", "#81a1c1", "#b48ead", "#8fbcbb"], "#2b3542", "#88c0d0", "#81a1c1", "#a3be8c"),
   "Neon Cyan": palette("#d7fdff", "#ff4fd8", "#f8ff6a", ["#52f7ff", "#ff4fd8", "#f8ff6a"], "#06324a", "#ff4fd8", "#f8ff6a", "#52f7ff"),
   "Plasma": palette("#ffd6ef", "#ff5fd2", "#5ff2ff", ["#ff4fa3", "#ff5fd2", "#d36bff", "#9d7bff", "#6c9bff", "#4fd0ff", "#5ff2c8", "#ffe36b"], "#3a0b52", "#ff5fd2", "#5ff2ff", "#ff9bd6"),
-  "Acid Orb": palette("#dcffc4", "#c6ff2e", "#f4ffd8", ["#b6ff1a", "#e4ff7a", "#6fe05a", "#d4ff3f"], "#2c6600", "#e4ff7a", "#9be34a", "#b6ff1a", "orb"),
+  "Acid Orb": palette("#dcffc4", "#c6ff2e", "#f4ffd8", ["#b6ff1a", "#e4ff7a", "#6fe05a", "#d4ff3f"], "#2c6600", "#e4ff7a", "#9be34a", "#b6ff1a", "acid"),
   "Blue Ribbon": {
     ...palette("#eef4ff", "#ffffff", "#ffffff", ["#ffffff"], "rgba(255,255,255,0.13)", "#ffffff", "#c4d6ff", "#ffffff", "ribbon"),
     face: 'Inter, "Noto Sans", "Segoe UI", system-ui, sans-serif',

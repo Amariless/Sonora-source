@@ -1865,5 +1865,16 @@
  "whatsnew.v141.shift": "Lyrics sync: hold ◀ ▶ to keep moving the markers, or click the number and type how much.",
  "Menú": "Menu",
  "1-bit usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "1-bit uses a pixel font as part of its identity; changing it breaks the look of the theme.",
- "Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "Turbo uses a pixel font as part of its identity; changing it breaks the look of the theme."
+ "Turbo usa una letra de píxeles como parte de su identidad; cambiarla rompe el aspecto del tema.": "Turbo uses a pixel font as part of its identity; changing it breaks the look of the theme.",
+ "Perfil": "Profile",
+ "Música en total": "Total music",
+ "Tiempo escuchado": "Time listened",
+ "Canciones más escuchadas": "Most played songs",
+ "Artistas más escuchados": "Most played artists",
+ "Buscando la letra…": "Looking for the lyrics…",
+ "No hay letra para esta canción.": "There are no lyrics for this song.",
+ "No está sonando nada.": "Nothing is playing.",
+ "Escribe para buscar": "Type to search",
+ "Limpiar": "Clear",
+ "Los resultados salen aquí.": "Results show up here."
 }

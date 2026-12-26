@@ -6,7 +6,12 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { BUILTIN_PROFILES, formatCrtProfile, parseCrtProfile, type CrtProfile } from "../../lib/crt/profiles";
 import { MONOCHROME, paletteFor, type ConsolePalette } from "../../lib/crt/palettes";
-import { drawCore, drawRibbon } from "./console-backdrops";
+import { drawAcid, drawCore, drawRibbon } from "./console-backdrops";
+import { formatTotal } from "../view-summary";
+import { createSidePanel } from "./console-panel";
+import { createLyricsView } from "./console-lyrics";
+import { createSearchView } from "./console-search";
+import type { Box, ConsoleView, Painter } from "./console-view";
 import { createCrtRenderer, type CrtRenderer } from "../../lib/crt/renderer";
 import { CRT_FONTS, DEFAULT_CRT_FONT, loadCrtFont } from "../../lib/crt/fonts";
 import { coverThumbSrc } from "../../lib/cover-src";
@@ -19,7 +24,7 @@ import { playTrackNow } from "../../lib/playback";
 import { getVisiblePlaylists } from "../../lib/playlists-store";
 import { getAllTracksCached } from "../../lib/track-cache";
 import { getFullQueueView, getInterpolatedPositionSecs, jumpToQueueIndex, playFromQueue, setKnownPosition, setShuffleEnabled, store } from "../../lib/store";
-import { createConsoleSounds } from "./console-sounds";
+import { createConsoleSounds, soundFamily } from "./console-sounds";
 import { allProfiles, baseProfile, CONSOLE_CUSTOM_KEY, CONSOLE_PROFILE_KEY, CONSOLE_SOUNDS_KEY, customProfiles, themeLabel, type CustomProfile } from "./console-profiles";
 import { createTuningPanel } from "./console-tuning";
 import "../../styles/console.css";
@@ -36,6 +41,10 @@ interface Item {
   run?: () => void;
   track?: TrackRow;
   marked?: boolean;
+  /** Un dato que solo se lee (perfil): no se atenúa como lo que no se puede elegir. */
+  info?: boolean;
+  /** La fila del volumen, con su barra. */
+  volume?: boolean;
 }
 
 interface Row extends Item {
@@ -49,6 +58,8 @@ interface Category {
   label: string;
   icon: IconName;
   items: () => Item[] | Promise<Item[]>;
+  /** Pantalla propia en vez de la lista (letra, buscador). */
+  view?: ConsoleView;
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -57,6 +68,12 @@ function clock(secs: number): string {
   const s = Math.max(0, Math.floor(secs));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/** Lugar de una pestaña respecto a la elegida: van en anillo, con dos a la izquierda y el resto a la derecha. */
+const wrapTab = (d: number, n: number) => ((((d + 2.5) % n) + n) % n) - 2.5;
+
+const VOLUME_STEP = 0.05;
+const VOLUME_CELLS = 14;
 
 const titleOf = (track: TrackRow) => track.title ?? track.path.split(/[\\/]/).pop() ?? "";
 
@@ -90,7 +107,7 @@ export function createConsoleScreen() {
   const ctx = source.getContext("2d")!;
   const sounds = createConsoleSounds(
     () => localStorage.getItem(CONSOLE_SOUNDS_KEY) !== "0",
-    () => paletteFor(baseProfile().name).sounds,
+    () => soundFamily(baseProfile().name),
   );
   let cleanup: (() => void)[] = [];
 
@@ -102,6 +119,16 @@ export function createConsoleScreen() {
   /** La fila elegida de cada categoría, para volver donde se estaba. */
   const remembered = new Map<string, string>();
   let loading = 0;
+  /** ←→ cambian el volumen en vez de la pestaña. */
+  let adjusting = false;
+  /** Cuándo entró la lista (-1: en cuanto lleguen las filas) y desde qué lado. */
+  let enteredAt = -1;
+  let enterFrom = 1;
+  let opened = { id: "", at: 0 };
+  /** La barra de la fila elegida se desliza; `null` la pone en su sitio sin recorrido. */
+  let barAt: number | null = null;
+  let barTo = 0;
+  let pressedAt = 0;
 
   // Desplazamientos suaves (en píxeles del lienzo de contenido).
   let scroll = 0;
@@ -117,9 +144,10 @@ export function createConsoleScreen() {
   let scale = 2;
   let margin = 16;
   /** Zonas donde se puede hacer clic, en píxeles del contenido. */
-  let hits: { x: number; y: number; w: number; h: number; run: (at: number) => void; exit?: boolean }[] = [];
-  /** El ratón está sobre la X de salir. */
+  let hits: { x: number; y: number; w: number; h: number; run: (at: number) => void; exit?: boolean; play?: boolean }[] = [];
+  /** El ratón está sobre la X de salir o sobre el botón de pausa. */
   let overExit = false;
+  let overPlay = false;
 
   const iconCache = new Map<string, HTMLImageElement>();
   function iconImage(name: IconName, color: string): HTMLImageElement {
@@ -155,6 +183,14 @@ export function createConsoleScreen() {
     }
     return cover.image;
   }
+
+  const redraw = () => (dirty = true);
+  const lyricsView = createLyricsView(redraw);
+  const searchView = createSearchView({ redraw, titleOf, sound: (name) => sounds.play(name) });
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  /** En equipos modestos, o sin animaciones, lo que se mueve solo se queda quieto. */
+  const stillBackdrop = () => isLightMode() || reducedMotion.matches;
+  const panel = createSidePanel({ titleOf, cover: coverFor, still: stillBackdrop });
 
   // ---- Contenido del menú ----
   function songs(list: TrackRow[], prefix: string, playlistId: string | null = null): Item[] {
@@ -208,6 +244,14 @@ export function createConsoleScreen() {
     const repeat = { off: tr("No"), all: tr("Todas"), one: tr("Una") }[s.repeatMode];
     return [
       { id: "now/play", label: s.isPlaying ? tr("Pausar") : tr("Reproducir"), run: () => press("#btn-play") },
+      {
+        id: "now/volume",
+        label: tr("Volumen"),
+        volume: true,
+        run: () => {
+          adjusting = !adjusting;
+        },
+      },
       { id: "now/next", label: tr("Siguiente"), run: () => press("#btn-next") },
       { id: "now/prev", label: tr("Anterior"), run: () => press("#btn-prev") },
       { id: "now/shuffle", label: tr("Aleatorio"), detail: onOff(s.shuffleEnabled), run: () => setShuffleEnabled(!store.get().shuffleEnabled) },
@@ -259,9 +303,52 @@ export function createConsoleScreen() {
     ];
   }
 
+  async function profileItems(): Promise<Item[]> {
+    const all = await getAllTracksCached();
+    const sum = (value: (t: TrackRow) => number) => all.reduce((total, t) => total + value(t), 0);
+    const count = (key: (t: TrackRow) => string) => new Set(all.map(key).filter(Boolean)).size;
+    const artist = (t: TrackRow) => t.album_artist || t.artist || "";
+    const played = all.filter((t) => t.play_count > 0).sort((a, b) => b.play_count - a.play_count);
+    const info = (id: string, label: string, detail: string): Item => ({ id: `profile/${id}`, label, detail, info: true });
+    return [
+      info("songs", tr("Canciones"), String(all.length)),
+      info("artists", tr("Artistas"), String(count(artist))),
+      info("albums", tr("Álbumes"), String(count((t) => t.album ?? ""))),
+      info("total", tr("Música en total"), formatTotal(sum((t) => t.duration_secs))),
+      info("listened", tr("Tiempo escuchado"), formatTotal(sum((t) => t.duration_secs * t.play_count))),
+      info("plays", tr("Reproducciones"), String(sum((t) => t.play_count))),
+      info("favorites", tr("Favoritas"), String(all.filter(isFavorite).length)),
+      {
+        id: "profile/topSongs",
+        label: tr("Canciones más escuchadas"),
+        children: () => songs(played.slice(0, 20), "profile/topSongs").map((item) => ({ ...item, detail: String(item.track!.play_count) })),
+      },
+      {
+        id: "profile/topArtists",
+        label: tr("Artistas más escuchados"),
+        children: () => {
+          const groups = new Map<string, TrackRow[]>();
+          for (const t of played) if (artist(t)) groups.set(artist(t), [...(groups.get(artist(t)) ?? []), t]);
+          const plays = (list: TrackRow[]) => list.reduce((total, t) => total + t.play_count, 0);
+          return [...groups]
+            .sort(([, a], [, b]) => plays(b) - plays(a))
+            .slice(0, 20)
+            .map(([name, list]) => ({
+              id: `profile/topArtists/${name}`,
+              label: name,
+              detail: String(plays(list)),
+              children: () => songs(list, `profile/topArtists/${name}`),
+            }));
+        },
+      },
+    ];
+  }
+
   function buildCategories(): Category[] {
     return [
       { id: "now", label: tr("Ahora suena"), icon: "headphones", items: nowItems },
+      { id: "lyrics", label: tr("Letra"), icon: "captions", items: () => [], view: lyricsView },
+      { id: "search", label: tr("Buscar"), icon: "search", items: () => [], view: searchView },
       { id: "songs", label: tr("Canciones"), icon: "music", items: async () => songs(await getAllTracksCached(), "songs") },
       {
         id: "playlists",
@@ -276,6 +363,7 @@ export function createConsoleScreen() {
       },
       { id: "artists", label: tr("Artistas"), icon: "mic", items: () => grouped("artists", (s) => s.album_artist || s.artist || "") },
       { id: "albums", label: tr("Álbumes"), icon: "disc3", items: () => grouped("albums", (s) => s.album || "") },
+      { id: "genres", label: tr("Géneros"), icon: "tag", items: () => grouped("genres", (s) => s.genre || "") },
       { id: "favorites", label: tr("Favoritas"), icon: "heart", items: async () => songs((await getAllTracksCached()).filter(isFavorite), "favorites") },
       {
         id: "queue",
@@ -296,6 +384,7 @@ export function createConsoleScreen() {
               },
             })),
       },
+      { id: "profile", label: tr("Perfil"), icon: "user", items: profileItems },
       { id: "screen", label: tr("Pantalla"), icon: "monitor", items: screenItems },
     ];
   }
@@ -317,28 +406,48 @@ export function createConsoleScreen() {
     rows = next;
     const at = rows.findIndex((r) => r.id === keep);
     selected = clamp(at >= 0 ? at : selected, 0, Math.max(0, rows.length - 1));
+    if (enteredAt < 0) enteredAt = performance.now();
     dirty = true;
   }
 
-  function goTo(index: number) {
-    if (index < 0 || index >= categories.length || index === category) return;
+  /** `delta`: cuántas casillas corre el menú (con signo, según por dónde se llega). */
+  function goTo(index: number, delta: number) {
+    if (index === category) return;
     const current = rows[selected];
     if (current) remembered.set(categories[category].id, current.id);
-    slide = index - category + slide;
+    categories[category].view?.leave();
+    slide += delta;
     category = index;
     localStorage.setItem(LAST_KEY, categories[index].id);
+    categories[index].view?.enter();
     rows = [];
     selected = 0;
     scroll = scrollTarget = 0;
+    adjusting = false;
+    enterFrom = Math.sign(delta) || 1;
+    enteredAt = -1;
+    barAt = null;
     dirty = true;
     void reload(remembered.get(categories[index].id));
     sounds.play("category");
   }
 
+  const stepTab = (by: number) => goTo((category + by + categories.length) % categories.length, by);
+
   function move(to: number) {
     const next = clamp(to, 0, Math.max(0, rows.length - 1));
     if (next === selected) return;
     selected = next;
+    adjusting = false;
+    dirty = true;
+    sounds.play("move");
+  }
+
+  function setVolume(value: number) {
+    const volume = clamp(Math.round(value / VOLUME_STEP) * VOLUME_STEP, 0, 1);
+    if (volume === store.get().volume) return;
+    store.set({ volume });
+    void api.setVolume(volume);
     dirty = true;
     sounds.play("move");
   }
@@ -346,6 +455,7 @@ export function createConsoleScreen() {
   function setOpen(row: Row, value: boolean) {
     if (value) openIds.add(row.id);
     else openIds.delete(row.id);
+    if (value) opened = { id: row.id, at: performance.now() };
     sounds.play(value ? "open" : "back");
     void reload(row.id);
   }
@@ -355,6 +465,7 @@ export function createConsoleScreen() {
     if (!row) return;
     if (row.children) return setOpen(row, !row.open);
     if (!row.run) return;
+    pressedAt = performance.now();
     sounds.play("select");
     row.run();
     void reload();
@@ -445,7 +556,7 @@ export function createConsoleScreen() {
       onClose: closeTuning,
     });
     root.append(tuning);
-    tuning.querySelector<HTMLButtonElement>(".console__tune-close")?.focus();
+    tuning.querySelector<HTMLElement>("[data-nav]")?.focus({ preventScroll: true });
   }
 
   function closeTuning() {
@@ -552,33 +663,6 @@ export function createConsoleScreen() {
     });
   }
 
-  /** El orbe del tema «Orbe ácido»: una esfera de luz con anillos, quieta, detrás de la lista. */
-  function drawOrb(cx: number, cy: number, r: number) {
-    ctx.save(); // hereda la opacidad de quien lo pide
-    const halo = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.8);
-    halo.addColorStop(0, "rgba(150, 255, 20, 0.22)");
-    halo.addColorStop(1, "rgba(150, 255, 20, 0)");
-    ctx.fillStyle = halo;
-    ctx.fillRect(cx - r * 1.8, cy - r * 1.8, r * 3.6, r * 3.6);
-    const ball = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.05, cx, cy, r);
-    ball.addColorStop(0, "#d9ff8a");
-    ball.addColorStop(0.3, "#63b400");
-    ball.addColorStop(0.75, "#1b4a00");
-    ball.addColorStop(1, "#0a1f00");
-    ctx.fillStyle = ball;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "rgba(200, 255, 90, 0.5)";
-    for (const [tilt, flat] of [[-0.5, 0.32], [0.6, 0.55], [1.5, 0.22]]) {
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, r * 1.22, r * flat, tilt, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
   /** La X de salir es parte de la pantalla: sin fondo, con el color y el cristal del perfil. */
   function drawExit(cx: number, cy: number, color: string) {
     const r = overExit ? 5 : 4;
@@ -606,12 +690,7 @@ export function createConsoleScreen() {
     const moment = stillBackdrop() ? 40 : performance.now() / 1000;
     if (colors.decor === "ribbon") drawRibbon(ctx, w, h, moment);
     else if (colors.decor === "core") drawCore(ctx, w, h, moment);
-    else if (colors.decor === "orb") {
-      // Abajo a la derecha y atenuado: que no le quite contraste a la lista.
-      ctx.globalAlpha = 0.55;
-      drawOrb(w * 0.78, h * 0.66, h * 0.22);
-      ctx.globalAlpha = 1;
-    }
+    else if (colors.decor === "acid") drawAcid(ctx, w, h, moment);
 
     // Cabecera.
     ctx.font = font(-1);
@@ -628,36 +707,83 @@ export function createConsoleScreen() {
     drawExit(right - 4, margin + 7, overExit ? colors.brand : colors.clock);
     decorate(colors, left, right);
 
-    // Categorías: la elegida siempre en el mismo sitio; las demás corren a los lados.
+    // Categorías en anillo: la elegida siempre en el mismo sitio; dos quedan a la izquierda (una asoma bajo
+    // el nombre, que además luce en el cristal) y el resto a la derecha.
     const anchor = Math.round(Math.max(left + 40, w * 0.2));
-    // Que quepan todas entre los bordes: el cristal curvo se comía la última.
-    const gap = clamp(Math.floor((right - anchor - 17) / Math.max(1, categories.length - 1)), 56, 92);
+    const count = categories.length;
+    const gap = clamp(Math.floor((right - anchor - 17) / Math.max(1, count - 3)), 56, 92);
     const barY = margin + 44;
     categories.forEach((c, i) => {
-      const x = Math.round(anchor + (i - category + slide) * gap);
-      const active = i === category;
-      const size = active ? 34 : 24;
-      // Las que no caben enteras no se dibujan a medias.
-      if (x - size / 2 < left - 8 || x + size / 2 > right) return;
+      const d = wrapTab(i - category + slide, count);
+      const x = Math.round(anchor + d * gap);
+      const near = clamp(1 - Math.abs(d), 0, 1);
+      const size = Math.round(24 + 10 * near);
+      // En los extremos del anillo se desvanece, para que el salto de un lado al otro no se vea.
+      const edge = clamp(d + 2.5, 0, 1) * clamp(count - 2.5 - d, 0, 1);
+      if (!edge || x - size / 2 > right) return;
       const color = colors.categories[i % colors.categories.length];
-      ctx.globalAlpha = active ? 1 : 0.45;
+      ctx.globalAlpha = (0.45 + 0.55 * near) * edge;
       const image = iconImage(c.icon, color);
       if (image.complete && image.naturalWidth) ctx.drawImage(image, x - size / 2, barY - size / 2, size, size);
-      if (active) {
+      if (near > 0.01) {
+        ctx.globalAlpha = near * near;
         ctx.textAlign = "center";
         ctx.font = font(-1);
         ctx.fillStyle = color;
         put(c.label, x, barY + 30);
       }
       ctx.globalAlpha = 1;
-      hits.push({ x: x - gap / 2, y: barY - 22, w: gap, h: 60, run: () => goTo(i) });
+      // Solo se pulsa lo que se ve entero.
+      if (x + size / 2 <= right) hits.push({ x: x - gap / 2, y: barY - 22, w: gap, h: 60, run: () => goTo(i, wrapTab(i - category, count)) });
     });
 
-    // Lista.
     const footer = 50;
     const top = barY + 48;
+    const bottomLimit = h - margin - footer;
+    const listX = anchor - 24;
+    // En pantallas muy anchas, a la derecha va el panel de lo que suena.
+    const panelWidth = w / h >= 1.9 ? Math.min(Math.round(w * 0.42), 440) : 0;
+    const contentRight = panelWidth ? right - panelWidth - 28 : right;
+    if (panelWidth) panel.draw(painter(colors), { left: right - panelWidth, top, right, bottom: bottomLimit });
+
+    const view = categories[category].view;
+    if (view) {
+      const box: Box = { left, top, right: contentRight, bottom: bottomLimit };
+      const ease = entrance(0);
+      ctx.save();
+      ctx.globalAlpha = ease;
+      ctx.translate((1 - ease) * 24 * enterFrom, 0);
+      view.draw(painter(colors), box);
+      ctx.restore();
+    } else drawList(colors, { left, top, right: contentRight, bottom: bottomLimit }, listX, !panelWidth);
+
+    drawFooter(colors, left, right);
+  }
+
+  /** Lo que las pantallas propias usan para pintar. */
+  const painter = (colors: ConsolePalette): Painter => ({
+    ctx,
+    colors,
+    row: face.row,
+    font,
+    measure,
+    fit,
+    put,
+    hit: (x, y, w, h, run) => hits.push({ x, y, w, h, run }),
+    ink: colors !== MONOCHROME ? "#ffffff" : colors.text,
+  });
+
+  /** De 0 a 1: cuánto ha entrado la fila `k` desde que se cambió de pestaña o se abrió un apartado. */
+  function entrance(k: number, since = enteredAt): number {
+    if (stillBackdrop() || since < 0) return 1;
+    const t = clamp((performance.now() - since - k * 26) / 190, 0, 1);
+    return 1 - (1 - t) ** 3;
+  }
+
+  function drawList(colors: ConsolePalette, box: Box, listX: number, withArt: boolean) {
+    const { left, top } = box;
     const rowH = face.row;
-    const visible = Math.max(1, Math.floor((h - margin - footer - top) / rowH));
+    const visible = Math.max(1, Math.floor((box.bottom - top) / rowH));
     // Solo filas enteras.
     const bottom = top + visible * rowH;
     const maxScroll = Math.max(0, rows.length - visible) * rowH;
@@ -665,34 +791,60 @@ export function createConsoleScreen() {
     scrollTarget = clamp((selected - Math.floor(visible / 3)) * rowH, 0, maxScroll);
 
     const track = store.get().currentTrack;
-    const art = category === 0 && track ? coverFor(track) : null;
-    const artSide = art ? Math.min(bottom - top, Math.floor(w * 0.32)) : 0;
-    const listX = anchor - 24;
-    const listRight = art ? right - artSide - 20 : right;
-    if (art) ctx.drawImage(art, right - artSide, top, artSide, artSide);
+    const art = withArt && categories[category].id === "now" && track ? coverFor(track) : null;
+    const artSide = art ? Math.min(bottom - top, Math.floor(source.width * 0.32)) : 0;
+    const listRight = art ? box.right - artSide - 20 : box.right;
+    if (art) {
+      ctx.globalAlpha = entrance(0);
+      ctx.drawImage(art, box.right - artSide, top, artSide, artSide);
+      ctx.globalAlpha = 1;
+    }
 
     ctx.save();
     ctx.beginPath();
     ctx.rect(left, top, listRight - left, bottom - top);
     ctx.clip();
-    ctx.font = font();
+
+    // La barra de lo elegido, aparte de las filas para que se deslice de una a otra.
+    const current = rows[selected];
+    barTo = selected * rowH;
+    if (barAt === null || stillBackdrop()) barAt = barTo;
+    else barAt += (barTo - barAt) * 0.45;
+    if (current) {
+      const x = listX + current.depth * 18 - 18;
+      const y = Math.round(top + barAt - scroll);
+      // Barra tenue con un borde encendido y el texto a plena luz: una barra brillante derramaba su resplandor
+      // sobre las letras y en los temas de fósforo apenas se leían.
+      ctx.globalAlpha = entrance(0);
+      ctx.fillStyle = colors.bar;
+      ctx.fillRect(x, y + 1, listRight - x, rowH - 2);
+      // Destello al elegir.
+      const flash = stillBackdrop() ? 0 : clamp(1 - (performance.now() - pressedAt) / 220, 0, 1);
+      if (flash) {
+        ctx.globalAlpha = flash * 0.45;
+        ctx.fillStyle = colors.barEdge;
+        ctx.fillRect(x, y + 1, listRight - x, rowH - 2);
+      }
+      ctx.globalAlpha = entrance(0);
+      ctx.fillStyle = colors.barEdge;
+      ctx.fillRect(x, y + 1, 4, rowH - 2);
+      ctx.globalAlpha = 1;
+    }
+
     const first = Math.max(0, Math.floor(scroll / rowH));
+    let child = 0;
     for (let i = first; i < rows.length && i <= first + visible; i++) {
       const row = rows[i];
       const y = Math.round(top + i * rowH - scroll);
-      const x = listX + row.depth * 18;
+      // Al cambiar de pestaña entran una tras otra; al abrir un apartado, solo sus hijos.
+      const fromOpen = row.parent === opened.id && performance.now() - opened.at < 700;
+      const ease = fromOpen ? entrance(child++, opened.at) : entrance(i - first);
+      const x = listX + row.depth * 18 + Math.round((1 - ease) * 22 * (fromOpen ? -1 : enterFrom));
       const chosen = i === selected;
-      if (chosen) {
-        // Barra tenue con un borde encendido y el texto a plena luz: una barra brillante derramaba su resplandor
-        // sobre las letras y en los temas de fósforo apenas se leían.
-        ctx.fillStyle = colors.bar;
-        ctx.fillRect(x - 18, y + 1, listRight - x + 18, rowH - 2);
-        ctx.fillStyle = colors.barEdge;
-        ctx.fillRect(x - 18, y + 1, 4, rowH - 2);
-      }
+      const alpha = (chosen ? 1 : row.run || row.children || row.info ? 0.85 : 0.5) * ease;
       ctx.font = font(0, chosen);
       ctx.textAlign = "left";
-      ctx.globalAlpha = chosen ? 1 : row.run || row.children ? 0.85 : 0.5;
+      ctx.globalAlpha = alpha;
       const mark = row.children ? (row.open ? "▾" : "▸") : row.marked ? "●" : "";
       ctx.fillStyle = colors.mark;
       if (mark) put(mark, x - 14, y + rowH / 2);
@@ -701,8 +853,10 @@ export function createConsoleScreen() {
       const detailWidth = detail ? measure(detail) + 16 : 0;
       const label = fit(row.label, listRight - x - detailWidth - 8);
       put(label, x, y + rowH / 2);
+      const whole = y >= top - 2 && y + rowH <= bottom + 2;
+      if (row.volume) drawVolume(colors, x + measure(label) + 18, y, listRight, chosen, whole);
       // El cursor de terminal de los temas que lo llevan: un bloque que parpadea tras la fila elegida.
-      if (chosen && blinking && blinkPhase(performance.now()) === 0) {
+      else if (chosen && blinking && blinkPhase(performance.now()) === 0) {
         ctx.fillRect(x + measure(label) + 3, y + 4, 7 * face.sx, rowH - 8);
       }
       if (detail) {
@@ -711,11 +865,11 @@ export function createConsoleScreen() {
         put(detail, listRight - 6, y + rowH / 2);
       }
       ctx.globalAlpha = 1;
-      if (y >= top - 2 && y + rowH <= bottom + 2) {
+      if (whole) {
         hits.push({
-          x: x - 18,
+          x: listX + row.depth * 18 - 18,
           y,
-          w: listRight - x + 18,
+          w: listRight - listX - row.depth * 18 + 18,
           h: rowH,
           run: () => {
             selected = i;
@@ -728,11 +882,11 @@ export function createConsoleScreen() {
     ctx.restore();
 
     ctx.fillStyle = colors.text;
-    if (!rows.length && !loading) return;
-    if (!rows.length) {
+    // Ya llegaron las filas y no hay ninguna.
+    if (!rows.length && enteredAt >= 0) {
       ctx.textAlign = "left";
       ctx.font = font();
-      ctx.globalAlpha = 0.5;
+      ctx.globalAlpha = 0.5 * entrance(0);
       put(tr("Aquí no hay nada todavía."), listX, top + rowH / 2);
       ctx.globalAlpha = 1;
     }
@@ -740,45 +894,104 @@ export function createConsoleScreen() {
       ctx.globalAlpha = 0.45;
       ctx.textAlign = "right";
       ctx.font = font(-3);
-      put(`${selected + 1}/${rows.length}`, right, bottom + 6);
+      put(`${selected + 1}/${rows.length}`, box.right, bottom + 6);
       ctx.globalAlpha = 1;
     }
+  }
 
-    // Lo que suena.
+  /** La barra del volumen, por tramos, con su número. Se puede pulsar en cualquier punto. */
+  function drawVolume(colors: ConsolePalette, x: number, y: number, right: number, chosen: boolean, clickable: boolean) {
+    const volume = store.get().volume;
+    const editing = chosen && adjusting;
+    const alpha = ctx.globalAlpha;
+    const percent = `${Math.round(volume * 100)} %`;
+    const width = Math.min(170, right - x - measure(percent) - 46);
+    if (width < 40) return;
+    const height = face.row - 10;
+    const step = width / VOLUME_CELLS;
+    const from = x + (editing ? 14 : 0);
+    ctx.fillStyle = colors.progress;
+    for (let i = 0; i < VOLUME_CELLS; i++) {
+      ctx.globalAlpha = i < Math.round(volume * VOLUME_CELLS) ? alpha : alpha * 0.22;
+      ctx.fillRect(Math.round(from + i * step), y + 5, Math.max(1, Math.round(step) - 2), height);
+    }
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = chosen && colors !== MONOCHROME ? "#ffffff" : colors.text;
+    const middle = y + face.row / 2;
+    ctx.textAlign = "left";
+    if (editing) {
+      put("◂", x, middle);
+      put("▸", from + width + 4, middle);
+    }
+    put(percent, from + width + (editing ? 20 : 8), middle);
+    // Va antes que la fila en la lista de zonas, así que gana el clic sobre la barra.
+    if (clickable) hits.push({ x: from - 4, y, w: width + 8, h: face.row, run: (at) => setVolume((at - from) / width) });
+  }
+
+  /** Lo que suena: el botón de pausa, el título, el artista y la barra de avance. */
+  function drawFooter(colors: ConsolePalette, left: number, right: number) {
+    const h = source.height;
+    const track = store.get().currentTrack;
     const footY = h - margin - 30;
     ctx.textAlign = "left";
     ctx.font = font();
-    if (message) {
-      put(fit(message, right - left), left, footY + 4);
-    } else if (track) {
-      const position = getInterpolatedPositionSecs();
-      const line = `${store.get().isPlaying ? "▶" : "❚❚"}  ${titleOf(track)}${track.artist ? ` — ${track.artist}` : ""}`;
-      put(fit(line, right - left), left, footY + 4);
-      const time = `${clock(position)} / ${clock(track.duration_secs)}`;
-      ctx.font = font(-2);
-      const barW = right - left - measure(time) - 14;
-      const ratio = track.duration_secs > 0 ? clamp(position / track.duration_secs, 0, 1) : 0;
-      ctx.fillStyle = colors.progress;
-      ctx.globalAlpha = 0.3;
-      ctx.fillRect(left, footY + 20, barW, 5);
-      ctx.globalAlpha = 1;
-      ctx.fillRect(left, footY + 20, Math.round(barW * ratio), 5);
-      ctx.textAlign = "right";
-      ctx.fillStyle = colors.text;
-      put(time, right, footY + 23);
-      hits.push({
-        x: left,
-        y: footY + 14,
-        w: barW,
-        h: 18,
-        run: (at) => {
-          const position = clamp((at - left) / barW, 0, 1) * track.duration_secs;
-          setKnownPosition(position);
-          void api.seekTo(position);
-          dirty = true;
-        },
-      });
+    ctx.fillStyle = colors.text;
+    if (message) return put(fit(message, right - left), left, footY + 4);
+    if (!track) return;
+    const position = getInterpolatedPositionSecs();
+
+    // El botón: dibujado, para que no dependa de que la letra del tema traiga esos signos.
+    const gy = footY + 4;
+    ctx.fillStyle = overPlay ? colors.barEdge : colors.text;
+    if (store.get().isPlaying) {
+      ctx.fillRect(left + 1, gy - 6, 4, 12);
+      ctx.fillRect(left + 8, gy - 6, 4, 12);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(left + 1, gy - 7);
+      ctx.lineTo(left + 13, gy);
+      ctx.lineTo(left + 1, gy + 7);
+      ctx.fill();
     }
+    hits.push({ x: left - 6, y: gy - 11, w: 28, h: 22, run: () => press("#btn-play"), play: true });
+
+    const textLeft = left + 24;
+    ctx.fillStyle = colors.text;
+    const artist = track.artist ?? "";
+    const room = right - textLeft;
+    const title = fit(titleOf(track), artist ? room * 0.66 : room);
+    put(title, textLeft, footY + 4);
+    if (artist) {
+      const after = textLeft + measure(title) + 16;
+      ctx.fillStyle = colors.detail;
+      ctx.font = font(-2);
+      if (right - after > 30) put(fit(artist, right - after), after, footY + 4);
+    }
+
+    const time = `${clock(position)} / ${clock(track.duration_secs)}`;
+    ctx.font = font(-2);
+    const barW = right - left - measure(time) - 14;
+    const ratio = track.duration_secs > 0 ? clamp(position / track.duration_secs, 0, 1) : 0;
+    ctx.fillStyle = colors.progress;
+    ctx.globalAlpha = 0.3;
+    ctx.fillRect(left, footY + 20, barW, 5);
+    ctx.globalAlpha = 1;
+    ctx.fillRect(left, footY + 20, Math.round(barW * ratio), 5);
+    ctx.textAlign = "right";
+    ctx.fillStyle = colors.text;
+    put(time, right, footY + 23);
+    hits.push({
+      x: left,
+      y: footY + 14,
+      w: barW,
+      h: 18,
+      run: (at) => {
+        const position = clamp((at - left) / barW, 0, 1) * track.duration_secs;
+        setKnownPosition(position);
+        void api.seekTo(position);
+        dirty = true;
+      },
+    });
   }
 
   // ---- Tamaño y bucle ----
@@ -807,12 +1020,9 @@ export function createConsoleScreen() {
   // En modo ligero o con «reducir movimiento», el efecto se refresca menos: es lo que más gasta de la consola.
   const effectStep = isLightMode() || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 / 12 : 1 / 31;
 
-  /** En equipos modestos, o sin animaciones, el fondo se queda quieto. */
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const stillBackdrop = () => isLightMode() || reducedMotion.matches;
   const movingBackdrop = () => {
     const decor = paletteFor(currentProfile().name).decor;
-    return (decor === "ribbon" || decor === "core") && !stillBackdrop();
+    return (decor === "ribbon" || decor === "core" || decor === "acid") && !stillBackdrop();
   };
 
   const blinkPhase = (now: number) => Math.floor(now / 500) % 2;
@@ -836,6 +1046,13 @@ export function createConsoleScreen() {
     } else {
       scroll = scrollTarget;
       slide = 0;
+    }
+    // Entradas, barra que se desliza y destello, mientras duran.
+    const clockNow = performance.now();
+    if (clockNow - Math.max(enteredAt, opened.at) < 900 || clockNow - pressedAt < 260 || (barAt !== null && Math.abs(barTo - barAt) > 0.5)) dirty = true;
+    if (time - lastDraw >= effectStep) {
+      if (categories[category]?.view?.busy()) dirty = true;
+      if (source.width / source.height >= 1.9 && panel.busy()) dirty = true;
     }
     // El contenido se vuelve a dibujar solo cuando cambia algo que se ve: el cursor al parpadear y, mientras
     // suena, el segundero y la barra.
@@ -871,6 +1088,25 @@ export function createConsoleScreen() {
       }
       if (e.target instanceof Node && tuning.contains(e.target)) return;
     }
+    const eat = () => {
+      // Que las teclas no cambien además el volumen ni adelanten la canción.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    if (categories[category].view?.key(e)) return eat();
+    if (adjusting) {
+      const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+      if (by) {
+        setVolume(store.get().volume + by * VOLUME_STEP);
+        return eat();
+      }
+      if (e.key === "Enter" || e.key === "Escape" || e.key === "Backspace") {
+        adjusting = false;
+        dirty = true;
+        sounds.play("back");
+        return eat();
+      }
+    }
     const page = 8;
     const actions: Record<string, () => void> = {
       ArrowUp: () => move(selected - 1),
@@ -879,8 +1115,8 @@ export function createConsoleScreen() {
       PageDown: () => move(selected + page),
       Home: () => move(0),
       End: () => move(rows.length - 1),
-      ArrowLeft: () => goTo(category - 1),
-      ArrowRight: () => goTo(category + 1),
+      ArrowLeft: () => stepTab(-1),
+      ArrowRight: () => stepTab(1),
       Enter: activate,
       Backspace: () => void collapse(),
       Escape: () => {
@@ -889,9 +1125,7 @@ export function createConsoleScreen() {
     };
     const action = actions[e.key];
     if (!action) return;
-    // Que las flechas no cambien además el volumen ni adelanten la canción.
-    e.preventDefault();
-    e.stopImmediatePropagation();
+    eat();
     if (e.key !== "Enter" || !e.repeat) action();
   }
 
@@ -909,7 +1143,11 @@ export function createConsoleScreen() {
     wheel += notches;
     if (Math.abs(wheel) < 1) return;
     wheel = 0;
-    move(selected + Math.sign(notches));
+    const step = Math.sign(notches);
+    const view = categories[category].view;
+    if (view) view.wheel(step);
+    else if (adjusting) setVolume(store.get().volume - step * VOLUME_STEP);
+    else move(selected + step);
   }
 
   /** Punto del ratón en el contenido (deshaciendo la curvatura) y la zona que hay debajo. */
@@ -927,20 +1165,36 @@ export function createConsoleScreen() {
     const { hit } = hitAt(e);
     crtCanvas.style.cursor = hit ? "pointer" : "";
     crtCanvas.title = hit?.exit ? tr("Salir del modo consola") : "";
-    if (!!hit?.exit === overExit) return;
-    overExit = !overExit;
+    if (!!hit?.exit === overExit && !!hit?.play === overPlay) return;
+    overExit = !!hit?.exit;
+    overPlay = !!hit?.play;
     dirty = true;
   }
 
   function onClick(e: MouseEvent) {
     const { x, hit } = hitAt(e);
-    if (hit) hit.run(x);
-    // Un clic en cualquier otro punto de la pantalla pausa o reanuda.
-    else if (!tuning && store.get().currentTrack) press("#btn-play");
+    hit?.run(x);
   }
+
+  /** Encender y apagar como un televisor de tubo: un punto, una raya y la imagen (y al revés). */
+  const TV_ON: Keyframe[] = [
+    { transform: "scale(0.004, 0.006)", filter: "brightness(7)", offset: 0 },
+    { transform: "scale(1, 0.006)", filter: "brightness(6)", offset: 0.34 },
+    { transform: "scale(1, 1.02)", filter: "brightness(1.8)", offset: 0.78 },
+    { transform: "scale(1, 1)", filter: "brightness(1)", offset: 1 },
+  ];
+  const TV_OFF: Keyframe[] = [
+    { transform: "scale(1, 1)", filter: "brightness(1)", opacity: 1, offset: 0 },
+    { transform: "scale(1, 0.008)", filter: "brightness(5)", opacity: 1, offset: 0.45 },
+    { transform: "scale(0.006, 0.006)", filter: "brightness(8)", opacity: 1, offset: 0.72 },
+    { transform: "scale(0.006, 0.006)", filter: "brightness(2)", opacity: 0, offset: 1 },
+  ];
+  /** Termina ya un apagado a medias (se vuelve a abrir mientras se cerraba). */
+  let finishClosing: (() => void) | null = null;
 
   async function openScreen() {
     if (root) return;
+    finishClosing?.();
     root = document.createElement("div");
     root.className = "console";
     root.setAttribute("role", "application");
@@ -968,16 +1222,32 @@ export function createConsoleScreen() {
 
     categories = buildCategories();
     category = Math.max(0, categories.findIndex((c) => c.id === localStorage.getItem(LAST_KEY)));
+    categories[category].view?.enter();
     rows = [];
     selected = 0;
     scroll = scrollTarget = slide = 0;
+    adjusting = false;
+    enteredAt = -1;
+    enterFrom = 1;
+    barAt = null;
     started = performance.now();
     lastDraw = -1;
 
     const shell = document.querySelector<HTMLElement>(".app-shell");
-    if (shell) {
+    // La app se esconde cuando el negro ya la tapa: si no, durante el fundido se vería el escritorio.
+    const hideShell = () => {
+      if (!shell || !root) return;
       shell.style.opacity = "0";
       shell.setAttribute("aria-hidden", "true");
+    };
+    if (stillBackdrop()) hideShell();
+    else {
+      const screen = root;
+      void Promise.allSettled(screen.getAnimations().map((a) => a.finished)).then(() => {
+        if (root === screen) hideShell();
+      });
+      crtCanvas.animate(TV_ON, { duration: 520, delay: 90, easing: "ease-out", fill: "backwards" });
+      sounds.play("on");
     }
 
     window.addEventListener("keydown", onKey, true);
@@ -986,7 +1256,7 @@ export function createConsoleScreen() {
     root.addEventListener("wheel", onWheel, { passive: false });
     crtCanvas.addEventListener("click", onClick);
     crtCanvas.addEventListener("mousemove", onMove);
-    overExit = false;
+    overExit = overPlay = false;
     let last = "";
     const unsubscribe = store.subscribe((s) => {
       const key = `${s.currentTrack?.path}|${s.isPlaying}|${s.shuffleEnabled}|${s.repeatMode}`;
@@ -1020,20 +1290,47 @@ export function createConsoleScreen() {
     resize();
     frame = requestAnimationFrame(loop);
     await applyFont();
+    enteredAt = -1;
     await reload();
   }
 
   function close() {
     if (!root) return;
     cancelAnimationFrame(frame);
-    for (const undo of cleanup) undo();
+    categories[category]?.view?.leave();
+    const screen = root;
+    const picture = crtCanvas;
+    const effect = renderer;
+    const shown = [...cleanup];
     cleanup = [];
-    renderer?.dispose();
     renderer = null;
     tuning = null;
-    sounds.close();
-    root.remove();
+    // Desde ya cuenta como cerrada: el teclado y el ratón vuelven a la app.
     root = null;
+    for (const undo of shown) undo();
+    let done = false;
+    const remove = () => {
+      if (done) return;
+      done = true;
+      finishClosing = null;
+      effect?.dispose();
+      screen.remove();
+    };
+    if (stillBackdrop()) {
+      sounds.close();
+      return remove();
+    }
+    finishClosing = remove;
+    sounds.play("off");
+    sounds.closeSoon();
+    screen.style.pointerEvents = "none";
+    screen.querySelector(".console__tune")?.remove();
+    const off = picture.animate(TV_OFF, { duration: 420, easing: "ease-in", fill: "forwards" });
+    void off.finished
+      .then(() => screen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" }).finished)
+      .then(remove, remove);
+    // Con la ventana oculta las animaciones no avanzan: que la pantalla se quite igual.
+    window.setTimeout(remove, 900);
   }
 
   return { open: openScreen, close, isOpen: () => root !== null, tune: openTuning };

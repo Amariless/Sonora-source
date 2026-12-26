@@ -197,14 +197,15 @@ const FLAT: Partial<CrtProfile> = {
 };
 
 export const BUILTIN_PROFILES: { name: string; profile: CrtProfile }[] = [
+  // Primero los temas de Sonora sin tubo (pantalla plana, como la de una consola en un televisor moderno): el primero
+  // es el de fábrica. «Orbe ácido» va con ellos aunque conserve algo de cristal.
+  ...["Green Core", "Blue Ribbon"].map((name) => ({ name, profile: inColor(name, { ...DEFAULT_PROFILE, ...FLAT }) })),
+  { name: "Acid Orb", profile: inColor("Acid Orb", { ...DEFAULT_PROFILE, ...ACID_ORB }) },
   ...THEMES.map(({ name, parameters }) => {
     const parsed = parseCrtProfile(JSON.stringify({ format: "crt-profile", formatVersion: MAX_VERSION, name, parameters }));
     const profile = { ...(parsed.ok ? parsed.profile : DEFAULT_PROFILE), ...SOFTER[name] };
     return { name, profile: inColor(name, profile) };
   }),
-  { name: "Acid Orb", profile: inColor("Acid Orb", { ...DEFAULT_PROFILE, ...ACID_ORB }) },
-  // Temas de Sonora sin tubo: pantalla plana y limpia, como la de una consola en un televisor moderno.
-  ...["Blue Ribbon", "Green Core"].map((name) => ({ name, profile: inColor(name, { ...DEFAULT_PROFILE, ...FLAT }) })),
 ];
 
 /** El perfil como archivo `crt-profile` versión 2, el que leen cool-retro-term y Sonora. */
