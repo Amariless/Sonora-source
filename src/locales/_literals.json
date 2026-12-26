@@ -1401,7 +1401,7 @@
   "Buscar skins de Windows Media Player",
   "Las skins de Windows Media Player (.wmz) son experimentales: algunas funcionan solo a medias. No reproducen vídeo (en su lugar va la portada), no eligen listas desde dentro y sus zonas transparentes no dejan pasar los clics.",
   "Tus visualizadores en la skin",
-  "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Cambia al volver a abrir la skin. Los de MilkDrop gastan bastante más que los ligeros.",
+  "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Los de MilkDrop gastan bastante más que los ligeros.",
   "Cuáles se añaden",
   "Ninguno",
   "Solo favoritos",
@@ -1424,5 +1424,7 @@
 "No está sonando nada.",
 "Escribe para buscar",
 "Limpiar",
-"Los resultados salen aquí."
+"Los resultados salen aquí.",
+"Visualizadores de Sonora",
+"Ajustes de visualizadores…"
 ]

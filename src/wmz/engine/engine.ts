@@ -12,6 +12,7 @@ import { constants, type Node } from "./wms.ts";
 import { clearInterval, clearTimeout, performance, queueMicrotask, requestAnimationFrame, setInterval, setTimeout } from "../natives";
 import { average, css, firstAt, keyed, mappedElement, mix, overlay, parseColor, playingColors, rgbAt, runs, sliderAt, sliderSize, textOn, thumb, tiles, type Pixels } from "./pixels.ts";
 import { ALBUM_ART, drawEffect, EFFECTS, effectIndex, type Frame, type Memory } from "./effects.ts";
+import type { Library } from "./library.ts";
 import { calls, clock, comCalls, CONSTANTS, OS_MEDIA_CHANGING, OS_MEDIA_OPEN, objects, playState, resImage, resScript, resString, wmpObject, type Host } from "./runtime.ts";
 
 /** A text showing the current item's name, title or author. */
@@ -54,10 +55,10 @@ export type Send = (msg: { type: string; [k: string]: unknown }) => void;
 /** The playlist's scroll bar width, in px: WMP's list draws Windows' own, about this wide at 96 dpi. */
 const BAR = 16;
 
-type Kind = "container" | "button" | "group" | "element" | "slider" | "custom" | "progress" | "text" | "effects" | "playlist" | "video" | "none";
+type Kind = "container" | "button" | "group" | "element" | "slider" | "custom" | "progress" | "text" | "effects" | "playlist" | "listbox" | "editbox" | "video" | "none";
 
 // Drawn later or never: the other playlists need menus. Sonora: `<video>` shows the cover art.
-const NOT_YET = new Set(["dropdownplaylist", "listbox", "editbox"]);
+const NOT_YET = new Set(["dropdownplaylist"]);
 // Elements with nothing to draw.
 // Sonora: `popup` no se dibuja, pero sus guiones lo llenan y lo abren.
 const SILENT = new Set(["player", "network", "mediacenter", "equalizersettings", "videosettings", "theme", "popup"]);
@@ -71,6 +72,8 @@ function kindOf(tag: string): Kind {
   if (tag === "video" || tag === "wmpvideo") return "video";
   // `itemsplaylist` es la lista de las skins más viejas.
   if (tag === "playlist" || tag === "itemsplaylist") return "playlist";
+  // Sonora: la lista de playlists y la caja del buscador de algunas skins (Alienware).
+  if (tag === "listbox" || tag === "editbox") return tag;
   if (tag.endsWith("button")) return "button"; // button, imagebutton, playbutton, …
   if (tag.endsWith("element")) return "element"; // buttonelement, playelement, …
   if (tag.endsWith("slider")) return "slider"; // slider, seekslider, volumeslider, …
@@ -381,10 +384,12 @@ class El {
     else if (this.kind === "custom") this.paintCustom(g);
     else if (this.kind === "progress") this.paintProgress(g);
     else if (this.kind === "text") this.paintText(g);
-    else if (this.kind === "playlist") {
+    else if (this.kind === "playlist" || (this.kind === "listbox" && !this.skin.bool(this, "popup", false))) {
       if (this.skin.lists) this.skin.lists.push(this);
       else this.paintPlaylist(g);
     }
+    // La caja de texto es un <input> de verdad puesto encima (ver `placeInputs`); aquí solo se anota.
+    else if (this.kind === "editbox") this.skin.edits.push(this);
     else if (this.kind === "effects") this.paintEffects(g);
     else if (this.kind === "video") this.paintVideo(g);
     g.restore();
@@ -468,7 +473,8 @@ class El {
         if (tiled) {
           run.fillStyle = run.createPattern(src, "repeat")!;
           run.fillRect(0, 0, w, h);
-        } else run.drawImage(src, 0, 0);
+        } else if (this.skin.bool(this, "resizebackgroundimage", false)) run.drawImage(src, 0, 0, w, h);
+        else run.drawImage(src, 0, 0);
       };
       fill(bg.bitmap);
       // transparencyColor shows what is behind the background, children
@@ -800,7 +806,8 @@ class El {
 
   /** The playlist's row height, in px. */
   private rowHeight(): number {
-    return Math.round(this.fontPx() * 2);
+    // Las `<listbox>` de Windows van apretadas; sus guiones calculan el alto con unos 14 px por fila.
+    return this.kind === "listbox" ? this.fontPx() + 3 : Math.round(this.fontPx() * 2);
   }
 
   /** The playlist's first row in sight, and the item it last scrolled to. */
@@ -811,6 +818,21 @@ class El {
   private rolling = "";
   private rollingSince = 0;
 
+  /** Lo que enseña la lista: una `<listbox>` sus opciones; una `<playlist>`, la cola de la app o la lista propia que
+   * el guion le haya puesto (el resultado de su buscador, una playlist). */
+  listRows(): { count: number; title: (i: number) => string; current: number } {
+    if (this.kind === "listbox") {
+      const items = this.items ?? [];
+      return { count: items.length, title: (i) => items[i] ?? "", current: this.skin.num(this, "selecteditem") ?? -1 };
+    }
+    const { items, channel, title, author } = this.skin.state;
+    const own = this.skin.ownList(this);
+    if (!own) return { count: items.length, title: (i) => items[i] ?? "", current: channel };
+    const tracks = this.skin.library.tracks;
+    const current = own.ids.findIndex((id) => tracks[id]?.[0] === title && tracks[id]?.[1] === author);
+    return { count: own.ids.length, title: (i) => tracks[own.ids[i]!]?.[0] ?? "", current };
+  }
+
   /** How many whole rows the playlist shows. */
   private rows(): number {
     return Math.max(1, Math.floor(this.h / this.rowHeight()));
@@ -818,12 +840,12 @@ class El {
 
   /** Scrolls the playlist by `by` rows. */
   scrollBy(by: number) {
-    this.scroll = Math.max(0, Math.min(this.skin.state.items.length - this.rows(), this.scroll + by));
+    this.scroll = Math.max(0, Math.min(this.listRows().count - this.rows(), this.scroll + by));
   }
 
   /** The scroll bar's thumb, or null when every item fits. */
   private thumb() {
-    return thumb(this.skin.state.items.length, this.rows(), this.scroll, this.h);
+    return thumb(this.listRows().count, this.rows(), this.scroll, this.h);
   }
 
   /** A press at (px, py), in the parent's coordinates: null when it is not
@@ -841,13 +863,13 @@ class El {
   /** Moves the thumb's top to `at` px down the track. */
   dragThumb(at: number) {
     const t = this.thumb();
-    if (t) this.scroll = firstAt(at, this.skin.state.items.length, this.rows(), this.h, t.size);
+    if (t) this.scroll = firstAt(at, this.listRows().count, this.rows(), this.h, t.size);
   }
 
   /** The playlist row under a point in the parent's coordinates, or -1. */
   rowAt(py: number): number {
     const i = Math.floor((py - this.y) / this.rowHeight()) + this.scroll;
-    return i >= this.scroll && i < this.skin.state.items.length ? i : -1;
+    return i >= this.scroll && i < this.listRows().count ? i : -1;
   }
 
   /** The playlist: the channels, mixtapes and picks, one row each, the
@@ -871,28 +893,34 @@ class El {
     g.font = this.font();
     g.textBaseline = "middle";
     const row = this.rowHeight();
-    const { items, channel } = this.skin.state;
+    const list = this.listRows();
+    const channel = list.current;
     const rows = this.rows();
     // With no text colour named, black or white, whichever reads: WMP's
     // default is Windows' text colour, black, which is lost on dark skins.
     const fg = this.color("foregroundcolor") ?? textOn(bg ?? this.under);
-    const [playingFg, playingBg] = playingColors(this.color("itemplayingcolor"), this.color("itemplayingbackgroundcolor"));
-    if (`${channel}\n${items[channel]}` !== this.rolling) {
-      this.rolling = `${channel}\n${items[channel]}`;
+    // En una `<listbox>` la fila marcada es la elegida, con el azul de selección de Windows.
+    const [playingFg, playingBg] =
+      this.kind === "listbox" ? [0xffffff, 0x0a246a] : playingColors(this.color("itemplayingcolor"), this.color("itemplayingbackgroundcolor"));
+    if (`${channel}\n${list.title(channel)}` !== this.rolling) {
+      this.rolling = `${channel}\n${list.title(channel)}`;
       this.rollingSince = this.skin.clock;
     }
     if (channel !== this.scrolledTo) {
       this.scrolledTo = channel;
-      if (channel < this.scroll || channel >= this.scroll + rows) {
+      if (channel >= 0 && (channel < this.scroll || channel >= this.scroll + rows)) {
         this.scroll = 0;
         this.scrollBy(channel);
       }
     }
     const t = this.thumb();
     const inner = w - (t ? BAR : 0);
-    items.forEach((title, n) => {
+    // La lista pudo encogerse (otra búsqueda): sin filas vacías arriba.
+    this.scroll = Math.max(0, Math.min(this.scroll, list.count - rows));
+    // Solo las filas a la vista: «All Music» puede tener decenas de miles.
+    for (let n = this.scroll; n < Math.min(list.count, this.scroll + rows + 1); n++) {
       const i = n - this.scroll;
-      if (i < 0 || i > rows) return;
+      const title = list.title(n);
       const top = y + i * row;
       const playing = n === channel;
       if (playing) {
@@ -908,7 +936,7 @@ class El {
       if (playing && width > inner - 12) this.marquee(g, title, x + 6, top + row / 2, inner - 12, width, x + 6, false, this.rollingSince);
       else g.fillText(title, x + 6, top + row / 2);
       g.restore();
-    });
+    }
     if (!t) return;
     // No images of WMP's: a track and a thumb in the list's own colours.
     const back = bg ?? this.under ?? 0;
@@ -1177,6 +1205,16 @@ export class Skin {
   /** The skin's .js files, by lower-cased name. */
   private scripts: Map<string, string>;
 
+  /** Sonora: la biblioteca y las playlists, cuando la skin tiene buscador o lista de playlists. */
+  library: Library = { tracks: [], lists: [] };
+  /** Las cajas de texto a la vista en el último pintado, y sus <input>. */
+  edits: El[] = [];
+  private inputs = new Map<El, HTMLInputElement>();
+  /** Lo último que daba cada propiedad enlazada que tiene `_onchange`. */
+  private followed = new Map<El, Map<string, unknown>>();
+  /** Mientras corren esos `_onchange` nada vuelve al reproductor: sería mandarle lo que él mismo acaba de decir. */
+  private echoing = false;
+
   /** Textos por defecto de los botones predefinidos, en el idioma de la app. */
   labels: Record<string, string> = {};
 
@@ -1199,11 +1237,13 @@ export class Skin {
       elapsed: () => this.elapsed(),
       controlEnabled: (name) => this.controlEnabled(name),
       send: (msg) => {
+        if (this.echoing && ["seek", "volume", "balance", "mute", "eq", "preset", "mode"].includes(msg.type)) return;
         if (msg.type === "seek") this.seeks++;
         this.send(msg);
       },
       userAction: () => this.userAction,
       set: (patch) => {
+        if (this.echoing) return;
         const before = this.state;
         this.state = { ...this.state, ...patch };
         this.changed();
@@ -1211,6 +1251,7 @@ export class Skin {
       },
       log: (msg) => this.log(msg),
       presets: () => this.presets,
+      library: () => this.library,
       viewId: () => this.view.attr("id") ?? "",
       prefix,
     };
@@ -1311,6 +1352,7 @@ export class Skin {
     this.started = true;
     this.openState = this.state.title ? OS_MEDIA_OPEN : 0;
     this.fire(this.view, "onload");
+    this.follow(false);
     this.restartTimer();
     this.paint();
   }
@@ -1399,6 +1441,11 @@ export class Skin {
         case "currentpresettitle": return EFFECTS[i].title;
       }
     }
+    // Sonora: la lista de una `<playlist>` es la cola de la app mientras el guion no le ponga otra.
+    if (e.kind === "playlist" && name === "playlist") return e.props.get("playlist") ?? this.extras.player.currentplaylist;
+    if (e.kind === "listbox" && name === "selecteditem") return this.num(e, "selecteditem") ?? -1;
+    // El texto escrito, tal cual: «1999» es un texto, no un número.
+    if (e.kind === "editbox" && name === "value") return this.str(e, "value");
     // Sonora: `<popup>` abre un menú del sistema.
     if (e.node.tag === "popup" || e.node.tag === "listbox") {
       if (name === "appenditem") return (text: unknown) => void (e.items ??= []).push(String(text));
@@ -1555,6 +1602,8 @@ export class Skin {
   image(name: string | undefined): Img | undefined {
     if (!name) return undefined;
     if (/^res:/i.test(name)) return this.resImage(name);
+    // La portada de lo que suena, como la llama Windows Media Player.
+    if (/^wmpimage_albumart/i.test(name)) return this.artImage();
     // Los archivos van sueltos: «png24/cuadro1.png» es «cuadro1.png».
     const file = name.trim().toLowerCase().replace(/^.*[\\/]/, "");
     this.used.add(file);
@@ -1562,6 +1611,22 @@ export class Skin {
     // «has» es cierto también para las que aún se están decodificando.
     if (!img && !this.images.has(file)) this.log(`missing image ${name}`);
     return img;
+  }
+
+  private artPixels: { of: HTMLImageElement; img: Img } | null = null;
+
+  private artImage(): Img | undefined {
+    const art = this.art;
+    if (!art) return undefined;
+    if (this.artPixels?.of !== art) {
+      const c = document.createElement("canvas");
+      c.width = art.naturalWidth;
+      c.height = art.naturalHeight;
+      const g = c.getContext("2d", { willReadFrequently: true })!;
+      g.drawImage(art, 0, 0);
+      this.artPixels = { of: art, img: { width: c.width, height: c.height, data: g.getImageData(0, 0, c.width, c.height).data, bitmap: c } };
+    }
+    return this.artPixels.img;
   }
 
   /** Our own stand-in for a wmploc.dll image, or nothing. */
@@ -1817,6 +1882,7 @@ export class Skin {
 
   /** Frames only while a visualisation is on screen: none while it is hidden. */
   private effectsChanged() {
+    this.placeInputs();
     const sonora = JSON.stringify(this.sonora);
     if (this.started && (this.effectsShown !== this.effectsOn || sonora !== this.sonoraSent)) {
       this.effectsOn = this.effectsShown;
@@ -1918,6 +1984,7 @@ export class Skin {
     g.save();
     g.translate(-this.view.x, -this.view.y);
     this.lists = [];
+    this.edits = [];
     this.view.paint(g);
     g.restore();
     // WMP's playlist is a window of its own, so it lies over every image in
@@ -1970,6 +2037,32 @@ export class Skin {
     if (this.started) {
       this.events(before);
       this.modeEvents(old);
+      this.follow();
+    }
+  }
+
+  /** WMP avisa (`value_onchange`…) cuando cambia algo enlazado con `wmpprop:`, no solo cuando lo toca el usuario:
+   * los contadores de tiempo dibujados con imágenes (Alienware) se mueven así. */
+  private follow(notify = true) {
+    this.echoing = true;
+    try {
+      for (const e of this.view.all()) {
+        for (const attr of Object.keys(e.node.attrs)) {
+          if (!attr.endsWith("_onchange")) continue;
+          const name = attr.slice(0, -"_onchange".length);
+          if (e.dragValue !== null || !FOLLOWS.test(e.attr(name) ?? "")) continue;
+          const { v } = this.binding(e, name);
+          // Al segundo: la posición cambia varias veces por segundo y repintar de más cuesta.
+          const now = typeof v === "number" ? Math.floor(v) : v;
+          let seen = this.followed.get(e);
+          if (!seen) this.followed.set(e, (seen = new Map()));
+          if (seen.has(name) && Object.is(seen.get(name), now)) continue;
+          seen.set(name, now);
+          if (notify) this.fire(e, attr);
+        }
+      }
+    } finally {
+      this.echoing = false;
     }
   }
 
@@ -2002,6 +2095,7 @@ export class Skin {
       this.openState = open;
       fire("openstate", open);
       for (const p of players) this.fire(p, "mediachange", { Item: this.extras.player.currentmedia });
+      fire("currentmedia");
       fire("url");
     }
     if (playState(s.playState) !== before.ps) fire("playstate", playState(s.playState));
@@ -2086,18 +2180,20 @@ export class Skin {
       const found = this.at(ev);
       // Un botón desactivado no hace nada, pero tampoco impide mover la ventana: deepbluesomething tiene uno del
       // tamaño de toda la skin.
-      if (found?.interactive() && !found.enabled) {
+      // Las listas primero: con un onDblClick contarían como botón.
+      const isList = found?.kind === "playlist" || found?.kind === "listbox";
+      if (!isList && found?.interactive() && !found.enabled) {
         if (this.opaque(ev)) this.send({ type: "drag" });
         return;
       }
-      if (found?.interactive()) {
+      if (!isList && found?.interactive()) {
         this.pressed = found;
         this.wasDown = found.shownDown();
         if (found.kind === "slider" || found.kind === "custom") this.slide(found, ev, false);
         found.down = true;
         this.fire(found, "onmousedown");
         this.paint();
-      } else if (found?.kind === "playlist") {
+      } else if (isList) {
         const [px, py] = this.point(ev);
         const [ox, oy] = found.origin();
         const grab = found.pressBar(px - ox, py - oy);
@@ -2118,13 +2214,13 @@ export class Skin {
     });
     c.addEventListener("wheel", (ev) => {
       const found = this.at(ev);
-      if (found?.kind !== "playlist") return;
+      if (found?.kind !== "playlist" && found?.kind !== "listbox") return;
       found.scrollBy(Math.sign(ev.deltaY));
       this.paint();
     });
     c.addEventListener("dblclick", (ev) => {
       const found = this.at(ev);
-      if (found?.interactive() && found.enabled) this.byUser(() => this.fire(found, "ondblclick"));
+      if ((found?.interactive() || found?.kind === "listbox") && found.enabled) this.byUser(() => this.fire(found, "ondblclick"));
       // A pick links to its episode page on nts.live: a double click on
       // the title, or on the pick's playlist row. A press still drags the window.
       else if (this.state.link && (found?.kind === "playlist" ? found.rowAt(this.point(ev)[1] - found.origin()[1]) === this.linkRow : found?.kind === "text" && TITLE.test(found.attr("value") ?? "")))
@@ -2224,10 +2320,64 @@ export class Skin {
     }
   }
 
+  /** La lista propia que un guion puso en una `<playlist>`, o null si enseña la cola de la app. */
+  ownList(e: El): { ids: number[] } | null {
+    return this.extras.lists.owned(e.props.get("playlist"));
+  }
+
+  /** Pone cada <input> sobre su caja. También lo llama la página al cambiar el tamaño. */
+  placeInputs() {
+    const shown = new Set(this.edits.filter((e) => e.shownInView()));
+    for (const [e, input] of this.inputs) if (!shown.has(e)) input.style.display = "none";
+    if (!shown.size) return;
+    const scale = (parseFloat(this.canvas.style.width) || this.canvas.width) / this.canvas.width;
+    for (const e of shown) {
+      let input = this.inputs.get(e);
+      if (!input) this.inputs.set(e, (input = this.textBox(e)));
+      const [x, y] = this.origin(e);
+      const value = this.str(e, "value");
+      if (input.value !== value) input.value = value;
+      Object.assign(input.style, {
+        display: "block",
+        left: `${(x + e.x - this.view.x) * scale}px`,
+        // Un píxel arriba: WebKit asienta el texto algo bajo en cajas tan chicas.
+        top: `${(y + e.y - this.view.y - 1) * scale}px`,
+        width: `${e.w * scale}px`,
+        height: `${e.h * scale}px`,
+        font: e.font().replace(/(\d+)px/, (_, px) => `${Number(px) * scale}px`),
+        lineHeight: `${e.h * scale}px`,
+        color: css(e.color("foregroundcolor") ?? 0),
+        background: css(e.color("backgroundcolor") ?? 0xffffff),
+      });
+    }
+  }
+
+  private textBox(e: El): HTMLInputElement {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.spellcheck = false;
+    input.autocomplete = "off";
+    const limit = this.num(e, "textlimit");
+    if (limit && limit > 0) input.maxLength = limit;
+    input.style.cssText = "position:fixed; margin:0; padding:0 1px; overflow:hidden; border:0; border-radius:0; outline:none; box-sizing:border-box; user-select:text;";
+    // Los guiones leen `event.keyCode`: se llaman dentro del propio evento para que exista.
+    input.addEventListener("input", () => this.setProp(e, "value", input.value));
+    input.addEventListener("keyup", () => this.byUser(() => this.fire(e, "onkeyup")));
+    input.addEventListener("keydown", () => this.byUser(() => this.fire(e, "onkeydown")));
+    input.addEventListener("focus", () => this.byUser(() => this.fire(e, "onfocus")));
+    input.addEventListener("blur", () => this.byUser(() => this.fire(e, "onblur")));
+    document.body.append(input);
+    return input;
+  }
+
   /** A click on a playlist row selects that item, playing it if the player was playing. */
   private pick(list: El, ev: MouseEvent) {
     const i = list.rowAt(this.point(ev)[1] - list.origin()[1]);
-    if (i < 0 || this.state.headers?.includes(i)) return;
+    if (i < 0) return;
+    if (list.kind === "listbox") return void this.byUser(() => this.setProp(list, "selecteditem", i));
+    const own = this.ownList(list);
+    if (own) return void this.send({ type: "playTracks", ids: [...own.ids], index: i });
+    if (this.state.headers?.includes(i)) return;
     this.send({ type: "select", index: i });
     // A double click opens a pick only if its row was already the current pick
     // at the first press: one that starts it should not open its page as well.

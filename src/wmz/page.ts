@@ -1,9 +1,10 @@
 // La página de una skin de Windows Media Player. Corre en un iframe aislado (sin acceso a la app, a Tauri ni a la
 // red): todo lo que sabe le llega por mensajes de `components/wmz-player.ts`, y desde aquí solo salen mensajes.
 import "./lockdown";
-import { queueMicrotask, setTimeout } from "./natives";
+import { clearTimeout, queueMicrotask, setTimeout } from "./natives";
 import { decodeGif, type Gif } from "./gif";
 import { named, SkinImages } from "./frames";
+import type { Library } from "./engine/library";
 import { unzip } from "./engine/wmz";
 import { decode, parse } from "./engine/wms";
 import { EFFECTS, external } from "./engine/effects";
@@ -80,6 +81,7 @@ function resize() {
   skin.canvas.style.height = `${height * zoom}px`;
   // Con un aumento que no da píxeles enteros, suavizada se ve mejor que con escalones.
   skin.canvas.style.imageRendering = Number.isInteger(Math.round(zoom * devicePixelRatio * 100) / 100) ? "" : "auto";
+  skin.placeInputs();
   if (`${width}x${height}` === lastSize) return;
   lastSize = `${width}x${height}`;
   host({ type: "size", width, height });
@@ -142,7 +144,11 @@ async function load(file: Blob, view: string, labels: Record<string, string>, pr
         }
       }),
   );
+  // Buscador o lista de playlists: hace falta la biblioteca antes de que corra su `onLoad`.
+  const wantsLibrary = (n: typeof theme): boolean => n.tag === "editbox" || n.tag === "listbox" || n.children.some(wantsLibrary);
+  const library = node && !snapshot && wantsLibrary(node) ? await askLibrary() : null;
   skin = new Skin(theme, images, send, scripts, `${wms}:`, view);
+  if (library) skin.library = library;
   skin.labels = labels;
   skin.presets = presets;
   still = images.get(views[0]?.attrs.backgroundimage?.toLowerCase() ?? "");
@@ -165,6 +171,19 @@ function picture(): string {
   return c.toDataURL("image/png");
 }
 
+let gotLibrary: ((library: Library) => void) | null = null;
+/** Si la app no contesta, la skin abre igual, con el buscador vacío. */
+function askLibrary(): Promise<Library | null> {
+  return new Promise((resolve) => {
+    const limit = setTimeout(() => resolve(null), 4000);
+    gotLibrary = (library) => {
+      clearTimeout(limit);
+      resolve(library);
+    };
+    host({ type: "library" });
+  });
+}
+
 let loading = false;
 window.addEventListener("message", (e) => {
   if (e.source !== window.parent) return;
@@ -176,6 +195,7 @@ window.addEventListener("message", (e) => {
     load(msg.bytes, String(msg.view ?? ""), msg.labels ?? {}, msg.presets ?? [], msg.visualizers ?? []).catch((err) => host({ type: "error", message: String(err) }));
     return;
   }
+  if (msg?.type === "library") return gotLibrary?.(msg.library);
   if (msg?.type === "prefs") {
     // Otra ventana de la skin guardó algo: así se hablan entre ellas.
     prefs.set(String(msg.key), String(msg.value));
@@ -215,6 +235,11 @@ window.addEventListener(
   { capture: true, passive: false },
 );
 window.addEventListener("keydown", (e) => {
+  // Lo que se escribe en una caja de la skin se queda en ella (Escape la suelta).
+  if (e.target instanceof HTMLInputElement) {
+    if (e.key === "Escape") e.target.blur();
+    return;
+  }
   e.preventDefault();
   host({ type: "key", code: e.code, key: e.key, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat });
 });

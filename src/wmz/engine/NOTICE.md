@@ -27,3 +27,8 @@ Cambios de Sonora:
   de los visualizadores y otros miembros que pedían las skins.
 - `engine.ts`: la ventana se ve aunque diga `visible="false"`, y el fondo blanco de un grupo de botones se recorta.
 - `engine.ts`: un botón se recorta con su `clippingImage`, y un `<popup>` se registra aunque no se dibuje.
+- `library.ts` (nuevo), `runtime.ts`, `engine.ts`: `player.mediaCollection`, `playlistCollection`, `newPlaylist` y
+  `currentPlaylist` sobre la biblioteca de Sonora; `<listbox>` se dibuja, `<editbox>` es un `<input>` puesto encima y
+  `<playlist>.playlist` acepta la lista que arme el guion (buscador y lista de playlists de Alienware).
+- `engine.ts`: `_onchange` de lo enlazado con `wmpprop:` (contadores de tiempo), sin devolver órdenes al reproductor;
+  `currentMedia_onChange`, `WMPImage_AlbumArt…` y `resizeBackgroundImage` (la portada).

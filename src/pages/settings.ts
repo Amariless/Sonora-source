@@ -1268,6 +1268,7 @@ export function renderSettingsPage(container: HTMLElement) {
       return;
     }
     if (event.payload === "mini") gotoSection("appearance", "#settings-mini");
+    else if (event.payload === "skin-visualizers") gotoSection("appearance", "#settings-skin-visualizers");
     else if (event.payload === "player-bar") gotoSection("bar", "#settings-bar-layout");
   });
 

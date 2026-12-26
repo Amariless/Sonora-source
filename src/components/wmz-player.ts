@@ -4,8 +4,12 @@
 import page, { hash } from "virtual:wmz-page";
 import "../styles/winamp.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, type EqProfile, type TrackRow } from "../lib/invoke";
-import { store, getFullQueueView, getInterpolatedPositionSecs, jumpToQueueIndex, setKnownPosition, setShuffleEnabled } from "../lib/store";
+import { api, ALL_TRACKS, type EqProfile, type TrackRow } from "../lib/invoke";
+import { getVisiblePlaylists } from "../lib/playlists-store";
+import { evaluateSmartPlaylist, getSmartPlaylistDefs } from "../lib/smart-playlist-store";
+import { playlistTracks } from "../lib/playlist-tracks";
+import type { Library } from "../wmz/engine/library";
+import { store, getFullQueueView, getInterpolatedPositionSecs, jumpToQueueIndex, playFromQueue, setKnownPosition, setShuffleEnabled } from "../lib/store";
 import { playTrackNow } from "../lib/playback";
 import { gainAt, getPersistedEqActive, getPersistedEqProfile, savePersistedEqProfile } from "../lib/eq-store";
 import { coverThumbSrc } from "../lib/cover-src";
@@ -247,6 +251,30 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
 
   const title = (t: TrackRow) => t.title ?? t.path.split(/[\\/]/).pop() ?? "";
 
+  // La biblioteca y las playlists, para las skins con buscador o lista (la piden ellas). Cada canción viaja como su
+  // posición en `shelf`: la skin no ve rutas.
+  let shelf: Promise<{ tracks: TrackRow[]; library: Library }> | null = null;
+  async function readShelf() {
+    const tracks = await api.listTracks("", ALL_TRACKS);
+    const at = new Map(tracks.map((t, i) => [t.path, i]));
+    const ids = (list: TrackRow[]) => list.map((t) => at.get(t.path)).filter((i) => i !== undefined);
+    const named = async (name: string, list: () => Promise<TrackRow[]>) => ({ name, ids: ids(await list().catch(() => [])) });
+    const lists = await Promise.all([
+      // «All Music» es el nombre que las skins comparan, no un texto de Sonora.
+      named("All Music", async () => tracks),
+      ...getVisiblePlaylists().map((pl) => named(pl.name, () => playlistTracks(pl.path))),
+      ...getSmartPlaylistDefs().map((def) => named(def.name, () => evaluateSmartPlaylist(def))),
+    ]);
+    const library: Library = {
+      tracks: tracks.map((t) => [title(t), t.artist ?? "", t.album ?? "", t.genre ?? "", t.album_artist ?? "", Math.round(t.duration_secs)]),
+      lists,
+    };
+    return { tracks, library };
+  }
+  /** Las posiciones que mandó la skin, de vuelta como canciones. */
+  let shelfTracks: TrackRow[] = [];
+  let listPlayedAt = -1e9;
+
   function sendState() {
     if (!ready || destroyed) return;
     syncList();
@@ -399,7 +427,8 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
   function command(msg: Record<string, unknown>) {
     const playing = store.get().isPlaying;
     switch (msg.type) {
-      case "play": return void (!playing && press("#btn-play"));
+      // Recién mandada una lista, ya está arrancando: el «play» que la skin da detrás la pararía.
+      case "play": return void (!playing && performance.now() - listPlayedAt > 1500 && press("#btn-play"));
       case "pause": return void (playing && press("#btn-play"));
       case "stop": {
         if (playing) press("#btn-play");
@@ -455,6 +484,17 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
         if (track) playTrackNow(track);
         return;
       }
+      case "playTracks": {
+        if (!Array.isArray(msg.ids) || msg.ids.length > shelfTracks.length * 2) return;
+        const chosen = msg.ids.map((i: unknown) => shelfTracks[Number(i)]);
+        const index = Math.round(clamp(msg.index, 0, chosen.length - 1));
+        const track = chosen[index];
+        if (!track) return;
+        listPlayedAt = performance.now();
+        playFromQueue(chosen.filter(Boolean), chosen.slice(0, index).filter(Boolean).length);
+        playTrackNow(track);
+        return;
+      }
       case "minimize": return void appWindow.minimize();
     }
   }
@@ -493,6 +533,13 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
         if (ready) return removeView(view);
         window.clearTimeout(limit);
         return fail(String(msg.message));
+      case "library":
+        return void (shelf ??= readShelf())
+          .then(({ tracks, library }) => {
+            shelfTracks = tracks;
+            send(view, { type: "library", library });
+          })
+          .catch((err) => console.error("No se pudo pasar la biblioteca a la skin:", err));
       case "noview": return removeView(view);
       case "size":
         view.width = Math.round(clamp(msg.width, 0, 2048));

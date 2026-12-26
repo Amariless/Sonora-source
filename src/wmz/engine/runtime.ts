@@ -11,6 +11,7 @@
 import type { State } from "./engine.ts";
 import { EFFECTS, effectIndex } from "./effects.ts";
 import { setTimeout } from "../natives";
+import { libraryObjects, type Library } from "./library.ts";
 
 const PLAY_STATES = ["Undefined", "Stopped", "Paused", "Playing", "ScanForward", "ScanReverse", "Buffering", "Waiting", "MediaEnded", "Transitioning", "Ready", "Reconnecting"];
 const OPEN_STATES = ["Undefined", "PlaylistChanging", "PlaylistLocating", "PlaylistConnecting", "PlaylistLoading", "PlaylistOpening", "PlaylistOpenNoMedia", "PlaylistChanged", "MediaChanging", "MediaLocating", "MediaConnecting", "MediaLoading", "MediaOpening", "MediaOpen", "BeginCodecAcquisition", "EndCodecAcquisition", "BeginLicenseAcquisition", "EndLicenseAcquisition", "BeginIndividualization", "EndIndividualization", "MediaWaiting", "OpeningUnknownURL"];
@@ -41,6 +42,8 @@ export type Host = {
   set(patch: Partial<State>): void;
   log(msg: string): void;
   viewId(): string;
+  /** Sonora: la biblioteca y las playlists, para el buscador y las listas de la skin. */
+  library(): Library;
   /** Sonora: ajustes del ecualizador. */
   presets(): { title: string; gains: number[] }[];
   /** Whether a click is being handled now. */
@@ -149,6 +152,7 @@ export function objects(host: Host) {
           }, log),
     getiteminfo: () => "",
   }, log);
+  const library = libraryObjects(() => host.library(), (name, members) => wmpObject(name, members, log));
   const controls = wmpObject("player.controls", {
     play: () => host.send({ type: "play" }),
     pause: () => host.send({ type: "pause" }),
@@ -221,14 +225,21 @@ export function objects(host: Host) {
     controls,
     settings,
     currentmedia: media,
-    currentplaylist: playlist,
+    // Poner aquí una lista propia de la skin la manda a sonar.
+    get currentplaylist() { return playlist; },
+    set currentplaylist(v: unknown) {
+      const own = library.owned(v);
+      if (own?.ids.length) host.send({ type: "playTracks", ids: [...own.ids], index: 0 });
+    },
+    newplaylist: (name: unknown) => library.newplaylist(name),
+    playlistcollection: library.playlistcollection,
     network: wmpObject("player.network", network, log),
     versioninfo: "9.0.0.2980",
     fullscreen: false,
     // Sin unidad de discos: hay cero, y pedir una no rompe el guion.
     cdromcollection: wmpObject("player.cdromCollection", { count: 0, item: () => drive, getbydrivespecifier: () => drive }, log),
     dvd: wmpObject("player.dvd", { isavailable: () => (log("player.dvd: no DVD on a radio"), false) }, log),
-    mediacollection: wmpObject("player.mediaCollection", { getall: () => (log("player.mediaCollection: no library on a radio"), wmpObject("playlist", { count: 0, item: () => undefined }, log)) }, log),
+    mediacollection: library.mediacollection,
     get playstate() { return playState(s().playState); },
     get openstate() { return host.openState; },
     get status() { return host.status(); },
@@ -328,7 +339,7 @@ export function objects(host: Host) {
       enumerable: true,
     });
   const vs = { brightness: 0, contrast: 0, hue: 0, saturation: 0, reset: () => {} };
-  return { player, theme, mediacenter, eq, vs, network };
+  return { player, theme, mediacenter, eq, vs, network, lists: { owned: library.owned } };
 }
 
 /** `currentMedia.getItemInfo(attr)`: the title, the show as its author, and

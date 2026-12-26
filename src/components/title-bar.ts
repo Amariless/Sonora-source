@@ -281,8 +281,21 @@ export function createTitleBar(): HTMLElement {
       });
   };
   window.addEventListener(MINI_SKIN_CHANGED, swapSkin);
+  // Los visualizadores que entran en una skin se arman al abrirla: al cambiarlos se vuelve a abrir (con un respiro,
+  // que las colecciones se marcan de a una).
+  let remount = 0;
+  const remountSkin = () => {
+    window.clearTimeout(remount);
+    remount = window.setTimeout(() => {
+      if (getMiniSkin()?.source !== "WmpWmz") return;
+      mountedSkin = "";
+      swapSkin();
+    }, 400);
+  };
+  window.addEventListener("sonora:wmz-visualizers-changed", remountSkin);
   window.addEventListener("storage", (e) => {
     if (e.key === MINI_SKIN_KEY || e.key === "sonora:importedThemes") swapSkin();
+    else if (e.key === "sonora:wmzVisualizers") remountSkin();
   });
   // "Probarlo ahora" (Configuración → Mini reproductor).
   // Quien abre la app en el mini pasa `done` para destapar la interfaz cuando ya está puesto.

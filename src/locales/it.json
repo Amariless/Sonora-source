@@ -1852,7 +1852,6 @@
  "Buscar skins de Windows Media Player": "Cerca skin di Windows Media Player",
  "Las skins de Windows Media Player (.wmz) son experimentales: algunas funcionan solo a medias. No reproducen vídeo (en su lugar va la portada), no eligen listas desde dentro y sus zonas transparentes no dejan pasar los clics.": "Le skin di Windows Media Player (.wmz) sono sperimentali: alcune funzionano solo in parte. Non riproducono video (al suo posto c'è la copertina), non scelgono le playlist dall'interno e le zone trasparenti non lasciano passare i clic.",
  "Tus visualizadores en la skin": "I tuoi visualizzatori nella skin",
- "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Cambia al volver a abrir la skin. Los de MilkDrop gastan bastante más que los ligeros.": "Si aggiungono a quelli della skin: si scelgono con il suo pulsante successivo o con il clic destro sulla visualizzazione. Vale alla riapertura della skin. Quelli MilkDrop consumano molto più dei leggeri.",
  "Cuáles se añaden": "Quali aggiungere",
  "Ninguno": "Nessuno",
  "Solo favoritos": "Solo preferiti",
@@ -1876,5 +1875,8 @@
  "No está sonando nada.": "Non c'è niente in riproduzione.",
  "Escribe para buscar": "Scrivi per cercare",
  "Limpiar": "Svuota",
- "Los resultados salen aquí.": "I risultati compaiono qui."
+ "Los resultados salen aquí.": "I risultati compaiono qui.",
+ "Visualizadores de Sonora": "Visualizzatori di Sonora",
+ "Ajustes de visualizadores…": "Impostazioni dei visualizzatori…",
+ "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Los de MilkDrop gastan bastante más que los ligeros.": "Si aggiungono a quelli della skin: si scelgono con il suo pulsante successivo o con il clic destro sulla visualizzazione. Quelli MilkDrop consumano molto più dei leggeri."
 }

@@ -9,6 +9,7 @@ import { tr } from "./i18n";
 import { getMiniPlayerConfig, saveMiniPlayerConfig, type MiniCorner, type MiniLayout } from "./mini-player-config";
 import { getMiniSkin, installedSkins, setMiniSkin } from "./mini-skin";
 import { getMiniZoom, MINI_ZOOMS, setMiniZoom } from "./mini-zoom";
+import { getSkinVizConfig, saveSkinVizConfig, type SkinVizMode } from "./skin-visualizers";
 
 const LAYOUTS: [MiniLayout, string][] = [["card", "Tarjeta"], ["cover", "Portada"], ["strip", "Tira"]];
 export const MINI_PLACES: [MiniCorner, string][] = [
@@ -101,7 +102,9 @@ export async function openChoiceMenu(items: string[], selected: number, at: { cl
   await popup(items.map((text, index) => ({ text, checked: index === selected, action: () => pick(index) })), { x: at.clientX, y: at.clientY });
 }
 
-/** El menú de visualizaciones de una skin: las suyas y, agrupadas, las de Sonora que se hayan sumado. */
+const VIZ_MODES: [SkinVizMode, string][] = [["off", "Ninguno"], ["favorites", "Solo favoritos"], ["packs", "Las colecciones que elijas"], ["all", "Todos"]];
+
+/** El menú de visualizaciones de una skin: las suyas, las de Sonora que se hayan sumado (agrupadas) y cuáles sumar. */
 export async function openEffectsMenu(builtin: string[], groups: { group: string; names: string[] }[], selected: number, at: { clientX: number; clientY: number }, pick: (index: number) => void) {
   let index = 0;
   const entry = (text: string) => {
@@ -110,5 +113,10 @@ export async function openEffectsMenu(builtin: string[], groups: { group: string
   };
   const own = builtin.map(entry);
   const sonora = groups.map((g) => ({ text: tr(g.group), items: g.names.map((name) => entry(name)) }));
-  await popup(sonora.length ? [...own, separator, ...sonora] : own, { x: at.clientX, y: at.clientY });
+  const mode = getSkinVizConfig().mode;
+  const settings: Entry[] = [
+    { text: tr("Visualizadores de Sonora"), items: VIZ_MODES.map(([value, text]) => ({ text: tr(text), checked: mode === value, action: () => saveSkinVizConfig({ ...getSkinVizConfig(), mode: value }) })) },
+    { text: tr("Ajustes de visualizadores…"), action: () => void api.openSettingsWindow("skin-visualizers") },
+  ];
+  await popup([...own, ...(sonora.length ? [separator, ...sonora] : []), separator, ...settings], { x: at.clientX, y: at.clientY });
 }

@@ -89,7 +89,11 @@ export function renderMiniPlayerSettings(host: HTMLElement) {
     note.style.margin = "0";
     note.textContent = "El aspecto y los botones los trae la skin. Ctrl + rueda sobre ella también la agranda o la encoge.";
     host.replaceChildren(panel("Ventana de la skin", note, size, corner, onTop));
-    if (skin.source === "WmpWmz") host.append(panel("Tus visualizadores en la skin", ...skinVisualizerOptions()));
+    if (skin.source === "WmpWmz") {
+      const visualizers = panel("Tus visualizadores en la skin", ...skinVisualizerOptions());
+      visualizers.id = "settings-skin-visualizers";
+      host.append(visualizers);
+    }
     return;
   }
 
@@ -153,7 +157,7 @@ function skinVisualizerOptions(): HTMLElement[] {
   note.className = "settings-desc";
   note.style.margin = "0";
   note.textContent =
-    "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Cambia al volver a abrir la skin. Los de MilkDrop gastan bastante más que los ligeros.";
+    "Se suman a los de la skin: se eligen con su botón de siguiente o con clic derecho sobre el visualizador. Los de MilkDrop gastan bastante más que los ligeros.";
   const packs = document.createElement("div");
   packs.className = "cine-opts cine-opts--settings";
   packs.append(

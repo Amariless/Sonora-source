@@ -1,6 +1,7 @@
 // Modo consola: Sonora como un menú de consola (categorías en fila, lista en columna y apartados desplegables)
 // dibujado en un lienzo que se ve a través del CRT de cool-retro-term (lib/crt). Se maneja con las flechas,
 // Intro, Retroceso y Esc, o con el ratón.
+import { playlistTracks } from "../../lib/playlist-tracks";
 import { isLightMode } from "../../lib/perf-mode";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
@@ -225,16 +226,6 @@ export function createConsoleScreen() {
       }));
   }
 
-  async function playlistSongs(path: string): Promise<TrackRow[]> {
-    const parsed = (await api.loadPlaylistFile(path)) as { entries: { path: string }[] };
-    const all = await getAllTracksCached();
-    const byPath = new Map(all.map((track) => [track.path, track]));
-    const byName = new Map(all.map((track) => [track.path.split(/[\\/]/).pop()!.toLowerCase(), track]));
-    return parsed.entries
-      .map((e) => byPath.get(e.path) ?? byName.get(e.path.split(/[\\/]/).pop()!.toLowerCase()))
-      .filter((track): track is TrackRow => track !== undefined);
-  }
-
   const press = (id: string) => document.querySelector<HTMLButtonElement>(id)?.click();
 
   function nowItems(): Item[] {
@@ -358,7 +349,7 @@ export function createConsoleScreen() {
           getVisiblePlaylists().map((pl) => ({
             id: `playlists/${pl.id}`,
             label: pl.name,
-            children: async () => songs(await playlistSongs(pl.path).catch(() => []), `playlists/${pl.id}`, pl.id),
+            children: async () => songs(await playlistTracks(pl.path).catch(() => []), `playlists/${pl.id}`, pl.id),
           })),
       },
       { id: "artists", label: tr("Artistas"), icon: "mic", items: () => grouped("artists", (s) => s.album_artist || s.artist || "") },
