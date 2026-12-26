@@ -255,6 +255,8 @@ export function createTitleBar(): HTMLElement {
   async function enterCompactMode() {
     if (entering) return;
     entering = true;
+    // A la vista para poder saber desde fuera si se quedó a medias (scripts/windows-skins).
+    document.body.dataset.miniBusy = "sí";
     try {
       await refreshScreenRoom();
       const skin = await loadSkin().catch((err) => {
@@ -277,6 +279,7 @@ export function createTitleBar(): HTMLElement {
       window.dispatchEvent(new CustomEvent("sonora:compact-mode-changed"));
       await fitCompactWindow();
     } finally {
+      delete document.body.dataset.miniBusy;
       entering = false;
     }
   }

@@ -55,7 +55,7 @@ async function launch(env = {}) {
   app = spawn(EXE, [], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${DEBUG} --remote-allow-origins=*`, ...env } });
   for (const stream of [app.stdout, app.stderr]) stream.on("data", (d) => output.push(String(d)));
   const page = await connect();
-  await page.until("!!document.querySelector('.app-shell') && !!window.__TAURI_INTERNALS__", 60000);
+  if (!(await page.until("!!document.querySelector('.app-shell') && !!window.__TAURI_INTERNALS__", 60000))) await report(page, "La interfaz no apareció en 60 s");
   return page;
 }
 async function quit() {
@@ -103,27 +103,43 @@ function diagnose(seen) {
   );
 }
 
+/** La página de la ventana principal. La de Configuración (oculta, se crea sola con la bienvenida) puede aparecer en la
+ * lista todavía sin dirección: allí todo responde pero no hay interfaz ni mini, así que se pregunta quién es cada una. */
 async function connect() {
-  let url = null;
   let seen = "";
-  for (let i = 0; i < 120 && !url && app.exitCode === null; i++) {
+  const skipped = new Set();
+  for (let i = 0; i < 120 && app.exitCode === null; i++) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${DEBUG}/json`, { signal: AbortSignal.timeout(3000) })).json();
       seen = JSON.stringify(list.map((t) => [t.type, t.url])).slice(0, 500);
-      url = list.find((t) => t.type === "page" && !t.url.includes("view=settings"))?.webSocketDebuggerUrl;
+      for (const target of list.filter((t) => t.type === "page" && !t.url.includes("view=settings"))) {
+        const page = await attach(target.webSocketDebuggerUrl);
+        const label = await page.run("window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label ?? ''", 5000).catch(() => "");
+        if (label === "main") return page;
+        if (label && !skipped.has(target.id)) say(`(depurador: se salta la ventana «${label}», listada como ${target.url || "sin dirección"})`);
+        if (label) skipped.add(target.id);
+        page.close();
+      }
     } catch {}
-    if (!url) await sleep(500);
+    await sleep(500);
   }
-  if (!url) {
-    diagnose(seen);
-    throw new Error(app.exitCode === null ? "la app no abrió el puerto de depuración" : "la app se cerró sola");
-  }
+  diagnose(seen);
+  throw new Error(app.exitCode === null ? "la app no abrió el puerto de depuración" : "la app se cerró sola");
+}
+
+async function attach(url) {
   const ws = new WebSocket(url);
   await new Promise((r, j) => ((ws.onopen = r), (ws.onerror = j)));
   let id = 0;
   const waiting = new Map();
+  /** Errores y avisos de la consola de la página, para contarlos si algo no abre. */
+  const problems = [];
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
+    if (m.method === "Runtime.consoleAPICalled" && ["error", "warning"].includes(m.params.type))
+      problems.push(`${m.params.type}: ${m.params.args.map((a) => a.value ?? a.description ?? a.type).join(" ")}`);
+    if (m.method === "Runtime.exceptionThrown")
+      problems.push(`excepción: ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`);
     waiting.get(m.id)?.(m);
     waiting.delete(m.id);
   };
@@ -152,7 +168,21 @@ async function connect() {
     }
     return false;
   };
-  return { call, run, until, close: () => ws.close() };
+  // Al activarlo llegan también los de antes de conectar.
+  await call("Runtime.enable").catch(() => {});
+  return { call, run, until, problems, close: () => ws.close() };
+}
+
+/** Por qué no se ve algo: en qué página está la prueba, si hay interfaz y mini, y qué se quejó. */
+async function report(page, what) {
+  const state = await page
+    .run(`({ ventana: window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label, direccion: location.href, carga: document.readyState, interfaz: !!document.querySelector(".app-shell"), mini: document.body.classList.contains("compact-mode"), abriendoMini: document.body.dataset.miniBusy ?? "no", bienvenida: !!document.querySelector(".welcome"), tamano: innerWidth + "x" + innerHeight })`, 5000)
+    .catch((e) => `no responde: ${e.message}`);
+  let log = "(sin registro)";
+  try {
+    log = readFileSync(`${process.env.APPDATA}/com.sonora.player/logs/sonora.log`, "utf8").split("\n").slice(-15).join("\n");
+  } catch {}
+  say([`### ${what}: estado`, "```", JSON.stringify(state), "consola:", ...page.problems.slice(-12).map((p) => p.slice(0, 200)), "registro:", log, "```"].join("\n"));
 }
 
 const invoke = (cmd, args = {}) => `window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)})`;
@@ -210,7 +240,9 @@ try {
   page = await launch();
   await page.run(`localStorage.setItem("sonora:welcomeDone", "1"); localStorage.setItem("sonora:updateNotify", "0"); location.reload(); 1`);
   await sleep(1500);
-  await page.until("!!document.querySelector('.app-shell')", 30000);
+  const shown = await page.until("!!document.querySelector('.app-shell')", 30000);
+  check(shown, "la interfaz aparece");
+  if (!shown) await report(page, "La interfaz no aparece");
   say(`arranque hasta ver la interfaz: ${Date.now() - started} ms`);
   check((await page.run(invoke("get_render_mode"))) !== undefined, "la app carga y habla con su programa (IPC)");
   hits = [];
@@ -224,7 +256,9 @@ try {
   const escapeId = await importSkin(page, skins.escape);
   hits = [];
   await openMini(page, escapeId);
-  check(await page.until("!!document.querySelector('.winamp__frame')", 10000), "la skin de prueba abre");
+  const escapeOpen = await page.until("!!document.querySelector('.winamp__frame')", 10000);
+  check(escapeOpen, "la skin de prueba abre");
+  if (!escapeOpen) await report(page, "La skin de prueba no abre");
   // Hasta que anote `fin`, y un rato más: WebRTC reintenta.
   await page.until(`(localStorage.getItem("sonora:wmzPrefs:${escapeId}") || "").includes(":fin")`, 20000);
   await sleep(5000);
@@ -267,12 +301,17 @@ try {
   // ---- 3. Una skin que no termina: la ventana se recupera.
   const loopId = await importSkin(page, skins.loop);
   const before = Date.now();
+  // La marca solo desaparece si la página se recargó: sin esto, «responde» pasaba aunque la skin no llegara a abrirse.
+  await page.run("window.__sinRecargar = 1; 1");
   await openMini(page, loopId);
   await sleep(20000);
   page.close();
   page = await connect();
   const back = await page.until("!!document.querySelector('.app-shell') && !document.querySelector('.winamp__frame')", 30000);
   check(back, `tras la skin sin fin la ventana responde y la skin ya no está (${Math.round((Date.now() - before) / 1000)} s)`);
+  const reloaded = back && (await page.run("window.__sinRecargar === undefined"));
+  check(reloaded, "la skin sin fin llegó a correr: la ventana se recargó sola");
+  if (!reloaded) await report(page, "La ventana no se recargó");
   check(app.exitCode === null, "el programa (y con él la música) sigue en marcha");
 
   // ---- 4. Skins de la comunidad.
@@ -291,6 +330,7 @@ try {
       await sleep(4000);
       const state = await page.run(`({ frame: !!document.querySelector(".winamp__frame"), w: innerWidth, h: innerHeight, errors: window.__errores.slice(0, 2) })`);
       if (state.frame) opened++;
+      else if (opened === 0) await report(page, `${item.name} no abre`);
       say(`| ${item.name} | ${state.frame ? "sí" : "no"} | ${state.w}×${state.h} | ${state.errors.join("; ")} |`);
       await closeMini(page);
     } catch (e) {
