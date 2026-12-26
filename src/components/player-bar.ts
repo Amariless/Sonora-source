@@ -1469,8 +1469,13 @@ export function createPlayerBar(): HTMLElement {
   // (ya actualizado a la canción nueva) se desvanece desde abajo — una
   // disolución de verdad, no un corte. Esto SOLO es la info (portada,
   // título, artista) — ver `runProgressRewind` más abajo para la barra.
+  let infoFadeTimer: number | undefined;
   function playInfoFadeVisual(fadeSecs: number) {
     const nowPlayingMini = el.querySelector<HTMLDivElement>(".now-playing-mini")!;
+    // Solo una copia a la vez: al saltar seguido, cada copia se llevaba dentro las anteriores y se duplicaban
+    // (12 saltos = 4000 copias; con unos 20, la ventana se colgaba).
+    nowPlayingMini.querySelector(":scope > .now-playing-mini--ghost")?.remove();
+    window.clearTimeout(infoFadeTimer);
 
     const ghost = nowPlayingMini.cloneNode(true) as HTMLDivElement;
     ghost.classList.add("now-playing-mini--ghost");
@@ -1487,7 +1492,7 @@ export function createPlayerBar(): HTMLElement {
       nowPlayingMini.style.opacity = "1";
     });
 
-    window.setTimeout(() => {
+    infoFadeTimer = window.setTimeout(() => {
       ghost.remove();
       nowPlayingMini.style.transition = "";
       nowPlayingMini.style.opacity = "";
