@@ -148,7 +148,14 @@ fn thumb_location(covers_dir: &Path, source: &Path, size: u32) -> Option<(PathBu
 
 /// Achica la imagen a `size` y la devuelve como JPEG.
 fn generate(source: &Path, size: u32) -> Option<Vec<u8>> {
-    let img = image::ImageReader::open(source).ok()?.with_guessed_format().ok()?.decode().ok()?;
+    shrink(&decode(source)?, size)
+}
+
+fn decode(source: &Path) -> Option<image::DynamicImage> {
+    image::ImageReader::open(source).ok()?.with_guessed_format().ok()?.decode().ok()
+}
+
+fn shrink(img: &image::DynamicImage, size: u32) -> Option<Vec<u8>> {
     let small = img.thumbnail(size, size).to_rgb8();
     let mut out = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 82).encode_image(&small).ok()?;
@@ -207,12 +214,17 @@ pub fn prewarm(covers_dir: PathBuf, sizes: &'static [u32]) {
         let Ok(entries) = std::fs::read_dir(&root) else { return };
         for entry in entries.flatten() {
             let Ok(source) = entry.path().canonicalize() else { continue };
+            // La portada se decodifica una sola vez para todos los tamaños (decodificar es lo caro).
+            let mut img = None;
             for &size in sizes {
                 let Some((thumbs_dir, thumb_path)) = thumb_location(&covers_dir, &source, size) else { continue };
                 if thumb_path.exists() {
                     continue;
                 }
-                if let Some(bytes) = generate(&source, size) {
+                if img.is_none() {
+                    img = decode(&source);
+                }
+                if let Some(bytes) = img.as_ref().and_then(|img| shrink(img, size)) {
                     store(&thumbs_dir, &thumb_path, &bytes);
                 }
                 std::thread::sleep(std::time::Duration::from_millis(40));
