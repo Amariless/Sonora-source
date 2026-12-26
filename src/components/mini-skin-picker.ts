@@ -9,9 +9,10 @@ import { tr } from "../lib/i18n";
 import { getMiniPlayerConfig } from "../lib/mini-player-config";
 import { miniMarkup, miniWidth } from "./mini-player";
 import { coverThumbSrc } from "../lib/cover-src";
-import { getMiniSkin, importedThemes, installedSkins, MINI_SKIN_CHANGED, MINI_SKIN_KEY, setMiniSkin, SKIN_MUSEUM_URL, WMP_ARCHIVE_URL } from "../lib/mini-skin";
+import { getMiniSkin, installedSkins, MINI_SKIN_CHANGED, MINI_SKIN_KEY, removeSkin, setMiniSkin, SKIN_MUSEUM_URL, WMP_ARCHIVE_URL } from "../lib/mini-skin";
 import { importSkin, THEMES_IMPORTED } from "../lib/skin-import";
 import { confirmDestructiveAction } from "./confirm-dialog";
+import { openSkinExplorer } from "./skin-explorer";
 
 /** Las .wmz, solo en Linux por ahora (ver themes/mod.rs). */
 const WMZ = /linux/i.test(navigator.userAgent);
@@ -143,6 +144,7 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
         <button type="button" class="btn-secondary theme-grid-section__toggle" hidden>Mostrar todas las skins</button>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
+        <button type="button" class="btn-primary" data-act="explore">${icon("search", 15)} Explorar skins</button>
         <button type="button" class="btn-secondary" data-act="import">${icon("upload", 15)} ${WMZ ? "Importar skin (.wsz, .wal o .wmz)" : "Importar skin (.wsz o .wal)"}</button>
         <button type="button" class="btn-secondary" data-act="museum">Buscar skins en Winamp Skin Museum</button>
         ${WMZ ? `<button type="button" class="btn-secondary" data-act="wmp">Buscar skins de Windows Media Player</button>` : ""}
@@ -244,9 +246,8 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
       `Se borra <strong>${escapeHtml(skin.name)}</strong> de la lista de skins importadas.`
     );
     if (!ok) return;
-    localStorage.setItem("sonora:importedThemes", JSON.stringify(importedThemes().filter((t) => t.id !== id)));
-    if (localStorage.getItem(MINI_SKIN_KEY) === id) setMiniSkin(null);
-    else repaint();
+    removeSkin(id);
+    repaint();
   }
 
   grid.addEventListener("click", (e) => {
@@ -275,6 +276,7 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
       alert(tr(`No se pudo importar el skin: ${err}`));
     }
   });
+  host.querySelector('[data-act="explore"]')!.addEventListener("click", () => openSkinExplorer());
   host.querySelector('[data-act="museum"]')!.addEventListener("click", () => void openExternal(SKIN_MUSEUM_URL));
   host.querySelector('[data-act="wmp"]')?.addEventListener("click", () => void openExternal(WMP_ARCHIVE_URL));
 

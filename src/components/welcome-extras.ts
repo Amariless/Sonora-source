@@ -24,6 +24,7 @@ import { getMiniSkin, installedSkins, setMiniSkin, SKIN_MUSEUM_URL, WMP_ARCHIVE_
 import { getGapless, getReplayGainMode, setGapless, setReplayGainMode, type ReplayGainMode } from "../lib/playback-config";
 import { getRememberSession, setRememberSession } from "../lib/session-store";
 import { importSkin } from "../lib/skin-import";
+import { openSkinExplorer } from "./skin-explorer";
 import { getStartMode, setStartMode, START_MODE_OPTIONS, type StartMode } from "../lib/start-mode";
 import { getTitlebarConfig, saveTitlebarConfig, type TitlebarExtraId } from "../lib/titlebar-config";
 import { choiceRow, toggleRow } from "./cinema-modes";
@@ -136,14 +137,23 @@ export function createWelcomeExtras() {
     };
     const actions = document.createElement("div");
     actions.className = "welcome__actions";
+    // Lo que se elija en el explorador queda ya en el mini: la bienvenida se pone al día al cerrarlo.
+    const explore = () =>
+      openSkinExplorer({
+        onClose: () => {
+          pick.skin = getMiniSkin()?.id ?? "";
+          paint();
+        },
+      });
     actions.append(
+      button("Explorar skins", "search", explore),
       button("Importar skin", "upload", () => void importOne()),
       button("Skins de Winamp", null, () => void openExternal(SKIN_MUSEUM_URL)),
       ...(LINUX ? [button("Skins de Windows Media Player", null, () => void openExternal(WMP_ARCHIVE_URL))] : [])
     );
     const hint = document.createElement("small");
     hint.className = "welcome__hint";
-    hint.textContent = "Descárgalas de esas páginas e impórtalas aquí. Las skins son para el mini reproductor: el tema de la app no cambia.";
+    hint.textContent = "Búscalas sin salir de Sonora o impórtalas desde tus archivos. Las skins son para el mini reproductor: el tema de la app no cambia.";
     box.append(hint, slot, actions);
     return box;
   }

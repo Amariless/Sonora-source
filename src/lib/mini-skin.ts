@@ -36,6 +36,12 @@ export function setMiniSkin(id: string | null) {
   window.dispatchEvent(new CustomEvent(MINI_SKIN_CHANGED));
 }
 
+/** La saca de la lista de importadas; si era la del mini reproductor, este vuelve al propio. */
+export function removeSkin(id: string) {
+  localStorage.setItem(IMPORTED_KEY, JSON.stringify(importedThemes().filter((t) => t.id !== id)));
+  if (localStorage.getItem(MINI_SKIN_KEY) === id) setMiniSkin(null);
+}
+
 /** Pasa a la siguiente: mini reproductor propio → cada skin instalada → vuelta a empezar. */
 export function cycleMiniSkin() {
   const choices: (string | null)[] = [null, ...installedSkins().map((t) => t.id)];

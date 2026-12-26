@@ -4,6 +4,7 @@ import { escapeHtml } from "../lib/escape-html";
 import { api, type Theme } from "../lib/invoke";
 import { applyTheme } from "../lib/theme-engine";
 import { importedThemes, isSkinTheme } from "../lib/mini-skin";
+import { openSkinExplorer } from "../components/skin-explorer";
 import { icon } from "../lib/icons";
 import { openThemeEditor } from "../components/theme-editor";
 import { confirmDestructiveAction, confirmDialog } from "../components/confirm-dialog";
@@ -434,7 +435,7 @@ export function renderThemesPage(container: HTMLElement) {
     </div>
     <div class="themes-text theme-options" id="theme-options" hidden></div>
     <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">«Personalizar», en cada tema, cambia sus colores y el filtro de las portadas.</p>
-    <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">Las skins de Winamp son solo para el mini reproductor. <button type="button" class="btn-link" id="btn-goto-skins">Elegir la skin del mini reproductor</button></p>
+    <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">Las skins de Winamp son solo para el mini reproductor. <button type="button" class="btn-link" id="btn-goto-skins">Elegir la skin del mini reproductor</button> · <button type="button" class="btn-link" id="btn-explore-skins">Explorar skins</button></p>
     <p class="themes-text" style="margin-top:8px; font-size:12.5px; color:var(--color-text-secondary);">El modo consola (botón del televisor o tecla G) usa unas 3 veces más procesador al sonar, sigue gastando en pausa y pide tarjeta gráfica: sin ella consume muchísimo más.</p>
   `;
 
@@ -456,6 +457,8 @@ export function renderThemesPage(container: HTMLElement) {
   container
     .querySelector("#btn-goto-skins")!
     .addEventListener("click", () => window.dispatchEvent(new CustomEvent("sonora:goto-mini-settings")));
+
+  container.querySelector("#btn-explore-skins")!.addEventListener("click", () => openSkinExplorer());
 
   const covers = libraryCovers();
 

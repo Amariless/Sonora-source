@@ -21,18 +21,18 @@ function importedThemes(): Theme[] {
 }
 
 /** Carpeta donde quedó extraída una skin: lleva el nombre del archivo importado. */
-const skinFolder = (theme: Theme) => /[\\/]themes[\\/]([^\\/]+)/.exec(theme.assets[0]?.image_path ?? "")?.[1];
+export const skinFolder = (theme: Theme) => /[\\/]themes[\\/]([^\\/]+)/.exec(theme.assets[0]?.image_path ?? "")?.[1];
 
 /** Sin extensión, sin el « (1)» que añaden las descargas repetidas y sin mayúsculas. */
-const sameSkinKey = (name: string) => name.replace(/\s*\(\d+\)$/, "").toLowerCase();
+export const skinKey = (name: string) => name.replace(/\s*\(\d+\)$/, "").replace(/_/g, " ").trim().toLowerCase();
 
 /**
  * La deja en la lista sin aplicarla: una skin cambia toda la app. Si ya estaba, pregunta antes de
  * reemplazarla; devuelve null si se decide dejar la que había.
  */
 export async function importSkin(path: string): Promise<Theme | null> {
-  const key = sameSkinKey(path.replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, ""));
-  const known = importedThemes().find((other) => sameSkinKey(skinFolder(other) ?? "") === key);
+  const key = skinKey(path.replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, ""));
+  const known = importedThemes().find((other) => skinKey(skinFolder(other) ?? "") === key);
   if (known) {
     const replace = await confirmDialog(
       t("dup.skinTitle"),

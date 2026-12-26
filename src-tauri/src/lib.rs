@@ -34,6 +34,7 @@ pub mod unwrapped;
 pub mod window_place;
 pub mod updater;
 pub mod origins;
+mod skin_store;
 
 use commands::AppState;
 use std::sync::{Mutex, OnceLock};
@@ -583,6 +584,12 @@ pub fn run() {
             commands::write_playlist_meta,
             commands::set_device_behavior,
             commands::import_theme_skin,
+            skin_store::skin_store_open,
+            skin_store::skin_store_search,
+            skin_store::skin_store_wmp,
+            skin_store::skin_store_thumb,
+            skin_store::skin_store_download,
+            skin_store::skin_store_discard,
             commands::get_builtin_themes,
             commands::install_theme,
             commands::remove_installed_theme,

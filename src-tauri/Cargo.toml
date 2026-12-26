@@ -71,6 +71,7 @@ walkdir = "2"
 notify = "8"          # avisos del sistema cuando cambian las carpetas de música
 md5 = "0.8"           # firma que pide la API de Last.fm
 sha2 = "0.10"         # hash rápido de archivos para el indexado incremental
+sha1 = "0.10"         # huella que publican archive.org y el catálogo de skins, para comprobar cada descarga
 percent-encoding = "2"  # decodificar la ruta de la portada en el esquema sonora-thumb://
 uuid = { version = "1", features = ["v4"] }
 chrono = "0.4"

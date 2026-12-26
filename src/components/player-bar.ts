@@ -1844,7 +1844,7 @@ export function createPlayerBar(): HTMLElement {
     // el reproductor de atrás también los ejecutaba (pausaba, subía/bajaba el
     // volumen, calificaba la canción).
     // En el mini reproductor los diálogos están ocultos: ahí no le quitan las teclas al reproductor.
-    if (document.querySelector(".cut-editor, body:not(.compact-mode) .confirm-overlay, .ctx-menu, .styled-select__menu, .welcome")) return;
+    if (document.querySelector(".cut-editor, body:not(.compact-mode) .confirm-overlay, .ctx-menu, .styled-select__menu, .welcome, .skin-explorer")) return;
     // Punto 3 (reporte del usuario): esto antes cortaba TODOS los atajos
     // configurables mientras el modo cine estaba abierto — Espacio, M,
     // volumen, F11, calificar con números, nada funcionaba ahí. El modo

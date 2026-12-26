@@ -53,6 +53,7 @@ const SCOPES = [
   ".settings-window__titlebar-label",
   ".settings-window__pin",
   ".welcome",
+  ".skin-explorer",
   ".titlebar",
   ".sidebar",
   ".side-panel__tabs",
