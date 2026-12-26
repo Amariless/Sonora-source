@@ -42,10 +42,13 @@ udp.on("message", () => hits.push("udp stun"));
 udp.bind(PORT, "127.0.0.1");
 
 let app = null;
+let output = [];
 let started = 0;
 async function launch(env = {}) {
   started = Date.now();
-  app = spawn(EXE, [], { stdio: "ignore", env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${DEBUG} --remote-allow-origins=*`, ...env } });
+  output = [];
+  app = spawn(EXE, [], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${DEBUG} --remote-allow-origins=*`, ...env } });
+  for (const stream of [app.stdout, app.stderr]) stream.on("data", (d) => output.push(String(d)));
   const page = await connect();
   await page.until("!!document.querySelector('.app-shell') && !!window.__TAURI_INTERNALS__", 60000);
   return page;
@@ -57,16 +60,59 @@ async function quit() {
   await sleep(2500);
 }
 
+/** Lo que hace falta para saber por qué la app no respondió: si murió, qué dijo y con qué argumentos nació el motor. */
+function diagnose(seen) {
+  const tried = (command) => {
+    try {
+      return execFileSync("powershell", ["-NoProfile", "-Command", command]).toString().trim() || "(nada)";
+    } catch (e) {
+      return `no se pudo leer: ${e.message}`;
+    }
+  };
+  say(
+    [
+      "## La app no respondió",
+      `Código de salida: ${app.exitCode ?? "sigue en marcha"}; señal: ${app.signalCode ?? "ninguna"}`,
+      `Último listado del puerto ${DEBUG}: ${seen || "sin respuesta"}`,
+      "### Salida y errores de la app",
+      "```",
+      output.join("").slice(-6000) || "(vacía)",
+      "```",
+      "### Procesos",
+      "```",
+      tried("Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'sonora|msedgewebview2' } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List | Out-String -Width 250"),
+      "```",
+      "### Ventanas abiertas",
+      "```",
+      tried("Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object Id,ProcessName,MainWindowTitle | Format-Table | Out-String -Width 200"),
+      "```",
+      "### Quién escucha en el puerto",
+      "```",
+      tried(`netstat -ano | Select-String ':${DEBUG}'; exit 0`),
+      "```",
+      "### Errores recientes de Windows",
+      "```",
+      tried("Get-WinEvent -FilterHashtable @{LogName='Application'; Level=1,2; StartTime=(Get-Date).AddMinutes(-10)} -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'sonora|webview' } | Select-Object -First 5 TimeCreated,ProviderName,Message | Format-List | Out-String -Width 250; exit 0"),
+      "```",
+    ].join("\n"),
+  );
+}
+
 async function connect() {
   let url = null;
-  for (let i = 0; i < 120 && !url; i++) {
+  let seen = "";
+  for (let i = 0; i < 120 && !url && app.exitCode === null; i++) {
     try {
-      const list = await (await fetch(`http://127.0.0.1:${DEBUG}/json`)).json();
+      const list = await (await fetch(`http://127.0.0.1:${DEBUG}/json`, { signal: AbortSignal.timeout(3000) })).json();
+      seen = JSON.stringify(list.map((t) => [t.type, t.url])).slice(0, 500);
       url = list.find((t) => t.type === "page" && !t.url.includes("view=settings"))?.webSocketDebuggerUrl;
     } catch {}
     if (!url) await sleep(500);
   }
-  if (!url) throw new Error("la app no abrió el puerto de depuración");
+  if (!url) {
+    diagnose(seen);
+    throw new Error(app.exitCode === null ? "la app no abrió el puerto de depuración" : "la app se cerró sola");
+  }
   const ws = new WebSocket(url);
   await new Promise((r, j) => ((ws.onopen = r), (ws.onerror = j)));
   let id = 0;
