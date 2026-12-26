@@ -7,6 +7,8 @@ export const MINI_SKIN_CHANGED = "sonora:mini-skin-changed";
 /** Dónde buscar más. */
 export const SKIN_MUSEUM_URL = "https://skins.webamp.org/";
 export const WMP_ARCHIVE_URL = "https://wmpskinsarchive.neocities.org/";
+/** La guía (en inglés): cómo usar Sonora y cómo hacer temas y skins. */
+export const GUIDE_URL = "https://github.com/Amariless/Sonora-source/blob/main/GUIDE/README.md";
 const IMPORTED_KEY = "sonora:importedThemes";
 const THEME_KEY = "sonora:lastThemeId";
 

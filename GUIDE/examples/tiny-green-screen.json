@@ -1,0 +1,12 @@
+{
+  "format": "crt-profile",
+  "formatVersion": 1,
+  "name": "Tiny Green",
+  "parameters": {
+    "background": "#001204",
+    "text": "#5cff8a",
+    "bloom": 0.5,
+    "screenCurvature": 0.25,
+    "staticNoise": 0.05
+  }
+}

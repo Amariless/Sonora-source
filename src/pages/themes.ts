@@ -1,9 +1,10 @@
+import { open as openExternal } from "@tauri-apps/plugin-shell";
 import { t, tr } from "../lib/i18n";
 import { open } from "@tauri-apps/plugin-dialog";
 import { escapeHtml } from "../lib/escape-html";
 import { api, type Theme } from "../lib/invoke";
 import { applyTheme } from "../lib/theme-engine";
-import { importedThemes, isSkinTheme } from "../lib/mini-skin";
+import { GUIDE_URL, importedThemes, isSkinTheme } from "../lib/mini-skin";
 import { openSkinExplorer } from "../components/skin-explorer";
 import { icon } from "../lib/icons";
 import { openThemeEditor } from "../components/theme-editor";
@@ -434,7 +435,7 @@ export function renderThemesPage(container: HTMLElement) {
       <button class="btn-secondary theme-grid-section__toggle" id="theme-toggle-main">Mostrar todos los temas</button>
     </div>
     <div class="themes-text theme-options" id="theme-options" hidden></div>
-    <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">«Personalizar», en cada tema, cambia sus colores y el filtro de las portadas.</p>
+    <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">«Personalizar», en cada tema, cambia sus colores y el filtro de las portadas. <button type="button" class="btn-link" id="btn-guide">Cómo hacer temas y skins</button></p>
     <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">Las skins de Winamp son solo para el mini reproductor. <button type="button" class="btn-link" id="btn-goto-skins">Elegir la skin del mini reproductor</button> · <button type="button" class="btn-link" id="btn-explore-skins">Explorar skins</button></p>
     <p class="themes-text" style="margin-top:8px; font-size:12.5px; color:var(--color-text-secondary);">El modo consola (botón del televisor o tecla G) usa unas 3 veces más procesador al sonar, sigue gastando en pausa y pide tarjeta gráfica: sin ella consume muchísimo más.</p>
   `;
@@ -459,6 +460,7 @@ export function renderThemesPage(container: HTMLElement) {
     .addEventListener("click", () => window.dispatchEvent(new CustomEvent("sonora:goto-mini-settings")));
 
   container.querySelector("#btn-explore-skins")!.addEventListener("click", () => openSkinExplorer());
+  container.querySelector("#btn-guide")!.addEventListener("click", () => void openExternal(GUIDE_URL));
 
   const covers = libraryCovers();
 

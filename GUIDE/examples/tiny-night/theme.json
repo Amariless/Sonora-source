@@ -1,0 +1,20 @@
+{
+  "id": "tiny-night",
+  "name": "Tiny Night",
+  "author": "Sonora guide",
+  "extends": "sonora-dark",
+  "scheme": "dark",
+  "colors": {
+    "background": "#181c2c",
+    "surface": "#222840",
+    "surface_elevated": "#2c344e",
+    "accent": "#ff8fab"
+  },
+  "radius": 14,
+  "bar": "float",
+  "backdrop": {
+    "kind": "glow",
+    "react": "music",
+    "strength": 0.5
+  }
+}

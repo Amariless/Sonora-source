@@ -13,6 +13,10 @@
 
 Sonora is a desktop music player for local files, for Windows and Linux. The backend is Rust on Tauri 2: audio engine, library database, tags, lyrics and playlists. The interface is TypeScript with no framework: every component is a function that builds its own DOM.
 
+## Guide
+
+How to use Sonora, and how to make your own themes and skins: **[GUIDE](GUIDE/README.md)**.
+
 ## How it works
 
 ```mermaid
