@@ -891,7 +891,10 @@ async fn ensure_settings_window(app: &tauri::AppHandle) -> Result<tauri::Webview
         .transparent(crate::COMPOSITED.get().copied().unwrap_or(true))
         .shadow(false);
     #[cfg(windows)]
-    let window = if cut_network_wanted() { window.additional_browser_args(WEBVIEW2_ARGS) } else { window };
+    let window = match webview2_args() {
+        Some(args) => window.additional_browser_args(&args),
+        None => window,
+    };
     let window = window
         .build()
         .map_err(|e| e.to_string())?;
@@ -1641,6 +1644,21 @@ pub const WEBVIEW2_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartS
 #[cfg(windows)]
 pub fn cut_network_wanted() -> bool {
     !tauri::is_dev() && !(cfg!(feature = "wmz-windows") && std::env::var_os("SONORA_WMZ_SIN_CORTE").is_some())
+}
+
+/// Los argumentos con que nace el motor web en Windows; `None` = los de fábrica.
+#[cfg(windows)]
+pub fn webview2_args() -> Option<String> {
+    let cut = cut_network_wanted();
+    // Solo en la compilación de prueba: WebView2 ignora su variable de entorno cuando el programa ya le pasa
+    // argumentos, así que aquí se suman a mano (con ellos va el puerto de depuración).
+    #[cfg(feature = "wmz-windows")]
+    if let Ok(extra) = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+        // Sin el corte hay que repetir lo que la app pone de fábrica.
+        let base = if cut { WEBVIEW2_ARGS } else { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required" };
+        return Some(format!("{base} {extra}"));
+    }
+    cut.then(|| WEBVIEW2_ARGS.to_string())
 }
 
 /// La interfaz no usa internet: todo lo que sale a la red lo hace Rust. Por eso al motor web se le corta la red

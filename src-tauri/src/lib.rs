@@ -187,8 +187,8 @@ pub fn run() {
                 builder = builder.background_color(tauri::window::Color(10, 10, 16, 255));
             }
             #[cfg(windows)]
-            if commands::cut_network_wanted() {
-                builder = builder.additional_browser_args(commands::WEBVIEW2_ARGS);
+            if let Some(args) = commands::webview2_args() {
+                builder = builder.additional_browser_args(&args);
             }
             let main_window = builder.build()?;
             commands::cut_webview_network(&main_window);
