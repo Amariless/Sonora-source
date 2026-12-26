@@ -456,6 +456,7 @@ struct DecodeControl {
     seek_epoch: Arc<AtomicU64>,
     ended: Arc<AtomicBool>,
     chain: Arc<Chain>,
+    paused: Arc<AtomicBool>,
 }
 
 impl DecodeControl {
@@ -514,7 +515,9 @@ fn decode_loop(
                     if control.stop.load(Ordering::SeqCst) {
                         return false;
                     }
-                    thread::sleep(Duration::from_millis(5));
+                    // En pausa nadie vacía el buffer: mirar cada 5 ms despertaba el equipo 200 veces por segundo
+                    // sin nada que hacer. Con 30 ms al reanudar sobran 60 ms de audio en el buffer.
+                    thread::sleep(Duration::from_millis(if control.paused.load(Ordering::Relaxed) { 30 } else { 5 }));
                 }
             }
         }
@@ -945,6 +948,7 @@ fn run_audio_thread(
         seek_epoch: seek_epoch.clone(),
         ended: ended.clone(),
         chain: chain.clone(),
+        paused: is_paused.clone(),
     };
     let decode_thread = thread::Builder::new().name("sonora-decode".into()).spawn(move || {
         // Un archivo corrupto puede hacer entrar en pánico al decodificador: sin
@@ -1363,6 +1367,7 @@ mod tests {
                 seek_epoch: control.2.clone(),
                 ended: control.3.clone(),
                 chain: chain.clone(),
+                paused: Arc::new(AtomicBool::new(false)),
             };
             let source = DecodedSource::open(&first).unwrap();
             let decoder = thread::spawn(move || decode_loop(producer, source, first, None, 1, &ctl));
