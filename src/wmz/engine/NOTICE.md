@@ -38,3 +38,5 @@ Cambios de Sonora:
 - `engine.ts`: huecos como en Windows Media Player: la visualización de detrás rellena los del fondo, el negro que nadie
   declara va por debajo, un fondo en blanco y negro recorta su panel, y se tolera el color de hueco guardado en 16 bits.
 - `engine.ts`: `view.close()` dentro de `onClose` ya no se repite sin fin, y `<playlist>.itemCount` existe.
+- `engine.ts`: la tolerancia del color de hueco sube a 8 tonos (TinyPlayer), el `clippingColor` de `<theme>` vale para las
+  ventanas sin uno propio (TitlebarXP) y la visualización `windowed` se ve aunque debajo no haya skin.

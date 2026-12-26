@@ -164,7 +164,8 @@ class El {
    * `auto` reads the image it keys: the clippingImage for clippingColor,
    * else the image or the backgroundImage. */
   color(name: string): number | null {
-    const value = this.skin.str(this, name) || undefined;
+    // Sonora: un clippingColor declarado en <theme> vale para las ventanas que no traen el suyo (TitlebarXP).
+    const value = this.skin.str(this, name) || (name === "clippingcolor" && this === this.skin.view ? this.skin.themeAttr(name) : undefined);
     if (value?.trim().toLowerCase() !== "auto") return parseColor(value);
     const image = (name === "clippingcolor" && this.img("clippingimage")) || this.img("image") || this.img("backgroundimage");
     return parseColor(value, image);
@@ -393,7 +394,11 @@ class El {
   paint(g: CanvasRenderingContext2D) {
     if (!this.visible || this.kind === "none" || this.kind === "element") return;
     // Visualisations and text are drawn inside the window's shape, not part of it.
-    if (this.skin.shaping && (this.kind === "effects" || this.kind === "text" || this.kind === "video")) return;
+    if (this.skin.shaping && (this.kind === "effects" || this.kind === "text" || this.kind === "video")) {
+      // Sonora: con `windowed`, la visualización era una ventana aparte y se veía aunque debajo no hubiera skin.
+      if (this.kind === "effects" && this.skin.bool(this, "windowed", false)) g.fillRect(this.x, this.y, this.w, this.h);
+      return;
+    }
     const alpha = this.skin.num(this, "alphablend");
     g.save();
     if (alpha !== null) g.globalAlpha = Math.min(1, Math.max(0, alpha / 255));
@@ -1349,6 +1354,10 @@ export class Skin {
 
   private images: Map<string, Img>;
   private theme: Node;
+
+  themeAttr(name: string): string | undefined {
+    return this.theme.attrs[name];
+  }
   private send: Send;
   /** Seeks the skin's scripts have sent, so a drag's end seeks only once. */
   private seeks = 0;
@@ -2000,24 +2009,28 @@ export class Skin {
   /** `img` with the given colour made transparent, cached. */
   keyedImage(img: Img, ...rgbs: (number | null)[]): CanvasImageSource {
     const colors = rgbs.filter((c) => c !== null);
-    return colors.length ? this.cached(img, `key${colors.join(",")}`, () => keyed(img, colors.flatMap((c) => [c, ...this.nearKey(img, c)]))) : img.bitmap;
+    return colors.length ? this.cached(img, `key${colors.join(",")}`, () => keyed(img, this.withNear(img, colors))) : img.bitmap;
+  }
+
+  private withNear(img: Img, colors: number[]): number[] {
+    return colors.flatMap((c) => [c, ...this.nearKey(img, c)]);
   }
 
   /** Sonora: una imagen de paleta guardada en color de 16 bits trae el hueco corrido un par de tonos (los altavoces
-   * de YIL: #639cff en vez de #6699ff, y salían en azul). Solo si el color declarado no está en ninguna parte. */
+   * de YIL: #639cff en vez de #6699ff; el marco de TinyPlayer: #f800f8 en vez de magenta). Solo si el color declarado no está en ninguna parte. */
   private nearKey(img: Img, key: number): number[] {
     const count = new Map<number, number>();
     for (let i = 0; i < img.data.length; i += 4) {
       const rgb = (img.data[i] << 16) | (img.data[i + 1] << 8) | img.data[i + 2];
       if (rgb === key) return [];
-      if ([16, 8, 0].every((shift) => Math.abs(((rgb >> shift) & 255) - ((key >> shift) & 255)) <= 4)) count.set(rgb, (count.get(rgb) ?? 0) + 1);
+      if ([16, 8, 0].every((shift) => Math.abs(((rgb >> shift) & 255) - ((key >> shift) & 255)) <= 8)) count.set(rgb, (count.get(rgb) ?? 0) + 1);
     }
     return [...count].filter(([, n]) => n > (img.width * img.height) / 20).map(([rgb]) => rgb);
   }
 
   /** A mask for compositing: the pixels of `img` in `colors`, opaque. */
   maskImage(img: Img, colors: number[]): CanvasImageSource {
-    return this.cached(img, `mask${colors.join(",")}`, () => keyed(img, colors, true));
+    return this.cached(img, `mask${colors.join(",")}`, () => keyed(img, this.withNear(img, colors), true));
   }
 
   private silhouettes = new WeakMap<Img, boolean>();
