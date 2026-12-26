@@ -10,7 +10,7 @@
 const CHANNELS: { title: string }[] = []; // Sonora: la lista llega con el estado
 import { constants, type Node } from "./wms.ts";
 import { clearInterval, clearTimeout, performance, queueMicrotask, requestAnimationFrame, setInterval, setTimeout } from "../natives";
-import { average, css, firstAt, keyed, mappedElement, mix, overlay, parseColor, plainBox, playingColors, rgbAt, runs, sliderAt, sliderSize, stripes, textOn, thumb, tiles, type Pixels } from "./pixels.ts";
+import { average, css, firstAt, keyed, mappedElement, mix, overlay, parseColor, plainBox, playingColors, rgbAt, runs, samePixels, sliderAt, sliderSize, stripes, textOn, thumb, tiles, type Pixels } from "./pixels.ts";
 import { ALBUM_ART, drawEffect, EFFECTS, effectIndex, type Frame, type Memory } from "./effects.ts";
 import type { Library } from "./library.ts";
 import { baseName, filePath } from "./wmz.ts";
@@ -1277,6 +1277,10 @@ if (!("sprintf" in String.prototype))
     },
   });
 
+/** Sonora: el color con el que se pinta cada visualización para ver qué la tapa, y la suma de sus canales. */
+const WITNESS = "#fefdfc";
+const WITNESS_SUM = 254 + 253 + 252;
+
 export class Skin {
   readonly canvas = document.createElement("canvas");
   readonly measure = document.createElement("canvas").getContext("2d")!;
@@ -1300,7 +1304,7 @@ export class Skin {
    * place on the canvas, the part of the canvas it touches, how much of it
    * shows there and what lies over it (pixels.ts `overlay`). A frame redraws
    * only those parts, not the whole skin (ATA-116). */
-  private fx: { el: El; x: number; y: number; part: [number, number, number, number]; mask: HTMLCanvasElement; cover: HTMLCanvasElement }[] = [];
+  private fx: { el: El; x: number; y: number; part: [number, number, number, number]; mask: HTMLCanvasElement; cover: HTMLCanvasElement; seen: Uint8ClampedArray }[] = [];
   /** The colour effects elements paint while a full paint looks for them,
    * whether it is looking, and those it found. */
   fxSolid = "#fff";
@@ -1716,6 +1720,8 @@ export class Skin {
     if (FOLLOWS.test(e.attr(name) ?? "")) e.over.set(name, this.binding(e, name).v);
     e.props.set(name, v);
     if (e === this.view && name === "timerinterval") this.restartTimer();
+    // Sonora: reescribir lo mismo no cambia nada a la vista (cxt1 lo hacía sin parar y se repintaba entera cada vez).
+    if (old === v && typeof v !== "object" && !FOLLOWS.test(e.attr(name) ?? "")) return;
     this.changed();
     if (old !== v) this.fire(e, `${name}_onchange`);
   }
@@ -2137,7 +2143,9 @@ export class Skin {
       return this.effectsChanged();
     }
     this.fxFound = [];
-    this.fxSolid = "#fff";
+    // Sonora: un casi blanco de testigo. Lo que tapa en blanco puro y lo destapado se distinguen, y así basta esta
+    // pasada para saber si cambió algo encima de las visualizaciones.
+    this.fxSolid = WITNESS;
     this.finding = true;
     // On a canvas of its own: reading pixels back from the window's canvas
     // would move it off the GPU.
@@ -2152,20 +2160,27 @@ export class Skin {
       part[3] = Math.min(h, y + el.h) - part[1];
       return { el, x, y, part, white: part[2] > 0 && part[3] > 0 ? g.getImageData(...part).data : null };
     });
-    this.fx = [];
-    if (found.length) {
+    const seen = found.filter((f) => f.white);
+    const unchanged =
+      seen.length === this.fx.length &&
+      seen.every((f, i) => {
+        const old = this.fx[i];
+        return old.el === f.el && old.x === f.x && old.y === f.y && old.part.every((n, j) => n === f.part[j]) && samePixels(old.seen, f.white!);
+      });
+    // Sonora: sin cambios encima, la máscara y la cubierta de antes sirven (se ahorra otra pintada entera y la resta).
+    if (!unchanged) {
+      this.fx = [];
       this.fxSolid = "#000";
       this.drawShaped(this.probe.canvas);
       // ponytail: overlapping visualisations would read each other as cover; no skin seen has two.
-      for (const { el, x, y, part, white } of found) {
-        if (!white) continue;
-        const { mask, cover } = overlay(white, g.getImageData(...part).data);
+      for (const { el, x, y, part, white } of seen) {
+        const { mask, cover } = overlay(white!, g.getImageData(...part).data, WITNESS_SUM);
         const image = (name: string, data: Uint8ClampedArray<ArrayBuffer>) => {
           const c = el.canvas(name, part[2], part[3]);
           c.putImageData(new ImageData(data, part[2], part[3]), 0, 0);
           return c.canvas;
         };
-        this.fx.push({ el, x, y, part, mask: image("mask", mask), cover: image("cover", cover) });
+        this.fx.push({ el, x, y, part, mask: image("mask", mask), cover: image("cover", cover), seen: white! });
       }
     }
     if (this.canvas.width !== w || this.canvas.height !== h) [this.canvas.width, this.canvas.height] = [w, h];

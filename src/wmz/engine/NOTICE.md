@@ -44,3 +44,5 @@ Cambios de Sonora:
   sigue encontrando el archivo aunque esté en una carpeta. Guiones también con extensión propia (`.wms_js`).
 - `engine.ts`: los cambios de la skin se juntan en una pintada por cuadro, y un `<subview>` con `zIndex` menor que el de
   su `<subview>` padre con fondo va detrás de ese fondo (como en Windows Media Player).
+- `engine.ts`, `pixels.ts`: la máscara de cada visualización se reutiliza mientras lo que la tapa se vea igual, y
+  reescribir una propiedad con el mismo valor no repinta.

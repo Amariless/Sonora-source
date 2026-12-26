@@ -127,13 +127,13 @@ export function runs(p: Pixels): [number, number, number, number][] {
  * everything else there, to be added on top ("lighter"), which is exact
  * because a visualisation is opaque. Both are straight (not premultiplied)
  * RGBA, as ImageData holds. */
-export function overlay(white: Uint8ClampedArray, black: Uint8ClampedArray) {
+export function overlay(white: Uint8ClampedArray, black: Uint8ClampedArray, whiteSum = 765) {
   const mask = new Uint8ClampedArray(white.length);
   const cover = new Uint8ClampedArray(white.length);
   for (let i = 0; i < white.length; i += 4) {
     const a = black[i + 3];
     // The visualisation's share: white minus black, premultiplied, in 0..255.
-    const shown = (((white[i] + white[i + 1] + white[i + 2]) * white[i + 3]) / 3 - ((black[i] + black[i + 1] + black[i + 2]) * a) / 3) / 255;
+    const shown = ((white[i] + white[i + 1] + white[i + 2]) * white[i + 3] - (black[i] + black[i + 1] + black[i + 2]) * a) / whiteSum;
     mask[i + 3] = shown;
     const rest = a - shown;
     if (rest <= 0) continue;
@@ -141,6 +141,15 @@ export function overlay(white: Uint8ClampedArray, black: Uint8ClampedArray) {
     cover[i + 3] = rest;
   }
   return { mask, cover };
+}
+
+/** Sonora: si dos recortes del lienzo son idénticos. */
+export function samePixels(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
+  if (a.length !== b.length) return false;
+  const x = new Uint32Array(a.buffer, a.byteOffset, a.length >> 2);
+  const y = new Uint32Array(b.buffer, b.byteOffset, b.length >> 2);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+  return true;
 }
 
 /** The playlist's playing row, text and background: the skin's colours, or
