@@ -47,7 +47,10 @@ fn repack(wmz: &Path, sounds: &Path) -> anyhow::Result<Vec<u8>> {
     let (mut total, mut pixels) = (0u64, 0u64);
     let mut seen = HashSet::new();
     let mut has_wms = false;
-    for i in 0..archive.len() {
+    // La carpeta principal primero: si un nombre se repite en una subcarpeta, vale el de arriba.
+    let mut order: Vec<(usize, usize)> = (0..archive.len()).map(|i| (archive.name_for_index(i).and_then(Result::ok).map_or(0, |n| n.matches(['/', '\\']).count()), i)).collect();
+    order.sort_unstable();
+    for (_, i) in order {
         let mut entry = archive.by_index(i)?;
         if entry.is_dir() {
             continue;

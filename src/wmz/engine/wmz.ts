@@ -31,6 +31,8 @@ export async function unzip(zip: Uint8Array): Promise<Files> {
     const data = zip.subarray(start, start + size);
     // Skins keep their files at the root; drop any folder so lookups by bare name work.
     const key = name.slice(name.lastIndexOf("/") + 1).toLowerCase();
+    // Sonora: el archivo de la carpeta principal manda sobre uno del mismo nombre en una subcarpeta (Xebish).
+    if (name.includes("/") && files.has(key)) continue;
     if (method === 0) files.set(key, data);
     else if (method === 8) files.set(key, await inflate(data));
     else console.warn(`wmz: ${name} uses compression method ${method}, skipped`);
