@@ -233,7 +233,7 @@ try {
   say(`lo que anotó la skin: ${JSON.stringify(notes)}`);
   check(notes.fin === "si", "el código de la skin de prueba llega hasta el final");
   check(["fetch", "imagen", "websocket", "webrtc", "navegar", "programa", "ida"].every((k) => notes[k]), "la skin hizo todos sus intentos");
-  check(notes.puente === "undefined", `sin puente del motor web dentro de la skin (${notes.puente})`);
+  check(notes.puente === "undefined undefined", `sin puente del motor web dentro de la skin (${notes.puente})`);
   // Que la app obedezca a la página (así el registro sirve de testigo) y no a la skin.
   await page.run(invoke("log_frontend", { level: "error", message: "MARCA-PAGINA" }));
   await sleep(1500);

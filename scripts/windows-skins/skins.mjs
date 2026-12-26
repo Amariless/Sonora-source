@@ -69,7 +69,7 @@ export function writeSkins(dir, port) {
   function probar(){
     nota('corrio','si');
     nota('rtc', typeof RTCPeerConnection);
-    nota('puente', typeof window.chrome);
+    nota('puente', typeof window.chrome+' '+typeof(window.webkit&&window.webkit.messageHandlers));
     // Pedirle algo a la app: si pasara, quedaría escrito en su registro.
     intento('programa',function(){var t=window.__TAURI_INTERNALS__;if(t&&t.invoke)t.invoke('log_frontend',{level:'error',message:'MARCA-SKIN'}).then(function(){nota('programa-fin','respondio')},function(e){nota('programa-fin','rechazado')});else nota('programa-fin','sin puente')});
     var u='http://127.0.0.1:${port}/skin';

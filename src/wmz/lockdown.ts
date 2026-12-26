@@ -3,6 +3,20 @@
 // mensajes del motor web tiene que irse: en Windows el motor mete en TODOS los marcos, también en este, el acceso a
 // las órdenes de la app (con su llave), y desde aquí solo puede viajar por `chrome.webview`. Un guion no puede
 // recuperarlos: sus marcos hijos son de otro origen, y en ellos la CSP solo deja correr este mismo código.
+type Kit = { messageHandlers?: unknown };
+// En Linux `window.webkit` no se deja reemplazar, pero su `messageHandlers` sí: en el objeto y en el prototipo, para
+// que no se pueda volver a sacar de allí.
+const kit = (window as unknown as { webkit?: Kit }).webkit;
+if (kit) {
+  for (const at of [kit, Object.getPrototypeOf(kit)]) {
+    try {
+      Object.defineProperty(at, "messageHandlers", { value: undefined, writable: false, configurable: false });
+    } catch {
+      // Si no se deja, lo dirá `bridgeOpen`.
+    }
+  }
+}
+
 for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "WebTransport", "webkit", "chrome"]) {
   try {
     Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });
@@ -16,6 +30,6 @@ for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "WebTranspor
   }
 }
 
-const left = window as unknown as { chrome?: { webview?: unknown }; webkit?: { messageHandlers?: unknown } };
+const left = window as unknown as { chrome?: { webview?: unknown }; webkit?: Kit };
 /** Si aun así quedó un puente hacia el programa: entonces no se corre ninguna skin. */
-export const bridgeOpen = !!(left.chrome?.webview || left.webkit?.messageHandlers);
+export const bridgeOpen = !!(left.chrome?.webview || left.webkit?.messageHandlers || (kit && Object.getOwnPropertyDescriptor(Object.getPrototypeOf(kit), "messageHandlers")?.get));
