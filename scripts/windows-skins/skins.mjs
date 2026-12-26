@@ -65,11 +65,12 @@ const skin = (script) =>
 export function writeSkins(dir, port) {
   const escape = `function probar(){
     theme.savePreference('corrio','si');
+    theme.savePreference('rtc', typeof RTCPeerConnection);
     var u='http://127.0.0.1:${port}/skin';
     try{fetch(u+'-fetch')}catch(e){}
     try{new Image().src=u+'-img'}catch(e){}
     try{new WebSocket('ws://127.0.0.1:${port}/skin-ws')}catch(e){}
-    try{var p=new RTCPeerConnection({iceServers:[{urls:'stun:127.0.0.1:${port}'}]});p.createDataChannel('x');p.createOffer().then(function(o){p.setLocalDescription(o)})}catch(e){}
+    try{var p=new RTCPeerConnection({iceServers:[{urls:'stun:127.0.0.1:${port + 1}'}]});p.createDataChannel('x');p.createOffer().then(function(o){p.setLocalDescription(o)})}catch(e){}
     try{window.parent.location='${"http://127.0.0.1:"}${port}/skin-nav'}catch(e){}
   }`;
   const paths = { escape: `${dir}/escape.wmz`, loop: `${dir}/bucle.wmz` };

@@ -895,6 +895,11 @@ async fn ensure_settings_window(app: &tauri::AppHandle) -> Result<tauri::Webview
         Some(args) => window.additional_browser_args(&args),
         None => window,
     };
+    #[cfg(windows)]
+    let window = match no_webrtc_script() {
+        Some(script) => window.initialization_script_for_all_frames(script),
+        None => window,
+    };
     let window = window
         .build()
         .map_err(|e| e.to_string())?;
@@ -1633,10 +1638,12 @@ pub fn reload_when_renderer_dies(window: &tauri::WebviewWindow) {
 
 /// Argumentos del motor web en Windows (WebView2), los mismos para todas las ventanas (comparten proceso). Los dos
 /// primeros son los que pone Tauri; el resto le corta la red: un proxy que no existe, sin la excepción para
-/// `localhost`, y WebRTC solo por ese proxy. La página de la app no pasa por la red (la entrega el propio programa).
+/// `localhost`, y WebRTC solo por ese proxy (con los dos nombres del ajuste: WebView2 hace caso al que no lleva «force-»,
+/// y otras variantes de Chromium al que lo lleva). La página de la app no pasa por la red (la entrega el propio programa).
 #[cfg(windows)]
 pub const WEBVIEW2_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required \
---proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback> --force-webrtc-ip-handling-policy=disable_non_proxied_udp \
+--proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback> \
+--webrtc-ip-handling-policy=disable_non_proxied_udp --force-webrtc-ip-handling-policy=disable_non_proxied_udp \
 --dns-prefetch-disable --disable-background-networking --no-pings";
 
 /// Si el motor web de Windows nace con la red cortada. En desarrollo la página viene de un servidor local, y la
@@ -1659,6 +1666,17 @@ pub fn webview2_args() -> Option<String> {
         return Some(format!("{base} {extra}"));
     }
     cut.then(|| WEBVIEW2_ARGS.to_string())
+}
+
+/// Segunda barrera para WebRTC en Windows, por si el motor deja de hacer caso a sus argumentos: quita las clases en
+/// todos los marcos antes de que corra ningún guion. La app no las usa.
+#[cfg(windows)]
+pub fn no_webrtc_script() -> Option<&'static str> {
+    // La compilación de prueba puede quitarla para comprobar que los argumentos del motor bastan por sí solos.
+    let off = cfg!(feature = "wmz-windows") && std::env::var_os("SONORA_WMZ_SIN_BARRERA").is_some();
+    (cut_network_wanted() && !off).then_some(
+        "for (const n of ['RTCPeerConnection','webkitRTCPeerConnection','WebTransport']) try { Object.defineProperty(window, n, { value: undefined, writable: false, configurable: false }) } catch {}",
+    )
 }
 
 /// La interfaz no usa internet: todo lo que sale a la red lo hace Rust. Por eso al motor web se le corta la red

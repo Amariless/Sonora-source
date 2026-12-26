@@ -37,9 +37,14 @@ server.on("upgrade", (req, socket) => {
   socket.destroy();
 });
 server.listen(PORT, "127.0.0.1");
-const udp = createSocket("udp4");
-udp.on("message", () => hits.push("udp stun"));
-udp.bind(PORT, "127.0.0.1");
+// Un puerto para la página y otro para la skin: STUN reintenta varios segundos y un paquete tardío de una no debe
+// contarse como de la otra.
+const udps = [[PORT, "página"], [PORT + 1, "skin"]].map(([port, from]) => {
+  const udp = createSocket("udp4");
+  udp.on("message", () => hits.push(`udp stun (${from})`));
+  udp.bind(port, "127.0.0.1");
+  return udp;
+});
 
 let app = null;
 let output = [];
@@ -169,8 +174,10 @@ const escapeFromPage = `(async () => {
   await Promise.allSettled([fetch(u + "-fetch", { mode: "no-cors" })]);
   new Image().src = u + "-img";
   try { new WebSocket("ws://127.0.0.1:${PORT}/page-ws") } catch {}
-  try { const p = new RTCPeerConnection({ iceServers: [{ urls: "stun:127.0.0.1:${PORT}" }] }); p.createDataChannel("x"); await p.setLocalDescription(await p.createOffer()) } catch {}
+  let p = null;
+  try { p = new RTCPeerConnection({ iceServers: [{ urls: "stun:127.0.0.1:${PORT}" }] }); p.createDataChannel("x"); await p.setLocalDescription(await p.createOffer()) } catch {}
   await new Promise((r) => setTimeout(r, 4000));
+  try { p?.close() } catch {}
   return 1;
 })()`;
 
@@ -187,6 +194,15 @@ try {
   hits = [];
   await page.run(escapeFromPage, 20000);
   check(hits.some((h) => h.startsWith("/page")) , `sin el corte de red llegan conexiones (${hits.join(", ") || "ninguna"})`);
+  check(hits.some((h) => h.startsWith("udp stun")), "sin el corte de red llega también WebRTC (la prueba de UDP sirve)");
+  page.close();
+  await quit();
+
+  // Los argumentos del motor, solos: sin la segunda barrera (la que quita WebRTC de la página).
+  page = await launch({ SONORA_WMZ_SIN_BARRERA: "1" });
+  hits = [];
+  await page.run(escapeFromPage, 20000);
+  check(hits.length === 0, `solo con los argumentos del motor llegan ${hits.length} conexiones (${hits.join(", ")})`);
   page.close();
   await quit();
 
@@ -200,6 +216,9 @@ try {
   hits = [];
   await page.run(escapeFromPage, 20000);
   check(hits.length === 0, `desde la página, con el corte, llegan ${hits.length} conexiones (${hits.join(", ")})`);
+  const rtc = await page.run(`(async () => { const f = document.createElement("iframe"); document.body.append(f); await new Promise((r) => setTimeout(r, 300)); const t = [typeof RTCPeerConnection, typeof f.contentWindow.RTCPeerConnection]; f.remove(); return t.join(" ") })()`);
+  check(rtc.startsWith("undefined"), "sin WebRTC en la página");
+  say(`RTCPeerConnection en la página y en un marco vacío nuevo: ${rtc}`);
 
   const skins = writeSkins(DIR, PORT);
   const escapeId = await importSkin(page, skins.escape);
@@ -209,6 +228,7 @@ try {
   await sleep(6000);
   check(await page.run(`(localStorage.getItem("sonora:wmzPrefs:${escapeId}") || "").includes("corrio")`), "el código de la skin de prueba llega a ejecutarse");
   check(hits.length === 0, `la skin que intenta salir: ${hits.length} conexiones (${hits.join(", ")})`);
+  say(`RTCPeerConnection dentro de la skin: ${await page.run(`(JSON.parse(localStorage.getItem("sonora:wmzPrefs:${escapeId}") || "{}").rtc) ?? "sin anotar"`)}`);
   await closeMini(page);
 
   // ---- 3. Una skin que no termina: la ventana se recupera.
@@ -286,7 +306,7 @@ try {
 } finally {
   await quit();
   server.close();
-  udp.close();
+  for (const udp of udps) udp.close();
   say(`\n${failures.length ? `FALLAN ${failures.length}: ${failures.join(" · ")}` : "TODO PASA"}`);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
   process.exit(failures.length ? 1 : 0);

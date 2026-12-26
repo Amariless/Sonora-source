@@ -190,6 +190,10 @@ pub fn run() {
             if let Some(args) = commands::webview2_args() {
                 builder = builder.additional_browser_args(&args);
             }
+            #[cfg(windows)]
+            if let Some(script) = commands::no_webrtc_script() {
+                builder = builder.initialization_script_for_all_frames(script);
+            }
             let main_window = builder.build()?;
             commands::cut_webview_network(&main_window);
             commands::reload_when_renderer_dies(&main_window);
