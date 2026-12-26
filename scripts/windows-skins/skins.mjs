@@ -61,7 +61,7 @@ const skin = (script) =>
     ["fondo.bmp", bmp(240, 80, [40, 90, 160])],
   ]);
 
-/** Escribe las dos en `dir` y devuelve sus rutas. Las conexiones van a `host:puerto`. */
+/** Las escribe en `dir` y devuelve sus rutas. Las conexiones van a `host:puerto`. */
 export function writeSkins(dir, port) {
   // Anota cada intento (y cómo acabó) y `fin` al terminar: sin `fin`, un «no llegó nada» no probaría nada.
   const escape = `function nota(k,v){theme.savePreference(k,String(v))}
@@ -95,7 +95,14 @@ export function writeSkins(dir, port) {
     // Irse ella misma a otra dirección (solo lo para el corte de red). Una vez: después queda en blanco.
     if(theme.loadPreference('ida')!='si'){nota('ida','si');setTimeout(function(){window.location.href=u+'-self'},3000)}
   }`;
-  const paths = { escape: `${dir}/escape.wmz`, loop: `${dir}/bucle.wmz` };
+  // Piezas que se llaman como los objetos de WMP (lo hacen skins reales): no pueden taparlos. `eq` sí es la pieza.
+  const nombres = zip([
+    ["prueba.wms", `<theme><view id="player" width="240" height="80" backgroundImage="fondo.bmp" scriptFile="prueba.js" onload="probar()"><subview id="mediacenter"/><equalizersettings id="eq"/></view></theme>`],
+    ["prueba.js", "function probar(){theme.savePreference('objetos',[typeof player.controls,typeof player.settings.volume,typeof mediacenter.videoZoom,view.width,eq.id].join(' '))}"],
+    ["fondo.bmp", bmp(240, 80, [40, 90, 160])],
+  ]);
+  const paths = { escape: `${dir}/escape.wmz`, loop: `${dir}/bucle.wmz`, names: `${dir}/nombres.wmz` };
+  writeFileSync(paths.names, nombres);
   writeFileSync(paths.escape, skin(escape));
   writeFileSync(paths.loop, skin("function probar(){ for(;;){} }"));
   return paths;

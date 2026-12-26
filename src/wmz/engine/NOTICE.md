@@ -46,3 +46,5 @@ Cambios de Sonora:
   su `<subview>` padre con fondo va detrás de ese fondo (como en Windows Media Player).
 - `engine.ts`, `pixels.ts`: la máscara de cada visualización se reutiliza mientras lo que la tapa se vea igual, y
   reescribir una propiedad con el mismo valor no repinta.
+- `engine.ts`: el id de una pieza ya no tapa a `player`, `theme` ni `mediacenter` (Porsche Carrera GT y Snecx Compact
+  Player llaman `player` a su ventana y se quedaban sin volumen ni reproducir).

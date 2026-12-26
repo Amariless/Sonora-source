@@ -1443,7 +1443,11 @@ export class Skin {
     // global object, where the skin's own functions and variables live.
     // Sonora: Windows Media Player no distinguía mayúsculas en los nombres de las piezas (`Volume` es `volume`). Solo
     // si no hay ya una variable o función global con ese nombre exacto.
-    const element = (k: string) => this.byId.get(k) ?? (k in globalThis ? undefined : this.byLower.get(k.toLowerCase()));
+    // Sonora: el id de una pieza no tapa a estos objetos de WMP: con `<view id="player">` (Porsche Carrera GT, Snecx
+    // Compact Player) `player.controls` «no existía» y no había ni volumen ni reproducir. `view`, `eq` y `vs` sí son
+    // piezas: ahí las skins las nombran a propósito.
+    const element = (k: string) =>
+      /^(player|theme|mediacenter)$/i.test(k) ? undefined : (this.byId.get(k) ?? (k in globalThis ? undefined : this.byLower.get(k.toLowerCase())));
     this.scope = new Proxy(Object.create(null), {
       has: (_, k) => typeof k === "string" && (!!element(k) || k in this.globals),
       get: (_, k) => {

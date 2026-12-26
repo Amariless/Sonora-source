@@ -257,6 +257,13 @@ try {
   check(!logAfter.includes("MARCA-DATA") && !logAfter.includes("MARCA-BLOB"), "ni el documento data: ni el blob: pueden dar órdenes a la app");
   check(hits.length === 0, `tras los dos documentos: ${hits.length} conexiones (${hits.join(", ")})`);
 
+  const namesId = await importSkin(page, skins.names);
+  await openMini(page, namesId);
+  await page.until(`(localStorage.getItem("sonora:wmzPrefs:${namesId}") || "").includes(":objetos")`, 20000);
+  const objects = await page.run(`Object.values(JSON.parse(localStorage.getItem("sonora:wmzPrefs:${namesId}") || "{}"))[0]`);
+  check(objects === "object number number 240 eq", `una pieza llamada como un objeto de WMP no lo tapa (${objects})`);
+  await closeMini(page);
+
   // ---- 3. Una skin que no termina: la ventana se recupera.
   const loopId = await importSkin(page, skins.loop);
   const before = Date.now();
