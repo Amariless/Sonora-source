@@ -1,4 +1,4 @@
-// El mini reproductor con una skin de Windows Media Player (.wmz), experimental. La skin trae dibujos y guiones
+// El mini reproductor con una skin de Windows Media Player (.wmz). La skin trae dibujos y guiones
 // ajenos: corre entera en un iframe `sandbox="allow-scripts"` (origen opaco, sin Tauri) y sin red. Desde allí solo
 // llegan mensajes, y cada uno se comprueba. El sonido, la cola y el ecualizador siguen siendo los de Sonora.
 import page, { hash } from "virtual:wmz-page";

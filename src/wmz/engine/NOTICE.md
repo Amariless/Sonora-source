@@ -32,3 +32,5 @@ Cambios de Sonora:
   `<playlist>.playlist` acepta la lista que arme el guion (buscador y lista de playlists de Alienware).
 - `engine.ts`: `_onchange` de lo enlazado con `wmpprop:` (contadores de tiempo), sin devolver órdenes al reproductor;
   `currentMedia_onChange`, `WMPImage_AlbumArt…` y `resizeBackgroundImage` (la portada).
+- `engine.ts`: `<visualization>` es un área de efectos, como `<effects>`; `<playlist dropDownVisible>` lleva arriba un
+  renglón para cambiar de lista.

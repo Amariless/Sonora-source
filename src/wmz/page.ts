@@ -178,6 +178,7 @@ async function load(file: Blob, view: string, labels: Record<string, string>, pr
   const library = node && !snapshot && wantsLibrary(node) ? await askLibrary() : null;
   skin = new Skin(theme, images, send, scripts, `${wms}:`, view);
   if (library) skin.library = library;
+  if (!snapshot) skin.loadLibrary = askLibrary;
   skin.labels = labels;
   skin.presets = presets;
   still = images.get(views[0]?.attrs.backgroundimage?.toLowerCase() ?? "");

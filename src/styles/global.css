@@ -11418,10 +11418,13 @@ body.is-light *:not([class*="spinner"]):not([class*="skeleton"])::after {
   opacity: 1;
 }
 
-/* Los avisos flotantes no caben en el mini reproductor y se asomaban por las zonas transparentes de las skins;
-   vuelven a verse en la ventana grande. */
+/* Los avisos, diálogos y el visor de portada no caben en el mini reproductor y se asomaban por las zonas
+   transparentes de las skins (se puede pasar al mini desde la bandeja con uno abierto); vuelven a verse,
+   como estaban, en la ventana grande. */
 body.compact-mode > .uw-invite,
-body.compact-mode > .drop-toast {
+body.compact-mode > .drop-toast,
+body.compact-mode > .confirm-overlay,
+body.compact-mode > .cover-lightbox {
   display: none;
 }
 

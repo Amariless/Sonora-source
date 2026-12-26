@@ -68,7 +68,8 @@ function kindOf(tag: string): Kind {
   if (tag === "buttongroup") return "group";
   if (tag === "customslider") return "custom";
   if (tag === "progressbar") return "progress";
-  if (tag === "effects" || tag === "wmpeffects") return "effects";
+  // Sonora: algunas skins llaman `visualization` al área de efectos.
+  if (tag === "effects" || tag === "wmpeffects" || tag === "visualization") return "effects";
   if (tag === "video" || tag === "wmpvideo") return "video";
   // `itemsplaylist` es la lista de las skins más viejas.
   if (tag === "playlist" || tag === "itemsplaylist") return "playlist";
@@ -272,6 +273,13 @@ class El {
   }
   /** La lista elegida en él. */
   listName = "";
+
+  /** Sonora: el alto del renglón de arriba para cambiar de lista (`dropDownVisible`), o 0 si no lo lleva o casi no cabe. */
+  get header(): number {
+    if (this.kind !== "playlist" || this.dropdown || !this.skin.bool(this, "dropdownvisible", false)) return 0;
+    const row = this.rowHeight();
+    return this.h >= row * 3 ? row : 0;
+  }
 
   textWidth(): number {
     const g = this.skin.measure;
@@ -900,7 +908,7 @@ class El {
 
   /** How many whole rows the playlist shows. */
   private rows(): number {
-    return Math.max(1, Math.floor(this.h / this.rowHeight()));
+    return Math.max(1, Math.floor((this.h - this.header) / this.rowHeight()));
   }
 
   /** Scrolls the playlist by `by` rows. */
@@ -910,7 +918,7 @@ class El {
 
   /** The scroll bar's thumb, or null when every item fits. */
   private thumb() {
-    return thumb(this.listRows().count, this.rows(), this.scroll, this.h);
+    return thumb(this.listRows().count, this.rows(), this.scroll, this.h - this.header);
   }
 
   /** A press at (px, py), in the parent's coordinates: null when it is not
@@ -918,8 +926,8 @@ class El {
    * far down the thumb it grabbed it. */
   pressBar(px: number, py: number): number | null {
     const t = this.thumb();
-    if (!t || px < this.x + this.w - BAR) return null;
-    const ly = py - this.y;
+    const ly = py - this.y - this.header;
+    if (!t || ly < 0 || px < this.x + this.w - BAR) return null;
     if (ly >= t.at && ly < t.at + t.size) return ly - t.at;
     this.scrollBy(ly < t.at ? -this.rows() : this.rows());
     return -1;
@@ -928,12 +936,12 @@ class El {
   /** Moves the thumb's top to `at` px down the track. */
   dragThumb(at: number) {
     const t = this.thumb();
-    if (t) this.scroll = firstAt(at, this.listRows().count, this.rows(), this.h, t.size);
+    if (t) this.scroll = firstAt(at - this.header, this.listRows().count, this.rows(), this.h - this.header, t.size);
   }
 
   /** The playlist row under a point in the parent's coordinates, or -1. */
   rowAt(py: number): number {
-    const i = Math.floor((py - this.y) / this.rowHeight()) + this.scroll;
+    const i = Math.floor((py - this.y - this.header) / this.rowHeight()) + this.scroll;
     return i >= this.scroll && i < this.listRows().count ? i : -1;
   }
 
@@ -986,20 +994,28 @@ class El {
     }
     const t = this.thumb();
     const inner = w - (t ? BAR : 0);
+    const head = this.header;
+    const first = y + head;
+    if (head) {
+      g.fillStyle = css(fg);
+      g.fillText(`${this.listName || "Now Playing"}  \u25be`, x + 6, y + head / 2, w - 12);
+      g.fillStyle = css(mix(bg ?? this.under ?? 0, fg, 0.35));
+      g.fillRect(x, first - 1, w, 1);
+    }
     // La lista pudo encogerse (otra búsqueda): sin filas vacías arriba.
     this.scroll = Math.max(0, Math.min(this.scroll, list.count - rows));
     // Las franjas, una por fila, moviéndose con ellas.
     if (lines) {
-      for (let n = this.scroll; (n - this.scroll) * row < h; n++) {
+      for (let n = this.scroll; (n - this.scroll) * row < h - head; n++) {
         g.fillStyle = css(lines.colors[n % 2]!);
-        g.fillRect(x, y + (n - this.scroll) * row, w, row);
+        g.fillRect(x, first + (n - this.scroll) * row, w, row);
       }
     }
     // Solo las filas a la vista: «All Music» puede tener decenas de miles.
     for (let n = this.scroll; n < Math.min(list.count, this.scroll + rows + 1); n++) {
       const i = n - this.scroll;
       const title = list.title(n);
-      const top = y + i * row;
+      const top = first + i * row;
       const playing = n === channel;
       if (playing) {
         g.fillStyle = css(playingBg);
@@ -1019,9 +1035,9 @@ class El {
     // No images of WMP's: a track and a thumb in the list's own colours.
     const back = bg ?? this.under ?? 0;
     g.fillStyle = css(mix(back, fg, 0.15));
-    g.fillRect(x + inner, y, BAR, h);
+    g.fillRect(x + inner, first, BAR, h - head);
     g.fillStyle = css(mix(back, fg, 0.55));
-    g.fillRect(x + inner + 2, y + t.at + 1, BAR - 4, t.size - 2);
+    g.fillRect(x + inner + 2, first + t.at + 1, BAR - 4, t.size - 2);
   }
 
   // Hit testing, in the parent's coordinates. Returns the topmost interactive
@@ -1302,6 +1318,7 @@ export class Skin {
 
   /** Sonora: la biblioteca y las playlists, cuando la skin tiene buscador o lista de playlists. */
   library: Library = { tracks: [], lists: [] };
+  loadLibrary?: () => Promise<Library | null>;
   /** Las cajas de texto a la vista en el último pintado, y sus <input>. */
   edits: El[] = [];
   private inputs = new Map<El, HTMLInputElement>();
@@ -1585,9 +1602,17 @@ export class Skin {
 
   /** El desplegable de una lista plegada: la cola y las playlists de la biblioteca. */
   private showLists(e: El, ev: MouseEvent) {
-    this.popupFor = e;
     const [x, y] = this.point(ev);
-    this.send({ type: "popup", items: ["Now Playing", ...this.library.lists.map((l) => l.name)].slice(0, 60), selected: -1, x, y });
+    const show = () => {
+      this.popupFor = e;
+      this.send({ type: "popup", items: ["Now Playing", ...this.library.lists.map((l) => l.name)].slice(0, 60), selected: -1, x, y });
+    };
+    // Sonora: la biblioteca se pide al abrir el desplegable, no al abrir la skin.
+    if (this.library.lists.length || !this.loadLibrary) return show();
+    void this.loadLibrary().then((library) => {
+      if (library) this.library = library;
+      show();
+    });
   }
 
   /** La opción elegida en ese menú; el guion de la skin se entera por `selectedItem_onchange`. */
@@ -1595,7 +1620,7 @@ export class Skin {
     const e = this.popupFor;
     if (!e || !Number.isInteger(index)) return;
     this.byUser(() => {
-      if (!e.dropdown) return this.setProp(e, "selecteditem", index);
+      if (e.kind !== "playlist") return this.setProp(e, "selecteditem", index);
       const i = Number(index) - 1;
       e.listName = this.library.lists[i]?.name ?? "";
       const player = this.extras.player as unknown as { playlistcollection: { getall(): { item(i: number): unknown } } };
@@ -2346,7 +2371,7 @@ export class Skin {
         found.down = true;
         this.fire(found, "onmousedown");
         this.paint();
-      } else if (isList && found.dropdown) {
+      } else if (isList && (found.dropdown || this.point(ev)[1] - found.origin()[1] - found.y < found.header)) {
         this.showLists(found, ev);
       } else if (isList) {
         const [px, py] = this.point(ev);

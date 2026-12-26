@@ -61,7 +61,7 @@ async function wmzPreview(id: string, path: string): Promise<string | null> {
 const SKIN_KIND = {
   WinampWsz: "Skin clásica de Winamp",
   WinampWal: "Skin moderna de Winamp (experimental)",
-  WmpWmz: "Skin de Windows Media Player (experimental)",
+  WmpWmz: "Skin de Windows Media Player",
 } as const;
 
 /** La muestra del mini de Sonora: el de verdad, encogido hasta caber, con una canción de la biblioteca. */
@@ -148,7 +148,7 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
         ${WMZ ? `<button type="button" class="btn-secondary" data-act="wmp">Buscar skins de Windows Media Player</button>` : ""}
       </div>
       <div class="settings-desc" style="margin-top:14px;">
-        Las skins de Windows Media Player (.wmz) son experimentales: algunas funcionan solo a medias. No reproducen vídeo (en su lugar va la portada), no eligen listas desde dentro y sus zonas transparentes no dejan pasar los clics.
+        Las skins de Windows Media Player (.wmz) no reproducen vídeo (en su lugar va la portada), no graban ni leen discos, no abren páginas web y sus zonas transparentes no dejan pasar los clics.
       </div>
     </div>`;
   const grid = host.querySelector<HTMLDivElement>(".skin-grid")!;
