@@ -7,6 +7,10 @@
  * whatever case they like ("Background.bmp" for "background.bmp"). */
 export type Files = Map<string, Uint8Array>;
 
+/** Sonora: la ruta como se guarda aquí (minúsculas y barras normales). */
+export const filePath = (name: string) => name.trim().toLowerCase().replace(/\\/g, "/").replace(/^(\.?\/)+/, "");
+export const baseName = (name: string) => filePath(name).replace(/^.*\//, "");
+
 export async function unzip(zip: Uint8Array): Promise<Files> {
   const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
   // The end-of-central-directory record sits in the last 22 + 65535 bytes.
@@ -29,10 +33,8 @@ export async function unzip(zip: Uint8Array): Promise<Files> {
     if (name.endsWith("/")) continue;
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
     const data = zip.subarray(start, start + size);
-    // Skins keep their files at the root; drop any folder so lookups by bare name work.
-    const key = name.slice(name.lastIndexOf("/") + 1).toLowerCase();
-    // Sonora: el archivo de la carpeta principal manda sobre uno del mismo nombre en una subcarpeta (Xebish).
-    if (name.includes("/") && files.has(key)) continue;
+    // Sonora: con su carpeta (RevertSuperior repite 13 nombres); quien cite un nombre suelto lo resuelve aparte.
+    const key = filePath(name);
     if (method === 0) files.set(key, data);
     else if (method === 8) files.set(key, await inflate(data));
     else console.warn(`wmz: ${name} uses compression method ${method}, skipped`);

@@ -4,6 +4,7 @@
 // Algunas skins traen además animaciones de cientos de cuadros sueltos (la de Alienware, 568): todos a la vez
 // ocuparían cientos de megas, así que de las secuencias largas solo se guardan los últimos.
 import type { Img } from "./engine/engine";
+import { baseName, filePath } from "./engine/wmz";
 import type { Node } from "./engine/wms";
 
 const SEQUENCE = /^(.*?)(\d+)(\.(?:bmp|png|jpe?g))$/;
@@ -18,17 +19,16 @@ const EAGER_PIXELS = 40_000_000;
 type Family = { names: string[]; at: number; shown?: Img };
 type Later = { source: Blob; family?: Family; at: number };
 
-const basename = (path: string) => path.trim().toLowerCase().replace(/^.*[\\/]/, "");
 
 /** Los nombres de imagen que aparecen en una ventana (con sus hijos) y en los guiones. */
 export function named(view: Node | undefined, scripts: Iterable<string>): Set<string> {
   const names = new Set<string>();
   const scan = (text: string) => {
-    for (const [, name] of text.matchAll(QUOTED)) names.add(basename(name!));
+    for (const [, name] of text.matchAll(QUOTED)) names.add(filePath(name!)).add(baseName(name!));
   };
   const walk = (node: Node) => {
     for (const value of Object.values(node.attrs)) {
-      names.add(basename(value));
+      names.add(filePath(value)).add(baseName(value));
       scan(value);
     }
     node.children.forEach(walk);
@@ -55,6 +55,8 @@ function pixels(b: Uint8Array): number {
 
 export class SkinImages extends Map<string, Img> {
   private later = new Map<string, Later>();
+  /** Nombre suelto -> la primera ruta que lo tiene: las skins citan «back.bmp» aunque esté en una carpeta. */
+  private alias = new Map<string, string>();
   private pending = new Set<string>();
   private kept: string[] = [];
   private wanted = "";
@@ -73,6 +75,8 @@ export class SkinImages extends Map<string, Img> {
   defer(files: [string, Uint8Array][], used: Set<string>, keep: (bytes: Uint8Array) => Blob): [string, Uint8Array][] {
     const groups = new Map<string, [number, string, Uint8Array][]>();
     for (const [name, bytes] of files) {
+      const base = baseName(name);
+      if (!this.alias.has(base)) this.alias.set(base, name);
       const found = SEQUENCE.exec(name);
       const key = found ? `${found[1]}#${found[3]}` : name;
       (groups.get(key) ?? groups.set(key, []).get(key)!).push([Number(found?.[2] ?? 0), name, bytes]);
@@ -88,7 +92,8 @@ export class SkinImages extends Map<string, Img> {
       }
       for (const [, name, bytes] of group) {
         const size = pixels(bytes);
-        if (name.endsWith(".gif") || (used.has(name) && size <= budget)) {
+        const wanted = used.has(name) || (this.alias.get(baseName(name)) === name && used.has(baseName(name)));
+        if (name.endsWith(".gif") || (wanted && size <= budget)) {
           budget -= size;
           now.push([name, bytes]);
         } else this.later.set(name, { source: keep(bytes), at: 0 });
@@ -97,11 +102,17 @@ export class SkinImages extends Map<string, Img> {
     return now;
   }
 
-  override has(name: string): boolean {
-    return super.has(name) || this.later.has(name);
+  private find(name: string): string {
+    return super.has(name) || this.later.has(name) ? name : (this.alias.get(baseName(name)) ?? name);
   }
 
-  override get(name: string): Img | undefined {
+  override has(name: string): boolean {
+    const found = this.find(name);
+    return super.has(found) || this.later.has(found);
+  }
+
+  override get(wantedName: string): Img | undefined {
+    const name = this.find(wantedName);
     const entry = this.later.get(name);
     if (!entry) return super.get(name);
     const { family, at } = entry;

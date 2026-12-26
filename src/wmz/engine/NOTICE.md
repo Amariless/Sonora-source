@@ -40,3 +40,5 @@ Cambios de Sonora:
 - `engine.ts`: `view.close()` dentro de `onClose` ya no se repite sin fin, y `<playlist>.itemCount` existe.
 - `engine.ts`: la tolerancia del color de hueco sube a 8 tonos (TinyPlayer), el `clippingColor` de `<theme>` vale para las
   ventanas sin uno propio (TitlebarXP) y la visualización `windowed` se ve aunque debajo no haya skin.
+- `wmz.ts`, `engine.ts`: los archivos conservan su carpeta (RevertSuperior repite 13 nombres); un nombre suelto
+  sigue encontrando el archivo aunque esté en una carpeta. Guiones también con extensión propia (`.wms_js`).

@@ -34,7 +34,16 @@ fn dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?.into_dimensions().ok()
 }
 
-/// Lee la skin con todos los topes y devuelve un zip limpio: nombres sueltos, sin repetidos.
+/// Los guiones de una skin. Algunas les ponen extensión propia (`.wms_js` en RevertSuperior).
+const SCRIPTS: [&str; 7] = ["js", "pod", "wms_js", "wmx", "pl", "tm", "video"];
+
+/// La ruta de una entrada del zip, sin `..` ni partes vacías: nunca sale de la skin.
+fn clean_path(name: &str) -> String {
+    name.split(['/', '\\']).filter(|part| !matches!(*part, "" | "." | "..")).collect::<Vec<_>>().join("/")
+}
+
+/// Lee la skin con todos los topes y devuelve un zip limpio. Las carpetas se conservan (hay skins que repiten
+/// nombres en carpetas distintas), contadas desde la del `.wms`.
 fn repack(wmz: &Path, sounds: &Path) -> anyhow::Result<Vec<u8>> {
     if std::fs::metadata(wmz)?.len() > MAX_FILE {
         anyhow::bail!("La skin es demasiado grande.");
@@ -47,19 +56,31 @@ fn repack(wmz: &Path, sounds: &Path) -> anyhow::Result<Vec<u8>> {
     let (mut total, mut pixels) = (0u64, 0u64);
     let mut seen = HashSet::new();
     let mut has_wms = false;
-    // La carpeta principal primero: si un nombre se repite en una subcarpeta, vale el de arriba.
-    let mut order: Vec<(usize, usize)> = (0..archive.len()).map(|i| (archive.name_for_index(i).and_then(Result::ok).map_or(0, |n| n.matches(['/', '\\']).count()), i)).collect();
+    // La carpeta principal primero: si una skin cita un nombre suelto, vale el de más arriba.
+    let mut order: Vec<(usize, usize, String)> = (0..archive.len())
+        .map(|i| {
+            let name = archive.name_for_index(i).and_then(Result::ok).map_or_else(String::new, |n| n.replace('\\', "/"));
+            (name.matches('/').count(), i, name)
+        })
+        .collect();
     order.sort_unstable();
-    for (_, i) in order {
+    // Lo que cuelga de la carpeta del `.wms` se guarda sin ella.
+    let root = order
+        .iter()
+        .find(|(_, _, name)| name.to_lowercase().ends_with(".wms"))
+        .and_then(|(_, _, name)| name.rfind('/').map(|at| name[..=at].to_string()))
+        .unwrap_or_default();
+    for (_, i, _) in order {
         let mut entry = archive.by_index(i)?;
         if entry.is_dir() {
             continue;
         }
         let name = entry.name()?.replace('\\', "/");
-        let name = name.rsplit('/').next().unwrap_or_default().to_string();
+        let name = clean_path(name.strip_prefix(&root).unwrap_or(&name));
         let lower = name.to_lowercase();
         let extension = lower.rsplit('.').next().unwrap_or_default();
-        if !["wms", "js", "pod", "bmp", "gif", "png", "jpg", "jpeg", "wav"].contains(&extension) || !seen.insert(lower.clone()) {
+        let script = SCRIPTS.contains(&extension);
+        if !(script || ["wms", "bmp", "gif", "png", "jpg", "jpeg", "wav"].contains(&extension)) || !seen.insert(lower.clone()) {
             continue;
         }
         let mut bytes = Vec::new();
@@ -70,11 +91,14 @@ fn repack(wmz: &Path, sounds: &Path) -> anyhow::Result<Vec<u8>> {
         }
         if extension == "wav" {
             std::fs::create_dir_all(sounds)?;
-            // `lower` no tiene separadores (ver arriba), así que no puede salirse de la carpeta.
-            std::fs::write(sounds.join(&lower), &bytes)?;
+            // Solo el nombre suelto, así que no puede salirse de la carpeta. El de más arriba manda.
+            let file = sounds.join(lower.rsplit('/').next().unwrap_or_default());
+            if !file.exists() {
+                std::fs::write(file, &bytes)?;
+            }
             continue;
         }
-        if !["wms", "js", "pod"].contains(&extension) {
+        if !(script || extension == "wms") {
             // Una imagen que no se puede medir se deja fuera: la skin avisa que le falta.
             let Some((w, h)) = dimensions(&bytes) else { continue };
             pixels += w as u64 * h as u64;
@@ -169,6 +193,14 @@ mod tests {
         let mut names: Vec<_> = zip.file_names().map(|n| n.unwrap().to_string()).collect();
         names.sort();
         assert_eq!(names, ["Skin.WMS", "a.gif"]);
+
+        // Skin envuelta en una carpeta, con un nombre repetido dentro y un guion con extensión propia.
+        let nested = wmz(&tmp, "Capas.wmz", &[("Mi/skin.wms", theme_xml), ("Mi/back.gif", &gif(2, 2)), ("Mi/vista/back.gif", &gif(3, 3)), ("Mi/vista/uno.wms_js", b"var a;")]);
+        let theme = import(&nested, &themes.join("Capas")).unwrap();
+        let zip = ZipArchive::new(Cursor::new(read(Path::new(&theme.assets[0].image_path), &themes).unwrap())).unwrap();
+        let mut names: Vec<_> = zip.file_names().map(|n| n.unwrap().to_string()).collect();
+        names.sort();
+        assert_eq!(names, ["back.gif", "skin.wms", "vista/back.gif", "vista/uno.wms_js"]);
         assert!(read(&good, &themes).is_err());
         assert!(themes.join("Buena").join("sounds").join("click.wav").is_file());
         std::fs::remove_dir_all(tmp).ok();

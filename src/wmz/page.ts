@@ -6,7 +6,7 @@ import { clearTimeout, queueMicrotask, setTimeout } from "./natives";
 import { decodeGif, type Gif } from "./gif";
 import { named, SkinImages } from "./frames";
 import type { Library } from "./engine/library";
-import { unzip } from "./engine/wmz";
+import { baseName, filePath, unzip } from "./engine/wmz";
 import { decode, parse } from "./engine/wms";
 import { EFFECTS, external } from "./engine/effects";
 import { Skin, type Img } from "./engine/engine";
@@ -144,7 +144,9 @@ async function load(file: Blob, view: string, labels: Record<string, string>, pr
   const files = await unzip(whole);
   const wms = [...files.keys()].find((name) => name.endsWith(".wms"));
   if (!wms) throw new Error("la skin no trae un archivo .wms");
-  const scripts = new Map([...files].filter(([name]) => /\.(js|pod)$/.test(name)).map(([name, bytes]) => [name, decode(bytes)]));
+  const scripts = new Map([...files].filter(([name]) => /\.(js|pod|wms_js|wmx|pl|tm|video)$/.test(name)).map(([name, bytes]) => [name, decode(bytes)]));
+  // Y por su nombre suelto, para los que se piden sin carpeta.
+  for (const [name, code] of [...scripts]) if (!scripts.has(baseName(name))) scripts.set(baseName(name), code);
   const theme = parse(decode(files.get(wms)!));
   const views = theme.children.filter((n) => n.tag === "view");
   const node = view ? views.find((n) => n.attrs.id?.toLowerCase() === view) : views[0];
@@ -181,7 +183,7 @@ async function load(file: Blob, view: string, labels: Record<string, string>, pr
   if (!snapshot) skin.loadLibrary = askLibrary;
   skin.labels = labels;
   skin.presets = presets;
-  still = images.get(views[0]?.attrs.backgroundimage?.toLowerCase() ?? "");
+  still = images.get(filePath(views[0]?.attrs.backgroundimage ?? ""));
   document.body.append(skin.canvas);
   skin.onPaint = smooth;
   skin.start();

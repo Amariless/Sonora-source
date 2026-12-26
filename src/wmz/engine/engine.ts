@@ -13,6 +13,7 @@ import { clearInterval, clearTimeout, performance, queueMicrotask, requestAnimat
 import { average, css, firstAt, keyed, mappedElement, mix, overlay, parseColor, plainBox, playingColors, rgbAt, runs, sliderAt, sliderSize, stripes, textOn, thumb, tiles, type Pixels } from "./pixels.ts";
 import { ALBUM_ART, drawEffect, EFFECTS, effectIndex, type Frame, type Memory } from "./effects.ts";
 import type { Library } from "./library.ts";
+import { baseName, filePath } from "./wmz.ts";
 import { calls, clock, comCalls, CONSTANTS, OS_MEDIA_CHANGING, OS_MEDIA_OPEN, objects, playState, resImage, resScript, resString, wmpObject, type Host } from "./runtime.ts";
 
 /** A text showing the current item's name, title or author. */
@@ -1513,7 +1514,7 @@ export class Skin {
     // What skin code sees; also what DevTools can read (AGENTS.md).
     (globalThis as Record<string, unknown>).__wmpScope = this.scope;
     for (const file of files) {
-      const code = resScript(file) ?? this.scripts.get(file.replace(/^.*[\\/]/, "").toLowerCase());
+      const code = resScript(file) ?? this.scripts.get(filePath(file)) ?? this.scripts.get(baseName(file));
       if (code === undefined) {
         this.log(`missing script ${file}`);
         continue;
@@ -1801,7 +1802,7 @@ export class Skin {
   /** Sonora: varias skins llaman a sus propias funciones con otra capitalización (`UpdateMetaData` por
    * `UpdateMetadata`); en vez de fallar, se les da ese nombre también. */
   private aliasCalls(files: string[]) {
-    const code = files.map((f) => this.scripts.get(f.replace(/^.*[\\/]/, "").toLowerCase()) ?? "");
+    const code = files.map((f) => this.scripts.get(filePath(f)) ?? this.scripts.get(baseName(f)) ?? "");
     const own = new Map<string, string>();
     for (const [, name] of code.join("\n").matchAll(/^[ \t]*function\s+([A-Za-z_$][\w$]*)/gm)) own.set(name!.toLowerCase(), name!);
     const global = globalThis as Record<string, unknown>;
@@ -1838,8 +1839,8 @@ export class Skin {
     if (/^res:/i.test(name)) return this.resImage(name);
     // La portada de lo que suena, como la llama Windows Media Player.
     if (/^wmpimage_albumart/i.test(name)) return this.artImage();
-    // Los archivos van sueltos: «png24/cuadro1.png» es «cuadro1.png».
-    const file = name.trim().toLowerCase().replace(/^.*[\\/]/, "");
+    // Con su carpeta; si no existe así, `images` lo busca por el nombre suelto.
+    const file = filePath(name);
     this.used.add(file);
     const img = this.images.get(file);
     // «has» es cierto también para las que aún se están decodificando.
