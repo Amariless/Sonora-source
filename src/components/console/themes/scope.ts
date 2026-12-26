@@ -140,7 +140,7 @@ function footer(s: Scene) {
   ctx.textAlign = "right";
   p.put(time, right, barY);
   const duration = s.track.duration_secs;
-  p.hit(left, barY - 12, barW, 24, (at) => s.seek(((at - left) / barW) * duration));
+  p.hit(left, barY - 12, barW, 24, (at) => s.seek(((at - left) / barW) * duration), true);
 }
 
 export const scope: ConsoleTheme = {

@@ -53,6 +53,9 @@ async function probe(): Promise<Probe> {
   return result;
 }
 
+/** Lo que elige «Automático» en este equipo: `true` = modo ligero. */
+export const autoIsLight = () => probe().then((p) => p.light);
+
 /** Pone o quita `is-light` (y `is-software-render`, que ya abarata el modo cine y los visualizadores). */
 export async function applyPerformanceMode(): Promise<void> {
   const setting = getPerformanceSetting();

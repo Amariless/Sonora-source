@@ -56,6 +56,7 @@ import { markAppShown, firstContentReady, appShown } from "./lib/boot";
 import { getStartMode } from "./lib/start-mode";
 import { readLibraryRoots } from "./lib/library-folders";
 import { installSearchBarBehavior } from "./lib/search-bar";
+import { installCoverFilter } from "./lib/cover-filter";
 import { installRetroThemes } from "./lib/retro-themes";
 import { installIconAnimations } from "./lib/icon-anim";
 import { installPerformanceMode } from "./lib/perf-mode";
@@ -291,6 +292,7 @@ async function bootstrap() {
   installThemeAnimationGate();
   await initI18n();
   installRetroThemes();
+  installCoverFilter();
   setupMouseNavTracker();
   migrateLegacySettings();
   if (new URLSearchParams(window.location.search).get("view") === "settings") {

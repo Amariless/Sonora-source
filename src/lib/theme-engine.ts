@@ -70,6 +70,7 @@ export function applyTheme(theme: Theme, persist: boolean = true) {
   // Las dos variantes de 1-bit comparten hoja de estilos; las distingue `data-scheme`.
   document.documentElement.dataset.theme = theme.id === "bit-dark" ? "bit" : theme.id;
   document.documentElement.dataset.themeSource = theme.source;
+  document.documentElement.dataset.themeId = theme.id;
   document.documentElement.dataset.scheme = theme.extra["scheme"] ?? (theme.id === "sonora-light" ? "light" : "dark");
 
   if (persist) localStorage.setItem("sonora:lastThemeId", theme.id);

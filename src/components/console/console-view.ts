@@ -13,8 +13,8 @@ export interface Painter {
   fit: (text: string, width: number) => string;
   /** Escribe con el ancho de letra del tema, respetando `textAlign`. */
   put: (text: string, x: number, y: number) => void;
-  /** Zona donde se puede hacer clic; `run` recibe la x del puntero. */
-  hit: (x: number, y: number, w: number, h: number, run: (at: number) => void) => void;
+  /** Zona donde se puede hacer clic; `run` recibe la x del puntero. Con `drag`, además se puede arrastrar. */
+  hit: (x: number, y: number, w: number, h: number, run: (at: number) => void, drag?: boolean) => void;
   /** Color del texto sobre la barra de lo elegido. */
   ink: string;
 }
@@ -35,6 +35,8 @@ export interface ConsoleView {
   wheel(step: number): void;
   /** Hay algo moviéndose y hay que volver a dibujar. */
   busy(): boolean;
+  /** Algo se está desplazando: se dibuja en todos los cuadros para que no vaya a tirones. */
+  moving?(): boolean;
 }
 
 /** Barra de lo elegido: tenue y con un borde encendido, para que el texto se lea en los temas de fósforo. */

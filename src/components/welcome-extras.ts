@@ -21,7 +21,6 @@ import { createStyledSelect } from "../lib/styled-select";
 import { api } from "../lib/invoke";
 import { tr } from "../lib/i18n";
 import { getMiniSkin, installedSkins, setMiniSkin, SKIN_MUSEUM_URL, WMP_ARCHIVE_URL } from "../lib/mini-skin";
-import { getPerformanceSetting, setPerformanceSetting, type PerformanceSetting } from "../lib/perf-mode";
 import { getGapless, getReplayGainMode, setGapless, setReplayGainMode, type ReplayGainMode } from "../lib/playback-config";
 import { getRememberSession, setRememberSession } from "../lib/session-store";
 import { importSkin } from "../lib/skin-import";
@@ -50,7 +49,6 @@ export function createWelcomeExtras() {
     gapless: getGapless(),
     crossfade: localStorage.getItem(CROSSFADE_KEY) ?? "0",
     replayGain: getReplayGainMode(),
-    performance: getPerformanceSetting(),
     smooth: getSmoothScrollEnabled(),
     thin: getThinScrollbarsEnabled(),
     bar: getPlayerBarLayout(),
@@ -259,18 +257,8 @@ export function createWelcomeExtras() {
         toggleRow("Seguir en la bandeja al cerrar", pick.tray, (v) => (pick.tray = v))
       ),
       card(
-        "Rendimiento y desplazamiento",
+        "Desplazamiento",
         true,
-        choiceRow<PerformanceSetting>(
-          "Efectos visuales",
-          pick.performance,
-          [
-            { value: "auto", label: "Automático", art: "" },
-            { value: "full", label: "Todos", art: "" },
-            { value: "light", label: "Modo ligero", art: "" },
-          ],
-          (v) => (pick.performance = v)
-        ),
         ...(LINUX ? [toggleRow("Desplazamiento suave", pick.smooth, (v) => (pick.smooth = v))] : []),
         toggleRow("Barras de desplazamiento finas", pick.thin, (v) => (pick.thin = v))
       )
@@ -317,7 +305,6 @@ export function createWelcomeExtras() {
       // Hacen lo mismo de dos formas: con ReplayGain, la normalización automática se apaga.
       if (pick.replayGain !== "off") turnOffNormalization();
     }
-    if (pick.performance !== start.performance) setPerformanceSetting(pick.performance);
     if (pick.smooth !== start.smooth) setSmoothScrollEnabled(pick.smooth);
     if (pick.thin !== start.thin) setThinScrollbarsEnabled(pick.thin);
     if ([...pick.buttons].sort().join() !== [...start.buttons].sort().join()) saveTitlebarConfig({ visible: [...pick.buttons] });

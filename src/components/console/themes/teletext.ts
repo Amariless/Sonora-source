@@ -170,7 +170,7 @@ function footer(s: Scene) {
   ctx.fillStyle = WHITE;
   p.put(time, right, barY);
   const duration = s.track.duration_secs;
-  p.hit(left, barY - 9, count * 9, 18, (at) => s.seek(((at - left) / (count * 9)) * duration));
+  p.hit(left, barY - 9, count * 9, 18, (at) => s.seek(((at - left) / (count * 9)) * duration), true);
 }
 
 export const teletext: ConsoleTheme = {

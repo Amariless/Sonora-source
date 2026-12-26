@@ -1,4 +1,4 @@
-// "Personalizar" de un tema: una muestra de Sonora que cambia al instante, la lista de colores que ese
+// "Personalizar" de un tema: el filtro de las portadas y una muestra de Sonora que cambia al instante, la lista de colores que ese
 // tema deja tocar (cada uno con su código HEX) y un solo selector para el que esté elegido. Los acentos
 // pueden ser fijos o seguir a la portada de la canción (entonces sus opciones desaparecen).
 // Nada de esto crea un tema nuevo: se guarda como cambio de color atado al id del tema
@@ -19,6 +19,7 @@ import {
   saveTemplate,
   setActiveRecolor,
 } from "../lib/theme-recolor-store";
+import { COVER_FILTERS, coverFilterFor, defaultCoverFilter, duotoneColors, setCoverFilter, treatedCover, type CoverFilter } from "../lib/cover-filter";
 
 type Token = keyof Theme["colors"];
 
@@ -145,14 +146,44 @@ function createPreview(): { el: HTMLElement; paint: (c: Theme["colors"], radius:
   };
 }
 
-/** `onApply` recibe el tema ya con los colores elegidos, listo para pintar. */
-export function openThemeEditor(baseTheme: Theme, onApply: (theme: Theme) => void) {
+/** Portada de muestra para cuando la biblioteca no tiene ninguna. */
+function sampleCover(): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 240;
+  const ctx = canvas.getContext("2d")!;
+  const sky = ctx.createLinearGradient(0, 0, 0, 240);
+  sky.addColorStop(0, "#2a3b6e");
+  sky.addColorStop(1, "#e8784e");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 240, 240);
+  ctx.fillStyle = "#ffd27a";
+  ctx.beginPath();
+  ctx.arc(150, 120, 46, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#1d2440";
+  ctx.beginPath();
+  ctx.moveTo(0, 190);
+  ctx.lineTo(80, 130);
+  ctx.lineTo(160, 200);
+  ctx.lineTo(200, 170);
+  ctx.lineTo(240, 205);
+  ctx.lineTo(240, 240);
+  ctx.lineTo(0, 240);
+  ctx.fill();
+  return canvas.toDataURL();
+}
+
+/** `onApply` recibe el tema ya con los colores elegidos, listo para pintar. `cover` es la portada de las muestras. */
+export function openThemeEditor(baseTheme: Theme, onApply: (theme: Theme) => void, cover?: string) {
   const tokens = getCustomizableTokens(baseTheme) as Token[];
   const upper = (hex: string) => parseHex(hex) ?? hex;
   const original = Object.fromEntries(tokens.map((k) => [k, upper(baseTheme.colors[k])])) as Record<Token, string>;
   const picked: Record<Token, string> = { ...original };
   for (const [k, v] of Object.entries(getActiveRecolor(baseTheme.id))) if (k in picked && v) picked[k as Token] = upper(v);
   let songAccent = isSongAccent();
+  let filter: CoverFilter = coverFilterFor(baseTheme.id);
+  const art = new Image();
+  art.crossOrigin = "anonymous";
   const shown = () => (songAccent ? tokens.filter((k) => !isAccentToken(k)) : tokens);
   let current: Token = shown()[0] ?? tokens[0];
   let demoTimer = 0;
@@ -164,10 +195,14 @@ export function openThemeEditor(baseTheme: Theme, onApply: (theme: Theme) => voi
   overlay.innerHTML = `
     <div class="confirm-dialog theme-editor" role="dialog" aria-modal="true" aria-labelledby="te-title">
       <header class="theme-editor__head">
-        <div><div class="confirm-dialog__title" id="te-title">Personalizar colores</div><div class="theme-editor__name">${escapeHtml(baseTheme.name.replace(/\s*\([^)]*\)\s*$/, ""))}</div></div>
+        <div><div class="confirm-dialog__title" id="te-title">Personalizar tema</div><div class="theme-editor__name">${escapeHtml(baseTheme.name.replace(/\s*\([^)]*\)\s*$/, ""))}</div></div>
         <button type="button" class="theme-editor__close" data-act="cancel" title="Cerrar" aria-label="Cerrar">${icon("x", 15)}</button>
       </header>
       <div class="theme-editor__preview"></div>
+      <div class="settings-seg theme-editor__tabs" role="tablist">
+        <button type="button" role="tab" data-tab="colors" class="is-active" aria-selected="true">Colores</button>
+        <button type="button" role="tab" data-tab="covers" aria-selected="false">Portadas</button>
+      </div>
       <div class="theme-editor__source"><span>Color de acento</span></div>
       <p class="theme-editor__songnote">Los dos acentos salen de la portada de lo que está sonando y cambian con cada canción, en toda la app.</p>
       <div class="theme-editor__body">
@@ -188,6 +223,12 @@ export function openThemeEditor(baseTheme: Theme, onApply: (theme: Theme) => voi
           </div>
         </div>
       </div>
+      <div class="theme-editor__covers">
+        <p>Se aplica a las portadas grandes mientras uses este tema.</p>
+        <div class="te-filters" role="radiogroup" aria-label="Filtro de las portadas">
+          ${COVER_FILTERS.map(([id, label]) => `<button type="button" role="radio" class="te-filter" data-filter="${id}"><i class="te-filter__art"></i><span>${label}</span></button>`).join("")}
+        </div>
+      </div>
       <div class="theme-editor__templates">
         <div class="theme-editor__chips"></div>
         <form class="theme-editor__save">
@@ -196,9 +237,9 @@ export function openThemeEditor(baseTheme: Theme, onApply: (theme: Theme) => voi
         </form>
       </div>
       <footer class="theme-editor__foot">
-        <button type="button" class="theme-editor__reset" data-act="reset">Volver a los colores del tema</button>
+        <button type="button" class="theme-editor__reset" data-act="reset">Volver a como venía el tema</button>
         <button type="button" class="btn-secondary" data-act="cancel">Cancelar</button>
-        <button type="button" class="btn-primary" data-act="apply">Usar estos colores</button>
+        <button type="button" class="btn-primary" data-act="apply">Aplicar</button>
       </footer>
     </div>`;
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => overlay.querySelector<T>(sel)!;
@@ -236,6 +277,28 @@ export function openThemeEditor(baseTheme: Theme, onApply: (theme: Theme) => voi
     else paint();
   }
 
+  /** La miniatura de un filtro con los colores que se están eligiendo. */
+  const thumb = (id: CoverFilter) => {
+    const c = previewColors();
+    return id === "none" ? art.src : treatedCover(art, id, 144, duotoneColors(c.background, c.accent));
+  };
+  let painted = "";
+  /** Las miniaturas solo cambian con la portada; el duotono y la de la muestra, además, con los colores. */
+  function paintCovers(all = false) {
+    if (!art.complete || !art.naturalWidth) return;
+    overlay.querySelectorAll<HTMLButtonElement>(".te-filter").forEach((b) => {
+      const id = b.dataset.filter as CoverFilter;
+      b.setAttribute("aria-checked", String(id === filter));
+      b.tabIndex = id === filter ? 0 : -1;
+      if (all || id === "duotone") b.querySelector<HTMLElement>(".te-filter__art")!.style.backgroundImage = `url("${thumb(id)}")`;
+    });
+    const c = previewColors();
+    const key = `${filter}|${filter === "duotone" ? c.background + c.accent : ""}`;
+    if (!all && key === painted) return;
+    painted = key;
+    preview.el.querySelector<HTMLElement>(".tp__cover")!.style.backgroundImage = `url("${thumb(filter)}")`;
+  }
+
   function paint() {
     const c = colors();
     preview.paint(previewColors(), Math.min(12, baseTheme.corner_radius_px));
@@ -249,7 +312,8 @@ export function openThemeEditor(baseTheme: Theme, onApply: (theme: Theme) => voi
     });
     $(".theme-editor__warn").textContent = readability(current, c);
     $<HTMLButtonElement>('[data-act="undo"]').hidden = picked[current] === original[current];
-    $<HTMLButtonElement>('[data-act="reset"]').disabled = shown().every((k) => picked[k] === original[k]);
+    $<HTMLButtonElement>('[data-act="reset"]').disabled = filter === defaultCoverFilter(baseTheme.id) && shown().every((k) => picked[k] === original[k]);
+    paintCovers();
     overlay.querySelectorAll<HTMLButtonElement>(".te-swatch").forEach((b) => b.classList.toggle("is-on", b.dataset.hex === picked[current]));
   }
 
@@ -333,7 +397,34 @@ export function openThemeEditor(baseTheme: Theme, onApply: (theme: Theme) => voi
   $('[data-act="undo"]').addEventListener("click", () => set(current, original[current]));
   $('[data-act="reset"]').addEventListener("click", () => {
     for (const k of shown()) picked[k] = original[k];
-    select(current);
+    filter = defaultCoverFilter(baseTheme.id);
+    if (shown().length) select(current);
+    else paint();
+  });
+  const pickFilter = (id: CoverFilter) => {
+    filter = id;
+    paint();
+  };
+  overlay.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((tab) =>
+    tab.addEventListener("click", () => {
+      $(".theme-editor").classList.toggle("is-covers", tab.dataset.tab === "covers");
+      overlay.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => {
+        b.classList.toggle("is-active", b === tab);
+        b.setAttribute("aria-selected", String(b === tab));
+      });
+    })
+  );
+  $(".te-filters").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".te-filter");
+    if (b) pickFilter(b.dataset.filter as CoverFilter);
+  });
+  $(".te-filters").addEventListener("keydown", (e) => {
+    const dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!dir) return;
+    e.preventDefault();
+    const at = COVER_FILTERS.findIndex(([id]) => id === filter);
+    pickFilter(COVER_FILTERS[(at + dir + COVER_FILTERS.length) % COVER_FILTERS.length][0]);
+    $<HTMLButtonElement>(`.te-filter[data-filter="${filter}"]`).focus();
   });
   overlay.querySelectorAll('[data-act="cancel"]').forEach((b) => b.addEventListener("click", close));
   $<HTMLFormElement>(".theme-editor__save").addEventListener("submit", (e) => {
@@ -347,6 +438,7 @@ export function openThemeEditor(baseTheme: Theme, onApply: (theme: Theme) => voi
   });
   $('[data-act="apply"]').addEventListener("click", () => {
     setSongAccent(songAccent);
+    setCoverFilter(baseTheme.id, filter);
     const changed = Object.fromEntries(tokens.filter((k) => picked[k] !== original[k]).map((k) => [k, picked[k]]));
     if (Object.keys(changed).length) setActiveRecolor(baseTheme.id, changed);
     else clearActiveRecolor(baseTheme.id);
@@ -364,6 +456,12 @@ export function openThemeEditor(baseTheme: Theme, onApply: (theme: Theme) => voi
   document.body.appendChild(overlay);
   renderTemplates();
   applySource();
+  art.onload = () => paintCovers(true);
+  art.onerror = () => {
+    art.onerror = null;
+    art.src = sampleCover();
+  };
+  art.src = cover || sampleCover();
   const first = shown().length ? $<HTMLButtonElement>(`.te-token[data-token="${current}"]`) : $<HTMLButtonElement>(".accent-source .is-active");
   first.focus();
 }

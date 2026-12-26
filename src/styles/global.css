@@ -7942,8 +7942,7 @@ body.burn-in-shift .app-shell {
 }
 .theme-editor.is-song .theme-editor__songnote { display: block; }
 /* Si el tema no deja tocar nada más que los acentos, no queda nada que elegir. */
-.theme-editor.is-song-only :is(.theme-editor__body, .theme-editor__templates, .theme-editor__reset) { display: none; }
-.theme-editor.is-song-only .theme-editor__reset + .btn-secondary { margin-left: auto; }
+.theme-editor.is-song-only :is(.theme-editor__body, .theme-editor__templates) { display: none; }
 .theme-editor.is-song .tp * { transition: background-color 0.9s ease, border-color 0.9s ease, color 0.9s ease; }
 .theme-editor__body {
   display: grid;
@@ -8056,6 +8055,57 @@ body.burn-in-shift .app-shell {
 .theme-editor__undo:hover,
 .theme-editor__reset:hover {
   color: var(--color-text-primary);
+}
+.theme-editor__tabs {
+  align-self: center;
+}
+.theme-editor__covers {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+.theme-editor__covers p {
+  margin: 0;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+.theme-editor.is-covers .theme-editor__covers { display: flex; }
+.theme-editor.is-covers :is(.theme-editor__source, .theme-editor__songnote, .theme-editor__body, .theme-editor__templates) { display: none; }
+.te-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+.te-filter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.te-filter:hover {
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+}
+.te-filter[aria-checked="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-text-primary);
+}
+.te-filter__art {
+  width: 64px;
+  height: 64px;
+  border-radius: 6px;
+  background: var(--color-surface-elevated) center / cover;
 }
 .theme-editor__templates {
   display: flex;
@@ -8251,7 +8301,7 @@ body.burn-in-shift .app-shell {
   width: 26px;
   height: 26px;
   border-radius: 5px;
-  background: color-mix(in srgb, var(--p-ac) 45%, var(--p-bg));
+  background: color-mix(in srgb, var(--p-ac) 45%, var(--p-bg)) center / cover;
 }
 .tp__song {
   display: flex;
@@ -10201,7 +10251,7 @@ body:has(> .welcome) .titlebar__controls > :not(#tb-minimize, #tb-maximize, #tb-
 /* Pantalla 3: temas (maquetas diminutas de la app con los colores de cada tema) */
 .welcome__themes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
   gap: 12px;
 }
 .welcome__theme {
@@ -10633,6 +10683,23 @@ body:has(> .welcome) .titlebar__controls > :not(#tb-minimize, #tb-maximize, #tb-
   .welcome__icon { display: none; }
 }
 /* La pantalla de apariencia es la más alta (temas, colores y tamaño): va más junta. */
+.welcome__field--perf {
+  align-items: center;
+  margin-top: 18px;
+}
+.welcome__note {
+  max-width: 560px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+.welcome__note b {
+  display: block;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
 .welcome__page--look { gap: 14px; margin-top: 0; }
 .welcome__page--look .welcome__mock { height: 70px; }
 @media (max-height: 780px) {

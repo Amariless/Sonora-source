@@ -254,8 +254,8 @@
   border: 2px solid var(--bit-ink);
 }
 
-/* Miniaturas en blanco y negro de alto contraste (las grandes se tramán: lib/retro-themes.ts). */
-[data-theme="bit"] body :is(.track-row__cover img, .now-playing-mini__cover, .side-panel__queue-item img, .group-list__cover, .cover-grid img) {
+/* Miniaturas en blanco y negro de alto contraste (las grandes se tramán: lib/cover-filter.ts). Con otro filtro elegido, no. */
+[data-theme="bit"]:is(:not([data-covers]), [data-covers="atkinson"]) body :is(.track-row__cover img, .now-playing-mini__cover, .side-panel__queue-item img, .group-list__cover, .cover-grid img) {
   filter: grayscale(1) contrast(1.7) brightness(1.1);
 }
 [data-theme="bit"] body .side-panel__cover {
@@ -266,15 +266,15 @@
   filter: grayscale(1) contrast(1.7) brightness(1.1);
 }
 [data-theme="bit"] body img.is-dithered {
-  image-rendering: pixelated;
   filter: none;
 }
 
-/* ---------- Turbo ---------- */
-
-[data-theme="turbo"] body img.is-dithered {
+/* Los filtros de puntos (1 bit, póster, píxeles) se agrandan sin suavizar, con cualquier tema. */
+html body img.is-dithered[data-cover-filter="crisp"] {
   image-rendering: pixelated;
 }
+
+/* ---------- Turbo ---------- */
 
 :root[data-theme="turbo"] {
   --color-danger: #ff5555;

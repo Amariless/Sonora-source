@@ -11,7 +11,7 @@ import { getActiveRecolor, clearActiveRecolor, withActiveRecolor } from "../lib/
 import { manifestOf, setThemeOption, themeOptions } from "../lib/living-themes";
 import { coverThumbSrc } from "../lib/cover-src";
 import { manifestTheme, parseManifest } from "../lib/theme-manifest";
-import { treatedCover } from "../lib/retro-themes";
+import { coverFilterFor, duotoneColors, hasCoverFilterChoice, setCoverFilter, treatedCover } from "../lib/cover-filter";
 
 interface ThemeGroup {
   groupId: string;
@@ -289,10 +289,12 @@ function renderThemeGrid(
     });
     let activeVariant = initialVariant;
 
+    let sample = "";
+    void covers.then((list) => (sample = list[index % list.length] ?? ""));
     function paint() {
       const isImported = activeVariant.source !== "Native" || !!activeVariant.extra.dir;
       const isActive = activeVariant.id === getActiveId();
-      const hasRecolor = Object.keys(getActiveRecolor(activeVariant.id)).length > 0;
+      const hasRecolor = Object.keys(getActiveRecolor(activeVariant.id)).length > 0 || hasCoverFilterChoice(activeVariant.id);
       card.classList.toggle("is-active", isActive);
       card.innerHTML = `
         ${previewHtml(activeVariant)}
@@ -309,10 +311,10 @@ function renderThemeGrid(
           ${
             activeVariant.source === "Native" || isImported
               ? `<div class="theme-card__actions">
-                  <button class="ctx-menu__item" id="btn-customize" style="padding:6px 10px;" title="Cambiar el color de énfasis y otros colores de este tema">${icon("palette", 15)} Personalizar</button>
+                  <button class="ctx-menu__item" id="btn-customize" style="padding:6px 10px;" title="Cambiar los colores y el filtro de las portadas de este tema">${icon("palette", 15)} Personalizar</button>
                   ${
                     hasRecolor
-                      ? `<button class="ctx-menu__item" id="btn-reset-colors" style="padding:6px 10px;" title="Volver a los colores originales de este tema">${icon("refreshCw", 15)} Color por defecto</button>`
+                      ? `<button class="ctx-menu__item" id="btn-reset-colors" style="padding:6px 10px;" title="Volver a como venía el tema">${icon("refreshCw", 15)} Restablecer</button>`
                       : ""
                   }
                   ${
@@ -335,10 +337,16 @@ function renderThemeGrid(
         card.querySelectorAll<HTMLImageElement>(".theme-preview__cover").forEach((img) => {
           img.onload = () => (img.hidden = false);
           const url = list[index % list.length];
-          if (activeVariant.id !== "turbo") return void (img.src = url);
+          const filter = coverFilterFor(activeVariant.id);
+          // La de 1-bit sale del CSS (tramar algo tan chico solo hace ruido).
+          if (filter === "none" || filter === "atkinson") {
+            if (filter === "none") img.style.filter = "none";
+            return void (img.src = url);
+          }
+          img.style.filter = "none";
           const source = new Image();
           source.crossOrigin = "anonymous";
-          source.onload = () => (img.src = treatedCover(source, "turbo", 120));
+          source.onload = () => (img.src = treatedCover(source, filter, 180, duotoneColors(activeVariant.colors.background, activeVariant.colors.accent)));
           source.src = url;
         });
       });
@@ -348,11 +356,12 @@ function renderThemeGrid(
         openThemeEditor(pristineById.get(activeVariant.id) ?? activeVariant, (recoloredTheme) => {
           onSelect(recoloredTheme);
           onChanged();
-        });
+        }, sample);
       });
       card.querySelector<HTMLButtonElement>("#btn-reset-colors")?.addEventListener("click", (e) => {
         e.stopPropagation();
         clearActiveRecolor(activeVariant.id);
+        setCoverFilter(activeVariant.id, null);
         if (isActive) onSelect(pristineById.get(activeVariant.id) ?? activeVariant);
         onChanged();
       });
@@ -424,6 +433,7 @@ export function renderThemesPage(container: HTMLElement) {
       <button class="btn-secondary theme-grid-section__toggle" id="theme-toggle-main">Mostrar todos los temas</button>
     </div>
     <div class="themes-text theme-options" id="theme-options" hidden></div>
+    <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">«Personalizar», en cada tema, cambia sus colores y el filtro de las portadas.</p>
     <p class="themes-text" style="margin-top:12px; font-size:12.5px; color:var(--color-text-secondary);">Las skins de Winamp son solo para el mini reproductor. <button type="button" class="btn-link" id="btn-goto-skins">Elegir la skin del mini reproductor</button></p>
     <p class="themes-text" style="margin-top:8px; font-size:12.5px; color:var(--color-text-secondary);">El modo consola (botón del televisor o tecla G) usa unas 3 veces más procesador al sonar, sigue gastando en pausa y pide tarjeta gráfica: sin ella consume muchísimo más.</p>
   `;

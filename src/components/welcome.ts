@@ -1,3 +1,4 @@
+import { autoIsLight, getPerformanceSetting, setPerformanceSetting, type PerformanceSetting } from "../lib/perf-mode";
 import { open } from "@tauri-apps/plugin-dialog";
 import { exists } from "@tauri-apps/plugin-fs";
 import { audioDir } from "@tauri-apps/api/path";
@@ -96,6 +97,7 @@ export async function openWelcome() {
   const startRecolor = localStorage.getItem(RECOLOR_KEY);
   const startCoverMode = getCoverColorMode();
   const startScale = scale;
+  const startPerformance = getPerformanceSetting();
   let step = 0;
   let busy = false;
   /** «Personalizar un poco más»: se marca en el resumen y añade una pantalla. */
@@ -217,7 +219,24 @@ export async function openWelcome() {
       <div class="welcome__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <h1 class="welcome__brand" data-no-i18n>Sonora</h1>
       <p class="welcome__lead welcome__lead--big">Tu música, en tu equipo y sin cuentas. En un minuto la dejamos lista.</p>
-      <div class="welcome__langs" role="radiogroup" aria-label="Idioma / Language" data-no-i18n></div>`;
+      <div class="welcome__langs" role="radiogroup" aria-label="Idioma / Language" data-no-i18n></div>
+      <div class="welcome__field welcome__field--perf"><span>Efectos visuales</span><div class="settings-seg" id="w-perf">
+        <button type="button" data-p="auto">Automático</button><button type="button" data-p="full">Todos</button><button type="button" data-p="light">Modo ligero</button>
+      </div></div>
+      <p class="welcome__note"><span>Automático usa el modo ligero con 2 núcleos o menos, 4 GB de memoria o menos, o sin tarjeta gráfica.</span> <b data-auto></b></p>`;
+    // En la primera pantalla: en un equipo modesto conviene elegirlo antes que nada, y sin tener que pedirlo.
+    const perf = page.querySelectorAll<HTMLButtonElement>("#w-perf [data-p]");
+    const markPerf = () => perf.forEach((b) => b.classList.toggle("is-active", b.dataset.p === getPerformanceSetting()));
+    markPerf();
+    perf.forEach((b) =>
+      b.addEventListener("click", () => {
+        setPerformanceSetting(b.dataset.p as PerformanceSetting);
+        markPerf();
+      })
+    );
+    void autoIsLight().then((light) => {
+      page.querySelector("[data-auto]")!.textContent = light ? "En este equipo: modo ligero." : "En este equipo: todos los efectos.";
+    });
     const wrap = page.querySelector<HTMLElement>(".welcome__langs")!;
     // Se vuelve a armar al cambiar: «Automático» se escribe en el idioma que quede puesto.
     const paint = () =>
@@ -594,6 +613,7 @@ export async function openWelcome() {
       }
       if (recolored || themeId !== startTheme) paintTheme(startTheme);
       if (getCoverColorMode() !== startCoverMode) setCoverColorMode(startCoverMode);
+      if (getPerformanceSetting() !== startPerformance) setPerformanceSetting(startPerformance);
       if (scale !== startScale) {
         setUiScale(startScale);
         window.dispatchEvent(new StorageEvent("storage", { key: "sonora:uiScale" }));

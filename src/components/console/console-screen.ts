@@ -166,7 +166,13 @@ export function createConsoleScreen() {
   let scale = 2;
   let margin = 16;
   /** Zonas donde se puede hacer clic, en píxeles del contenido. */
-  let hits: { x: number; y: number; w: number; h: number; run: (at: number) => void; exit?: boolean; play?: boolean }[] = [];
+  let hits: { x: number; y: number; w: number; h: number; run: (at: number) => void; exit?: boolean; play?: boolean; drag?: boolean }[] = [];
+  /** La barra que se está arrastrando y, si es la de avance, por dónde va el dedo (se salta al soltar). */
+  let dragging: ((typeof hits)[number] & { path?: string }) | null = null;
+  let scrub: number | null = null;
+  /** El clic que sigue a soltar un arrastre no cuenta. */
+  let swallowClick = false;
+  const shownPosition = () => scrub ?? getInterpolatedPositionSecs();
   /** El ratón está sobre la X de salir o sobre el botón de pausa. */
   let overExit = false;
   let overPlay = false;
@@ -791,7 +797,7 @@ export function createConsoleScreen() {
       track,
       title: track ? titleOf(track) : "",
       playing: !!track && store.get().isPlaying,
-      position: track ? getInterpolatedPositionSecs() : 0,
+      position: track ? shownPosition() : 0,
       volume: store.get().volume,
       samples: sampler.read,
       still: stillBackdrop(),
@@ -806,9 +812,11 @@ export function createConsoleScreen() {
     const track = store.get().currentTrack;
     if (!track) return;
     const position = clamp(secs, 0, track.duration_secs);
+    dirty = true;
+    // Mientras se arrastra solo se mueve la barra: el motor salta una vez, al soltar.
+    if (dragging) return void (scrub = position);
     setKnownPosition(position);
     void api.seekTo(position);
-    dirty = true;
   }
 
   function draw() {
@@ -928,7 +936,7 @@ export function createConsoleScreen() {
     measure,
     fit,
     put,
-    hit: (x, y, w, h, run) => hits.push({ x, y, w, h, run }),
+    hit: (x, y, w, h, run, drag) => hits.push({ x, y, w, h, run, drag }),
     ink: inkOf(colors),
   });
 
@@ -1097,7 +1105,7 @@ export function createConsoleScreen() {
     }
     put(percent, from + width + (editing ? 20 : 8), middle);
     // Va antes que la fila en la lista de zonas, así que gana el clic sobre la barra.
-    if (clickable) hits.push({ x: from - 4, y, w: width + 8, h: face.row, run: (at) => setVolume((at - from) / width) });
+    if (clickable) hits.push({ x: from - 4, y, w: width + 8, h: face.row, run: (at) => setVolume((at - from) / width), drag: true });
   }
 
   /** Lo que suena: el botón de pausa, el título, el artista y la barra de avance. */
@@ -1110,7 +1118,7 @@ export function createConsoleScreen() {
     ctx.fillStyle = colors.text;
     if (message) return put(fit(message, right - left), left, footY + 4);
     if (!track) return;
-    const position = getInterpolatedPositionSecs();
+    const position = shownPosition();
 
     // El botón: dibujado, para que no dependa de que la letra del tema traiga esos signos.
     const gy = footY + 4;
@@ -1158,6 +1166,7 @@ export function createConsoleScreen() {
       w: barW,
       h: 18,
       run: (at) => seekTo(((at - left) / barW) * track.duration_secs),
+      drag: true,
     });
   }
 
@@ -1219,6 +1228,7 @@ export function createConsoleScreen() {
       scroll = scrollTarget;
       slide = 0;
     }
+    if (categories[category]?.view?.moving?.()) dirty = true;
     // Entradas, barra que se desliza y destello, mientras duran.
     const clockNow = performance.now();
     if (clockNow - Math.max(enteredAt, opened.at) < 900 || clockNow - pressedAt < 260 || (barAt !== null && Math.abs(barTo - barAt) > 0.5)) dirty = true;
@@ -1340,7 +1350,30 @@ export function createConsoleScreen() {
     return { x, hit: hits.find((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) };
   }
 
+  function onPointerDown(e: PointerEvent) {
+    swallowClick = false;
+    if (e.button !== 0) return;
+    const { x, hit } = hitAt(e);
+    if (!hit?.drag) return;
+    crtCanvas.setPointerCapture(e.pointerId);
+    dragging = { ...hit, path: store.get().currentTrack?.path };
+    hit.run(x);
+  }
+
+  function onPointerUp(e: PointerEvent) {
+    if (!dragging) return;
+    const { path } = dragging;
+    dragging = null;
+    swallowClick = true;
+    const at = scrub;
+    scrub = null;
+    // Si la canción cambió a mitad del arrastre, la posición ya no vale.
+    if (at !== null && e.type === "pointerup" && path === store.get().currentTrack?.path) seekTo(at);
+    dirty = true;
+  }
+
   function onMove(e: MouseEvent) {
+    if (dragging) return void dragging.run(hitAt(e).x);
     const { hit } = hitAt(e);
     crtCanvas.style.cursor = hit ? "pointer" : "";
     crtCanvas.title = hit?.exit ? tr("Salir del modo consola") : "";
@@ -1357,8 +1390,9 @@ export function createConsoleScreen() {
 
   function onClick(e: MouseEvent) {
     const { x, hit } = hitAt(e);
-    emptyClicks = [emptyClicks[1], !hit];
-    hit?.run(x);
+    emptyClicks = [emptyClicks[1], !hit && !swallowClick];
+    if (!swallowClick) hit?.run(x);
+    swallowClick = false;
   }
 
   async function syncDragRegion() {
@@ -1463,7 +1497,12 @@ export function createConsoleScreen() {
     ownFullscreen = false;
     emptyClicks = [false, false];
     void syncDragRegion();
-    crtCanvas.addEventListener("mousemove", onMove);
+    crtCanvas.addEventListener("pointermove", onMove);
+    crtCanvas.addEventListener("pointerdown", onPointerDown);
+    crtCanvas.addEventListener("pointerup", onPointerUp);
+    crtCanvas.addEventListener("pointercancel", onPointerUp);
+    dragging = null;
+    scrub = null;
     overExit = overPlay = false;
     let last = "";
     const unsubscribe = store.subscribe((s) => {

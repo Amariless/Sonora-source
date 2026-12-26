@@ -33,6 +33,10 @@ export function createLyricsView(redraw: () => void): ConsoleView {
   let scroll = 0;
   let target = 0;
   let snap = true;
+  let lastDraw = 0;
+  /** Los renglones ya repartidos: medir toda la letra en cada cuadro la hacía ir a tirones. */
+  let wrapped = new Map<string, string[]>();
+  let wrapStamp = "";
   const still = () => isLightMode() || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function load() {
@@ -42,6 +46,7 @@ export function createLyricsView(redraw: () => void): ConsoleView {
     path = wanted;
     lines = [];
     gaps = new Map();
+    wrapped = new Map();
     browse = null;
     snap = true;
     loading = !!track;
@@ -93,10 +98,21 @@ export function createLyricsView(redraw: () => void): ConsoleView {
     const focus = browse ?? active;
 
     // Alturas: cada renglón se reparte en las líneas que necesite; el que suena va más grande.
+    ctx.font = p.font();
+    const stamp = `${width}|${ctx.font}|${p.measure("MMMM")}`;
+    if (stamp !== wrapStamp) {
+      wrapStamp = stamp;
+      wrapped = new Map();
+    }
     const blocks = lines.map((line, i) => {
       if (line.kind === "gap") return { rows: [] as string[], height: p.row + 8 };
-      ctx.font = p.font(i === active ? 3 : 0, i === active);
-      const rows = wrap(p, line.line.text, width);
+      const key = `${i}|${i === active}`;
+      let rows = wrapped.get(key);
+      if (!rows) {
+        ctx.font = p.font(i === active ? 3 : 0, i === active);
+        rows = wrap(p, line.line.text, width);
+        wrapped.set(key, rows);
+      }
       return { rows, height: rows.length * p.row + 8 };
     });
     let offset = 0;
@@ -106,8 +122,12 @@ export function createLyricsView(redraw: () => void): ConsoleView {
       return top;
     });
     target = tops[focus] + blocks[focus].height / 2;
-    if (snap || still()) scroll = target;
-    else scroll += (target - scroll) * 0.18;
+    // Frenado por tiempo, no por cuadro: se asienta igual de rápido vaya a 30 o a 60.
+    const now = performance.now();
+    const dt = Math.min(34, now - lastDraw);
+    lastDraw = now;
+    if (snap || still() || Math.abs(target - scroll) <= 0.5) scroll = target;
+    else scroll += (target - scroll) * (1 - Math.exp(-dt / 60));
     snap = false;
 
     const middle = (box.top + box.bottom) / 2;
@@ -168,6 +188,7 @@ export function createLyricsView(redraw: () => void): ConsoleView {
       return true;
     },
     wheel: step,
+    moving: () => Math.abs(target - scroll) > 0.5,
     busy() {
       // Al cambiar de canción, mientras se centra la letra, al soltar la que se recorría o con los puntos vivos.
       if ((store.get().currentTrack?.path ?? null) !== path) return true;

@@ -143,7 +143,7 @@ function footer(s: Scene) {
   ctx.fillStyle = DARK;
   p.put(time, right, barY);
   const duration = s.track.duration_secs;
-  p.hit(left, barY - 9, count * 10, 18, (at) => s.seek(((at - left) / (count * 10)) * duration));
+  p.hit(left, barY - 9, count * 10, 18, (at) => s.seek(((at - left) / (count * 10)) * duration), true);
 }
 
 export const lcd: ConsoleTheme = {

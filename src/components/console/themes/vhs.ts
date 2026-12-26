@@ -113,7 +113,7 @@ function footer(s: Scene) {
     ctx.fillRect(x, barY + (on ? -8 : -2), 6, on ? 16 : 4);
   }
   const duration = s.track.duration_secs;
-  p.hit(barLeft, barY - 10, count * 11, 20, (at) => s.seek(((at - barLeft) / (count * 11)) * duration));
+  p.hit(barLeft, barY - 10, count * 11, 20, (at) => s.seek(((at - barLeft) / (count * 11)) * duration), true);
 }
 
 /** Una franja de cinta mal leída: lo que hay ahí, desplazado de lado, con nieve encima. */

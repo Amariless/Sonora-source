@@ -775,7 +775,7 @@ export function renderSettingsPage(container: HTMLElement) {
         <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; gap:16px;">
           <div>
             <span style="font-size:12.5px;">Rendimiento</span>
-            <div class="settings-desc" style="margin-top:2px;">El modo ligero quita desenfoques y animaciones continuas para que Sonora gaste menos en equipos modestos. Automático lo activa solo cuando hace falta.</div>
+            <div class="settings-desc" style="margin-top:2px;">El modo ligero quita desenfoques y animaciones continuas para que Sonora gaste menos en equipos modestos. Automático lo activa con 2 núcleos o menos, 4 GB de memoria o menos, o sin tarjeta gráfica.</div>
           </div>
           <div id="performance-mode-slot"></div>
         </div>
