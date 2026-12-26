@@ -159,8 +159,8 @@ pprof = { version = "0.15", default-features = false, optional = true }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
-# Solo para probar en Windows las skins .wmz y sus protecciones (scripts/windows-skins). Las versiones publicadas no
-# la llevan hasta que esa prueba pase.
+# Solo para la prueba de las skins .wmz en Windows (scripts/windows-skins): interruptores para quitar cada barrera y
+# sumar los argumentos de depuración. Lo publicado no la lleva: importa y abre .wmz igual, con las barreras puestas.
 prueba-skins = []
 # Solo para medir: perfilador dentro del programa (gráficos de llamas, ver src/perfil.rs). No va en lo publicado.
 perfil = ["dep:pprof"]

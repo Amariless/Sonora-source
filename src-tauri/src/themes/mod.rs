@@ -20,7 +20,7 @@ pub fn import_skin(path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
     match path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()) {
         Some(ext) if ext == "wsz" => winamp_wsz::import(path, extract_dir),
         Some(ext) if ext == "wal" => winamp_wal::import(path, extract_dir),
-        // Traen guiones ajenos, y el corte de red y el vigilante de cuelgues (commands.rs) solo existen en Linux.
+        // Traen guiones ajenos: corren aislados (components/wmz-player.ts), sin red y con vigilante de cuelgues (commands.rs).
         Some(ext) if ext == "wmz" => wmp_wmz::import(path, extract_dir),
         other => Err(anyhow::anyhow!("Formato de skin no soportado: {other:?} (se esperaba .wsz, .wal o .wmz)")),
     }
