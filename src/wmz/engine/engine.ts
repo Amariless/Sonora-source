@@ -499,7 +499,7 @@ class El {
     g.save();
     g.translate(this.x, this.y);
     for (const kid of this.kids) {
-      if (kid.z >= 0) continue;
+      if (!this.behind(kid)) continue;
       if (kid.kind === "effects" && bg) this.paintBehind(g, kid, bg);
       else kid.paint(g);
     }
@@ -547,7 +547,7 @@ class El {
       }
     }
     for (const kid of this.kids) {
-      if (kid.z < 0) continue;
+      if (this.behind(kid)) continue;
       if (kid.kind === "container") {
         flush();
         kid.paint(layer);
@@ -555,6 +555,12 @@ class El {
     }
     flush();
     g.drawImage(layer.canvas, this.x, this.y);
+  }
+
+  /** Sonora: lo que va detrás del fondo. El zIndex negativo y, como en Windows Media Player, un subview con un zIndex
+   * menor que el de su subview padre con fondo (los recuadros negros de Sentinel, Xbox y Gorillaz). */
+  private behind(kid: El): boolean {
+    return kid.z < 0 || (kid.kind === "container" && this !== this.skin.view && kid.z < this.z && this.has("zindex") && kid.has("zindex") && !!this.img("backgroundimage"));
   }
 
   /** Sonora: la visualización que va detrás del fondo asoma por sus huecos (transparencyColor). Al calcular la
@@ -1096,10 +1102,11 @@ class El {
       // passThrough: su dibujo deja pasar el clic; sus hijos lo siguen recibiendo. La persiana de Mecha tapaba así los
       // botones de cerrar y minimizar.
       const body = () => !this.skin.bool(this, "passthrough", false) && this.drawnAt(lx, ly);
+      let onBody: boolean | undefined;
       for (let i = this.kids.length - 1; i >= 0; i--) {
         // The background's own pixels hide the children behind it: a click
         // there is on the body, not on anemone's visualisation underneath.
-        if (this.kids[i].z < 0 && body()) return this;
+        if (this.behind(this.kids[i]) && (onBody ??= body())) continue;
         const found = this.kids[i].hit(lx, ly);
         if (found) return found;
       }
@@ -1341,6 +1348,8 @@ export class Skin {
   private hovered: El | null = null;
   private animating = false;
   private painting = false;
+  /** Sonora: pintar sin esperar al cuadro (vista previa fuera de pantalla). */
+  eager = false;
   /** Las imágenes pedidas desde el último pintado entero: las que están a la vista. */
   private used = new Set<string>();
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -2087,6 +2096,9 @@ export class Skin {
   changed(reshape = true) {
     this.gen++;
     if (reshape) this.shapeMask = null;
+    // Sonora: una pintada por cuadro, no una por manejador (BlackBerry_Storm hacía 280 por segundo). La primera y la
+    // vista previa, ya: una página oculta puede no recibir cuadros. Con la ventana tapada no se pinta nada.
+    if (this.started && this.canvas.width && !this.eager) return this.animate("all");
     if (this.painting) return;
     this.painting = true;
     queueMicrotask(() => {

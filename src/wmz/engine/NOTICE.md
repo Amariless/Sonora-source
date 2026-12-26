@@ -42,3 +42,5 @@ Cambios de Sonora:
   ventanas sin uno propio (TitlebarXP) y la visualización `windowed` se ve aunque debajo no haya skin.
 - `wmz.ts`, `engine.ts`: los archivos conservan su carpeta (RevertSuperior repite 13 nombres); un nombre suelto
   sigue encontrando el archivo aunque esté en una carpeta. Guiones también con extensión propia (`.wms_js`).
+- `engine.ts`: los cambios de la skin se juntan en una pintada por cuadro, y un `<subview>` con `zIndex` menor que el de
+  su `<subview>` padre con fondo va detrás de ese fondo (como en Windows Media Player).

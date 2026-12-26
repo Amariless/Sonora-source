@@ -183,6 +183,7 @@ async function load(file: Blob, view: string, labels: Record<string, string>, pr
   if (!snapshot) skin.loadLibrary = askLibrary;
   skin.labels = labels;
   skin.presets = presets;
+  skin.eager = snapshot;
   still = images.get(filePath(views[0]?.attrs.backgroundimage ?? ""));
   document.body.append(skin.canvas);
   skin.onPaint = smooth;
