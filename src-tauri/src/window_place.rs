@@ -42,6 +42,91 @@ fn is_wayland() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some() && std::env::var("GDK_BACKEND").map_or(true, |v| !v.starts_with("x11"))
 }
 
+/// Arrastra la ventana desde el mini reproductor.
+#[tauri::command]
+pub fn drag_mini(window: tauri::WebviewWindow) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if let Ok(gtk_window) = window.gtk_window() {
+        drag_freeze::freeze(&gtk_window);
+    }
+    window.start_dragging().map_err(|e| e.to_string())
+}
+
+/// Mientras el escritorio mueve la ventana, GTK no la pinta: así no le llega ningún cuadro, anime lo que anime la
+/// skin (con NVIDIA cada uno puede frenar el movimiento). Congela y suelta GTK, no la página: tras un clic muy rápido
+/// la página no se enteraba de que se había soltado y la ventana quedaba quieta.
+#[cfg(target_os = "linux")]
+mod drag_freeze {
+    use gtk::glib::Propagation;
+    use gtk::prelude::*;
+    use std::cell::Cell;
+    use std::time::{Duration, Instant};
+
+    // Todo ocurre en el hilo de la ventana.
+    thread_local! {
+        static FROZEN: Cell<Option<Instant>> = const { Cell::new(None) };
+        static DRAG: Cell<u32> = const { Cell::new(0) };
+        static WIRED: Cell<bool> = const { Cell::new(false) };
+    }
+
+    pub fn freeze(window: &gtk::ApplicationWindow) {
+        let Some(surface) = window.window() else { return };
+        if !WIRED.replace(true) {
+            wire(window.upcast_ref(), window);
+        }
+        if FROZEN.get().is_none() {
+            surface.freeze_updates();
+        }
+        FROZEN.set(Some(Instant::now()));
+        let drag = DRAG.get().wrapping_add(1);
+        DRAG.set(drag);
+        // Por si nada avisa de que se soltó.
+        let window = window.clone();
+        gtk::glib::timeout_add_local_once(Duration::from_secs(30), move || {
+            if DRAG.get() == drag {
+                thaw(&window);
+            }
+        });
+    }
+
+    fn thaw(window: &gtk::ApplicationWindow) {
+        if FROZEN.take().is_none() {
+            return;
+        }
+        if let Some(surface) = window.window() {
+            surface.thaw_updates();
+            window.queue_draw();
+        }
+    }
+
+    /// Al soltar, el escritorio devuelve el puntero a la ventana (`enter`); un movimiento o un clic nuevos también valen.
+    fn wire(widget: &gtk::Widget, window: &gtk::ApplicationWindow) {
+        let w = window.clone();
+        widget.connect_enter_notify_event(move |_, _| {
+            thaw(&w);
+            Propagation::Proceed
+        });
+        let w = window.clone();
+        widget.connect_motion_notify_event(move |_, _| {
+            // Los primeros movimientos pueden ser de antes de que el escritorio tome el puntero.
+            if FROZEN.get().is_some_and(|since| since.elapsed() > Duration::from_millis(150)) {
+                thaw(&w);
+            }
+            Propagation::Proceed
+        });
+        let w = window.clone();
+        widget.connect_button_press_event(move |_, _| {
+            thaw(&w);
+            Propagation::Proceed
+        });
+        if let Some(container) = widget.downcast_ref::<gtk::Container>() {
+            for child in container.children() {
+                wire(&child, window);
+            }
+        }
+    }
+}
+
 /// Cómo se sujeta la ventana mientras cambia de tamaño: `"corner"`, desde su esquina de arriba a la izquierda (las
 /// skins que abren paneles); `"center"`, alrededor de su centro (al abrir una skin); `"pointer"`, dejando quieto el punto
 /// que está bajo el puntero (Ctrl + rueda: alrededor del centro, al encoger la ventana se le escapaba); `"off"`, nada.

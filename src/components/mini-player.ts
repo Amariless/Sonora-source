@@ -1,7 +1,6 @@
 // El mini reproductor: una pantalla propia dentro de la ventana principal, achicada. Usa los colores y letras del
 // tema elegido; el diseño, los botones y lo que muestra salen de lib/mini-player-config.ts. (Las skins de Winamp
 // dibujan el suyo: webamp-player.ts y wal-player.ts.)
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openMiniMenu } from "../lib/mini-menu";
 import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom, wheelNotches } from "../lib/mini-zoom";
 import { api, type TrackRow } from "../lib/invoke";
@@ -14,7 +13,6 @@ import { tr } from "../lib/i18n";
 import { nudgeSkip, setPlayPause, syncRepeat, syncShuffle } from "../lib/transport-motion";
 import { buildLyricsDisplayLines, findActiveLyricIndex, loadLyricsForTrack, type LyricsDisplayLine } from "../lib/lyrics-loader";
 import { screenFit } from "../lib/screen-room";
-import { frameHolder, whileDragging } from "../lib/drag-freeze";
 
 const WIDTHS = { card: 300, cover: 300, strip: 440 } as const;
 const SCALES = { s: 0.82, m: 1, l: 1.3 } as const;
@@ -267,13 +265,11 @@ export function mountMiniPlayer(onResize: (fit: MiniFit) => void): MiniPlayer {
     e.preventDefault();
     openMiniMenu(e);
   });
-  const holdFrames = frameHolder(window);
   // Se arrastra desde cualquier parte que no sea un control (la portada también).
   root.addEventListener("mousedown", (e) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest("button, input, .mini__seek")) return;
     e.preventDefault();
-    whileDragging(window, holdFrames);
-    void getCurrentWindow().startDragging();
+    void api.dragMini();
   });
 
   const setVolume = (volume: number) => {

@@ -28,7 +28,6 @@ import { getMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
 import { tr } from "../lib/i18n";
 import type { MiniFit, MiniPlayer } from "./mini-player";
 import { screenFit } from "../lib/screen-room";
-import { frameHolder, whileDragging } from "../lib/drag-freeze";
 
 /** Las skins modernas ya son grandes: se amplían menos que las clásicas, y por números enteros para no deformarlas. */
 const SCALE: Record<MiniSize, number> = { s: 1, m: 1, l: 2 };
@@ -134,22 +133,8 @@ export function mountWalPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => voi
     }
   }
   /** Los relojes solo corren mientras suena. */
-  let dragging = false;
-  /** Arrastrando la ventana: sin relojes y sin cuadros dentro de la skin. */
-  function drag() {
-    const skin = frame.contentWindow as (Window & typeof globalThis) | null;
-    if (skin) {
-      const holdFrames = frameHolder(skin);
-      whileDragging(skin, (on) => {
-        dragging = on;
-        holdFrames(on);
-        runClocks();
-      });
-    }
-    void appWindow.startDragging();
-  }
   function runClocks() {
-    const run = store.get().isPlaying && !destroyed && !dragging;
+    const run = store.get().isPlaying && !destroyed;
     if (run && !visTimer) {
       visTimer = window.setInterval(() => {
         if (document.hidden || asking) return;
@@ -286,7 +271,7 @@ export function mountWalPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => voi
       const next = mode > 0 ? "all" : mode < 0 ? "one" : "off";
       if (ready && next !== store.get().repeatMode) store.set({ repeatMode: next });
     },
-    drag,
+    drag: () => void api.dragMini(),
     minimize: () => void appWindow.minimize(),
     close: exit,
   };

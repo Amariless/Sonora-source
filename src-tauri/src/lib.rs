@@ -600,6 +600,7 @@ pub fn run() {
             commands::open_settings_window,
             window_place::arrange_window,
             window_place::anchor_window,
+            window_place::drag_mini,
             window_place::set_settings_pinned,
             commands::prepare_settings_window,
             commands::settings_window_ready,

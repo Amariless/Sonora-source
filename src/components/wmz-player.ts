@@ -303,18 +303,9 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
       .catch((err) => console.warn("No se pudo pasar la portada a la skin:", err));
   }
 
-  let dragging = false;
-  /** Arrastrando la ventana: sin relojes y con los cuadros retenidos en todas las ventanas de la skin. */
-  function hold(on: boolean) {
-    if (on === dragging) return;
-    dragging = on;
-    post({ type: "hold", on });
-    runTimers();
-  }
-
   /** Los relojes solo corren mientras suena; el del espectro, además, con un visualizador a la vista. */
   function runTimers() {
-    const playing = store.get().isPlaying && !destroyed && !dragging;
+    const playing = store.get().isPlaying && !destroyed;
     if (playing && !stateTimer) stateTimer = window.setInterval(() => !document.hidden && sendState(), 250);
     else if (!playing && stateTimer) {
       window.clearInterval(stateTimer);
@@ -523,11 +514,7 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
       case "touched":
         touched = true;
         return;
-      case "drag":
-        hold(true);
-        return void appWindow.startDragging();
-      case "hold":
-        return hold(!!msg.on);
+      case "drag": return void api.dragMini();
       case "openFile": {
         const track = store.get().currentTrack;
         if (touched && track) void api.revealInFolder(track.path).catch((err) => console.error("No se pudo mostrar el archivo:", err));

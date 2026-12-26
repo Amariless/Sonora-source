@@ -243,6 +243,8 @@ export const api = {
     invoke<boolean>("arrange_window", { corner, keepAbove, width, height }),
   /** Cómo se sujeta la ventana al cambiar de tamaño: su esquina (skins que abren paneles), su centro o el punto bajo el puntero. */
   anchorWindow: (mode: "off" | "corner" | "center" | "pointer") => invoke<void>("anchor_window", { mode }),
+  /** Arrastra la ventana desde el mini reproductor (en Linux, sin pintarla mientras tanto). */
+  dragMini: () => invoke<void>("drag_mini"),
   /** Crea Configuración (oculta) por adelantado, para que abrirla después sea instantáneo. */
   prepareSettingsWindow: () => invoke<void>("prepare_settings_window"),
   /** Pone la ventana principal a ese tamaño (recortado a la pantalla) con su mínimo; devuelve el usado. */

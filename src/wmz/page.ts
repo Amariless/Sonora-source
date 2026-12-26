@@ -1,8 +1,7 @@
 // La página de una skin de Windows Media Player. Corre en un iframe aislado (sin acceso a la app, a Tauri ni a la
 // red): todo lo que sabe le llega por mensajes de `components/wmz-player.ts`, y desde aquí solo salen mensajes.
 import "./lockdown";
-import { holdFrames, queueMicrotask, setTimeout } from "./natives";
-import { whileDragging } from "../lib/drag-freeze";
+import { queueMicrotask, setTimeout } from "./natives";
 import { decodeGif, type Gif } from "./gif";
 import { named, SkinImages } from "./frames";
 import { unzip } from "./engine/wmz";
@@ -97,13 +96,6 @@ function send(msg: { type: string; [k: string]: unknown }) {
   }
   // Una skin no abre enlaces ni elige qué se abre.
   if (msg.type === "launchUrl" || msg.type === "picker") return;
-  // Mientras se arrastra la ventana no se dibuja nada, ni aquí ni en las demás ventanas de la skin.
-  if (msg.type === "drag") {
-    whileDragging(window, (on) => {
-      holdFrames(on);
-      if (!on) host({ type: "hold", on });
-    });
-  }
   if (msg.type === "popup") return void host({ ...msg, x: Number(msg.x) * zoom, y: Number(msg.y) * zoom });
   // La vista previa no abre más ventanas.
   if (snapshot && /View$/.test(msg.type)) return;
@@ -203,7 +195,6 @@ window.addEventListener("message", (e) => {
     skin.animate("fx");
   }
   else if (msg?.type === "snapshot") host({ type: "snapshot", url: picture() });
-  else if (msg?.type === "hold") holdFrames(!!msg.on);
 });
 
 // El teclado y el clic derecho no salen solos del iframe.

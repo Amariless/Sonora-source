@@ -35,7 +35,6 @@ import { tr } from "../lib/i18n";
 import { byteSpectrum } from "../lib/spectrum";
 import type { MiniFit, MiniPlayer } from "./mini-player";
 import { screenFit } from "../lib/screen-room";
-import { frameHolder, whileDragging } from "../lib/drag-freeze";
 
 /** Medidas de Winamp, en píxeles de la skin. */
 const WIDTH = 275;
@@ -524,16 +523,8 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => 
   let visTimer = 0;
   let timeTimer = 0;
   let asking = false;
-  let dragging = false;
-  const holdFrames = frameHolder(window);
-  /** Arrastrando la ventana: sin relojes ni cuadros (visualizador). */
-  function hold(on: boolean) {
-    dragging = on;
-    holdFrames(on);
-    runClocks();
-  }
   function runClocks() {
-    const run = store.get().isPlaying && !destroyed && !dragging;
+    const run = store.get().isPlaying && !destroyed;
     if (run && !visTimer) {
       visTimer = window.setInterval(() => {
         if (document.hidden || asking) return;
@@ -779,8 +770,7 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => 
       if (Math.hypot(ev.screenX - start.x, ev.screenY - start.y) < 4) return;
       done();
       window.dispatchEvent(new MouseEvent("mouseup"));
-      whileDragging(window, hold);
-      void appWindow.startDragging();
+      void api.dragMini();
     };
     const done = () => {
       window.removeEventListener("mousemove", move);
