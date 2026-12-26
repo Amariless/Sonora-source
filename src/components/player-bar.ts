@@ -81,6 +81,10 @@ const BUTTON_HTML: Record<TransportButtonId, string> = {
   cinema: `<button class="transport__secondary" id="btn-cinema" title="Modo cine / visualizador" aria-label="Modo cine / visualizador">${icon("maximize", 17)}</button>`,
 };
 
+// La barra de tareas y los controles de sistema de Windows: en Linux son órdenes vacías y, como mientras suena se
+// mandan dos veces por segundo, ni se piden.
+const IS_WINDOWS = navigator.userAgent.includes("Windows");
+
 export function createPlayerBar(): HTMLElement {
   const el = document.createElement("div");
   el.className = "player-bar";
@@ -912,7 +916,7 @@ export function createPlayerBar(): HTMLElement {
     // avise cada vez que cualquiera de los dos cambia — a diferencia del
     // resto de este bloque, no tiene forma de leer el estado del store por
     // su cuenta (es un botón nativo de Windows, no HTML).
-    api.taskbarMediaSetActionStates(state.shuffleEnabled, state.repeatMode !== "off").catch(() => {});
+    if (IS_WINDOWS) api.taskbarMediaSetActionStates(state.shuffleEnabled, state.repeatMode !== "off").catch(() => {});
 
     const track = state.currentTrack;
     if (track) {
@@ -1647,7 +1651,7 @@ export function createPlayerBar(): HTMLElement {
         if (requestedAtMs >= lastManualSeekAtMs) {
           setKnownPosition(pos, requestedAtMs + (respondedAtMs - requestedAtMs) / 2);
         }
-        api.smtcUpdateTimeline(pos, s.currentTrack.duration_secs).catch(() => {});
+        if (IS_WINDOWS) api.smtcUpdateTimeline(pos, s.currentTrack.duration_secs).catch(() => {});
       } catch {
         /* sin reproducción activa */
       }
