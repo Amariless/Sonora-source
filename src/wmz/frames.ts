@@ -83,8 +83,11 @@ export class SkinImages extends Map<string, Img> {
     }
     const now: [string, Uint8Array][] = [];
     let budget = EAGER_PIXELS;
+    const isNamed = (name: string) => used.has(name) || (this.alias.get(baseName(name)) === name && used.has(baseName(name)));
     for (const group of groups.values()) {
-      if (group.length > LONG) {
+      // A los cuadros de una animación los arma el guion, casi nunca se nombran uno a uno. Las skins «Redux» numeran
+      // todos sus recursos (1959.bmp, 1961.bmp…) y los nombran: tratarlos como serie pintaba unas imágenes por otras.
+      if (group.length > LONG && group.filter(([, name]) => isNamed(name)).length <= group.length / 10) {
         group.sort((a, b) => a[0] - b[0]);
         const family: Family = { names: group.map(([, name]) => name), at: 0 };
         group.forEach(([, name, bytes], at) => this.later.set(name, { source: keep(bytes), family, at }));
@@ -92,7 +95,7 @@ export class SkinImages extends Map<string, Img> {
       }
       for (const [, name, bytes] of group) {
         const size = pixels(bytes);
-        const wanted = used.has(name) || (this.alias.get(baseName(name)) === name && used.has(baseName(name)));
+        const wanted = isNamed(name);
         if (name.endsWith(".gif") || (wanted && size <= budget)) {
           budget -= size;
           now.push([name, bytes]);
