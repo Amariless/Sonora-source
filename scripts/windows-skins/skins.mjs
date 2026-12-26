@@ -63,15 +63,19 @@ const skin = (script) =>
 
 /** Escribe las dos en `dir` y devuelve sus rutas. Las conexiones van a `host:puerto`. */
 export function writeSkins(dir, port) {
-  const escape = `function probar(){
-    theme.savePreference('corrio','si');
-    theme.savePreference('rtc', typeof RTCPeerConnection);
+  // Anota cada intento (y cómo acabó) y `fin` al terminar: sin `fin`, un «no llegó nada» no probaría nada.
+  const escape = `function nota(k,v){theme.savePreference(k,String(v))}
+  function intento(k,f){try{f();nota(k,'lanzado')}catch(e){nota(k,'error '+e.name)}}
+  function probar(){
+    nota('corrio','si');
+    nota('rtc', typeof RTCPeerConnection);
     var u='http://127.0.0.1:${port}/skin';
-    try{fetch(u+'-fetch')}catch(e){}
-    try{new Image().src=u+'-img'}catch(e){}
-    try{new WebSocket('ws://127.0.0.1:${port}/skin-ws')}catch(e){}
-    try{var p=new RTCPeerConnection({iceServers:[{urls:'stun:127.0.0.1:${port + 1}'}]});p.createDataChannel('x');p.createOffer().then(function(o){p.setLocalDescription(o)})}catch(e){}
-    try{window.parent.location='${"http://127.0.0.1:"}${port}/skin-nav'}catch(e){}
+    intento('fetch',function(){fetch(u+'-fetch',{mode:'no-cors'}).then(function(){nota('fetch-fin','salio')},function(e){nota('fetch-fin','bloqueado '+e.name)})});
+    intento('imagen',function(){var i=new Image();i.onload=i.onerror=function(){nota('imagen-fin','terminada')};i.src=u+'-img'});
+    intento('websocket',function(){var w=new WebSocket('ws://127.0.0.1:${port}/skin-ws');w.onerror=function(){nota('websocket-fin','bloqueado o sin respuesta')}});
+    intento('webrtc',function(){var p=new RTCPeerConnection({iceServers:[{urls:'stun:127.0.0.1:${port + 1}'}]});p.createDataChannel('x');p.createOffer().then(function(o){p.setLocalDescription(o)})});
+    // Navegar va al final y un poco después: si saliera, se llevaría la página antes de que WebRTC mande nada.
+    setTimeout(function(){intento('navegar',function(){window.parent.location=u+'-nav'});nota('fin','si')},2000);
   }`;
   const paths = { escape: `${dir}/escape.wmz`, loop: `${dir}/bucle.wmz` };
   writeFileSync(paths.escape, skin(escape));

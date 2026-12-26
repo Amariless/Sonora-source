@@ -225,10 +225,16 @@ try {
   hits = [];
   await openMini(page, escapeId);
   check(await page.until("!!document.querySelector('.winamp__frame')", 10000), "la skin de prueba abre");
-  await sleep(6000);
-  check(await page.run(`(localStorage.getItem("sonora:wmzPrefs:${escapeId}") || "").includes("corrio")`), "el código de la skin de prueba llega a ejecutarse");
+  // Hasta que anote `fin`, y un rato más: WebRTC reintenta.
+  await page.until(`(localStorage.getItem("sonora:wmzPrefs:${escapeId}") || "").includes(":fin")`, 20000);
+  await sleep(5000);
+  // Las preferencias se guardan como «prueba.wms:nombre».
+  const notes = await page.run(`Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem("sonora:wmzPrefs:${escapeId}") || "{}")).map(([k, v]) => [k.slice(k.lastIndexOf(":") + 1), v]))`);
+  say(`lo que anotó la skin: ${JSON.stringify(notes)}`);
+  check(notes.fin === "si", "el código de la skin de prueba llega hasta el final");
+  check(["fetch", "imagen", "websocket", "webrtc", "navegar"].every((k) => notes[k]), "la skin hizo los cinco intentos de salida");
+  check(notes.rtc === "undefined", `sin RTCPeerConnection dentro de la skin (${notes.rtc})`);
   check(hits.length === 0, `la skin que intenta salir: ${hits.length} conexiones (${hits.join(", ")})`);
-  say(`RTCPeerConnection dentro de la skin: ${await page.run(`(JSON.parse(localStorage.getItem("sonora:wmzPrefs:${escapeId}") || "{}").rtc) ?? "sin anotar"`)}`);
   await closeMini(page);
 
   // ---- 3. Una skin que no termina: la ventana se recupera.
