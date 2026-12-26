@@ -890,10 +890,13 @@ async fn ensure_settings_window(app: &tauri::AppHandle) -> Result<tauri::Webview
         // redondeadas las dibuja la propia página (y en Windows desaparece el marco grueso de los lados).
         .transparent(crate::COMPOSITED.get().copied().unwrap_or(true))
         .shadow(false);
+    #[cfg(windows)]
+    let window = if cut_network_wanted() { window.additional_browser_args(WEBVIEW2_ARGS) } else { window };
     let window = window
         .build()
         .map_err(|e| e.to_string())?;
     cut_webview_network(&window);
+    reload_when_renderer_dies(&window);
     // Cerrarla con la X la oculta nomás (se reabre al instante, sin reconstruirla).
     let window_for_close = window.clone();
     window.on_window_event(move |event| {
@@ -1498,7 +1501,7 @@ fn skin_turn(label: &str, next: bool) -> u64 {
 }
 
 /// Vigila la apertura de una skin ajena. Su guion corre en la misma hebra que la ventana: si no termina, la página
-/// no puede ni avisarlo. Si en el plazo no llega `opening: false`, en Linux se reinicia ese proceso web. La página
+/// no puede ni avisarlo. Si en el plazo no llega `opening: false`, se reinicia ese proceso web. La página
 /// deja anotada la skin antes de abrirla y no la vuelve a intentar.
 #[tauri::command]
 pub fn skin_guard(app: tauri::AppHandle, window: tauri::WebviewWindow, opening: bool) {
@@ -1531,24 +1534,118 @@ fn restart_hung_window(app: &tauri::AppHandle, label: &str) {
                 let _ = target.destroy();
                 return;
             }
-            // La ventana pudo quedar del tamaño del mini reproductor: vuelve a la grande antes de recargar.
-            let _ = target.set_always_on_top(false);
-            let _ = target.set_resizable(true);
-            let _ = target.set_max_size(None::<tauri::LogicalSize<f64>>);
-            let (min_w, min_h) = fit_to_screen(&target, MAIN_MIN_SIZE.0, MAIN_MIN_SIZE.1);
-            let (w, h) = fit_to_screen(&target, BASE_WINDOW_SIZE.0, BASE_WINDOW_SIZE.1);
-            let _ = target.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
-            let _ = target.set_size(tauri::LogicalSize::new(w, h));
+            restore_main_window(&target);
             view.reload();
         });
     }
-    #[cfg(not(target_os = "linux"))]
+    // En Windows se cierran los procesos de dibujo; el aviso `ProcessFailed` de cada ventana la recarga.
+    #[cfg(windows)]
+    if let Some(window) = app.get_webview_window(label) {
+        if label == "main" {
+            restore_main_window(&window);
+        }
+        let _ = window.with_webview(|webview| {
+            if let Err(e) = kill_renderers(&webview.environment()) {
+                log::warn!("No se pudo cerrar el proceso de la skin: {e}");
+            }
+        });
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
     let _ = (app, label);
 }
 
-/// La interfaz no usa internet: todo lo que sale a la red lo hace Rust. En Linux se le corta la red al motor web
-/// (con un proxy que no existe) y se apaga WebRTC, así una skin ajena no tiene por dónde sacar nada aunque su
-/// aislamiento fallara. En Windows solo queda el aislamiento de la propia skin.
+/// La ventana pudo quedar del tamaño del mini reproductor: vuelve a la grande antes de recargar.
+#[cfg(any(target_os = "linux", windows))]
+fn restore_main_window(target: &tauri::WebviewWindow) {
+    let _ = target.set_always_on_top(false);
+    let _ = target.set_resizable(true);
+    let _ = target.set_max_size(None::<tauri::LogicalSize<f64>>);
+    let (min_w, min_h) = fit_to_screen(target, MAIN_MIN_SIZE.0, MAIN_MIN_SIZE.1);
+    let (w, h) = fit_to_screen(target, BASE_WINDOW_SIZE.0, BASE_WINDOW_SIZE.1);
+    let _ = target.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
+    let _ = target.set_size(tauri::LogicalSize::new(w, h));
+}
+
+#[cfg(windows)]
+fn kill_renderers(environment: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Environment) -> windows::core::Result<()> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2Environment8, COREWEBVIEW2_PROCESS_KIND, COREWEBVIEW2_PROCESS_KIND_RENDERER};
+    use windows::core::Interface;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+    unsafe {
+        let processes = environment.cast::<ICoreWebView2Environment8>()?.GetProcessInfos()?;
+        let mut count = 0;
+        processes.Count(&mut count)?;
+        for i in 0..count {
+            let info = processes.GetValueAtIndex(i)?;
+            let mut kind = COREWEBVIEW2_PROCESS_KIND::default();
+            info.Kind(&mut kind)?;
+            if kind != COREWEBVIEW2_PROCESS_KIND_RENDERER {
+                continue;
+            }
+            let mut pid = 0;
+            info.ProcessId(&mut pid)?;
+            let process = OpenProcess(PROCESS_TERMINATE, false, pid as u32)?;
+            let killed = TerminateProcess(process, 1);
+            let _ = CloseHandle(process);
+            killed?;
+        }
+    }
+    Ok(())
+}
+
+/// Windows: si el proceso que dibuja una ventana se cierra (porque lo cerró el vigilante, o porque falló), la recarga.
+pub fn reload_when_renderer_dies(window: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    {
+        let _ = window.with_webview(|webview| {
+            use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED};
+            use webview2_com::ProcessFailedEventHandler;
+            let result = unsafe {
+                webview.controller().CoreWebView2().and_then(|core| {
+                    let mut token = 0;
+                    core.add_ProcessFailed(
+                        &ProcessFailedEventHandler::create(Box::new(|sender, args| {
+                            let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+                            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                            args.ProcessFailedKind(&mut kind)?;
+                            if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
+                                log::warn!("El proceso de dibujo se cerró: se recarga la ventana");
+                                sender.Reload()?;
+                            }
+                            Ok(())
+                        })),
+                        &mut token,
+                    )
+                })
+            };
+            if let Err(e) = result {
+                log::warn!("No se pudo vigilar el proceso de dibujo: {e}");
+            }
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = window;
+}
+
+/// Argumentos del motor web en Windows (WebView2), los mismos para todas las ventanas (comparten proceso). Los dos
+/// primeros son los que pone Tauri; el resto le corta la red: un proxy que no existe, sin la excepción para
+/// `localhost`, y WebRTC solo por ese proxy. La página de la app no pasa por la red (la entrega el propio programa).
+#[cfg(windows)]
+pub const WEBVIEW2_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required \
+--proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback> --force-webrtc-ip-handling-policy=disable_non_proxied_udp \
+--dns-prefetch-disable --disable-background-networking --no-pings";
+
+/// Si el motor web de Windows nace con la red cortada. En desarrollo la página viene de un servidor local, y la
+/// prueba de `scripts/windows-skins` necesita ver que sin el corte las conexiones sí llegan.
+#[cfg(windows)]
+pub fn cut_network_wanted() -> bool {
+    !tauri::is_dev() && !(cfg!(feature = "wmz-windows") && std::env::var_os("SONORA_WMZ_SIN_CORTE").is_some())
+}
+
+/// La interfaz no usa internet: todo lo que sale a la red lo hace Rust. Por eso al motor web se le corta la red
+/// (con un proxy que no existe) y se le quita WebRTC, así una skin ajena no tiene por dónde sacar nada aunque su
+/// aislamiento fallara. En Windows el corte va en los argumentos con que nace el motor (`WEBVIEW2_ARGS`).
 pub fn cut_webview_network(window: &tauri::WebviewWindow) {
     #[cfg(target_os = "linux")]
     {

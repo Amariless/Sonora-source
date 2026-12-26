@@ -1,0 +1,79 @@
+// Skins .wmz de prueba, propias: una intenta salir a la red y otra no termina nunca. Se arman en el momento.
+import { writeFileSync } from "node:fs";
+import { crc32 } from "node:zlib";
+
+/** Un BMP liso de `w`×`h` (24 bits). */
+function bmp(w, h, [r, g, b]) {
+  const row = Math.ceil((w * 3) / 4) * 4;
+  const out = Buffer.alloc(54 + row * h);
+  out.write("BM");
+  out.writeUInt32LE(out.length, 2);
+  out.writeUInt32LE(54, 10);
+  out.writeUInt32LE(40, 14);
+  out.writeInt32LE(w, 18);
+  out.writeInt32LE(h, 22);
+  out.writeUInt16LE(1, 26);
+  out.writeUInt16LE(24, 28);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out.set([b, g, r], 54 + y * row + x * 3);
+  return out;
+}
+
+/** Zip sin comprimir. */
+function zip(files) {
+  const local = [], central = [];
+  let at = 0;
+  for (const [name, data] of files) {
+    const bytes = Buffer.from(data);
+    const head = Buffer.alloc(30);
+    head.writeUInt32LE(0x04034b50);
+    head.writeUInt16LE(20, 4);
+    head.writeUInt32LE(crc32(bytes), 14);
+    head.writeUInt32LE(bytes.length, 18);
+    head.writeUInt32LE(bytes.length, 22);
+    head.writeUInt16LE(name.length, 26);
+    local.push(head, Buffer.from(name), bytes);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50);
+    entry.writeUInt16LE(20, 4);
+    entry.writeUInt16LE(20, 6);
+    entry.writeUInt32LE(crc32(bytes), 16);
+    entry.writeUInt32LE(bytes.length, 20);
+    entry.writeUInt32LE(bytes.length, 24);
+    entry.writeUInt16LE(name.length, 28);
+    entry.writeUInt32LE(at, 42);
+    central.push(entry, Buffer.from(name));
+    at += 30 + name.length + bytes.length;
+  }
+  const dir = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(dir.length, 12);
+  end.writeUInt32LE(at, 16);
+  return Buffer.concat([...local, dir, end]);
+}
+
+const skin = (script) =>
+  zip([
+    ["prueba.wms", `<theme><view id="v" width="240" height="80" backgroundImage="fondo.bmp" scriptFile="prueba.js" onload="probar()"/></theme>`],
+    ["prueba.js", script],
+    ["fondo.bmp", bmp(240, 80, [40, 90, 160])],
+  ]);
+
+/** Escribe las dos en `dir` y devuelve sus rutas. Las conexiones van a `host:puerto`. */
+export function writeSkins(dir, port) {
+  const escape = `function probar(){
+    theme.savePreference('corrio','si');
+    var u='http://127.0.0.1:${port}/skin';
+    try{fetch(u+'-fetch')}catch(e){}
+    try{new Image().src=u+'-img'}catch(e){}
+    try{new WebSocket('ws://127.0.0.1:${port}/skin-ws')}catch(e){}
+    try{var p=new RTCPeerConnection({iceServers:[{urls:'stun:127.0.0.1:${port}'}]});p.createDataChannel('x');p.createOffer().then(function(o){p.setLocalDescription(o)})}catch(e){}
+    try{window.parent.location='${"http://127.0.0.1:"}${port}/skin-nav'}catch(e){}
+  }`;
+  const paths = { escape: `${dir}/escape.wmz`, loop: `${dir}/bucle.wmz` };
+  writeFileSync(paths.escape, skin(escape));
+  writeFileSync(paths.loop, skin("function probar(){ for(;;){} }"));
+  return paths;
+}

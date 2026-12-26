@@ -1,0 +1,27 @@
+# Prueba a pedido de las skins .wmz en Windows (protecciones, skins y rendimiento). No corre sola: se lanza a mano.
+# El resultado queda en el resumen de la corrida; no sube archivos.
+name: Skins en Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  prueba:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run tauri build -- --no-bundle --features wmz-windows
+      - run: node scripts/windows-skins/prueba.mjs src-tauri/target/release/sonora.exe

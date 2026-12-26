@@ -181,8 +181,13 @@ pub fn run() {
             if opaque {
                 builder = builder.background_color(tauri::window::Color(10, 10, 16, 255));
             }
+            #[cfg(windows)]
+            if commands::cut_network_wanted() {
+                builder = builder.additional_browser_args(commands::WEBVIEW2_ARGS);
+            }
             let main_window = builder.build()?;
             commands::cut_webview_network(&main_window);
+            commands::reload_when_renderer_dies(&main_window);
             // Una app, no un navegador: sin caché de páginas para «atrás» ni cachés grandes de recursos en memoria.
             #[cfg(target_os = "linux")]
             let _ = main_window.with_webview(|wv| {

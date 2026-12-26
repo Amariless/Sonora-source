@@ -21,7 +21,7 @@ pub fn import_skin(path: &Path, extract_dir: &Path) -> anyhow::Result<Theme> {
         Some(ext) if ext == "wsz" => winamp_wsz::import(path, extract_dir),
         Some(ext) if ext == "wal" => winamp_wal::import(path, extract_dir),
         // Traen guiones ajenos, y el corte de red y el vigilante de cuelgues (commands.rs) solo existen en Linux.
-        Some(ext) if ext == "wmz" && !cfg!(target_os = "linux") => Err(anyhow::anyhow!("Las skins .wmz solo funcionan en Linux por ahora.")),
+        Some(ext) if ext == "wmz" && !cfg!(any(target_os = "linux", all(windows, feature = "wmz-windows"))) => Err(anyhow::anyhow!("Las skins .wmz solo funcionan en Linux por ahora.")),
         Some(ext) if ext == "wmz" => wmp_wmz::import(path, extract_dir),
         other => Err(anyhow::anyhow!("Formato de skin no soportado: {other:?} (se esperaba .wsz, .wal o .wmz)")),
     }
