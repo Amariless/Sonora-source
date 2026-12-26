@@ -6,6 +6,8 @@ pub mod external_info;
 pub mod fsutil;
 pub mod library;
 pub mod open_files;
+#[cfg(all(feature = "perfil", target_os = "linux"))]
+mod perfil;
 pub mod watcher;
 pub mod cover_lookup;
 pub mod discord;
@@ -53,6 +55,8 @@ use tauri::{Emitter, Manager};
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     commands::mark_process_start();
+    #[cfg(all(feature = "perfil", target_os = "linux"))]
+    perfil::install();
     // Linux: elegir cómo dibuja WebKitGTK (el motor web de la ventana). Se
     // decide ANTES de que Tauri arranque el webview, y queda anotado en
     // `RENDER_MODE` para que la interfaz sepa si hay aceleración de GPU de
