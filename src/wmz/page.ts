@@ -144,7 +144,7 @@ async function load(file: Blob, view: string, labels: Record<string, string>, pr
   const files = await unzip(whole);
   const wms = [...files.keys()].find((name) => name.endsWith(".wms"));
   if (!wms) throw new Error("la skin no trae un archivo .wms");
-  const scripts = new Map([...files].filter(([name]) => name.endsWith(".js")).map(([name, bytes]) => [name, decode(bytes)]));
+  const scripts = new Map([...files].filter(([name]) => /\.(js|pod)$/.test(name)).map(([name, bytes]) => [name, decode(bytes)]));
   const theme = parse(decode(files.get(wms)!));
   const views = theme.children.filter((n) => n.tag === "view");
   const node = view ? views.find((n) => n.attrs.id?.toLowerCase() === view) : views[0];

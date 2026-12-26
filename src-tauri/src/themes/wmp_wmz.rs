@@ -59,7 +59,7 @@ fn repack(wmz: &Path, sounds: &Path) -> anyhow::Result<Vec<u8>> {
         let name = name.rsplit('/').next().unwrap_or_default().to_string();
         let lower = name.to_lowercase();
         let extension = lower.rsplit('.').next().unwrap_or_default();
-        if !["wms", "js", "bmp", "gif", "png", "jpg", "jpeg", "wav"].contains(&extension) || !seen.insert(lower.clone()) {
+        if !["wms", "js", "pod", "bmp", "gif", "png", "jpg", "jpeg", "wav"].contains(&extension) || !seen.insert(lower.clone()) {
             continue;
         }
         let mut bytes = Vec::new();
@@ -74,7 +74,7 @@ fn repack(wmz: &Path, sounds: &Path) -> anyhow::Result<Vec<u8>> {
             std::fs::write(sounds.join(&lower), &bytes)?;
             continue;
         }
-        if !["wms", "js"].contains(&extension) {
+        if !["wms", "js", "pod"].contains(&extension) {
             // Una imagen que no se puede medir se deja fuera: la skin avisa que le falta.
             let Some((w, h)) = dimensions(&bytes) else { continue };
             pixels += w as u64 * h as u64;
