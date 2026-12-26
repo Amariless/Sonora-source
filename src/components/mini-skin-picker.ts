@@ -14,9 +14,6 @@ import { importSkin, THEMES_IMPORTED } from "../lib/skin-import";
 import { confirmDestructiveAction } from "./confirm-dialog";
 import { openSkinExplorer } from "./skin-explorer";
 
-/** Las .wmz, solo en Linux por ahora (ver themes/mod.rs). */
-const WMZ = /linux/i.test(navigator.userAgent);
-
 const previews = new Map<string, Promise<string | null>>();
 
 /** La imagen de una skin como dirección `blob:`; `null` si la skin no deja sacar ninguna. */
@@ -145,9 +142,9 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
         <button type="button" class="btn-primary" data-act="explore">${icon("search", 15)} Explorar skins</button>
-        <button type="button" class="btn-secondary" data-act="import">${icon("upload", 15)} ${WMZ ? "Importar skin (.wsz, .wal o .wmz)" : "Importar skin (.wsz o .wal)"}</button>
+        <button type="button" class="btn-secondary" data-act="import">${icon("upload", 15)} Importar skin (.wsz, .wal o .wmz)</button>
         <button type="button" class="btn-secondary" data-act="museum">Buscar skins en Winamp Skin Museum</button>
-        ${WMZ ? `<button type="button" class="btn-secondary" data-act="wmp">Buscar skins de Windows Media Player</button>` : ""}
+        <button type="button" class="btn-secondary" data-act="wmp">Buscar skins de Windows Media Player</button>
       </div>
       <div class="settings-desc" style="margin-top:14px;">
         Las skins de Windows Media Player (.wmz) no reproducen vídeo (en su lugar va la portada), no graban ni leen discos, no abren páginas web y sus zonas transparentes no dejan pasar los clics.
@@ -266,7 +263,7 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
 
   host.querySelector('[data-act="import"]')!.addEventListener("click", async () => {
     try {
-      const selected = await open({ multiple: false, filters: [{ name: "Skins", extensions: ["wsz", "wal", ...(WMZ ? ["wmz"] : [])] }] });
+      const selected = await open({ multiple: false, filters: [{ name: "Skins", extensions: ["wsz", "wal", "wmz"] }] });
       if (!selected) return;
       // Importada desde aquí, queda puesta en el mini reproductor (el tema de la app no se toca).
       const skin = await importSkin(selected as string);

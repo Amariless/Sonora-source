@@ -1,4 +1,4 @@
-// Prueba en Windows de las skins .wmz y sus protecciones, contra la app compilada con `--features wmz-windows`.
+// Prueba en Windows de las skins .wmz y sus protecciones, contra la app compilada con `--features prueba-skins` (las mismas barreras que la publicada, más dos interruptores para probarlas).
 // Uso: node scripts/windows-skins/prueba.mjs <sonora.exe>. Escribe el resultado en la salida (y en el resumen de
 // GitHub Actions). Las skins de la comunidad se bajan en el momento desde archive.org; no se guardan en el repo.
 import { spawn, execFileSync } from "node:child_process";

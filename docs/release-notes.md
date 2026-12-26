@@ -1,10 +1,10 @@
 ## 1.5.0
 
-- Browse skins: search Winamp skins (and, on Linux, Windows Media Player ones), add, use and remove them without leaving Sonora.
+- Browse skins: search Winamp and Windows Media Player skins, add, use and remove them without leaving Sonora.
 - Themes: new 1-bit (light and dark) and Turbo. Native is now called Coral. Glass, Groove and Neon were removed.
 - Console mode: screens for lyrics, search, genres and profile, volume, TV-style power on and off, four themes with their own shape (teletext, VHS, oscilloscope, handheld LCD), 12 cover filters you can pick per theme, draggable progress bar and more settings.
 - Mini player: smoother dragging, Ctrl + wheel resizes around the pointer, and opening its menu can no longer freeze the window on Linux.
-- Windows Media Player skins (.wmz, Linux only): search box, playlist list, cover and time counter work, many more skins look right, and they use much less processor. No longer marked as experimental.
+- Windows Media Player skins (.wmz) now work on Windows too, isolated from your files, from Sonora and from the internet. Search box, playlist list, cover and time counter work, many more skins look right, and they use much less processor. No longer marked as experimental.
 - Fixed a hang when skipping songs many times in a row.
 - Lower processor use while paused and while making thumbnails, and faster library scans.
 - A user guide in `GUIDE/`, including how to make themes and skins.

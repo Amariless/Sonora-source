@@ -30,7 +30,7 @@ import { getTitlebarConfig, saveTitlebarConfig, type TitlebarExtraId } from "../
 import { choiceRow, toggleRow } from "./cinema-modes";
 import { consoleProfileChoices, getConsoleProfileName, setConsoleProfileName } from "./console/console-profiles";
 
-/** Las .wmz y el desplazamiento suave propio, solo en Linux. */
+/** El desplazamiento suave propio, solo en Linux. */
 const LINUX = /linux/i.test(navigator.userAgent);
 const CROSSFADE_KEY = "sonora:crossfadeSecs";
 const TRAY_KEY = "sonora:closeToTray";
@@ -124,7 +124,7 @@ export function createWelcomeExtras() {
     paint();
     const importOne = async () => {
       try {
-        const selected = await open({ multiple: false, filters: [{ name: "Skins", extensions: ["wsz", "wal", ...(LINUX ? ["wmz"] : [])] }] });
+        const selected = await open({ multiple: false, filters: [{ name: "Skins", extensions: ["wsz", "wal", "wmz"] }] });
         if (!selected) return;
         const skin = await importSkin(selected as string);
         if (!skin) return;
@@ -149,7 +149,7 @@ export function createWelcomeExtras() {
       button("Explorar skins", "search", explore),
       button("Importar skin", "upload", () => void importOne()),
       button("Skins de Winamp", null, () => void openExternal(SKIN_MUSEUM_URL)),
-      ...(LINUX ? [button("Skins de Windows Media Player", null, () => void openExternal(WMP_ARCHIVE_URL))] : [])
+      button("Skins de Windows Media Player", null, () => void openExternal(WMP_ARCHIVE_URL))
     );
     const hint = document.createElement("small");
     hint.className = "welcome__hint";

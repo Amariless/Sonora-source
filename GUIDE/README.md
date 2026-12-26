@@ -29,7 +29,7 @@ Each guide has a working example in [`examples/`](examples) that you can import 
 | [Console screen](make-a-console-screen.md) | The look of the screen in console mode |
 | [Classic Winamp skin](make-a-classic-winamp-skin.md) | A `.wsz` for the mini player |
 | [Modern Winamp skin](make-a-modern-winamp-skin.md) | A `.wal` for the mini player |
-| [Windows Media Player skin](make-a-windows-media-player-skin.md) | A `.wmz` for the mini player (Linux) |
+| [Windows Media Player skin](make-a-windows-media-player-skin.md) | A `.wmz` for the mini player |
 
 The examples are drawn by [`examples/make-examples.py`](examples/make-examples.py); run it after changing it:
 

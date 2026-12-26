@@ -16,7 +16,7 @@ Open **Settings → Appearance**.
 Open **Settings → Appearance → Mini player skin**.
 
 - **Add from the internet:** **Browse skins** ([guide](browse-skins.md)).
-- **Add a file you have:** **Import skin**, or drop the file on Sonora's window. `.wsz` and `.wal` are Winamp skins; `.wmz` are Windows Media Player skins (Linux only).
+- **Add a file you have:** **Import skin**, or drop the file on Sonora's window. `.wsz` and `.wal` are Winamp skins; `.wmz` are Windows Media Player skins.
 - **Switch:** click a skin, or right-click the mini player and choose one.
 - **Back to Sonora's own mini player:** click the **Sonora** card.
 - **Remove:** **Delete** on the skin's card. The original file on your computer is not touched.

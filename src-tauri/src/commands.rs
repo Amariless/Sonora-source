@@ -1650,7 +1650,7 @@ pub const WEBVIEW2_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartS
 /// prueba de `scripts/windows-skins` necesita ver que sin el corte las conexiones sí llegan.
 #[cfg(windows)]
 pub fn cut_network_wanted() -> bool {
-    !tauri::is_dev() && !(cfg!(feature = "wmz-windows") && std::env::var_os("SONORA_WMZ_SIN_CORTE").is_some())
+    !tauri::is_dev() && !(cfg!(feature = "prueba-skins") && std::env::var_os("SONORA_WMZ_SIN_CORTE").is_some())
 }
 
 /// Los argumentos con que nace el motor web en Windows; `None` = los de fábrica.
@@ -1659,7 +1659,7 @@ pub fn webview2_args() -> Option<String> {
     let cut = cut_network_wanted();
     // Solo en la compilación de prueba: WebView2 ignora su variable de entorno cuando el programa ya le pasa
     // argumentos, así que aquí se suman a mano (con ellos va el puerto de depuración).
-    #[cfg(feature = "wmz-windows")]
+    #[cfg(feature = "prueba-skins")]
     if let Ok(extra) = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
         // Sin el corte hay que repetir lo que la app pone de fábrica.
         let base = if cut { WEBVIEW2_ARGS } else { "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required" };
@@ -1673,7 +1673,7 @@ pub fn webview2_args() -> Option<String> {
 #[cfg(windows)]
 pub fn no_webrtc_script() -> Option<&'static str> {
     // La compilación de prueba puede quitarla para comprobar que los argumentos del motor bastan por sí solos.
-    let off = cfg!(feature = "wmz-windows") && std::env::var_os("SONORA_WMZ_SIN_BARRERA").is_some();
+    let off = cfg!(feature = "prueba-skins") && std::env::var_os("SONORA_WMZ_SIN_BARRERA").is_some();
     (cut_network_wanted() && !off).then_some(
         "for (const n of ['RTCPeerConnection','webkitRTCPeerConnection','WebTransport']) try { Object.defineProperty(window, n, { value: undefined, writable: false, configurable: false }) } catch {}",
     )

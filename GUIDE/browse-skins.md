@@ -29,7 +29,6 @@ Skins you imported from a file also show as added.
 
 - Sonora only goes online for this while the browser is open.
 - Skins come from the [Internet Archive](https://archive.org) and belong to their authors. Sonora does not host them.
-- Windows Media Player skins (`.wmz`) are available on Linux only.
 
 ## If something goes wrong
 

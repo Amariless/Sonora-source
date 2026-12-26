@@ -23,5 +23,5 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      - run: npm run tauri build -- --no-bundle --features wmz-windows
+      - run: npm run tauri build -- --no-bundle --features prueba-skins
       - run: node scripts/windows-skins/prueba.mjs src-tauri/target/release/sonora.exe

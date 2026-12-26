@@ -23,8 +23,6 @@ import {
 } from "../lib/skin-store";
 import { confirmDestructiveAction } from "./confirm-dialog";
 
-/** Las .wmz, solo en Linux por ahora (ver themes/mod.rs). */
-const WMZ = /linux/i.test(navigator.userAgent);
 const PAGE = 48;
 const ADULT_KEY = "sonora:skinStoreShowAdult";
 
@@ -53,14 +51,10 @@ export function openSkinExplorer(options: { onClose?: () => void } = {}) {
   root.innerHTML = `
     <header class="skin-explorer__head" data-tauri-drag-region>
       <h2 data-tauri-drag-region>Explorar skins</h2>
-      ${
-        WMZ
-          ? `<div class="skin-explorer__tabs" role="group">
-              <button type="button" data-kind="winamp">Winamp</button>
-              <button type="button" data-kind="wmp">Windows Media Player</button>
-            </div>`
-          : ""
-      }
+      <div class="skin-explorer__tabs" role="group">
+        <button type="button" data-kind="winamp">Winamp</button>
+        <button type="button" data-kind="wmp">Windows Media Player</button>
+      </div>
       <div class="search-bar">
         ${icon("search", 16)}
         <input type="text" placeholder="Buscar skins" aria-label="Buscar skins" spellcheck="false" />

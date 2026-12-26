@@ -42,6 +42,14 @@ fn clean_path(name: &str) -> String {
     name.split(['/', '\\']).filter(|part| !matches!(*part, "" | "." | "..")).collect::<Vec<_>>().join("/")
 }
 
+/// Si un nombre (en minúsculas) sirve de archivo dentro de una carpeta también en Windows: `c:x.wav` se escribiría
+/// en otra unidad, `a:b` en un flujo oculto, y `com1.wav` en un puerto.
+fn plain_file(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let port = stem.len() == 4 && (stem.starts_with("com") || stem.starts_with("lpt")) && stem.ends_with(|c: char| c.is_ascii_digit());
+    !name.contains(':') && !port && !["con", "prn", "aux", "nul"].contains(&stem)
+}
+
 /// Lee la skin con todos los topes y devuelve un zip limpio. Las carpetas se conservan (hay skins que repiten
 /// nombres en carpetas distintas), contadas desde la del `.wms`.
 fn repack(wmz: &Path, sounds: &Path) -> anyhow::Result<Vec<u8>> {
@@ -92,8 +100,9 @@ fn repack(wmz: &Path, sounds: &Path) -> anyhow::Result<Vec<u8>> {
         if extension == "wav" {
             std::fs::create_dir_all(sounds)?;
             // Solo el nombre suelto, así que no puede salirse de la carpeta. El de más arriba manda.
-            let file = sounds.join(lower.rsplit('/').next().unwrap_or_default());
-            if !file.exists() {
+            let leaf = lower.rsplit('/').next().unwrap_or_default();
+            let file = sounds.join(leaf);
+            if plain_file(leaf) && !file.exists() {
                 std::fs::write(file, &bytes)?;
             }
             continue;
@@ -171,6 +180,16 @@ mod tests {
 
     fn gif(w: u16, h: u16) -> Vec<u8> {
         [b"GIF89a".as_slice(), &w.to_le_bytes(), &h.to_le_bytes(), &[0, 0, 0, b';']].concat()
+    }
+
+    #[test]
+    fn los_sonidos_no_pueden_salirse_de_su_carpeta() {
+        for bad in ["c:x.wav", "a.wav:oculto.wav", "com1.wav", "nul.wav"] {
+            assert!(!plain_file(bad), "{bad}");
+        }
+        for good in ["click.wav", "común 1.wav", "console.wav", "lpt.wav"] {
+            assert!(plain_file(good), "{good}");
+        }
     }
 
     #[test]

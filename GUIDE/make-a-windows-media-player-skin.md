@@ -1,6 +1,6 @@
 # Make a Windows Media Player skin (.wmz)
 
-A `.wmz` is a `.zip` with a `.wms` file (the layout, in XML), bitmap images and, if you want, `.js` scripts. Sonora runs these **on Linux only**.
+A `.wmz` is a `.zip` with a `.wms` file (the layout, in XML), bitmap images and, if you want, `.js` scripts. Sonora runs them on Linux and Windows.
 
 ## Try the example
 
