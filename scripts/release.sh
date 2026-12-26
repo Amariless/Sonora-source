@@ -43,7 +43,8 @@ open("package-lock.json", "w", encoding="utf-8").write(lock)
 PY
 
 git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
-git commit -m "Versión $VERSION"
+# Si la versión ya se había subido a mano al preparar la publicación, no hay nada que confirmar.
+git diff --cached --quiet || git commit -m "Versión $VERSION"
 git tag "v$VERSION"
 git push origin HEAD "v$VERSION"
 echo

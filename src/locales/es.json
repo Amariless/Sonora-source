@@ -411,6 +411,12 @@
  "whatsnew.v130.duplicate": "Sonora pregunta antes de reemplazar una skin o un tema que ya tienes.",
  "whatsnew.v130.console": "Modo consola: su icono ya se mueve y el botón de salir forma parte de la pantalla.",
  "whatsnew.v141.shift": "Sincronizar letra: mantén pulsado ◀ ▶ para seguir moviendo los marcadores, o haz clic en el número y escribe cuánto.",
+ "whatsnew.v150.explore": "Explorar skins: busca skins de Winamp (y en Linux también de Windows Media Player), añádelas y úsalas sin salir de Sonora.",
+ "whatsnew.v150.themes": "Temas nuevos: 1-bit y Turbo. Nativo ahora se llama Coral, y se quitan Cristal, Surco y Neón.",
+ "whatsnew.v150.console": "Modo consola: letra, buscador, géneros, perfil y volumen, cuatro temas con forma propia y 12 filtros de portada.",
+ "whatsnew.v150.mini": "Mini reproductor: se arrastra sin tirones y ya no se congela al abrir su menú.",
+ "whatsnew.v150.wmz": "Skins de Windows Media Player (Linux): se ven y funcionan muchas más, y usan bastante menos procesador.",
+ "whatsnew.v150.fixes": "Saltar muchas canciones seguidas ya no cuelga la ventana, y la biblioteca se escanea más rápido.",
  "store.downloads": "Descargas: {n}",
  "store.downloading": "Descargando… {pct} %"
 }
