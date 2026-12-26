@@ -136,7 +136,13 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
       <div class="settings-desc">
         Elegir una skin no cambia el tema de la app. El clic derecho sobre el mini reproductor abre un menú, donde también puedes cambiar de skin.
       </div>
-      <div class="grid-cards skin-grid"></div>
+      <div class="theme-grid-section skin-section is-collapsed">
+        <div class="theme-grid-section__clip">
+          <div class="grid-cards skin-grid"></div>
+          <div class="theme-grid-section__fade"></div>
+        </div>
+        <button type="button" class="btn-secondary theme-grid-section__toggle" hidden>Mostrar todas las skins</button>
+      </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
         <button type="button" class="btn-secondary" data-act="import">${icon("upload", 15)} ${WMZ ? "Importar skin (.wsz, .wal o .wmz)" : "Importar skin (.wsz o .wal)"}</button>
         <button type="button" class="btn-secondary" data-act="museum">Buscar skins en Winamp Skin Museum</button>
@@ -147,6 +153,22 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
       </div>
     </div>`;
   const grid = host.querySelector<HTMLDivElement>(".skin-grid")!;
+
+  // Contraída como la de temas: poco más de una fila. El botón solo aparece si hay algo que quede fuera.
+  const section = host.querySelector<HTMLElement>(".skin-section")!;
+  const toggle = section.querySelector<HTMLButtonElement>(".theme-grid-section__toggle")!;
+  toggle.addEventListener("click", () => {
+    const collapsed = section.classList.toggle("is-collapsed");
+    toggle.textContent = collapsed ? "Mostrar todas las skins" : "Mostrar menos";
+  });
+  const overflow = new ResizeObserver(() => {
+    if (!grid.isConnected) return overflow.disconnect();
+    if (!grid.offsetHeight) return;
+    const fits = grid.offsetTop + grid.offsetHeight <= 380; // el alto contraído (global.css)
+    toggle.hidden = fits;
+    section.classList.toggle("is-short", fits);
+  });
+  overflow.observe(grid);
 
   let sample: TrackRow | null = null;
   const paintSonora = () => {
@@ -183,7 +205,15 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
       ),
     ].join("");
     paintSonora();
-    grid.querySelectorAll<HTMLElement>(".skin-card").forEach((el) => {
+    // La vista previa de cada skin se dibuja cuando su tarjeta queda a la vista, no antes.
+    const seen = new IntersectionObserver((entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        seen.unobserve(target);
+        show(target as HTMLElement);
+      }
+    });
+    function show(el: HTMLElement) {
       const skin = skins.find((s) => s.id === el.dataset.skin);
       if (!skin) return;
       void previewUrl(skin).then((url) => {
@@ -199,7 +229,8 @@ export function renderMiniSkinPicker(host: HTMLElement, onChange: () => void) {
         if (skin.source === "WinampWsz") img.className = "is-pixel";
         box.replaceChildren(img);
       });
-    });
+    }
+    grid.querySelectorAll(".skin-card").forEach((el) => seen.observe(el));
   }
 
   function choose(el: HTMLElement) {

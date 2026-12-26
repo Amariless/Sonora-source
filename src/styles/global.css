@@ -2691,6 +2691,17 @@ body.is-col-resizing * {
 .theme-grid-section__toggle {
   margin-top: 12px;
 }
+/* La de skins vive dentro de un panel: el difuminado va a su color, y sin nada escondido no hay difuminado. */
+.skin-section .theme-grid-section__fade {
+  background: linear-gradient(to bottom, transparent, var(--color-surface));
+}
+/* Una fila entera de skins (con su botón de eliminar) y el comienzo de la siguiente. */
+.skin-section.is-collapsed .theme-grid-section__clip {
+  max-height: 380px;
+}
+.skin-section.is-short .theme-grid-section__fade {
+  display: none;
+}
 
 /* ---------- Tabs (Configuración) ---------- */
 
