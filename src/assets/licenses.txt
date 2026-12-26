@@ -1124,6 +1124,7 @@ serde_with_macros 3.25.0 — MIT OR Apache-2.0 — https://github.com/jonasbb/se
 serialize-to-javascript 0.1.2 — MIT OR Apache-2.0 — https://github.com/chippers/serialize-to-javascript
 serialize-to-javascript-impl 0.1.2 — MIT OR Apache-2.0 — https://github.com/chippers/serialize-to-javascript
 servo_arc 0.4.3 — MIT OR Apache-2.0 — https://github.com/servo/stylo
+sha1 0.10.7 — MIT OR Apache-2.0 — https://github.com/RustCrypto/hashes
 sha2 0.10.9 — MIT OR Apache-2.0 — https://github.com/RustCrypto/hashes
 sha2 0.11.3 — MIT OR Apache-2.0 — https://github.com/RustCrypto/hashes
 signal-hook-registry 1.4.9 — MIT OR Apache-2.0 — https://github.com/vorner/signal-hook
@@ -1443,7 +1444,6 @@ SOFTWARE.
 ------------------------------------------------------------------------------
 @tauri-apps/plugin-dialog 2.8.4 — MIT OR Apache-2.0 — https://github.com/tauri-apps/plugins-workspace
 @tauri-apps/plugin-fs 2.7.1 — MIT OR Apache-2.0 — https://github.com/tauri-apps/plugins-workspace
-@tauri-apps/plugin-global-shortcut 2.4.1 — MIT OR Apache-2.0 — https://github.com/tauri-apps/plugins-workspace
 @tauri-apps/plugin-shell 2.6.0 — MIT OR Apache-2.0 — https://github.com/tauri-apps/plugins-workspace
 tauri-plugin-dialog 2.8.4 — Apache-2.0 OR MIT — https://github.com/tauri-apps/plugins-workspace
 tauri-plugin-fs 2.7.1 — Apache-2.0 OR MIT — https://github.com/tauri-apps/plugins-workspace
@@ -9994,6 +9994,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
+sha1 0.10.7 — MIT OR Apache-2.0 — https://github.com/RustCrypto/hashes
 sha2 0.10.9 — MIT OR Apache-2.0 — https://github.com/RustCrypto/hashes
 
 Copyright (c) 2006-2009 Graydon Hoare

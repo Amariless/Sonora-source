@@ -27,7 +27,6 @@
     "fs:allow-exists",
     "fs:allow-write-file",
     "fs:allow-write-text-file",
-    "shell:default",
-    "global-shortcut:default"
+    "shell:default"
   ]
 }
