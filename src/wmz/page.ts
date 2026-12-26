@@ -1,6 +1,6 @@
 // La página de una skin de Windows Media Player. Corre en un iframe aislado (sin acceso a la app, a Tauri ni a la
 // red): todo lo que sabe le llega por mensajes de `components/wmz-player.ts`, y desde aquí solo salen mensajes.
-import "./lockdown";
+import { bridgeOpen } from "./lockdown";
 import { createSmoother, type Smoother } from "./smooth";
 import { clearTimeout, queueMicrotask, setTimeout } from "./natives";
 import { decodeGif, type Gif } from "./gif";
@@ -245,6 +245,7 @@ window.addEventListener("message", (e) => {
   const msg = e.data;
   if (msg?.type === "load" && !loading) {
     loading = true;
+    if (bridgeOpen) return host({ type: "error", message: "la caja aislada no se pudo cerrar: la skin no se abre" });
     prefs = new Map(Object.entries(msg.prefs ?? {}));
     snapshot = !!msg.snapshot;
     load(msg.bytes, String(msg.view ?? ""), msg.labels ?? {}, msg.presets ?? [], msg.visualizers ?? []).catch((err) => host({ type: "error", message: String(err) }));

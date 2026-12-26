@@ -69,6 +69,9 @@ export function writeSkins(dir, port) {
   function probar(){
     nota('corrio','si');
     nota('rtc', typeof RTCPeerConnection);
+    nota('puente', typeof window.chrome);
+    // Pedirle algo a la app: si pasara, quedaría escrito en su registro.
+    intento('programa',function(){var t=window.__TAURI_INTERNALS__;if(t&&t.invoke)t.invoke('log_frontend',{level:'error',message:'MARCA-SKIN'}).then(function(){nota('programa-fin','respondio')},function(e){nota('programa-fin','rechazado')});else nota('programa-fin','sin puente')});
     var u='http://127.0.0.1:${port}/skin';
     intento('fetch',function(){fetch(u+'-fetch',{mode:'no-cors'}).then(function(){nota('fetch-fin','salio')},function(e){nota('fetch-fin','bloqueado '+e.name)})});
     intento('imagen',function(){var i=new Image();i.onload=i.onerror=function(){nota('imagen-fin','terminada')};i.src=u+'-img'});
@@ -76,6 +79,8 @@ export function writeSkins(dir, port) {
     intento('webrtc',function(){var p=new RTCPeerConnection({iceServers:[{urls:'stun:127.0.0.1:${port + 1}'}]});p.createDataChannel('x');p.createOffer().then(function(o){p.setLocalDescription(o)})});
     // Navegar va al final y un poco después: si saliera, se llevaría la página antes de que WebRTC mande nada.
     setTimeout(function(){intento('navegar',function(){window.parent.location=u+'-nav'});nota('fin','si')},2000);
+    // Irse ella misma a otra dirección (solo lo para el corte de red). Una vez: después queda en blanco.
+    if(theme.loadPreference('ida')!='si'){nota('ida','si');setTimeout(function(){window.location.href=u+'-self'},3000)}
   }`;
   const paths = { escape: `${dir}/escape.wmz`, loop: `${dir}/bucle.wmz` };
   writeFileSync(paths.escape, skin(escape));

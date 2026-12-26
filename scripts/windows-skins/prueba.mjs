@@ -232,7 +232,14 @@ try {
   const notes = await page.run(`Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem("sonora:wmzPrefs:${escapeId}") || "{}")).map(([k, v]) => [k.slice(k.lastIndexOf(":") + 1), v]))`);
   say(`lo que anotó la skin: ${JSON.stringify(notes)}`);
   check(notes.fin === "si", "el código de la skin de prueba llega hasta el final");
-  check(["fetch", "imagen", "websocket", "webrtc", "navegar"].every((k) => notes[k]), "la skin hizo los cinco intentos de salida");
+  check(["fetch", "imagen", "websocket", "webrtc", "navegar", "programa", "ida"].every((k) => notes[k]), "la skin hizo todos sus intentos");
+  check(notes.puente === "undefined", `sin puente del motor web dentro de la skin (${notes.puente})`);
+  // Que la app obedezca a la página (así el registro sirve de testigo) y no a la skin.
+  await page.run(invoke("log_frontend", { level: "error", message: "MARCA-PAGINA" }));
+  await sleep(1500);
+  const log = readFileSync(`${process.env.APPDATA}/com.sonora.player/logs/sonora.log`, "utf8");
+  check(log.includes("MARCA-PAGINA"), "el registro de la app recoge lo que pide la página");
+  check(!log.includes("MARCA-SKIN"), "la skin no puede dar órdenes a la app");
   check(notes.rtc === "undefined", `sin RTCPeerConnection dentro de la skin (${notes.rtc})`);
   check(hits.length === 0, `la skin que intenta salir: ${hits.length} conexiones (${hits.join(", ")})`);
   await closeMini(page);
