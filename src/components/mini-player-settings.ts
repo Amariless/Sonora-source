@@ -14,6 +14,7 @@ import { wireDragReorder } from "../lib/drag-reorder";
 import { icon } from "../lib/icons";
 import { getMiniSkin } from "../lib/mini-skin";
 import { reveal } from "../lib/reveal";
+import { getSkinSmoothing, setSkinSmoothing, SKIN_SMOOTHING_KEY, SKIN_SMOOTHINGS, type SkinSmoothing } from "../lib/skin-smoothing";
 import { getSkinVizConfig, saveSkinVizConfig, type SkinVizMode } from "../lib/skin-visualizers";
 import { ALL_VISUALIZER_PACKS, VISUALIZER_PACK_LABELS } from "../lib/visualizer-packs-config";
 
@@ -88,7 +89,15 @@ export function renderMiniPlayerSettings(host: HTMLElement) {
     note.className = "settings-desc";
     note.style.margin = "0";
     note.textContent = "El aspecto y los botones los trae la skin. Ctrl + rueda sobre ella también la agranda o la encoge.";
-    host.replaceChildren(panel("Ventana de la skin", note, size, corner, onTop));
+    const smoothing = choiceRow<SkinSmoothing>(
+      "Bordes al agrandar",
+      getSkinSmoothing(),
+      SKIN_SMOOTHINGS.map(([value, label]) => ({ value, label, art: "" })),
+      setSkinSmoothing
+    );
+    const edges = note.cloneNode() as HTMLElement;
+    edges.textContent = "Solo se nota con la skin agrandada. En las skins clásicas de Winamp solo cambia entre nítido y suave.";
+    host.replaceChildren(panel("Ventana de la skin", note, size, corner, onTop, smoothing, edges));
     if (skin.source === "WmpWmz") {
       const visualizers = panel("Tus visualizadores en la skin", ...skinVisualizerOptions());
       visualizers.id = "settings-skin-visualizers";
@@ -168,7 +177,8 @@ function skinVisualizerOptions(): HTMLElement[] {
       })
     )
   );
-  packs.hidden = config.mode !== "packs";
+  // Con `hidden` no basta: la clase `.cine-opts` fija `display: flex`.
+  if (config.mode !== "packs") reveal(packs, false);
   const mode = choiceRow<SkinVizMode>(
     "Cuáles se añaden",
     config.mode,
@@ -189,5 +199,6 @@ function skinVisualizerOptions(): HTMLElement[] {
 export function resetMiniPlayerSettings(host: HTMLElement) {
   saveMiniPlayerConfig({ ...DEFAULT_MINI_PLAYER_CONFIG });
   saveSkinVizConfig({ mode: "off", packs: ["light"] });
+  localStorage.removeItem(SKIN_SMOOTHING_KEY);
   renderMiniPlayerSettings(host);
 }

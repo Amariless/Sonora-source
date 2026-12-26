@@ -1893,5 +1893,10 @@
  "Teletexto": "Télétexte",
  "Osciloscopio": "Oscilloscope",
  "Videoclub VHS": "Vidéoclub VHS",
- "Portátil LCD": "LCD de poche"
+ "Portátil LCD": "LCD de poche",
+ "Bordes suavizados": "Bords lissés",
+ "Píxeles nítidos": "Pixels nets",
+ "Todo suave": "Tout lissé",
+ "Bordes al agrandar": "Bords à l’agrandissement",
+ "Solo se nota con la skin agrandada. En las skins clásicas de Winamp solo cambia entre nítido y suave.": "Visible seulement avec le skin agrandi. Sur les skins Winamp classiques, on passe seulement de net à lissé."
 }

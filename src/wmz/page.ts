@@ -1,6 +1,7 @@
 // La página de una skin de Windows Media Player. Corre en un iframe aislado (sin acceso a la app, a Tauri ni a la
 // red): todo lo que sabe le llega por mensajes de `components/wmz-player.ts`, y desde aquí solo salen mensajes.
 import "./lockdown";
+import { createSmoother, type Smoother } from "./smooth";
 import { clearTimeout, queueMicrotask, setTimeout } from "./natives";
 import { decodeGif, type Gif } from "./gif";
 import { named, SkinImages } from "./frames";
@@ -68,6 +69,8 @@ function animate(images: Map<string, Img>, name: string, frames: Img[], gif: Gif
 
 let skin: Skin | null = null;
 let zoom = 1;
+let smoothing = "edges";
+let smoother: Smoother | null | undefined;
 let lastSize = "";
 /** Para la vista previa de Configuración: la imagen de la primera ventana, por si no llega a dibujarse sola. */
 let still: Img | undefined;
@@ -80,11 +83,37 @@ function resize() {
   skin.canvas.style.width = `${width * zoom}px`;
   skin.canvas.style.height = `${height * zoom}px`;
   // Con un aumento que no da píxeles enteros, suavizada se ve mejor que con escalones.
-  skin.canvas.style.imageRendering = Number.isInteger(Math.round(zoom * devicePixelRatio * 100) / 100) ? "" : "auto";
+  const whole = Number.isInteger(Math.round(zoom * devicePixelRatio * 100) / 100);
+  skin.canvas.style.imageRendering = smoothing === "soft" || !whole ? "auto" : "";
+  smooth();
   skin.placeInputs();
   if (`${width}x${height}` === lastSize) return;
   lastSize = `${width}x${height}`;
   host({ type: "size", width, height });
+}
+
+/** La capa de bordes suavizados sobre la skin, solo cuando se ve más grande de lo que es. */
+function smooth() {
+  if (!skin) return;
+  const { width, height } = skin.size;
+  const k = zoom * devicePixelRatio;
+  const wanted = smoothing === "edges" && k > 1.01 && width > 0 && height > 0 && !snapshot;
+  if (wanted && smoother === undefined) {
+    smoother = createSmoother(skin.canvas);
+    if (smoother) {
+      smoother.canvas.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;image-rendering:auto";
+      // Justo detrás del lienzo: los campos de texto, que van después, quedan encima.
+      skin.canvas.after(smoother.canvas);
+    }
+  }
+  const on = wanted && !!smoother;
+  // El de abajo sigue recibiendo el ratón aunque no se vea.
+  skin.canvas.style.opacity = on ? "0" : "";
+  if (smoother) smoother.canvas.style.display = on ? "block" : "none";
+  if (!on) return;
+  smoother!.canvas.style.width = `${width * zoom}px`;
+  smoother!.canvas.style.height = `${height * zoom}px`;
+  smoother!.draw(Math.round(width * k), Math.round(height * k));
 }
 
 let menuAt = { x: 0, y: 0 };
@@ -145,7 +174,7 @@ async function load(file: Blob, view: string, labels: Record<string, string>, pr
       }),
   );
   // Buscador o lista de playlists: hace falta la biblioteca antes de que corra su `onLoad`.
-  const wantsLibrary = (n: typeof theme): boolean => n.tag === "editbox" || n.tag === "listbox" || n.children.some(wantsLibrary);
+  const wantsLibrary = (n: typeof theme): boolean => n.tag === "editbox" || n.tag === "listbox" || (n.tag === "playlist" && n.attrs.playlistitemsvisible?.toLowerCase() === "false") || n.children.some(wantsLibrary);
   const library = node && !snapshot && wantsLibrary(node) ? await askLibrary() : null;
   skin = new Skin(theme, images, send, scripts, `${wms}:`, view);
   if (library) skin.library = library;
@@ -153,6 +182,7 @@ async function load(file: Blob, view: string, labels: Record<string, string>, pr
   skin.presets = presets;
   still = images.get(views[0]?.attrs.backgroundimage?.toLowerCase() ?? "");
   document.body.append(skin.canvas);
+  skin.onPaint = smooth;
   skin.start();
   for (const [name, frames, gif] of moving) animate(images, name, frames, gif);
   resize();
@@ -201,6 +231,7 @@ window.addEventListener("message", (e) => {
     prefs.set(String(msg.key), String(msg.value));
   } else if (msg?.type === "zoom") {
     zoom = msg.zoom;
+    smoothing = String(msg.smoothing ?? smoothing);
     resize();
   } else if (!skin) return;
   else if (msg?.type === "state") skin.setState(msg.state);

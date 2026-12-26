@@ -17,6 +17,7 @@ import { getRating, setRating } from "../lib/ratings";
 import { openChoiceMenu, openEffectsMenu, openMiniMenu } from "../lib/mini-menu";
 import { createSkinVizRenderer, listSkinVisualizers, type SkinVisualizer } from "../lib/skin-visualizers";
 import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom } from "../lib/mini-zoom";
+import { getSkinSmoothing, SKIN_SMOOTHING_CHANGED, SKIN_SMOOTHING_KEY } from "../lib/skin-smoothing";
 import { getMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
 import { getShortcutMap } from "../lib/shortcuts-config";
 import { createLightAnalyzer } from "../lib/light-viz";
@@ -406,7 +407,7 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
     });
     root.style.width = `${natural.width * zoom}px`;
     root.style.height = `${natural.height * zoom}px`;
-    post({ type: "zoom", zoom });
+    post({ type: "zoom", zoom, smoothing: getSkinSmoothing() });
     onResize(kind ?? (settled ? "grow" : "place"));
     if (!settled && !settle) settle = window.setTimeout(() => (settled = true), 1500);
   }
@@ -638,6 +639,11 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
   window.addEventListener("sonora:mini-player-config-changed", reconfigure);
   const onZoom = () => fit("zoom");
   window.addEventListener(MINI_ZOOM_CHANGED, onZoom);
+  const onSmoothing = () => post({ type: "zoom", zoom, smoothing: getSkinSmoothing() });
+  // Se cambia desde el menú (esta ventana) o desde Configuración (otra).
+  const onStored = (e: StorageEvent) => e.key === SKIN_SMOOTHING_KEY && onSmoothing();
+  window.addEventListener(SKIN_SMOOTHING_CHANGED, onSmoothing);
+  window.addEventListener("storage", onStored);
   const limit = window.setTimeout(() => fail("la skin tardó demasiado"), 10000);
   document.body.appendChild(root);
   addView("");
@@ -660,6 +666,8 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
       window.removeEventListener("sonora:rating-changed", sendState);
       window.removeEventListener("sonora:mini-player-config-changed", reconfigure);
       window.removeEventListener(MINI_ZOOM_CHANGED, onZoom);
+      window.removeEventListener(SKIN_SMOOTHING_CHANGED, onSmoothing);
+      window.removeEventListener("storage", onStored);
       if (balance) void api.setBalance(0).catch(() => {});
       document.body.classList.remove("winamp-on");
       document.documentElement.classList.remove("winamp-on");

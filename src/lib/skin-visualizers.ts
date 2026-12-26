@@ -84,7 +84,10 @@ export async function listSkinVisualizers(): Promise<SkinVisualizer[]> {
   const seen = new Set<string>();
   const out: SkinVisualizer[] = [];
   for (const pack of packs) {
-    const presets = await packPresets(pack).catch(() => ({}) as Record<string, Source>);
+    const presets = await packPresets(pack).catch((err) => {
+      console.error(`No se pudo cargar la colección de visualizadores «${pack}»:`, err);
+      return {} as Record<string, Source>;
+    });
     for (const name of Object.keys(presets).sort((a, b) => a.localeCompare(b))) {
       if (seen.has(name) || banned.has(name) || (config.mode === "favorites" && !liked.has(name))) continue;
       seen.add(name);

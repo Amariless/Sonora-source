@@ -1893,5 +1893,10 @@
  "Teletexto": "Televideo",
  "Osciloscopio": "Oscilloscopio",
  "Videoclub VHS": "Videonoleggio VHS",
- "Portátil LCD": "LCD tascabile"
+ "Portátil LCD": "LCD tascabile",
+ "Bordes suavizados": "Bordi ammorbiditi",
+ "Píxeles nítidos": "Pixel nitidi",
+ "Todo suave": "Tutto sfumato",
+ "Bordes al agrandar": "Bordi ingranditi",
+ "Solo se nota con la skin agrandada. En las skins clásicas de Winamp solo cambia entre nítido y suave.": "Si nota solo con la skin ingrandita. Nelle skin Winamp classiche si passa solo da nitido a sfumato."
 }

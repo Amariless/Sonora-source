@@ -3,6 +3,7 @@
 // ecualizador siguen siendo los de Sonora. Ocupa el mismo hueco que el mini reproductor propio (`MiniPlayer`).
 import { openMiniMenu } from "../lib/mini-menu";
 import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom, wheelNotches } from "../lib/mini-zoom";
+import { getSkinSmoothing, SKIN_SMOOTHING_CHANGED, SKIN_SMOOTHING_KEY } from "../lib/skin-smoothing";
 import "../styles/winamp.css";
 import Webamp, { type Middleware, type Track } from "webamp";
 import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -805,6 +806,10 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => 
     lastSize = "";
     fit();
   };
+  // Las piezas de Webamp solo pueden verse nítidas o suavizadas enteras.
+  const onSmoothing = () => root.classList.toggle("is-soft", getSkinSmoothing() === "soft");
+  const onStored = (e: StorageEvent) => e.key === SKIN_SMOOTHING_KEY && onSmoothing();
+  onSmoothing();
   const onConfig = () => refit("place");
   const onZoom = () => refit("zoom");
   function onWheel(e: WheelEvent) {
@@ -821,6 +826,8 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => 
   root.addEventListener("contextmenu", onContextMenu, true);
   root.addEventListener("wheel", onWheel, { capture: true, passive: false });
   window.addEventListener(MINI_ZOOM_CHANGED, onZoom);
+  window.addEventListener(SKIN_SMOOTHING_CHANGED, onSmoothing);
+  window.addEventListener("storage", onStored);
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", rememberSoon);
   window.addEventListener("mouseup", onRelease);
@@ -890,6 +897,8 @@ export function mountWebampPlayer(skin: Uint8Array, onResize: (fit: MiniFit) => 
       window.removeEventListener("mouseup", onRelease);
       window.removeEventListener("sonora:mini-player-config-changed", onConfig);
       window.removeEventListener(MINI_ZOOM_CHANGED, onZoom);
+      window.removeEventListener(SKIN_SMOOTHING_CHANGED, onSmoothing);
+      window.removeEventListener("storage", onStored);
       window.removeEventListener("sonora:track-metadata-updated", rebuildList);
       webamp.dispose();
       // Fuera de este modo no hay control de balance: vuelve al centro.

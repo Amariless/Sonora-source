@@ -10,7 +10,7 @@
 const CHANNELS: { title: string }[] = []; // Sonora: la lista llega con el estado
 import { constants, type Node } from "./wms.ts";
 import { clearInterval, clearTimeout, performance, queueMicrotask, requestAnimationFrame, setInterval, setTimeout } from "../natives";
-import { average, css, firstAt, keyed, mappedElement, mix, overlay, parseColor, playingColors, rgbAt, runs, sliderAt, sliderSize, textOn, thumb, tiles, type Pixels } from "./pixels.ts";
+import { average, css, firstAt, keyed, mappedElement, mix, overlay, parseColor, plainBox, playingColors, rgbAt, runs, sliderAt, sliderSize, stripes, textOn, thumb, tiles, type Pixels } from "./pixels.ts";
 import { ALBUM_ART, drawEffect, EFFECTS, effectIndex, type Frame, type Memory } from "./effects.ts";
 import type { Library } from "./library.ts";
 import { calls, clock, comCalls, CONSTANTS, OS_MEDIA_CHANGING, OS_MEDIA_OPEN, objects, playState, resImage, resScript, resString, wmpObject, type Host } from "./runtime.ts";
@@ -257,9 +257,21 @@ class El {
     else if (this.kind === "group") size = pick(this.img("mappingimage")) ?? pick(this.img("image"));
     else if (this.kind === "custom") size = pick(this.img("positionimage"));
     else if (this.kind === "text") size = name === "width" ? this.textWidth() + 2 : Math.ceil(this.fontPx() * 1.25);
+    // Sonora: una lista plegada mide un renglón; una subvista de color liso sin ese lado, lo que ocupen sus piezas
+    // (las listas desplegables de «compact» tapaban toda la skin de negro).
+    if (size === undefined && this.dropdown && name === "height") return this.rowHeight();
+    if (size === undefined && this.kind === "container" && this.parent && this.color("backgroundcolor") !== null)
+      return this.kids.reduce((most, kid) => Math.max(most, name === "width" ? kid.x + kid.w : kid.y + kid.h), 0);
     // Anything else, and a subview with no image, fills its parent.
     return size ?? (this.parent ? this.parent.geo(name as "width" | "height") : 0);
   }
+
+  /** Sonora: una `<playlist>` sin sus renglones a la vista es el desplegable para elegir lista. */
+  get dropdown(): boolean {
+    return this.kind === "playlist" && !this.skin.bool(this, "playlistitemsvisible", true);
+  }
+  /** La lista elegida en él. */
+  listName = "";
 
   textWidth(): number {
     const g = this.skin.measure;
@@ -416,9 +428,10 @@ class El {
     g.drawImage(part.canvas, this.x, this.y);
   }
 
-  /** En los grupos de botones, el magenta puro es hueco aunque la skin no lo diga (la de Alienware). */
+  /** En botones, grupos y deslizadores dibujados, el magenta puro es hueco aunque la skin no lo diga: es el color que
+   * Windows Media Player usaba para eso, y varias lo dejan sin declarar (Alienware, la galleta, World of Warcraft). */
   private keyColor(): number | null {
-    return this.color("transparencycolor") ?? (this.kind === "group" ? 0xff00ff : null);
+    return this.color("transparencycolor") ?? (["group", "button", "custom"].includes(this.kind) ? 0xff00ff : null);
   }
 
   private paintContainer(g: CanvasRenderingContext2D) {
@@ -434,11 +447,24 @@ class El {
     const clipColor = this.color("clippingcolor");
     const clipImg = this.img("clippingimage") ?? bg;
     const clip = clipColor !== null && clipImg ? this.skin.maskImage(clipImg, [clipColor]) : null;
+    const tiled = this.skin.bool(this, "backgroundtiled", false);
+    const resized = this.skin.bool(this, "resizebackgroundimage", false);
     const cut = (c: CanvasRenderingContext2D) => {
       if (!clip) return;
       c.save();
       c.globalCompositeOperation = "destination-out";
-      c.drawImage(clip, 0, 0);
+      // Sonora: el recorte sigue al fondo. En mosaico se repite (Gorillaz salía sobre su verde) y, en la vista, lo
+      // que queda fuera de la imagen tampoco es skin (Tomb Raider salía con una escuadra negra).
+      if (tiled && clipImg === bg) {
+        c.fillStyle = c.createPattern(clip, "repeat")!;
+        c.fillRect(0, 0, w, h);
+      } else {
+        c.drawImage(clip, 0, 0);
+        if (!this.parent && !tiled && !resized && clipImg === bg) {
+          c.clearRect(clipImg.width, 0, w, h);
+          c.clearRect(0, clipImg.height, w, h);
+        }
+      }
       c.restore();
     };
     const color = !this.has("backgroundcolor") && clip ? 0 : this.color("backgroundcolor");
@@ -468,12 +494,11 @@ class El {
       run.clearRect(0, 0, w, h);
     };
     if (bg) {
-      const tiled = this.skin.bool(this, "backgroundtiled", false);
       const fill = (src: CanvasImageSource) => {
         if (tiled) {
           run.fillStyle = run.createPattern(src, "repeat")!;
           run.fillRect(0, 0, w, h);
-        } else if (this.skin.bool(this, "resizebackgroundimage", false)) run.drawImage(src, 0, 0, w, h);
+        } else if (resized) run.drawImage(src, 0, 0, w, h);
         else run.drawImage(src, 0, 0);
       };
       fill(bg.bitmap);
@@ -518,7 +543,20 @@ class El {
    * than up from that state's image, inside the element's mapped area. */
   private paintGroupArt(g: CanvasRenderingContext2D) {
     const map = this.img("mappingimage");
-    if (this.skin.bool(this, "showbackground", true)) {
+    // Como Windows Media Player: sin `showBackground`, de la imagen del grupo solo se ven las zonas con botón (la
+    // de Vario traía un cuadro blanco alrededor del mando).
+    if (!this.skin.bool(this, "showbackground", false)) {
+      const base = this.img("image");
+      const colors = this.kids.map((el) => el.color("mappingcolor")).filter((c): c is number => c !== null);
+      if (base && map && colors.length) {
+        const only = this.canvas("base", map.width, map.height);
+        only.drawImage(this.skin.keyedImage(base, this.keyColor()), 0, 0);
+        only.globalCompositeOperation = "destination-in";
+        only.drawImage(this.skin.maskImage(map, colors), 0, 0);
+        only.globalCompositeOperation = "source-over";
+        g.drawImage(only.canvas, this.x, this.y);
+      }
+    } else {
       const base = this.img("image");
       const cut = base && map && this.keyColor() === 0xff00ff && this.color("clippingcolor") === null ? this.withoutBlank(base, map) : null;
       const open = base && map ? this.clearOfSliders(cut ?? this.skin.keyedImage(base, this.keyColor()), map) : null;
@@ -663,8 +701,17 @@ class El {
     if (!pos || !strip) return;
     const frames = Math.max(1, Math.floor(strip.width / pos.width));
     const frame = Math.round(this.fraction() * (frames - 1));
-    const src = this.skin.keyedImage(strip, this.color("transparencycolor"));
-    g.drawImage(src, frame * pos.width, 0, pos.width, pos.height, this.x, this.y, pos.width, pos.height);
+    const clipColor = this.color("clippingcolor");
+    const clipImg = this.img("clippingimage");
+    const src = this.skin.keyedImage(strip, this.keyColor(), clipImg ? null : clipColor);
+    if (clipColor === null || !clipImg) return void g.drawImage(src, frame * pos.width, 0, pos.width, pos.height, this.x, this.y, pos.width, pos.height);
+    // Sonora: con `clippingImage`, lo que esa máscara marca no se dibuja (el volumen de Creed salía en magenta).
+    const part = this.canvas("custom", pos.width, pos.height);
+    part.drawImage(src, frame * pos.width, 0, pos.width, pos.height, 0, 0, pos.width, pos.height);
+    part.globalCompositeOperation = "destination-out";
+    part.drawImage(this.skin.maskImage(clipImg, [clipColor]), 0, 0);
+    part.globalCompositeOperation = "source-over";
+    g.drawImage(part.canvas, this.x, this.y);
   }
 
   private paintProgress(g: CanvasRenderingContext2D) {
@@ -684,6 +731,10 @@ class El {
   private shownWidth = -1;
 
   private paintText(g: CanvasRenderingContext2D) {
+    // Sonora: un texto sin sitio ni letra (solo id, valor o ayuda) es una frase que la skin guarda para su guion; Windows
+    // Media Player no lo enseña y aquí salían amontonados en una esquina (Disney).
+    const stored = Object.keys(this.node.attrs).every((k) => k === "id" || k === "value" || k === "tooltip");
+    if (stored && !["left", "top", "width"].some((k) => this.props.has(k))) return;
     const { x, y, w, h } = this;
     const bg = this.color("backgroundcolor");
     if (bg !== null) {
@@ -806,8 +857,20 @@ class El {
 
   /** The playlist's row height, in px. */
   private rowHeight(): number {
+    // Un fondo a franjas marca él las filas.
+    const lines = this.lines();
+    if (lines) return lines.row;
     // Las `<listbox>` de Windows van apretadas; sus guiones calculan el alto con unos 14 px por fila.
     return this.kind === "listbox" ? this.fontPx() + 3 : Math.round(this.fontPx() * 2);
+  }
+
+  private striped: { of: Img; lines: ReturnType<typeof stripes> } | null = null;
+  private lines() {
+    if (this.kind !== "playlist") return null;
+    const img = this.img("backgroundimage");
+    if (!img) return null;
+    if (this.striped?.of !== img) this.striped = { of: img, lines: stripes(img) };
+    return this.striped.lines;
   }
 
   /** The playlist's first row in sight, and the item it last scrolled to. */
@@ -889,10 +952,16 @@ class El {
     g.clip();
     // Con fondo propio manda la imagen (la de Alienware es clara, para letra negra).
     const backdrop = this.img("backgroundimage");
-    if (backdrop) g.drawImage(backdrop.bitmap, x, y, w, h);
+    const lines = this.lines();
+    if (backdrop && !lines) g.drawImage(backdrop.bitmap, x, y, w, h);
     g.font = this.font();
     g.textBaseline = "middle";
     const row = this.rowHeight();
+    if (this.dropdown) {
+      g.fillStyle = css(this.color("foregroundcolor") ?? textOn(bg ?? this.under));
+      g.fillText(`${this.listName || "Now Playing"}  \u25be`, x + 4, y + h / 2, w - 8);
+      return;
+    }
     const list = this.listRows();
     const channel = list.current;
     const rows = this.rows();
@@ -917,6 +986,13 @@ class El {
     const inner = w - (t ? BAR : 0);
     // La lista pudo encogerse (otra búsqueda): sin filas vacías arriba.
     this.scroll = Math.max(0, Math.min(this.scroll, list.count - rows));
+    // Las franjas, una por fila, moviéndose con ellas.
+    if (lines) {
+      for (let n = this.scroll; (n - this.scroll) * row < h; n++) {
+        g.fillStyle = css(lines.colors[n % 2]!);
+        g.fillRect(x, y + (n - this.scroll) * row, w, row);
+      }
+    }
     // Solo las filas a la vista: «All Music» puede tener decenas de miles.
     for (let n = this.scroll; n < Math.min(list.count, this.scroll + rows + 1); n++) {
       const i = n - this.scroll;
@@ -1115,6 +1191,11 @@ const IDLE_METHODS: Record<string, string[]> = {
   listbox: ["appenditem", "deleteitem", "deleteall", "show", "dismiss", "getitem", "itemcount", "replaceitem", "sort", "finditem"],
 };
 
+// Sonora: `event.screenWidth`, que los cajones de algunas skins miran para saber hacia dónde abrirse.
+for (const side of ["screenWidth", "screenHeight"] as const)
+  if (typeof Event !== "undefined" && !(side in Event.prototype))
+    Object.defineProperty(Event.prototype, side, { configurable: true, get: () => screen[side === "screenWidth" ? "width" : "height"] });
+
 export class Skin {
   readonly canvas = document.createElement("canvas");
   readonly measure = document.createElement("canvas").getContext("2d")!;
@@ -1159,6 +1240,7 @@ export class Skin {
   /** Bumped by every change scripts or the player make; geometry is cached per generation. */
   gen = 0;
   private byId = new Map<string, El>();
+  private byLower = new Map<string, El>();
   private scope: object;
   private globals: Record<string, unknown>;
   private extras: Record<string, Record<string, any>>;
@@ -1227,6 +1309,7 @@ export class Skin {
     this.theme = theme;
     this.send = send;
     this.scripts = scripts;
+    this.companion = prefix.replace(/:$/, "").replace(/^.*[\\/]/, "").replace(/\.wms$/i, ".js").toLowerCase();
     const viewNode = theme.children.find((n) => n.tag === "view" && (!viewId || n.attrs.id?.toLowerCase() === viewId.toLowerCase()));
     if (!viewNode) throw new Error("the skin has no view");
     const skin = () => this;
@@ -1266,16 +1349,28 @@ export class Skin {
     // Scripts, handlers and expressions all run inside `with (scope)`: element
     // ids first, then the WMP objects. Anything else falls through to the
     // global object, where the skin's own functions and variables live.
+    // Sonora: Windows Media Player no distinguía mayúsculas en los nombres de las piezas (`Volume` es `volume`). Solo
+    // si no hay ya una variable o función global con ese nombre exacto.
+    const element = (k: string) => this.byId.get(k) ?? (k in globalThis ? undefined : this.byLower.get(k.toLowerCase()));
     this.scope = new Proxy(Object.create(null), {
-      has: (_, k) => typeof k === "string" && (this.byId.has(k) || k in this.globals),
+      has: (_, k) => typeof k === "string" && (!!element(k) || k in this.globals),
       get: (_, k) => {
         if (typeof k !== "string") return undefined;
-        const e = this.byId.get(k);
-        return e ? this.api(e) : this.globals[k];
+        const e = element(k);
+        if (!e) return this.globals[k];
+        const api = this.api(e);
+        // Un botón `go` y una función `go()`: que se pueda llamar y seguir siendo la pieza.
+        const own = (globalThis as Record<string, unknown>)[k];
+        if (typeof own !== "function" || Function.prototype.toString.call(own).includes("[native code]")) return api;
+        return new Proxy(own, {
+          get: (f, p) => (p in api ? (api as Record<PropertyKey, unknown>)[p] : Reflect.get(f, p)),
+          set: (_, p, v) => Reflect.set(api, p, v),
+        });
       },
-      set: (_, k) => {
+      set: (_, k, v) => {
         // `view = …` and the like: WMP's objects are read-only names.
-        this.log(`cannot assign to ${String(k)}`);
+        if (typeof k === "string" && !this.byId.has(k) && !(k in this.globals)) (globalThis as Record<string, unknown>)[k] = v;
+        else this.log(`cannot assign to ${String(k)}`);
         return true;
       },
     });
@@ -1283,10 +1378,12 @@ export class Skin {
     const index = (e: El) => {
       const id = e.attr("id");
       if (id && !this.byId.has(id)) this.byId.set(id, e);
+      if (id && !this.byLower.has(id.toLowerCase())) this.byLower.set(id.toLowerCase(), e);
       e.kids.forEach(index);
     };
     index(this.view);
     this.byId.set("view", this.view);
+    this.byLower.set("view", this.view);
     this.canvas.style.imageRendering = "pixelated";
     this.listen();
   }
@@ -1306,6 +1403,9 @@ export class Skin {
     return w > 0 && h > 0 ? { width: this.canvas.width, height: this.canvas.height } : { width: 0, height: 0 };
   }
 
+  /** El guion que se llama como la skin: Windows Media Player lo cargaba aunque nadie lo nombrara. */
+  private companion = "";
+
   /** Antes de cerrar la ventana: su `onClose`. */
   closing() {
     this.fire(this.view, "onclose");
@@ -1316,6 +1416,7 @@ export class Skin {
     // Sonora: una ventana sin `scriptFile` usa los guiones que declaran las demás (vídeo y ajustes de muchas skins).
     const own = this.view.attr("scriptfile") ?? this.theme.children.filter((n) => n.tag === "view").map((n) => n.attrs.scriptfile ?? "").join(";");
     const files = [...new Set(own.split(";").map((f) => f.trim()).filter(Boolean))];
+    if (this.scripts.has(this.companion) && !files.some((f) => f.replace(/^.*[\\/]/, "").toLowerCase() === this.companion)) files.push(this.companion);
     // What skin code sees; also what DevTools can read (AGENTS.md).
     (globalThis as Record<string, unknown>).__wmpScope = this.scope;
     for (const file of files) {
@@ -1468,10 +1569,26 @@ export class Skin {
     this.send({ type: "popup", items: e.items.slice(0, 60), selected: Number(this.str(e, "selecteditem") || -1), x, y });
   }
 
+  /** El desplegable de una lista plegada: la cola y las playlists de la biblioteca. */
+  private showLists(e: El, ev: MouseEvent) {
+    this.popupFor = e;
+    const [x, y] = this.point(ev);
+    this.send({ type: "popup", items: ["Now Playing", ...this.library.lists.map((l) => l.name)].slice(0, 60), selected: -1, x, y });
+  }
+
   /** La opción elegida en ese menú; el guion de la skin se entera por `selectedItem_onchange`. */
   popupPick(index: unknown) {
     const e = this.popupFor;
-    if (e && Number.isInteger(index)) this.byUser(() => this.setProp(e, "selecteditem", index));
+    if (!e || !Number.isInteger(index)) return;
+    this.byUser(() => {
+      if (!e.dropdown) return this.setProp(e, "selecteditem", index);
+      const i = Number(index) - 1;
+      e.listName = this.library.lists[i]?.name ?? "";
+      const player = this.extras.player as unknown as { playlistcollection: { getall(): { item(i: number): unknown } } };
+      if (i < 0) e.props.delete("playlist");
+      else e.props.set("playlist", player.playlistcollection.getall().item(i));
+      this.paint();
+    });
   }
 
   /** Numbers in the markup read as numbers, as WMP's typed properties do. */
@@ -1880,8 +1997,12 @@ export class Skin {
     this.effectsChanged();
   }
 
+  /** Sonora: avisa de cada pintada (la capa de bordes suavizados copia el lienzo). */
+  onPaint?: () => void;
+
   /** Frames only while a visualisation is on screen: none while it is hidden. */
   private effectsChanged() {
+    this.onPaint?.();
     this.placeInputs();
     const sonora = JSON.stringify(this.sonora);
     if (this.started && (this.effectsShown !== this.effectsOn || sonora !== this.sonoraSent)) {
@@ -2136,7 +2257,10 @@ export class Skin {
       this.pending = "fx";
       if (what === "all") this.paint();
       else if (what === "scroll") this.paint(false);
-      else this.paintFx();
+      else {
+        this.paintFx();
+        this.onPaint?.();
+      }
     });
   }
 
@@ -2193,6 +2317,8 @@ export class Skin {
         found.down = true;
         this.fire(found, "onmousedown");
         this.paint();
+      } else if (isList && found.dropdown) {
+        this.showLists(found, ev);
       } else if (isList) {
         const [px, py] = this.point(ev);
         const [ox, oy] = found.origin();
@@ -2333,8 +2459,14 @@ export class Skin {
     const scale = (parseFloat(this.canvas.style.width) || this.canvas.width) / this.canvas.width;
     for (const e of shown) {
       let input = this.inputs.get(e);
-      if (!input) this.inputs.set(e, (input = this.textBox(e)));
       const [x, y] = this.origin(e);
+      if (!input) {
+        this.inputs.set(e, (input = this.textBox(e)));
+        // Si la skin ya dibuja la caja debajo, el campo va transparente: si no, se veía otra caja encima, más blanca.
+        // Se mira una vez, al aparecer (leer el lienzo en cada pintada cuesta).
+        const drawn = this.canvas.getContext("2d")!.getImageData(x + e.x - this.view.x, y + e.y - this.view.y, Math.max(1, e.w), Math.max(1, e.h));
+        if (plainBox(drawn.data, e.color("foregroundcolor") ?? 0)) input.dataset.bare = "1";
+      }
       const value = this.str(e, "value");
       if (input.value !== value) input.value = value;
       Object.assign(input.style, {
@@ -2347,7 +2479,7 @@ export class Skin {
         font: e.font().replace(/(\d+)px/, (_, px) => `${Number(px) * scale}px`),
         lineHeight: `${e.h * scale}px`,
         color: css(e.color("foregroundcolor") ?? 0),
-        background: css(e.color("backgroundcolor") ?? 0xffffff),
+        background: input.dataset.bare ? "transparent" : css(e.color("backgroundcolor") ?? 0xffffff),
       });
     }
   }

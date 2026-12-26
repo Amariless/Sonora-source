@@ -18,6 +18,9 @@
 .winamp__stage #webamp * {
   image-rendering: pixelated;
 }
+.winamp.is-soft .winamp__stage #webamp * {
+  image-rendering: auto;
+}
 /* Los estilos generales de Sonora no deben colarse en la skin: Webamp cuenta con los de fábrica del navegador. */
 :where(.winamp__stage) * {
   box-sizing: content-box;

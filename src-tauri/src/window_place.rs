@@ -164,7 +164,8 @@ fn anchor_script(pid: u32, kind: &str) -> String {
   w.frameGeometryChanged.connect(function () {{
     const g = w.frameGeometry;
     let x = g.x, y = g.y;
-    if (g.width !== last.width || g.height !== last.height) {{
+    // Mientras se arrastra manda el puntero: recolocarla aquí la devolvería hacia atrás.
+    if (!w.move && (g.width !== last.width || g.height !== last.height)) {{
       const area = workspace.clientArea(KWin.PlacementArea, w);
       let wantX = {center} ? Math.round(last.x + (last.width - g.width) / 2) : last.x;
       let wantY = {center} ? Math.round(last.y + (last.height - g.height) / 2) : last.y;

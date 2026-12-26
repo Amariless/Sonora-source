@@ -1893,5 +1893,10 @@
  "Teletexto": "Videotext",
  "Osciloscopio": "Oszilloskop",
  "Videoclub VHS": "VHS-Videothek",
- "Portátil LCD": "Taschen-LCD"
+ "Portátil LCD": "Taschen-LCD",
+ "Bordes suavizados": "Geglättete Kanten",
+ "Píxeles nítidos": "Scharfe Pixel",
+ "Todo suave": "Alles weich",
+ "Bordes al agrandar": "Kanten beim Vergrößern",
+ "Solo se nota con la skin agrandada. En las skins clásicas de Winamp solo cambia entre nítido y suave.": "Nur bei vergrößertem Skin sichtbar. Bei klassischen Winamp-Skins wechselt es nur zwischen scharf und weich."
 }

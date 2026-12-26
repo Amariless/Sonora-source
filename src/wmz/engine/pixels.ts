@@ -218,3 +218,42 @@ export function textOn(rgb: number | null): number {
   // Contrast with black, (l + 0.05) / 0.05, beats contrast with white, 1.05 / (l + 0.05).
   return l > 0.179 ? 0x000000 : 0xffffff;
 }
+
+/** Sonora: un fondo de lista hecho de franjas de dos colores alternos y de la misma altura (el de Alienware). En
+ *  Windows cada franja era una fila; estirado como una imagen, las filas no coincidían ni se movían con la lista.
+ *  Devuelve el alto de la franja y sus dos colores, o `null` si el fondo es otra cosa. */
+export function stripes(p: Pixels): { row: number; colors: [number, number] } | null {
+  const rgb = (x: number, y: number) => {
+    const at = (y * p.width + x) * 4;
+    return (p.data[at]! << 16) | (p.data[at + 1]! << 8) | p.data[at + 2]!;
+  };
+  const found: { colour: number; size: number }[] = [];
+  for (let y = 0; y < p.height; y++) {
+    const colour = rgb(0, y);
+    // Cada línea de la imagen, de un solo color.
+    for (let x = 1; x < p.width; x++) if (rgb(x, y) !== colour) return null;
+    const last = found[found.length - 1];
+    if (last && last.colour === colour) last.size++;
+    else found.push({ colour, size: 1 });
+  }
+  // La primera y la última suelen ir cortadas.
+  const inner = found.slice(1, -1);
+  if (inner.length < 3) return null;
+  const row = inner[0]!.size;
+  const [a, b] = [inner[0]!.colour, inner[1]!.colour];
+  if (row < 8 || row > 30 || a === b) return null;
+  if (!inner.every((s, i) => s.size === row && s.colour === (i % 2 ? b : a))) return null;
+  return { row, colors: [a, b] };
+}
+
+/** Sonora: ¿es `data` (RGBA) una caja lisa sobre la que se lee un texto de color `ink`? Entonces la caja la dibuja la
+ *  skin y el `<input>` puede ir transparente encima. */
+export function plainBox(data: Uint8ClampedArray, ink: number): boolean {
+  const light = (r: number, g: number, b: number) => (r * 0.3 + g * 0.59 + b * 0.11) / 255;
+  const values: number[] = [];
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3]! > 200) values.push(light(data[i]!, data[i + 1]!, data[i + 2]!));
+  if (values.length < data.length / 8) return false;
+  const mid = [...values].sort((x, y) => x - y)[values.length >> 1]!;
+  const same = values.filter((v) => Math.abs(v - mid) < 0.12).length / values.length;
+  return same > 0.7 && Math.abs(mid - light((ink >> 16) & 255, (ink >> 8) & 255, ink & 255)) > 0.45;
+}

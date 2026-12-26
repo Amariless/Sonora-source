@@ -9,7 +9,9 @@ import { tr } from "./i18n";
 import { getMiniPlayerConfig, saveMiniPlayerConfig, type MiniCorner, type MiniLayout } from "./mini-player-config";
 import { getMiniSkin, installedSkins, setMiniSkin } from "./mini-skin";
 import { getMiniZoom, MINI_ZOOMS, setMiniZoom } from "./mini-zoom";
+import { getSkinSmoothing, setSkinSmoothing, SKIN_SMOOTHINGS } from "./skin-smoothing";
 import { getSkinVizConfig, saveSkinVizConfig, type SkinVizMode } from "./skin-visualizers";
+import { ALL_VISUALIZER_PACKS, VISUALIZER_PACK_LABELS, type VisualizerPackId } from "./visualizer-packs-config";
 
 const LAYOUTS: [MiniLayout, string][] = [["card", "Tarjeta"], ["cover", "Portada"], ["strip", "Tira"]];
 export const MINI_PLACES: [MiniCorner, string][] = [
@@ -74,6 +76,8 @@ export async function showMiniMenu(at?: At) {
           ...MINI_ZOOMS.map((z) => ({ text: z === 1 ? `100 % (${tr("original")})` : `${Math.round(z * 100)} %`, checked: zoom === z, action: () => setMiniZoom(z) })),
           separator,
           { text: tr("Ctrl + rueda también lo cambia"), enabled: false },
+          // Cómo se ven los bordes de una skin agrandada.
+          ...(skin ? [separator, ...SKIN_SMOOTHINGS.map(([value, text]) => ({ text: tr(text), checked: getSkinSmoothing() === value, action: () => setSkinSmoothing(value) }))] : []),
         ],
       },
       {
@@ -104,6 +108,22 @@ export async function openChoiceMenu(items: string[], selected: number, at: { cl
 
 const VIZ_MODES: [SkinVizMode, string][] = [["off", "Ninguno"], ["favorites", "Solo favoritos"], ["packs", "Las colecciones que elijas"], ["all", "Todos"]];
 
+/** Cuáles sumar. «Las colecciones que elijas» despliega las colecciones: antes solo se elegía el modo y entraba
+ *  la que viene de fábrica, sin forma de marcar las demás desde aquí. */
+function vizModeEntries(): Entry[] {
+  const { mode, packs } = getSkinVizConfig();
+  const toggle = (pack: VisualizerPackId) => {
+    // Desde otro modo no hay ninguna marcada: queda solo la que se pulsa.
+    const chosen = mode !== "packs" ? [pack] : ALL_VISUALIZER_PACKS.filter((p) => (p === pack ? !packs.includes(p) : packs.includes(p)));
+    saveSkinVizConfig(chosen.length ? { mode: "packs", packs: chosen } : { mode: "off", packs: ["light"] });
+  };
+  return VIZ_MODES.map(([value, text]): Entry =>
+    value === "packs"
+      ? { text: tr(text), items: ALL_VISUALIZER_PACKS.map((pack) => ({ text: tr(VISUALIZER_PACK_LABELS[pack]), checked: mode === "packs" && packs.includes(pack), action: () => toggle(pack) })) }
+      : { text: tr(text), checked: mode === value, action: () => saveSkinVizConfig({ mode: value, packs }) },
+  );
+}
+
 /** El menú de visualizaciones de una skin: las suyas, las de Sonora que se hayan sumado (agrupadas) y cuáles sumar. */
 export async function openEffectsMenu(builtin: string[], groups: { group: string; names: string[] }[], selected: number, at: { clientX: number; clientY: number }, pick: (index: number) => void) {
   let index = 0;
@@ -113,9 +133,8 @@ export async function openEffectsMenu(builtin: string[], groups: { group: string
   };
   const own = builtin.map(entry);
   const sonora = groups.map((g) => ({ text: tr(g.group), items: g.names.map((name) => entry(name)) }));
-  const mode = getSkinVizConfig().mode;
   const settings: Entry[] = [
-    { text: tr("Visualizadores de Sonora"), items: VIZ_MODES.map(([value, text]) => ({ text: tr(text), checked: mode === value, action: () => saveSkinVizConfig({ ...getSkinVizConfig(), mode: value }) })) },
+    { text: tr("Visualizadores de Sonora"), items: vizModeEntries() },
     { text: tr("Ajustes de visualizadores…"), action: () => void api.openSettingsWindow("skin-visualizers") },
   ];
   await popup([...own, ...(sonora.length ? [separator, ...sonora] : []), separator, ...settings], { x: at.clientX, y: at.clientY });

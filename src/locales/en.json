@@ -1893,5 +1893,10 @@
  "Teletexto": "Teletext",
  "Osciloscopio": "Oscilloscope",
  "Videoclub VHS": "VHS rental",
- "Portátil LCD": "Pocket LCD"
+ "Portátil LCD": "Pocket LCD",
+ "Bordes suavizados": "Smoothed edges",
+ "Píxeles nítidos": "Sharp pixels",
+ "Todo suave": "All smooth",
+ "Bordes al agrandar": "Edges when enlarged",
+ "Solo se nota con la skin agrandada. En las skins clásicas de Winamp solo cambia entre nítido y suave.": "Only visible when the skin is enlarged. Classic Winamp skins only switch between sharp and smooth."
 }
