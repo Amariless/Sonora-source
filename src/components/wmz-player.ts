@@ -15,7 +15,10 @@ import { gainAt, getPersistedEqActive, getPersistedEqProfile, savePersistedEqPro
 import { coverThumbSrc } from "../lib/cover-src";
 import { getRating, setRating } from "../lib/ratings";
 import { openChoiceMenu, openEffectsMenu, openMiniMenu } from "../lib/mini-menu";
-import { createSkinVizRenderer, listSkinVisualizers, type SkinVisualizer } from "../lib/skin-visualizers";
+import { createSkinVizRenderer, listSkinVisualizers, skinVizFilter, type SkinVisualizer } from "../lib/skin-visualizers";
+import { getCinemaSettings } from "../lib/cinema-config";
+import { inPool, nextVisualizer } from "../lib/visualizer-pool";
+import { hidePreset } from "../lib/visualizer-prefs";
 import { getMiniZoom, MINI_ZOOM_CHANGED, wheelMiniZoom } from "../lib/mini-zoom";
 import { getSkinSmoothing, SKIN_SMOOTHING_CHANGED, SKIN_SMOOTHING_KEY } from "../lib/skin-smoothing";
 import { getMiniPlayerConfig, type MiniSize } from "../lib/mini-player-config";
@@ -362,6 +365,43 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
     }
   }
 
+  /** Los que no deben salir (lista negra o filtros), por su número en la skin. */
+  function syncHidden(to: View[] = views) {
+    const filter = skinVizFilter(skinViz);
+    const presets = skinViz.flatMap((v, i) => (inPool(v.name, filter) ? [] : [i]));
+    for (const view of to) send(view, { type: "sonoraHidden", presets });
+  }
+
+  /** Pasa al siguiente o al anterior en las ventanas (o la ventana) que enseñan un visualizador de Sonora. */
+  function stepViz(dir: 1 | -1, only?: View) {
+    const names = skinViz.map((v) => v.name);
+    const filter = skinVizFilter(skinViz);
+    for (const view of only ? [only] : views) {
+      const current = view.sonora && skinViz[view.sonora.preset];
+      if (!current) continue;
+      const next = nextVisualizer(names, filter, current.name, dir, getCinemaSettings().autoSwitchRandom);
+      if (next !== undefined && next !== current.name) send(view, { type: "setSonora", preset: names.indexOf(next) });
+    }
+  }
+
+  /** Cambió la lista negra o un filtro: se avisa a la skin y, si el que se ve quedó fuera, se pasa a otro. */
+  function vizChanged() {
+    syncHidden();
+    const filter = skinVizFilter(skinViz);
+    for (const view of views) {
+      const current = view.sonora && skinViz[view.sonora.preset];
+      if (current && !inPool(current.name, filter)) stepViz(1, view);
+    }
+  }
+
+  /** «Cambiar solo» por tiempo, con el mismo ajuste que el modo cine. */
+  let vizTimer = 0;
+  function armAutoViz() {
+    window.clearInterval(vizTimer);
+    const { autoSwitchMode, autoSwitchIntervalSecs } = getCinemaSettings();
+    vizTimer = autoSwitchMode === "time" && autoSwitchIntervalSecs > 0 ? window.setInterval(() => store.get().isPlaying && !document.hidden && stepViz(1), autoSwitchIntervalSecs * 1000) : 0;
+  }
+
   /** El cuadro del visualizador de Sonora que la vista tiene puesto. */
   async function drawSonora(view: View, pcm: Float32Array) {
     const shown = view.sonora;
@@ -514,6 +554,7 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
       case "ready":
         view.ready = true;
         view.id = String(msg.view);
+        void visualizers.then(() => !destroyed && views.includes(view) && syncHidden([view]));
         answered(view);
         if (!ready) {
           ready = true;
@@ -579,13 +620,30 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
       case "effectsMenu": {
         if (!touched || !Array.isArray(msg.builtin)) return;
         const r = view.frame.getBoundingClientRect();
-        const groups: { group: string; names: string[] }[] = [];
-        for (const v of skinViz) {
-          if (groups[groups.length - 1]?.group !== v.group) groups.push({ group: v.group, names: [] });
-          groups[groups.length - 1]!.names.push(v.name);
-        }
+        const builtin = msg.builtin.slice(0, 8).map(String);
+        const playing = skinViz[Number(msg.effect) - builtin.length];
+        const filter = skinVizFilter(skinViz);
+        const groups: { group: string; items: { name: string; index: number }[] }[] = [];
+        skinViz.forEach((v, index) => {
+          if (v !== playing && !inPool(v.name, filter)) return;
+          if (groups[groups.length - 1]?.group !== v.group) groups.push({ group: v.group, items: [] });
+          groups[groups.length - 1]!.items.push({ name: v.name, index });
+        });
         const at = { clientX: r.left + (Number(msg.x) || 0), clientY: r.top + (Number(msg.y) || 0) };
-        return void openEffectsMenu(msg.builtin.slice(0, 8).map(String), groups, Number(msg.effect), at, (index) => send(view, { type: "pickEffect", index })).catch((err) => console.error(err));
+        const actions = skinViz.length
+          ? {
+              names: skinViz.map((v) => v.name),
+              current: playing,
+              step: (dir: 1 | -1) => stepViz(dir, view),
+              hide: () => {
+                if (!playing) return;
+                hidePreset(playing.name);
+                vizChanged();
+              },
+              changed: vizChanged,
+            }
+          : null;
+        return void openEffectsMenu(builtin, groups, Number(msg.effect), at, (index) => send(view, { type: "pickEffect", index }), actions).catch((err) => console.error(err));
       }
       case "zoomWheel": return wheelMiniZoom(Number(msg.delta) || 0);
       case "sound": return void playSound(msg.name);
@@ -624,7 +682,19 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
   };
 
   window.addEventListener("message", listen);
-  const unsubscribe = store.subscribe(sendState);
+  let vizTrack = store.get().currentTrack?.path;
+  const unsubscribe = store.subscribe(() => {
+    sendState();
+    const path = store.get().currentTrack?.path;
+    if (path === vizTrack) return;
+    vizTrack = path;
+    if (getCinemaSettings().autoSwitchMode === "track") stepViz(1);
+  });
+  // Se cambia desde el menú (esta ventana) o desde Configuración (otra).
+  const onCinemaStored = (e: StorageEvent) => e.key === "sonora:cinemaSettings" && armAutoViz();
+  window.addEventListener("storage", onCinemaStored);
+  window.addEventListener("sonora:cinema-settings-changed", armAutoViz);
+  armAutoViz();
   window.addEventListener("sonora:rating-changed", sendState);
   // Cambiar tamaño o esquina en Configuración sí recoloca la ventana.
   const reconfigure = () => {
@@ -659,6 +729,9 @@ export function mountWmzPlayer(id: string, path: string, skin: Blob, onResize: (
       if (opening.size) void guard(id, false);
       window.clearInterval(stateTimer);
       window.clearInterval(visTimer);
+      window.clearInterval(vizTimer);
+      window.removeEventListener("storage", onCinemaStored);
+      window.removeEventListener("sonora:cinema-settings-changed", armAutoViz);
       window.removeEventListener("message", listen);
       window.removeEventListener("sonora:rating-changed", sendState);
       window.removeEventListener("sonora:mini-player-config-changed", reconfigure);

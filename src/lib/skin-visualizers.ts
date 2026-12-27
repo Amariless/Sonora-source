@@ -3,6 +3,9 @@
 import { api } from "./invoke";
 import { createLightAnalyzer, LIGHT_VIZ, type LightViz } from "./light-viz";
 import { ALL_VISUALIZER_PACKS, VISUALIZER_PACK_LABELS, type VisualizerPackId } from "./visualizer-packs-config";
+import { getCinemaState } from "./cinema-config";
+import type { PoolFilter } from "./visualizer-pool";
+import { getBlacklistedPresets, getLikedPresets, presetReactivity } from "./visualizer-prefs";
 
 export type SkinVizMode = "off" | "favorites" | "packs" | "all";
 export interface SkinVizConfig {
@@ -40,14 +43,6 @@ export interface SkinVisualizer {
   source: Source;
 }
 
-function names(key: string): Set<string> {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(key) ?? "[]"));
-  } catch {
-    return new Set();
-  }
-}
-
 async function packPresets(pack: VisualizerPackId): Promise<Record<string, Source>> {
   if (pack === "light") return Object.fromEntries(LIGHT_VIZ.map((v) => [LIGHT_PREFIX + v.name, { light: v }]));
   if (pack === "custom") {
@@ -74,12 +69,24 @@ async function packPresets(pack: VisualizerPackId): Promise<Record<string, Sourc
   return (module.default ?? module) as Record<string, Source>;
 }
 
-/** Los visualizadores que entran en las skins según lo elegido, agrupados por colección. */
+/** Lo que se salta y lo que no, con la misma lista negra, favoritos y filtros que el modo cine. */
+export function skinVizFilter(list: SkinVisualizer[]): PoolFilter {
+  const { favFilter, reactiveFilter } = getCinemaState();
+  const sources = new Map(list.map((v) => [v.name, v.source]));
+  return {
+    hidden: getBlacklistedPresets(),
+    liked: getLikedPresets(),
+    favFilter,
+    passes: reactiveFilter === "off" ? undefined : (name) => presetReactivity(name, sources.get(name)) >= (reactiveFilter === "strong" ? 2 : 1),
+  };
+}
+
+/** Los visualizadores que entran en las skins según lo elegido, agrupados por colección. Van todos, también los de
+ *  la lista negra: su número en la lista no puede cambiar al ocultar uno (se saltan al mostrar). */
 export async function listSkinVisualizers(): Promise<SkinVisualizer[]> {
   const config = getSkinVizConfig();
   if (config.mode === "off") return [];
-  const liked = names("sonora:likedPresets");
-  const banned = names("sonora:blacklistedPresets");
+  const liked = getLikedPresets();
   const packs = config.mode === "packs" ? config.packs : ALL_VISUALIZER_PACKS;
   const seen = new Set<string>();
   const out: SkinVisualizer[] = [];
@@ -89,7 +96,7 @@ export async function listSkinVisualizers(): Promise<SkinVisualizer[]> {
       return {} as Record<string, Source>;
     });
     for (const name of Object.keys(presets).sort((a, b) => a.localeCompare(b))) {
-      if (seen.has(name) || banned.has(name) || (config.mode === "favorites" && !liked.has(name))) continue;
+      if (seen.has(name) || (config.mode === "favorites" && !liked.has(name))) continue;
       seen.add(name);
       out.push({ group: VISUALIZER_PACK_LABELS[pack], name, source: presets[name]! });
     }

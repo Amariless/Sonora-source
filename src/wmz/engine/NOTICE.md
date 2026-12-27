@@ -48,3 +48,5 @@ Cambios de Sonora:
   reescribir una propiedad con el mismo valor no repinta.
 - `engine.ts`: el id de una pieza ya no tapa a `player`, `theme` ni `mediacenter` (Porsche Carrera GT y Snecx Compact
   Player llaman `player` a su ventana y se quedaban sin volumen ni reproducir).
+- `engine.ts`, `page.ts`: Sonora puede poner un visualizador suyo sin abrir el menú (`setSonora`), decir cuáles saltarse
+  (`sonoraHidden`) y abrir el menú de visualizaciones con la tecla de menú o Mayús+F10.

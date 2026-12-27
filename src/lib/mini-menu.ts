@@ -10,6 +10,20 @@ import { getMiniPlayerConfig, saveMiniPlayerConfig, type MiniCorner, type MiniLa
 import { getMiniSkin, installedSkins, setMiniSkin } from "./mini-skin";
 import { getMiniZoom, MINI_ZOOMS, setMiniZoom } from "./mini-zoom";
 import { getSkinSmoothing, setSkinSmoothing, SKIN_SMOOTHINGS } from "./skin-smoothing";
+import { getCinemaSettings, getCinemaState, saveCinemaSettings, saveCinemaState, type CinemaAutoSwitchMode, type CinemaState } from "./cinema-config";
+import type { FavFilter } from "./visualizer-pool";
+import {
+  getBlacklistedPresets,
+  getBrokenPresets,
+  getLikedPresets,
+  getReactivityOverrides,
+  presetReactivity,
+  REACTIVITY_LABELS,
+  setReactivityOverride,
+  toggleLikedPreset,
+  unhidePreset,
+  type PresetReactivity,
+} from "./visualizer-prefs";
 import { getSkinVizConfig, saveSkinVizConfig, type SkinVizMode } from "./skin-visualizers";
 import { ALL_VISUALIZER_PACKS, VISUALIZER_PACK_LABELS, type VisualizerPackId } from "./visualizer-packs-config";
 
@@ -124,18 +138,113 @@ function vizModeEntries(): Entry[] {
   );
 }
 
-/** El menú de visualizaciones de una skin: las suyas, las de Sonora que se hayan sumado (agrupadas) y cuáles sumar. */
-export async function openEffectsMenu(builtin: string[], groups: { group: string; names: string[] }[], selected: number, at: { clientX: number; clientY: number }, pick: (index: number) => void) {
-  let index = 0;
-  const entry = (text: string) => {
-    const i = index++;
-    return { text, checked: i === selected, action: () => pick(i) };
-  };
+/** Lo que se puede hacer con los visualizadores de Sonora que la skin enseña: lo mismo que en el modo cine, y sobre
+ *  los mismos datos guardados. */
+export interface VizActions {
+  /** Todos los que la skin tiene, para nombrar los de la lista negra. */
+  names: string[];
+  /** El que se está viendo, si es uno de Sonora. */
+  current?: { name: string; source: unknown };
+  step(dir: 1 | -1): void;
+  hide(): void;
+  /** Cambió la lista negra o un filtro. */
+  changed(): void;
+}
+
+const AUTO_MODES: [CinemaAutoSwitchMode, string][] = [["manual", "Manual (no cambia solo)"], ["time", "Por tiempo"], ["track", "Con cada canción"]];
+const AUTO_SECS = [10, 15, 30, 60, 120, 300];
+const FAV_FILTERS: [FavFilter, string][] = [["off", "Todos"], ["favOnly", "Solo favoritos"], ["neutralOnly", "Solo sin marcar"]];
+const REACTIVE_FILTERS: [CinemaState["reactiveFilter"], string][] = [["off", "Todos"], ["reactive", "Solo reactivos al audio"], ["strong", "Solo muy reactivos"]];
+
+function choices<T>(list: [T, string][], current: T, choose: (value: T) => void): Entry[] {
+  return list.map(([value, text]) => ({ text: tr(text), checked: value === current, action: () => choose(value) }));
+}
+
+export function vizActionEntries(viz: VizActions): Entry[] {
+  const settings = getCinemaSettings();
+  const state = getCinemaState();
+  const hidden = getBlacklistedPresets();
+  const broken = getBrokenPresets();
+  const banned = viz.names.filter((name) => hidden.has(name));
+  const out: Entry[] = [];
+  if (viz.current) {
+    const { name, source } = viz.current;
+    const level = presetReactivity(name, source);
+    const setLevel = (value: PresetReactivity | null) => {
+      setReactivityOverride(name, value);
+      viz.changed();
+    };
+    out.push(
+      { text: name, enabled: false },
+      {
+        text: tr("Me gusta este visualizador"),
+        checked: getLikedPresets().has(name),
+        action: () => {
+          toggleLikedPreset(name);
+          viz.changed();
+        },
+      },
+      { text: tr("No volver a mostrar este visualizador"), action: () => viz.hide() },
+      { text: tr("Siguiente visualizador"), action: () => viz.step(1) },
+      { text: tr("Visualizador anterior"), action: () => viz.step(-1) },
+      {
+        text: tr("Reactividad al audio"),
+        items: [
+          ...choices(([0, 1, 2] as const).map((v): [PresetReactivity, string] => [v, REACTIVITY_LABELS[v]]), level, setLevel),
+          { text: tr("Volver a automática"), enabled: getReactivityOverrides()[name] !== undefined, action: () => setLevel(null) },
+        ],
+      },
+      separator,
+    );
+  }
+  out.push(
+    { text: tr("Cambiar solo"), items: choices(AUTO_MODES, settings.autoSwitchMode, (mode) => saveCinemaSettings({ autoSwitchMode: mode })) },
+    {
+      text: tr("Cada cuánto"),
+      enabled: settings.autoSwitchMode === "time",
+      items: choices(AUTO_SECS.map((n): [number, string] => [n, n < 60 ? `${n} s` : `${n / 60} min`]), settings.autoSwitchIntervalSecs, (secs) => saveCinemaSettings({ autoSwitchIntervalSecs: secs })),
+    },
+    { text: tr("Reproducción aleatoria"), checked: settings.autoSwitchRandom, action: () => saveCinemaSettings({ autoSwitchRandom: !settings.autoSwitchRandom }) },
+    {
+      text: tr("Mostrar"),
+      items: choices(FAV_FILTERS, state.favFilter, (favFilter) => {
+        saveCinemaState({ favFilter });
+        viz.changed();
+      }),
+    },
+    {
+      text: tr("Filtrar por reacción al audio"),
+      items: choices(REACTIVE_FILTERS, state.reactiveFilter, (reactiveFilter) => {
+        saveCinemaState({ reactiveFilter });
+        viz.changed();
+      }),
+    },
+    {
+      text: `${tr("Lista negra")} (${banned.length})`,
+      enabled: banned.length > 0,
+      // Elegir uno lo saca de la lista.
+      items: banned.map((name) => ({
+        text: broken.has(name) ? `${name} (${tr("falló")})` : name,
+        action: () => {
+          unhidePreset(name);
+          viz.changed();
+        },
+      })),
+    },
+  );
+  return out;
+}
+
+/** El menú de visualizaciones de una skin: lo que se puede hacer con el de Sonora que se vea, las suyas, las de
+ *  Sonora que se hayan sumado (agrupadas, cada una con su número en la skin) y cuáles sumar. */
+export async function openEffectsMenu(builtin: string[], groups: { group: string; items: { name: string; index: number }[] }[], selected: number, at: { clientX: number; clientY: number }, pick: (index: number) => void, viz: VizActions | null) {
+  const entry = (text: string, i: number) => ({ text, checked: i === selected, action: () => pick(i) });
   const own = builtin.map(entry);
-  const sonora = groups.map((g) => ({ text: tr(g.group), items: g.names.map((name) => entry(name)) }));
+  const sonora = groups.map((g) => ({ text: tr(g.group), items: g.items.map((v) => entry(v.name, builtin.length + v.index)) }));
+  const actionsMenu = viz ? [...vizActionEntries(viz), separator] : [];
   const settings: Entry[] = [
     { text: tr("Visualizadores de Sonora"), items: vizModeEntries() },
     { text: tr("Ajustes de visualizadores…"), action: () => void api.openSettingsWindow("skin-visualizers") },
   ];
-  await popup([...own, ...(sonora.length ? [separator, ...sonora] : []), separator, ...settings], { x: at.clientX, y: at.clientY });
+  await popup([...actionsMenu, ...own, ...(sonora.length ? [separator, ...sonora] : []), separator, ...settings], { x: at.clientX, y: at.clientY });
 }

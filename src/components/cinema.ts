@@ -28,6 +28,24 @@ import { openCoverLightbox } from "./cover-lightbox";
 import { speedFactor, cssDurationMs } from "../lib/motion";
 import { driveMelodyDots, type MelodyDotsHandle } from "../lib/melody-dots-viz";
 import { LIGHT_VIZ, createLightAnalyzer, type LightViz } from "../lib/light-viz";
+import { nextVisualizer } from "../lib/visualizer-pool";
+import {
+  getBlacklistedPresets,
+  getBrokenPresets,
+  getLikedPresets,
+  getReactivityOverrides,
+  hidePreset,
+  presetReactivity,
+  REACTIVITY_LABELS,
+  saveBlacklistedPresets,
+  saveBrokenPresets,
+  saveLikedPresets,
+  setReactivityOverride,
+  toggleLikedPreset,
+  unhidePreset,
+  unmarkBroken,
+  type PresetReactivity,
+} from "../lib/visualizer-prefs";
 
 // butterchurn: puerto en WebGL de MilkDrop, con miles de presets libres de
 // la comunidad de Winamp/MilkDrop — la alternativa abierta que reemplaza a
@@ -109,67 +127,6 @@ async function loadCustomPresets(): Promise<void> {
   } catch {
     customPresetsCache = {};
   }
-}
-
-// Qué tanto reacciona un preset al audio:
-//  2 = reacciona claramente, 1 = apenas, 0 = corre solo como simulación.
-// Para los 472 presets incluidos viene MEDIDO (`preset-reactivity.json`:
-// cada uno se dibujó con silencio y con música sintética y se comparó la
-// imagen). Los presets propios de la carpeta no están ahí, y para esos se
-// estima leyendo sus fórmulas y shaders (menos exacto: que una fórmula
-// nombre los graves no prueba que se note).
-type PresetReactivity = 0 | 1 | 2;
-const AUDIO_VARS = /\b(bass|mid|treb|bass_att|mid_att|treb_att)\b/;
-const reactivityCache = new WeakMap<object, PresetReactivity>();
-
-function collectStrings(node: unknown, out: string[]) {
-  if (typeof node === "string") out.push(node);
-  else if (node && typeof node === "object") for (const v of Object.values(node)) collectStrings(v, out);
-}
-
-const MEASURED_REACTIVITY = measuredReactivity.levels as Record<string, PresetReactivity>;
-
-// Categoría puesta a mano por el usuario (clic derecho en un visualizador).
-// Manda sobre la medida y sobre la estimación, y sirve sobre todo para los
-// presets propios.
-const REACTIVITY_OVERRIDES_KEY = "sonora:presetReactivityOverrides";
-function getReactivityOverrides(): Record<string, PresetReactivity> {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(REACTIVITY_OVERRIDES_KEY) ?? "{}");
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-function setReactivityOverride(name: string, level: PresetReactivity | null) {
-  const all = getReactivityOverrides();
-  if (level === null) delete all[name];
-  else all[name] = level;
-  try {
-    localStorage.setItem(REACTIVITY_OVERRIDES_KEY, JSON.stringify(all));
-  } catch {
-    /* sin almacenamiento: la categoría vale solo hasta cerrar */
-  }
-}
-const REACTIVITY_LABELS: Record<PresetReactivity, string> = { 0: "No reactivo", 1: "Reactivo", 2: "Muy reactivo" };
-
-function presetReactivity(name: string, preset: unknown): PresetReactivity {
-  const manual = getReactivityOverrides()[name];
-  if (manual !== undefined) return manual;
-  if (asLight(preset)) return 2; // todos se dibujan a partir del audio
-  const measured = MEASURED_REACTIVITY[name];
-  if (measured !== undefined) return measured;
-  if (!preset || typeof preset !== "object") return 0;
-  const cached = reactivityCache.get(preset);
-  if (cached !== undefined) return cached;
-  const p = preset as { baseVals?: { wave_a?: number }; waves?: { baseVals?: { enabled?: number } }[] };
-  const texts: string[] = [];
-  collectStrings(preset, texts);
-  let level: PresetReactivity = 0;
-  if (AUDIO_VARS.test(texts.join("\n"))) level = 2;
-  else if ((p.baseVals?.wave_a ?? 0) > 0.001 || (p.waves ?? []).some((w) => w.baseVals?.enabled)) level = 1;
-  reactivityCache.set(preset, level);
-  return level;
 }
 
 function getActivePresets(): Record<string, unknown> {
@@ -991,63 +948,11 @@ export function createCinemaMode(): CinemaMode {
     return v === "hidden" || v === "hiddenNoCover";
   }
 
-  const LIKED_PRESETS_KEY = "sonora:likedPresets";
-  function getLikedPresets(): Set<string> {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(LIKED_PRESETS_KEY) ?? "[]"));
-    } catch {
-      return new Set();
-    }
-  }
-  function saveLikedPresets(set: Set<string>) {
-    localStorage.setItem(LIKED_PRESETS_KEY, JSON.stringify([...set]));
-  }
-
-  // Punto 6 (reporte del usuario): visualizadores que el usuario no quiere
-  // volver a ver — ni al ciclar con las flechas/auto-cambio, ni al azar, ni
-  // en la lista normal de todos. Se sacan por completo salvo que se entre
-  // al modo "ver lista negra" (botón al fondo del panel) para restaurarlos.
-  const BLACKLISTED_PRESETS_KEY = "sonora:blacklistedPresets";
-  function getBlacklistedPresets(): Set<string> {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(BLACKLISTED_PRESETS_KEY) ?? "[]"));
-    } catch {
-      return new Set();
-    }
-  }
-  function saveBlacklistedPresets(set: Set<string>) {
-    localStorage.setItem(BLACKLISTED_PRESETS_KEY, JSON.stringify([...set]));
-  }
   function blacklistPreset(name: string) {
-    const blacklisted = getBlacklistedPresets();
-    blacklisted.add(name);
-    saveBlacklistedPresets(blacklisted);
+    hidePreset(name);
     // Si el que se está viendo ahora mismo quedó oculto, hay que salir de
     // él ya mismo — no tiene sentido "ocultarlo" y dejarlo sonando.
     if (presetKeys[presetIndex] === name) cyclePreset(1);
-  }
-  function unblacklistPreset(name: string) {
-    const blacklisted = getBlacklistedPresets();
-    blacklisted.delete(name);
-    saveBlacklistedPresets(blacklisted);
-    unmarkBroken(name);
-  }
-
-  // Visualizadores que fallaron al cargarse o dibujarse. Se ocultan igual
-  // que la lista negra (se saltean al ciclar) pero quedan marcados "falló"
-  // ahí, y sacarlos de la lista negra los devuelve.
-  const BROKEN_PRESETS_KEY = "sonora:brokenPresets";
-  function getBrokenPresets(): Set<string> {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(BROKEN_PRESETS_KEY) ?? "[]"));
-    } catch {
-      return new Set();
-    }
-  }
-  function unmarkBroken(name: string) {
-    const broken = getBrokenPresets();
-    if (!broken.delete(name)) return;
-    localStorage.setItem(BROKEN_PRESETS_KEY, JSON.stringify([...broken]));
   }
 
   // Presets incluidos que se comprobó que fallan en cada cuadro. Se ocultan
@@ -1061,7 +966,7 @@ export function createCinemaMode(): CinemaMode {
     saveBlacklistedPresets(blacklisted);
     const broken = getBrokenPresets();
     known.forEach((n) => broken.add(n));
-    localStorage.setItem(BROKEN_PRESETS_KEY, JSON.stringify([...broken]));
+    saveBrokenPresets(broken);
     localStorage.setItem(FLAG, "1");
   }
 
@@ -1101,7 +1006,7 @@ export function createCinemaMode(): CinemaMode {
     presetFailedNames.push(name);
     const broken = getBrokenPresets();
     broken.add(name);
-    localStorage.setItem(BROKEN_PRESETS_KEY, JSON.stringify([...broken]));
+    saveBrokenPresets(broken);
     showVizNotice(`"${name}" falló y se salteó`);
     blacklistPreset(name);
   }
@@ -1133,11 +1038,7 @@ export function createCinemaMode(): CinemaMode {
 
   function toggleLikeCurrentPreset() {
     if (presetKeys.length === 0) return;
-    const name = presetKeys[presetIndex];
-    const liked = getLikedPresets();
-    if (liked.has(name)) liked.delete(name);
-    else liked.add(name);
-    saveLikedPresets(liked);
+    toggleLikedPreset(presetKeys[presetIndex]);
     updatePresetNameUI();
   }
 
@@ -1197,10 +1098,7 @@ export function createCinemaMode(): CinemaMode {
               previous: () => cyclePreset(-1),
               next: () => cyclePreset(1),
               toggleLike: toggleLikeCurrentPreset,
-              hide: () => {
-                blacklistPreset(presetKeys[presetIndex]);
-                cyclePreset(1);
-              },
+              hide: () => blacklistPreset(presetKeys[presetIndex]),
             }
           : null,
         autoSwitch: hasPresets
@@ -1547,7 +1445,7 @@ export function createCinemaMode(): CinemaMode {
         // tiene sentido acá.
         itemBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          unblacklistPreset(name);
+          unhidePreset(name);
           renderPresetListResults(searchTerm, false);
         });
         return;
@@ -1631,7 +1529,7 @@ export function createCinemaMode(): CinemaMode {
       });
     });
     menu.querySelector('[data-act="blacklist"]')!.addEventListener("click", () => {
-      if (blacklisted) unblacklistPreset(name);
+      if (blacklisted) unhidePreset(name);
       else blacklistPreset(name);
       closePresetContextMenu();
       onChanged();
@@ -2135,37 +2033,12 @@ export function createCinemaMode(): CinemaMode {
 
   function cyclePreset(dir: number) {
     if (presetKeys.length === 0) return;
-    const liked = getLikedPresets();
-    const blacklisted = getBlacklistedPresets();
-    // Punto 6 (reporte del usuario): ciclar (flechas, auto-cambio, botones
-    // siguiente/anterior) nunca debe caer en un visualizador oculto.
-    const notBlacklisted = presetKeys.filter((k) => !blacklisted.has(k));
-    const byFavorites =
-      presetFilterMode === "favOnly" && liked.size > 0
-        ? notBlacklisted.filter((k) => liked.has(k))
-        : presetFilterMode === "neutralOnly"
-          ? notBlacklisted.filter((k) => !liked.has(k))
-          : notBlacklisted;
-    const pool = byFavorites.filter(passesReactiveFilter);
-    if (pool.length === 0) {
+    const filter = { hidden: getBlacklistedPresets(), liked: getLikedPresets(), favFilter: presetFilterMode, passes: passesReactiveFilter };
+    // Al azar vale para flechas, auto-cambio y cambio de canción por igual: todo pasa por aquí.
+    const nextName = nextVisualizer(presetKeys, filter, presetKeys[presetIndex], dir > 0 ? 1 : -1, getCinemaSettings().autoSwitchRandom);
+    if (nextName === undefined) {
       showVizNotice("Ningún visualizador cumple el filtro");
       return;
-    }
-
-    const currentName = presetKeys[presetIndex];
-    let nextName: string;
-    if (getCinemaSettings().autoSwitchRandom && pool.length > 1) {
-      // Punto 126 (reporte del usuario): "reproducción aleatoria" — en vez
-      // del orden fijo de la lista, salta a uno al azar (nunca repite el
-      // que ya está sonando). Aplica a flechas, auto-cambio y cambio de
-      // canción por igual: todo pasa por acá.
-      let randIdx = Math.floor(Math.random() * pool.length);
-      if (pool[randIdx] === currentName) randIdx = (randIdx + 1) % pool.length;
-      nextName = pool[randIdx];
-    } else {
-      let poolIdx = pool.indexOf(currentName);
-      poolIdx = (poolIdx + dir + pool.length) % pool.length;
-      nextName = pool[poolIdx];
     }
     presetIndex = presetKeys.indexOf(nextName);
     saveLastPresetName(nextName);

@@ -266,6 +266,8 @@ window.addEventListener("message", (e) => {
   else if (msg?.type === "closing") skin.closing();
   else if (msg?.type === "popupPick") skin.popupPick(msg.index);
   else if (msg?.type === "pickEffect") skin.pickEffect(msg.index);
+  else if (msg?.type === "setSonora") skin.showSonora(Number(msg.preset));
+  else if (msg?.type === "sonoraHidden") skin.sonoraHidden = new Set(msg.presets);
   else if (msg?.type === "vframe") {
     external.image?.close();
     external.image = msg.bitmap;
@@ -298,6 +300,13 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   e.preventDefault();
+  // La tecla de menú (o Mayús+F10) abre el de visualizaciones, como el clic derecho sobre ellas.
+  if (e.isTrusted && (e.key === "ContextMenu" || (e.shiftKey && e.code === "F10"))) {
+    host({ type: "touched" });
+    menuAt = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    if (!skin?.keyboardMenu()) host({ type: "menu", ...menuAt });
+    return;
+  }
   host({ type: "key", code: e.code, key: e.key, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat });
 });
 // Hasta que alguien no toque la skin, sus guiones no cambian la reproducción ni el ecualizador (ver wmz-player.ts).

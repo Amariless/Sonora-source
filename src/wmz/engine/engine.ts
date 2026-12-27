@@ -890,7 +890,10 @@ class El {
     const index = skin.effect(this);
     if (index !== ALBUM_ART) skin.effectsShown = true;
     // Sonora: un visualizador de la app necesita que le digan cuál y a qué tamaño.
-    if (EFFECTS[index]!.type === "Sonora" && this.w > 0 && this.h > 0) skin.sonora = { preset: EFFECTS[index]!.preset, width: this.w, height: this.h };
+    if (EFFECTS[index]!.type === "Sonora" && this.w > 0 && this.h > 0) {
+      skin.sonora = { preset: EFFECTS[index]!.preset, width: this.w, height: this.h };
+      skin.sonoraEl = this;
+    }
     g.fillStyle = skin.fxSolid;
     // Se recorta con su clippingImage y clippingColor, como en WMP: si no, el de deepbluesomething salía como un
     // cuadro negro fuera de la skin.
@@ -1300,6 +1303,9 @@ export class Skin {
   private artGen = 0;
   /** The effects element the visualisation menu was opened on (ATA-190). */
   private menuFor: El | null = null;
+  /** Sonora: dónde se pintó el último visualizador de la app, y cuáles se saltan. */
+  sonoraEl: El | null = null;
+  sonoraHidden = new Set<number>();
   /** How the visualisations were found at the last full paint: each one's
    * place on the canvas, the part of the canvas it touches, how much of it
    * shows there and what lies over it (pixels.ts `overlay`). A frame redraws
@@ -1742,7 +1748,29 @@ export class Skin {
   /** effects.next() and previous(): the next effect, round the list. Each
    * property's _onchange runs, so the skin can save it to `mediacenter`. */
   private stepEffect(e: El, by: number) {
-    this.setEffect(e, (this.effect(e) + by + EFFECTS.length) % EFFECTS.length);
+    let index = this.effect(e);
+    // Sonora: los visualizadores ocultos (lista negra o filtro) se saltan.
+    for (let tries = 0; tries < EFFECTS.length; tries++) {
+      index = (index + by + EFFECTS.length) % EFFECTS.length;
+      const { type, preset } = EFFECTS[index]!;
+      if (type !== "Sonora" || !this.sonoraHidden.has(preset)) break;
+    }
+    this.setEffect(e, index);
+  }
+
+  /** Sonora: pone ese visualizador de la app donde se está viendo uno. */
+  showSonora(preset: number) {
+    const index = EFFECTS.findIndex((e) => e.type === "Sonora" && e.preset === preset);
+    if (index >= 0 && this.sonoraEl) this.setEffect(this.sonoraEl, index);
+  }
+
+  /** Sonora: el menú de visualizaciones pedido con el teclado; `false` si no hay ninguna a la vista. */
+  keyboardMenu(): boolean {
+    const found = [this.sonoraEl, this.menuFor].find((e) => e?.shownInView());
+    if (!found) return false;
+    this.menuFor = found;
+    this.send({ type: "effectsMenu", effect: this.effect(found) });
+    return true;
   }
 
   private setEffect(e: El, index: number) {
