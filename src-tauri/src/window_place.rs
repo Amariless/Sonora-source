@@ -47,82 +47,194 @@ fn is_wayland() -> bool {
 pub fn drag_mini(window: tauri::WebviewWindow) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     if let Ok(gtk_window) = window.gtk_window() {
-        drag_freeze::freeze(&gtk_window);
+        drag_pace::start(&gtk_window);
     }
     window.start_dragging().map_err(|e| e.to_string())
 }
 
-/// Mientras el escritorio mueve la ventana, GTK no la pinta: así no le llega ningún cuadro, anime lo que anime la
-/// skin (con NVIDIA cada uno puede frenar el movimiento). Congela y suelta GTK, no la página: tras un clic muy rápido
-/// la página no se enteraba de que se había soltado y la ventana quedaba quieta.
+/// Mientras el escritorio mueve la ventana, GTK la pinta a ritmo reducido: el mini sigue vivo, pero no manda un cuadro
+/// en cada refresco (con NVIDIA cada uno puede frenar el movimiento). Antes no se pintaba nada y se veía congelado.
+/// Lo lleva GTK y no la página: tras un clic muy rápido la página no se enteraba de que se había soltado.
 #[cfg(target_os = "linux")]
-mod drag_freeze {
-    use gtk::glib::Propagation;
+mod drag_pace {
+    use super::pace::{Action, Pace};
+    use gtk::glib::{ControlFlow, Propagation};
     use gtk::prelude::*;
     use std::cell::Cell;
     use std::time::{Duration, Instant};
 
+    /// Cada cuánto se deja pasar un cuadro durante el arrastre (20 por segundo).
+    const EVERY: Duration = Duration::from_millis(50);
+
     // Todo ocurre en el hilo de la ventana.
     thread_local! {
-        static FROZEN: Cell<Option<Instant>> = const { Cell::new(None) };
+        static PACE: Cell<Pace> = const { Cell::new(Pace::IDLE) };
+        static SINCE: Cell<Option<Instant>> = const { Cell::new(None) };
         static DRAG: Cell<u32> = const { Cell::new(0) };
         static WIRED: Cell<bool> = const { Cell::new(false) };
     }
 
-    pub fn freeze(window: &gtk::ApplicationWindow) {
+    fn apply(window: &gtk::ApplicationWindow, step: fn(&mut Pace) -> Action) {
+        let mut pace = PACE.get();
+        let action = step(&mut pace);
+        PACE.set(pace);
+        let Some(surface) = window.window() else { return };
+        match action {
+            Action::Hold => surface.freeze_updates(),
+            Action::Release => {
+                surface.thaw_updates();
+                window.queue_draw();
+            }
+            Action::Nothing => {}
+        }
+    }
+
+    pub fn start(window: &gtk::ApplicationWindow) {
         let Some(surface) = window.window() else { return };
         if !WIRED.replace(true) {
             wire(window.upcast_ref(), window);
+            if let Some(clock) = surface.frame_clock() {
+                let w = window.clone();
+                clock.connect_after_paint(move |_| apply(&w, Pace::painted));
+            }
         }
-        if FROZEN.get().is_none() {
-            surface.freeze_updates();
-        }
-        FROZEN.set(Some(Instant::now()));
+        SINCE.set(Some(Instant::now()));
         let drag = DRAG.get().wrapping_add(1);
         DRAG.set(drag);
-        // Por si nada avisa de que se soltó.
+        apply(window, Pace::start);
         let window = window.clone();
-        gtk::glib::timeout_add_local_once(Duration::from_secs(30), move || {
-            if DRAG.get() == drag {
-                thaw(&window);
+        gtk::glib::timeout_add_local(EVERY, move || {
+            if DRAG.get() != drag || !PACE.get().dragging {
+                return ControlFlow::Break;
             }
+            // Por si nada avisa de que se soltó.
+            if SINCE.get().is_some_and(|since| since.elapsed() > Duration::from_secs(30)) {
+                apply(&window, Pace::end);
+                return ControlFlow::Break;
+            }
+            apply(&window, Pace::tick);
+            ControlFlow::Continue
         });
-    }
-
-    fn thaw(window: &gtk::ApplicationWindow) {
-        if FROZEN.take().is_none() {
-            return;
-        }
-        if let Some(surface) = window.window() {
-            surface.thaw_updates();
-            window.queue_draw();
-        }
     }
 
     /// Al soltar, el escritorio devuelve el puntero a la ventana (`enter`); un movimiento o un clic nuevos también valen.
     fn wire(widget: &gtk::Widget, window: &gtk::ApplicationWindow) {
         let w = window.clone();
         widget.connect_enter_notify_event(move |_, _| {
-            thaw(&w);
+            apply(&w, Pace::end);
             Propagation::Proceed
         });
         let w = window.clone();
         widget.connect_motion_notify_event(move |_, _| {
             // Los primeros movimientos pueden ser de antes de que el escritorio tome el puntero.
-            if FROZEN.get().is_some_and(|since| since.elapsed() > Duration::from_millis(150)) {
-                thaw(&w);
+            if SINCE.get().is_some_and(|since| since.elapsed() > Duration::from_millis(150)) {
+                apply(&w, Pace::end);
             }
             Propagation::Proceed
         });
         let w = window.clone();
         widget.connect_button_press_event(move |_, _| {
-            thaw(&w);
+            apply(&w, Pace::end);
             Propagation::Proceed
         });
         if let Some(container) = widget.downcast_ref::<gtk::Container>() {
             for child in container.children() {
                 wire(&child, window);
             }
+        }
+    }
+}
+
+/// Cuándo se retiene el dibujo y cuándo se suelta durante un arrastre. Aparte para poder probarlo sin ventana.
+#[cfg(any(target_os = "linux", test))]
+mod pace {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub enum Action {
+        Hold,
+        Release,
+        Nothing,
+    }
+
+    #[derive(Clone, Copy)]
+    pub struct Pace {
+        pub dragging: bool,
+        held: bool,
+    }
+
+    impl Pace {
+        pub const IDLE: Pace = Pace { dragging: false, held: false };
+
+        fn hold(&mut self) -> Action {
+            if std::mem::replace(&mut self.held, true) {
+                Action::Nothing
+            } else {
+                Action::Hold
+            }
+        }
+
+        fn release(&mut self) -> Action {
+            if std::mem::replace(&mut self.held, false) {
+                Action::Release
+            } else {
+                Action::Nothing
+            }
+        }
+
+        pub fn start(&mut self) -> Action {
+            self.dragging = true;
+            self.hold()
+        }
+
+        /// Toca dejar pasar un cuadro.
+        pub fn tick(&mut self) -> Action {
+            if self.dragging {
+                self.release()
+            } else {
+                Action::Nothing
+            }
+        }
+
+        /// Ya se pintó: hasta el siguiente turno, nada.
+        pub fn painted(&mut self) -> Action {
+            if self.dragging {
+                self.hold()
+            } else {
+                Action::Nothing
+            }
+        }
+
+        pub fn end(&mut self) -> Action {
+            self.dragging = false;
+            self.release()
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{Action, Pace};
+
+        /// Arrastrando, el mini se quedaba congelado: no se pintaba ni un cuadro hasta soltarlo.
+        #[test]
+        fn durante_el_arrastre_se_sigue_pintando_y_al_soltar_queda_libre() {
+            let mut p = Pace::IDLE;
+            assert_eq!(p.start(), Action::Hold);
+            for _ in 0..3 {
+                assert_eq!(p.tick(), Action::Release);
+                assert_eq!(p.painted(), Action::Hold);
+            }
+            // Cada retención tiene su suelta, aunque se repita el aviso de haber soltado.
+            assert_eq!(p.end(), Action::Release);
+            assert_eq!(p.end(), Action::Nothing);
+            assert_eq!(p.tick(), Action::Nothing);
+            assert_eq!(p.painted(), Action::Nothing);
+        }
+
+        #[test]
+        fn volver_a_arrastrar_sin_haber_soltado_no_retiene_dos_veces() {
+            let mut p = Pace::IDLE;
+            assert_eq!(p.start(), Action::Hold);
+            assert_eq!(p.start(), Action::Nothing);
+            assert_eq!(p.end(), Action::Release);
         }
     }
 }
