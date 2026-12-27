@@ -1,3 +1,8 @@
+## 1.5.1
+
+- Mini player: it keeps moving while you drag it (it used to freeze until you let go).
+- Windows Media Player skins: the right-click menu on a Sonora visualizer has the same actions as cinema mode (like, hide, next and previous, auto-switch and its interval, random, favorites and audio-reaction filters, blocklist), and shares the same saved lists. The menu key or Shift + F10 opens it.
+
 ## 1.5.0
 
 - Browse skins: search Winamp and Windows Media Player skins, add, use and remove them without leaving Sonora.

@@ -418,5 +418,7 @@
  "whatsnew.v150.wmz": "Skins de Windows Media Player: ahora también en Windows, se ven y funcionan muchas más y usan bastante menos procesador.",
  "whatsnew.v150.fixes": "Saltar muchas canciones seguidas ya no cuelga la ventana, y la biblioteca se escanea más rápido.",
  "store.downloads": "Descargas: {n}",
- "store.downloading": "Descargando… {pct} %"
+ "store.downloading": "Descargando… {pct} %",
+ "whatsnew.v151.drag": "Mini reproductor: sigue en movimiento mientras lo arrastras.",
+ "whatsnew.v151.viz": "Skins de Windows Media Player: con clic derecho sobre el visualizador de Sonora puedes marcarlo como favorito, ocultarlo, cambiar solo y filtrar, igual que en el modo cine."
 }

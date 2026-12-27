@@ -1972,5 +1972,13 @@
  "Skins guardadas en el Internet Archive. Son de sus autores; Sonora no las aloja. Se ven en el mini reproductor.": "Skins aus dem Internet Archive. Sie gehören ihren Urhebern; Sonora hostet sie nicht. Sie erscheinen im Mini-Player.",
  "Búscalas sin salir de Sonora o impórtalas desde tus archivos. Las skins son para el mini reproductor: el tema de la app no cambia.": "Such sie, ohne Sonora zu verlassen, oder importiere sie aus deinen Dateien. Skins sind für den Mini-Player: Das App-Design ändert sich nicht.",
  "Esta ficha no trae un archivo de skin.": "Dieser Eintrag enthält keine Skin-Datei.",
- "Cómo hacer temas y skins": "Themes und Skins selbst erstellen"
+ "Cómo hacer temas y skins": "Themes und Skins selbst erstellen",
+ "whatsnew.v151.drag": "Mini-Player: Er bleibt beim Ziehen in Bewegung.",
+ "whatsnew.v151.viz": "Windows-Media-Player-Skins: Per Rechtsklick auf einen Sonora-Visualizer kannst du ihn mit „Gefällt mir“ markieren, ausblenden, automatisch wechseln und filtern, wie im Kinomodus.",
+ "Cada cuánto": "Wie oft",
+ "Mostrar": "Anzeigen",
+ "Solo sin marcar": "Nur unmarkierte",
+ "Filtrar por reacción al audio": "Nach Reaktion auf Audio filtern",
+ "Solo reactivos al audio": "Nur audioreaktive",
+ "Solo muy reactivos": "Nur sehr reaktive"
 }
